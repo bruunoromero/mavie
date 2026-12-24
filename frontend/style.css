@@ -19,14 +19,16 @@ main {
   box-sizing: border-box;
   min-height: 100dvh;
   /* Clear of the status bar, rounded corners and home indicator. */
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
   display: grid;
   place-content: center;
+  justify-items: center;
   text-align: center;
 }
 
-button {
+button,
+.button {
   min-height: 4rem;
   padding: 1rem 3rem;
   border: 0;
@@ -35,6 +37,14 @@ button {
   font-size: 1.5rem;
   color: Canvas;
   background: CanvasText;
+  text-decoration: none;
+}
+
+/* A link that looks like a button. */
+.button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
 }
 
 button.quiet {

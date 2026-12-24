@@ -35,6 +35,27 @@ On the iPhone, open the deployed address in Safari, then Share, then Add to Home
 
 The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 
+You sign in there without Google: the button logs you in at once. That shortcut is compiled only by `wrangler dev`; `wrangler deploy` always makes a build without it. Use Chrome or Firefox, because Safari may not keep secure cookies from `http://localhost`.
+
+To try the real Google login locally, put the four settings below in a `.dev.vars` file (git ignores it) and add `http://localhost:8787/api/auth/callback` to the Google client's redirect URIs.
+
+## Settings
+
+The deployed Worker needs these four. Until all are set, every `/api` request gets a 500 and the Worker's log names the ones missing.
+
+| Name | Value |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | From the Google OAuth client, of type "Web application" |
+| `GOOGLE_CLIENT_SECRET` | From the same client |
+| `OWNER_EMAIL` | The one Google account that may sign in, written exactly as Google shows it |
+| `SESSION_SECRET` | At least 32 random characters, such as the output of `openssl rand -base64 32` |
+
+Set each as a secret, with `npx wrangler secret put <NAME>`. That keeps the address out of the repository, and a deployment doesn't erase secrets as it does plain variables.
+
+The Google client needs one authorized redirect URI: `https://<worker address>/api/auth/callback`, for example `https://mavie.<your subdomain>.workers.dev/api/auth/callback`.
+
+A session lasts a year from the last use. To sign out every device, for example after losing the phone, change `SESSION_SECRET`.
+
 ## Check
 
 ```sh

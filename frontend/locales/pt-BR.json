@@ -6,6 +6,12 @@
   "load_offline": "Você está sem internet. Quando a conexão voltar, eu tento de novo.",
   "save_offline": "Você está sem internet. Não consegui salvar. Tente de novo quando a conexão voltar.",
   "retry": "Tentar de novo",
+  "login": {
+    "intro": "Este app é particular. Entre com a sua conta para continuar.",
+    "button": "Entrar com o Google",
+    "refused": "Desculpe, esta conta não tem acesso. Se você tiver outra, tente com ela.",
+    "failed": "Não consegui concluir a entrada. Tente de novo."
+  },
   "habit": {
     "movement": "Movimento"
   },

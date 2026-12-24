@@ -1,5 +1,5 @@
 use crate::{
-    api::{Unavailable, fetch_screen, send_action},
+    api::{ApiError, LOGIN_URL, fetch_screen, send_action},
     i18n::*,
     updates::watch_for_updates,
 };
@@ -28,18 +28,15 @@ fn Home() -> impl IntoView {
     let problem = RwSignal::new(None::<Problem>);
     let busy = RwSignal::new(false);
 
-    let load = move || ask(fetch_screen(), Problem::Load, screen, problem, busy);
-    let act = move |action| ask(send_action(action), Problem::Save, screen, problem, busy);
+    let load = move || ask(fetch_screen(), Attempt::Load, screen, problem, busy);
+    let act = move |action| ask(send_action(action), Attempt::Save, screen, problem, busy);
 
     load();
     // Says so as soon as the connection is lost, then keeps trying until it is back.
     let offline = window_event_listener(ev::offline, move |_| load());
     let retry = move || {
-        let is_offline = matches!(
-            problem.get_untracked(),
-            Some(Problem::Load(Unavailable::Offline))
-        );
-        if is_offline && !document().hidden() {
+        let offline = Some((Attempt::Load, ApiError::Offline));
+        if problem.get_untracked() == offline && !document().hidden() {
             load();
         }
     };
@@ -58,6 +55,13 @@ fn Home() -> impl IntoView {
         resumed.remove();
     });
 
+    let can_retry = move || {
+        matches!(
+            problem.get(),
+            Some((Attempt::Load, ApiError::Offline | ApiError::Failed))
+        )
+    };
+
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in.
@@ -71,22 +75,24 @@ fn Home() -> impl IntoView {
             <h1>{t!(i18n, app_name)}</h1>
             {move || match screen.get() {
                 Some(screen) => view! { <ScreenView screen busy act /> }.into_any(),
+                None if matches!(problem.get(), Some((_, ApiError::SignedOut))) => {
+                    view! { <SignIn /> }.into_any()
+                }
                 None if problem.get().is_none() => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
                 None => ().into_any(),
             }}
             <p role="alert">
                 {move || {
-                    problem
-                        .get()
-                        .map(|problem| match problem {
-                            Problem::Load(Unavailable::Offline) => t_string!(i18n, load_offline),
-                            Problem::Load(Unavailable::Failed) => t_string!(i18n, load_failed),
-                            Problem::Save(Unavailable::Offline) => t_string!(i18n, save_offline),
-                            Problem::Save(Unavailable::Failed) => t_string!(i18n, save_failed),
-                        })
+                    match problem.get()? {
+                        (_, ApiError::SignedOut) => login_problem(i18n),
+                        (Attempt::Load, ApiError::Offline) => Some(t_string!(i18n, load_offline)),
+                        (Attempt::Load, ApiError::Failed) => Some(t_string!(i18n, load_failed)),
+                        (Attempt::Save, ApiError::Offline) => Some(t_string!(i18n, save_offline)),
+                        (Attempt::Save, ApiError::Failed) => Some(t_string!(i18n, save_failed)),
+                    }
                 }}
             </p>
-            <Show when=move || matches!(problem.get(), Some(Problem::Load(_)))>
+            <Show when=move || can_retry()>
                 <button disabled=busy on:click=move |_| load()>
                     {t!(i18n, retry)}
                 </button>
@@ -95,17 +101,28 @@ fn Home() -> impl IntoView {
     }
 }
 
-/// What the owner tried that didn't work.
-#[derive(Clone, Copy)]
-enum Problem {
-    Load(Unavailable),
-    Save(Unavailable),
+/// What didn't work, and why.
+type Problem = (Attempt, ApiError);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Attempt {
+    Load,
+    Save,
+}
+
+/// Why the last login did not work out, which the backend adds to the address.
+fn login_problem(i18n: leptos_i18n::I18nContext<Locale>) -> Option<&'static str> {
+    match window().location().search().as_deref() {
+        Ok("?login=refused") => Some(t_string!(i18n, login.refused)),
+        Ok("?login=failed") => Some(t_string!(i18n, login.failed)),
+        _ => None,
+    }
 }
 
 /// Sends one request at a time and shows its answer. A tap while busy is dropped.
 fn ask(
-    request: impl Future<Output = Result<Screen, Unavailable>> + 'static,
-    on_failure: fn(Unavailable) -> Problem,
+    request: impl Future<Output = Result<Screen, ApiError>> + 'static,
+    attempt: Attempt,
     screen: RwSignal<Option<Screen>>,
     problem: RwSignal<Option<Problem>>,
     busy: RwSignal<bool>,
@@ -120,17 +137,28 @@ fn ask(
                 screen.set(Some(fresh));
                 problem.set(None);
             }
-            Err(reason) => {
-                let failure = on_failure(reason);
-                // What was on screen may be from another day, so it goes away.
-                if matches!(failure, Problem::Load(_)) {
+            Err(error) => {
+                // What was loaded before may be from another day, or the owner is signed out.
+                if attempt == Attempt::Load || error == ApiError::SignedOut {
                     screen.set(None);
                 }
-                problem.set(Some(failure));
+                problem.set(Some((attempt, error)));
             }
         }
         busy.set(false);
     });
+}
+
+#[component]
+fn SignIn() -> impl IntoView {
+    let i18n = use_i18n();
+
+    view! {
+        <p>{t!(i18n, login.intro)}</p>
+        <a class="button" href=LOGIN_URL>
+            {t!(i18n, login.button)}
+        </a>
+    }
 }
 
 #[component]
