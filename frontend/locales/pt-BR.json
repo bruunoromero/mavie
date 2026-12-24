@@ -1,0 +1,8 @@
+{
+  "app_name": "Mavie",
+  "loading": "Carregando…",
+  "load_failed": "Não consegui carregar. Tente abrir de novo.",
+  "habit": {
+    "movement": "Movimento"
+  }
+}

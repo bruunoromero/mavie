@@ -1,0 +1,14 @@
+name = "mavie"
+main = "backend/build/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Builds the frontend and the Worker, for both `wrangler dev` and `wrangler deploy`.
+[build]
+command = "npm run build"
+watch_dir = ["backend/src", "rules/src", "frontend/src", "frontend/locales", "frontend/index.html", "frontend/style.css"]
+
+[assets]
+directory = "frontend/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]

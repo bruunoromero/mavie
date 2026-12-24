@@ -1,1 +1,40 @@
 # mavie
+
+A single-person app that helps its owner start, and keep returning to, healthy habits. Terms are in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr/).
+
+## Parts
+
+| Folder | What it is |
+| --- | --- |
+| `rules/` | Plain Rust library with every behaviour. Knows nothing about Cloudflare, HTTP, push or screens |
+| `backend/` | Rust Cloudflare Worker. Answers `/api/*` by asking the rules |
+| `frontend/` | Leptos web app. Shows what the backend returns; Cloudflare serves its files next to the Worker |
+
+## Setup
+
+You need [rustup](https://rustup.rs) and Node.js 22.19 or newer. Then, once:
+
+```sh
+npm ci
+npm run setup
+```
+
+`npm run setup` compiles the build tools into `.tools/`, which takes several minutes. The first build also downloads `wasm-bindgen`, `wasm-opt` and `esbuild`. No Cloudflare account is needed.
+
+## Run locally
+
+```sh
+npm run dev
+```
+
+Open <http://localhost:8787>. Saving a file rebuilds; reload the page to see the change.
+
+## Check
+
+```sh
+npm run check
+```
+
+This is exactly what CI runs on every push: formatting, linting, tests, the WebAssembly builds and the compressed Worker size, which must stay below 3 MB. For quick feedback while working on the rules, run `cargo test -p mavie-rules`.
+
+`npm run build` runs only the builds and the size check.

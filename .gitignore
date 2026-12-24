@@ -1,0 +1,8 @@
+/target
+/.tools
+/node_modules
+/frontend/dist
+/backend/build
+/.wrangler
+.dev.vars*
+.env*

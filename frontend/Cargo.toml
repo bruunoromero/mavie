@@ -1,0 +1,24 @@
+[package]
+name = "mavie-frontend"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mavie-frontend"
+path = "src/main.rs"
+# All behaviour is tested at the rules library's entry point.
+test = false
+
+[dependencies]
+console_error_panic_hook = "0.1.7"
+gloo-net = { version = "0.8.0", default-features = false, features = ["http", "json"] }
+leptos = { version = "0.8.23", features = ["csr"] }
+leptos_i18n = { version = "0.6.4", default-features = false, features = ["csr", "icu_compiled_data"] }
+mavie-rules.workspace = true
+
+[build-dependencies]
+leptos_i18n_build = { version = "0.6.4", features = ["csr"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
