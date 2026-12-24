@@ -1,5 +1,6 @@
 //! The patterns that every screen is made of. DESIGN.md says when to use which.
 
+use crate::i18n::*;
 use leptos::{ev::MouseEvent, prelude::*};
 
 /// Keeps the iPhone's clock and battery, which are white, readable over any page. Takes no
@@ -73,7 +74,8 @@ pub fn Dock(children: Children) -> impl IntoView {
 /// What the screen says, and below it what the owner can do. It rises into place.
 #[component]
 pub fn Message(
-    title: &'static str, lead: &'static str,
+    title: &'static str,
+    lead: &'static str,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
@@ -84,6 +86,18 @@ pub fn Message(
             </div>
             {children.map(|children| children())}
         </div>
+    }
+}
+
+/// The owner's words, where they come up by themselves. A very long note is shortened here,
+/// so that it fits next to everything else, but never in the list of notes.
+#[component]
+pub fn Quote(text: String) -> impl IntoView {
+    let i18n = use_i18n();
+    view! {
+        <p class="mt-3.5 line-clamp-4 animate-rise wrap-anywhere text-pretty">
+            {t!(i18n, fuel.quote, text)}
+        </p>
     }
 }
 

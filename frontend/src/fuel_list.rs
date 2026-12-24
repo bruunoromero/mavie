@@ -3,6 +3,7 @@
 use crate::{
     app::Backend,
     components::{Dock, MainAction, Message, QuietAction},
+    flowers::Petals,
     fuel_drafts::Drafts,
     fuel_editor,
     i18n::*,
@@ -142,12 +143,7 @@ fn StrongMark(strong: bool) -> impl IntoView {
     view! {
         <svg class="size-6" viewBox="-17 -20 34 36" aria-hidden="true">
             <g class=petals>
-                {(0..5)
-                    .map(|petal| {
-                        let turn = format!("rotate({})", petal * 72);
-                        view! { <ellipse cy="-9" rx="6" ry="9" transform=turn /> }
-                    })
-                    .collect_view()}
+                <Petals />
             </g>
             <circle class=middle r="6" />
         </svg>

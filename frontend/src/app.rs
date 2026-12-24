@@ -217,14 +217,12 @@ fn Root() -> impl IntoView {
         _ if !has_screen.get() => view! { <div class="old">{no_screen_view}</div> }.into_any(),
         Page::Home | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
-        Page::Notifications => {
-            view! {
-                <div class="old">
-                    <NotificationsView notifications push_trouble backend />
-                </div>
-            }
-            .into_any()
+        Page::Notifications => view! {
+            <div class="old">
+                <NotificationsView notifications push_trouble backend />
+            </div>
         }
+        .into_any(),
     };
     let page_title = move || match pages.current() {
         Page::Home => t_string!(i18n, app_name),

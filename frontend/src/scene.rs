@@ -1,14 +1,19 @@
 //! The picture: the sky of the moment over the hill where Mavie lives.
 
-use crate::mavie::{Mavie, Pose};
+use crate::{
+    flowers::Flowers,
+    mavie::{Mavie, Pose},
+};
 use leptos::prelude::*;
 use mavie_rules::Sky;
 
-/// Fills what the sheet below leaves free. `children` lie over the picture, such as icons.
+/// Fills what the sheet below leaves free. `flowers` are those of `Screen::flowers`, or none
+/// while they are not known, or in a picture that isn't the home's. `children` lie over the picture, such as icons.
 #[component]
 pub fn Scene(
     #[prop(into)] sky: Signal<Sky>,
     #[prop(into)] pose: Signal<Pose>,
+    #[prop(optional, into)] flowers: Signal<Vec<bool>>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
@@ -17,6 +22,7 @@ pub fn Scene(
                 {move || view! { <Heavens sky=sky.get() /> }}
                 <Layer>
                     <Hill />
+                    <Flowers flowers />
                     <Mavie pose x=112. y=150. size=176. />
                 </Layer>
             </svg>

@@ -25,6 +25,7 @@
   },
   "fuel": {
     "title": "Suas notas",
+    "quote": "“{{ text }}”",
     "first": "Por que você quer se cuidar?",
     "first_lead": "Vale uma cena boa que você imagina ou um motivo sincero. Uma linha já basta.",
     "write": "Escrever uma nota",
