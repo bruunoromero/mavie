@@ -4,12 +4,12 @@ use crate::{
     app::Backend,
     components::{Icon, IconButton, MainAction, Message, QuietAction, Sheet},
     i18n::*,
-    mavie::Pose,
+    motion::Pose,
     pages::Pages,
     scene::Scene,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Page, Sky};
+use mavie_rules::{Action, Mood, Page, Sky, mood};
 
 /// `trouble` and `problem` are what every page says when something is wrong. `no_screen`
 /// takes the place of the message while there is no screen from the backend.
@@ -34,9 +34,18 @@ pub fn Home(
         })
     });
 
+    let pose = Memo::new(move |_| {
+        let checked_in = movement.get().is_some_and(|(_, checked_in)| checked_in);
+        match mood(sky.get(), checked_in) {
+            Mood::Asleep => Pose::Sleeping,
+            Mood::Happy => Pose::ArmsUp,
+            Mood::Ready => Pose::Standing,
+        }
+    });
+
     view! {
         <main class="mx-auto flex min-h-dvh max-w-app flex-col select-none">
-            <Scene sky pose=Pose::STAND>
+            <Scene sky pose>
                 <Show when=move || has_screen.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton

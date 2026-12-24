@@ -1,41 +1,35 @@
 //! The drawing of Mavie: the M of the icon, with a face.
 
+use crate::motion::{Face, Pose, move_mavie};
 use leptos::prelude::*;
-
-/// A point in Mavie's own square, 512 wide.
-pub type Point = (f64, f64);
-
-/// Where each part of Mavie is. Any pose in between two others can be drawn too.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Pose {
-    /// Left foot, left hand, waist, right hand, right foot: the line of the body.
-    pub body: [Point; 5],
-    pub head: Point,
-}
-
-impl Pose {
-    pub const STAND: Self = Self {
-        body: [
-            (150., 394.),
-            (146., 232.),
-            (256., 316.),
-            (366., 232.),
-            (362., 394.),
-        ],
-        head: (256., 186.),
-    };
-}
 
 /// Part of a scene: goes inside its `<svg>`, with the left top corner at `x` and `y`.
 #[component]
 pub fn Mavie(#[prop(into)] pose: Signal<Pose>, x: f64, y: f64, size: f64) -> impl IntoView {
+    let figure = move_mavie(pose);
     let body = move || {
-        let [first, rest @ ..] = pose.get().body.map(|(x, y)| format!("{x} {y}"));
+        let body = figure.get().shape.body;
+        let [first, rest @ ..] = body.map(|[x, y]| format!("{x:.1} {y:.1}"));
         format!("M{first}L{}", rest.join("L"))
     };
     let head = move || {
-        let (x, y) = pose.get().head;
-        format!("translate({x} {y})")
+        let shape = figure.get().shape;
+        let [x, y] = shape.head;
+        format!("translate({x:.1} {y:.1}) rotate({:.1})", shape.tilt)
+    };
+    let face = Memo::new(move |_| figure.get().face);
+    let eyes = move || match face.get() {
+        Face::Smiling => "M-18 -4v2M18 -4v2",
+        Face::Laughing => "M-26 -4q8 -12 16 0M10 -4q8 -12 16 0",
+        Face::EyesClosed => "M-26 -4q8 8 16 0M10 -4q8 8 16 0",
+    };
+    let eye_width = move || match face.get() {
+        Face::Smiling => "13",
+        Face::Laughing | Face::EyesClosed => "8",
+    };
+    let mouth = move || match face.get() {
+        Face::Smiling | Face::EyesClosed => "M-9 16q9 8 18 0",
+        Face::Laughing => "M-14 14q14 18 28 0",
     };
 
     view! {
@@ -51,8 +45,8 @@ pub fn Mavie(#[prop(into)] pose: Signal<Pose>, x: f64, y: f64, size: f64) -> imp
             <g transform=head>
                 <circle class="fill-mavie-head" r="50" />
                 <g class="fill-none stroke-mavie-face" stroke-linecap="round">
-                    <path d="M-18 -4v2M18 -4v2" stroke-width="13" />
-                    <path d="M-9 16q9 8 18 0" stroke-width="8" />
+                    <path d=eyes stroke-width=eye_width />
+                    <path d=mouth stroke-width="8" />
                 </g>
             </g>
         </svg>

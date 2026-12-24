@@ -12,6 +12,7 @@ mod fuel_editor;
 mod fuel_list;
 mod home;
 mod mavie;
+mod motion;
 mod notifications;
 mod notifications_view;
 mod pages;
