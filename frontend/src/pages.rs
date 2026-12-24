@@ -44,6 +44,15 @@ impl Pages {
             .and_then(|history| history.push_state_with_url(&JsValue::NULL, "", Some(path(page))));
         self.0.set(page);
     }
+
+    /// Opens a page in place of the current one, which going back then skips.
+    pub fn replace(self, page: Page) {
+        let history = window().history();
+        _ = history.and_then(|history| {
+            history.replace_state_with_url(&JsValue::NULL, "", Some(path(page)))
+        });
+        self.0.set(page);
+    }
 }
 
 /// The service worker opens the same addresses, made from the names that `Page` has in
@@ -52,6 +61,8 @@ fn path(page: Page) -> &'static str {
     match page {
         Page::Home => "/",
         Page::Notifications => "/notifications",
+        Page::Fuel => "/fuel",
+        Page::WriteFuel => "/write_fuel",
     }
 }
 
@@ -64,6 +75,8 @@ fn in_address() -> Page {
 fn named(name: &str) -> Page {
     match name {
         "notifications" => Page::Notifications,
+        "fuel" => Page::Fuel,
+        "write_fuel" => Page::WriteFuel,
         _ => Page::Home,
     }
 }

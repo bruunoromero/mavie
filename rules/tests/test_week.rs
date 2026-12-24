@@ -265,14 +265,14 @@ fn a_fresh_screen_tells_whether_a_lost_start_or_stop_was_saved() {
     let mut mavie = Mavie::new();
     let tapped = mavie.now("2026-12-24 15:00");
     let before = mavie.screen("2026-12-24 15:01");
-    assert!(before.lacks(StartTestWeek, &tapped));
-    assert!(!before.lacks(StopTestWeek, &tapped));
+    assert!(before.lacks(&StartTestWeek, &tapped));
+    assert!(!before.lacks(&StopTestWeek, &tapped));
 
     mavie.owner("2026-12-24 15:00", StartTestWeek);
 
     let after = mavie.screen("2026-12-24 15:01");
-    assert!(!after.lacks(StartTestWeek, &tapped));
-    assert!(after.lacks(StopTestWeek, &tapped));
+    assert!(!after.lacks(&StartTestWeek, &tapped));
+    assert!(after.lacks(&StopTestWeek, &tapped));
 }
 
 #[test]

@@ -19,6 +19,24 @@
     "done": "Feito por hoje.",
     "undo": "Desfazer"
   },
+  "fuel": {
+    "title": "Suas notas",
+    "first": "Por que você quer se cuidar? Vale uma cena boa que você imagina ou um motivo sincero. Uma linha já basta.",
+    "write": "Escrever uma nota",
+    "new_title": "Uma nota para você",
+    "edit": "Editar",
+    "edit_title": "Editar a nota",
+    "placeholder": "Eu quero isso porque…",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "discard": "Descartar o que você escreveu?",
+    "too_long": "Esta nota ficou longa demais. Que tal dividir em duas?",
+    "full": "Não cabem mais notas. Para salvar esta, apague uma que não serve mais.",
+    "delete": "Apagar",
+    "deleted": "Nota apagada.",
+    "restore": "Desfazer",
+    "back": "Voltar"
+  },
   "notifications": {
     "title": "Notificações",
     "intro": "Com as notificações ligadas, eu consigo te chamar na hora certa.",

@@ -36,8 +36,8 @@ pub async fn fetch_screen() -> Result<Screen, ApiError> {
     read(prepare(Request::get("/api/screen")).send().await?).await
 }
 
-pub async fn send_action(action: Action) -> Result<Screen, ApiError> {
-    let request = prepare(Request::post("/api/actions")).json(&action)?;
+pub async fn send_action(action: &Action) -> Result<Screen, ApiError> {
+    let request = prepare(Request::post("/api/actions")).json(action)?;
     read(request.send().await?).await
 }
 

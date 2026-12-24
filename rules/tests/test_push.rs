@@ -59,5 +59,5 @@ fn no_screen_claims_that_a_test_was_lost() {
 
     let next = mavie.screen("2026-12-24 11:01");
 
-    assert!(!next.lacks(SendTest, &tapped));
+    assert!(!next.lacks(&SendTest, &tapped));
 }

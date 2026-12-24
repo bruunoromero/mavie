@@ -1,6 +1,9 @@
 use crate::{
     api::{ApiError, LOGIN_URL, fetch_screen, send_action},
     clock::now,
+    fuel_drafts::Drafts,
+    fuel_editor::{self, FuelEditor},
+    fuel_list::FuelList,
     i18n::*,
     notifications::{Notifications, had_pushes},
     notifications_view::{NotificationsView, PushTroubleView},
@@ -38,6 +41,16 @@ fn Home() -> impl IntoView {
     } = backend;
     let notifications = Notifications::new();
     let pages = Pages::new();
+    let drafts = Drafts::new();
+    // Signing in again, or closing the app, ends up here with the note still unfinished.
+    // A login that didn't work out has something to say first, in the address.
+    let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
+    if is_plain_address
+        && untrack(|| pages.current()) == Page::Home
+        && untrack(|| drafts.open()).is_some_and(|draft| draft.is_changed())
+    {
+        pages.open(Page::WriteFuel);
+    }
     let load = move || {
         backend.ask(None);
         notifications.refresh();
@@ -114,10 +127,26 @@ fn Home() -> impl IntoView {
         )
     };
 
+    let is_writing = Memo::new(move |_| {
+        let signed_out = Some(Problem::NoScreen(ApiError::SignedOut));
+        pages.current() == Page::WriteFuel && problem.get() != signed_out
+    });
+    Effect::new(move |_| {
+        if pages.current() != Page::WriteFuel {
+            drafts.close();
+        }
+    });
+    Effect::new(move |_| {
+        let was_saved = screen.with(|screen| screen.as_ref().is_some_and(|s| drafts.settle(s)));
+        if was_saved && untrack(|| pages.current()) == Page::WriteFuel {
+            pages.replace(Page::Fuel);
+        }
+    });
+
     let outdated = watch_for_updates();
     Effect::new(move |_| {
-        // Never in the middle of a check-in, or of allowing notifications.
-        if outdated.get() && !busy.get() && !notifications.busy.get() {
+        // Never in the middle of a check-in, of allowing notifications or of typing.
+        if outdated.get() && !busy.get() && !notifications.busy.get() && !is_writing.get() {
             _ = location().reload();
         }
     });
@@ -133,9 +162,15 @@ fn Home() -> impl IntoView {
                     })
             }}
             {move || match screen.get() {
+                // The editor is below, apart from what the backend says.
+                _ if is_writing.get() => ().into_any(),
                 Some(screen) => {
                     match pages.current() {
-                        Page::Home => view! { <ScreenView screen busy pages act /> }.into_any(),
+                        Page::Home => view! { <ScreenView screen busy drafts pages act /> }.into_any(),
+                        Page::Fuel => {
+                            view! { <FuelList screen busy drafts pages act /> }.into_any()
+                        }
+                        Page::WriteFuel => ().into_any(),
                         Page::Notifications => {
                             view! { <NotificationsView notifications push_trouble backend pages act /> }
                                 .into_any()
@@ -159,6 +194,9 @@ fn Home() -> impl IntoView {
                     }
                 }}
             </p>
+            <Show when=move || is_writing.get()>
+                <FuelEditor drafts backend pages act />
+            </Show>
             <Show when=move || can_retry()>
                 <button disabled=busy on:click=move |_| load()>
                     {t!(i18n, retry)}
@@ -223,6 +261,7 @@ impl Backend {
         self.test_sent.set(false);
         spawn_local(async move {
             let asked = now();
+            let is_test = action == Some(Action::SendTest);
             let answer = match action {
                 Some(action) => self.save(action, &asked).await,
                 None => fetch_screen().await,
@@ -234,8 +273,7 @@ impl Backend {
             };
             self.show(answer);
             let is_fine = self.problem.get_untracked().is_none();
-            self.test_sent
-                .set(is_fine && action == Some(Action::SendTest));
+            self.test_sent.set(is_fine && is_test);
             self.busy.set(false);
         });
     }
@@ -243,7 +281,7 @@ impl Backend {
     /// When saving fails, only the answer may have got lost. So the old screen goes, and
     /// a new one is loaded to find out.
     async fn save(self, action: Action, asked: &Zoned) -> Result<Screen, ApiError> {
-        match send_action(action).await {
+        match send_action(&action).await {
             Err(ApiError::Offline | ApiError::Failed) => {
                 self.unsure.set_value(Some((action, asked.clone())));
                 self.screen.set(None);
@@ -259,8 +297,8 @@ impl Backend {
             Ok(fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
                 self.problem.set(match unsure {
-                    Some((action, _)) if fresh.cannot_tell(action) => Some(Problem::MaybeNotSent),
-                    Some((action, at)) if fresh.lacks(action, &at) => Some(Problem::NotSaved),
+                    Some((action, _)) if fresh.cannot_tell(&action) => Some(Problem::MaybeNotSent),
+                    Some((action, at)) if fresh.lacks(&action, &at) => Some(Problem::NotSaved),
                     _ => None,
                 });
                 self.screen.set(Some(fresh));
@@ -298,6 +336,7 @@ fn SignIn() -> impl IntoView {
 fn ScreenView(
     screen: Screen,
     #[prop(into)] busy: Signal<bool>,
+    drafts: Drafts,
     pages: Pages,
     act: impl Fn(Action) + Copy + 'static,
 ) -> impl IntoView {
@@ -329,6 +368,12 @@ fn ScreenView(
             }
                 .into_any()
         }}
+        <button class="quiet" on:click=move |_| fuel_editor::write_new(drafts, pages)>
+            {t!(i18n, fuel.write)}
+        </button>
+        <button class="quiet" on:click=move |_| pages.open(Page::Fuel)>
+            {t!(i18n, fuel.title)}
+        </button>
         <button class="quiet" on:click=move |_| pages.open(Page::Notifications)>
             {t!(i18n, notifications.title)}
         </button>

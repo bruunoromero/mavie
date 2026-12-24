@@ -35,7 +35,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - "Today" is always `day_of(now)` in `rules/`: a day ends at 04:00 in the phone's time zone. The phone names its zone in the `Time-Zone` header of every `/api` request.
 - After a failed save nobody knows what was saved, so the frontend drops the old screen and loads a new one before showing a check-in or "couldn't save" (`Backend` in `app.rs`). A new `Action` needs its case in `Screen::lacks`, or in `Screen::cannot_tell` if no screen shows it.
 - `frontend/service-worker.js` serves every page and file from one saved build and must leave `/api/*` alone: the login is a page navigation there, with redirects and cookies. The build adds the file list (`scripts/service-worker.mjs`).
-- The app reloads itself when a new build arrives, unless a request is running (`outdated` in `app.rs`). Anything else a reload would lose, such as text being typed, must hold it off too.
+- The app reloads itself when a new build arrives, unless a request is running (`outdated` in `app.rs`). An open note editor holds it off too, and so must anything else a reload would lose.
 - A new file that the build reads, outside the folders already in `watch_dir` (`wrangler.toml`), must be added there, or `npm run dev` won't rebuild.
 - Stored state outlives the code. Give every new field of `State`, or of anything inside it, a serde default, and never rename or remove a stored name.
 - Handling an event twice must be harmless: requests are retried and alarms repeat. Only `SendTest` sends again each time, on purpose.
@@ -52,3 +52,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - A tapped notification's page waits in the service worker's `tapped` cache until the app takes it: when it starts, when it resumes and when it is told (`frontend/src/pages.rs`). A message alone reaches no window that is still loading. The page is given once and only within a minute, so that it never opens by surprise.
 - Messages between the app and the service worker go through `frontend/src/service_worker.rs`.
 - `handle` must return the next wake time for every event, not only for alarms: the backend replaces the alarm each time.
+- Fuel notes are the owner's private words: never log one, and never put one, or its id, in an address. Their rules are in `rules/src/fuel.rs`. `WriteFuel` both adds and edits: the app picks the id when a note is begun, so a retry can't add a second one. An id must fit in 53 bits, or JavaScript changes it on the way.
+- All notes are stored as one value with everything else, and Cloudflare refuses values over 2 MB. The limits in `fuel.rs` keep them well below that, and the app must say why a note is refused (`Screen::fuel_refusal`), never cut it.
+- Only the note deleted last can be brought back, until its day ends. After that its text is dropped at the next event.
+- What is being typed is kept in the phone's `localStorage` (`frontend/src/fuel_drafts.rs`) until a screen shows it saved, because signing in again leaves the page. That format outlives the code, like `State`. The editor stays on the page while the screen is dropped and loaded again, and its text is never set from outside while it is open, which would disturb dictation.
+- iPhones bring up the keyboard only for a field that gets the focus during the tap itself: open the editor only through `write_new` and `edit` in `frontend/src/fuel_editor.rs`. Inputs need a font of at least 16px, or iPhones zoom in.

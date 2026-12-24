@@ -2207,6 +2207,8 @@ dependencies = [
  "leptos_i18n",
  "leptos_i18n_build",
  "mavie-rules",
+ "serde",
+ "serde_json",
  "wasm-bindgen-futures",
  "web-sys",
 ]

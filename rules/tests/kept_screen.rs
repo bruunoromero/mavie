@@ -35,14 +35,14 @@ fn a_fresh_screen_tells_whether_a_lost_action_was_saved() {
     let mut mavie = Mavie::new();
     let tapped = mavie.now("2026-12-24 11:00");
     let before = mavie.screen("2026-12-24 11:01");
-    assert!(before.lacks(CheckIn(Movement), &tapped));
-    assert!(!before.lacks(UndoCheckIn(Movement), &tapped));
+    assert!(before.lacks(&CheckIn(Movement), &tapped));
+    assert!(!before.lacks(&UndoCheckIn(Movement), &tapped));
 
     mavie.owner("2026-12-24 11:00", CheckIn(Movement));
 
     let after = mavie.screen("2026-12-24 11:01");
-    assert!(!after.lacks(CheckIn(Movement), &tapped));
-    assert!(after.lacks(UndoCheckIn(Movement), &tapped));
+    assert!(!after.lacks(&CheckIn(Movement), &tapped));
+    assert!(after.lacks(&UndoCheckIn(Movement), &tapped));
 }
 
 #[test]
@@ -52,5 +52,5 @@ fn a_new_day_does_not_tell_whether_an_action_was_saved_the_day_before() {
 
     let next_day = mavie.screen("2026-12-25 04:00");
 
-    assert!(!next_day.lacks(CheckIn(Movement), &tapped));
+    assert!(!next_day.lacks(&CheckIn(Movement), &tapped));
 }

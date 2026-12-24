@@ -57,6 +57,12 @@ The Google client needs one authorized redirect URI: `https://<worker address>/a
 
 A session lasts a year from the last use. To sign out every device, for example after losing the phone, change `SESSION_SECRET` and deploy again.
 
+## Fuel notes
+
+**Escrever uma nota** on the main screen opens an empty note, and **Suas notas** lists them all. So far they are only collected; nothing sends them.
+
+The note deleted last can be brought back from the list until the day ends, at 04:00. A note that is being written stays on the phone until it is saved, also when the connection fails, the session expires or the app is closed, and comes back the next time the app is opened there.
+
 ## Pushes
 
 Pushes use standard Web Push, with no account or setting to add: the backend makes its own signing key the first time a phone subscribes, and keeps it with the rest of its data. Deleting that data means a new key; the app then subscribes again the next time it is opened.

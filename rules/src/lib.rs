@@ -5,8 +5,11 @@
 //! about sending it, Cloudflare, HTTP or how a screen is drawn (ADR-0002). Time and random
 //! choices are always passed in, never read here.
 
+mod fuel;
 mod test_week;
 
+use fuel::Notes;
+pub use fuel::{Fuel, FuelEntry, FuelId, FuelRefusal};
 use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{Date, Time, time},
@@ -30,7 +33,7 @@ pub enum Habit {
 }
 
 /// Something the owner did in the app. The frontend sends it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     CheckIn(Habit),
@@ -43,6 +46,11 @@ pub enum Action {
     StartTestWeek,
     /// Ends the running test early, if there is one.
     StopTestWeek,
+    /// Adds a note, or changes the one with the same id.
+    WriteFuel(Fuel),
+    /// The last note deleted that day can be brought back.
+    DeleteFuel(FuelId),
+    RestoreFuel(FuelId),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -51,7 +59,7 @@ pub enum Action {
 pub struct SubscriptionFingerprint(pub u64);
 
 /// Something the rules react to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     Owner(Action),
     /// The wake time asked for in [`Outcome::next_wake`] came. It can arrive late or twice.
@@ -77,6 +85,7 @@ pub enum Event {
 pub struct State {
     check_ins: Vec<CheckIn>,
     test_weeks: TestWeeks,
+    fuel: Notes,
     phone: Option<Phone>,
 }
 
@@ -112,6 +121,10 @@ pub enum Page {
     Home,
     /// Where the owner allows notifications and tests them.
     Notifications,
+    /// The owner's Fuel notes.
+    Fuel,
+    /// Where the owner writes one of them.
+    WriteFuel,
 }
 
 /// What a push says. The phone has the words, in `push` in `frontend/locales/`.
@@ -177,6 +190,8 @@ pub struct Screen {
     pub test_logs: Vec<TestLog>,
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
+    /// The owner's notes to themselves, newest first.
+    pub fuel: Vec<FuelEntry>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -235,30 +250,66 @@ impl Screen {
         }
     }
 
+    /// Why `fuel` can't be saved as it is now, or `None` if it can.
+    pub fn fuel_refusal(&self, fuel: &Fuel) -> Option<FuelRefusal> {
+        fuel::refusal(fuel, self.notes().map(|note| note.id))
+    }
+
+    /// Whether `fuel` is saved just as it is here.
+    pub fn has_fuel(&self, fuel: &Fuel) -> bool {
+        self.notes()
+            .any(|note| note.id == fuel.id && note.text == fuel.text.trim())
+    }
+
+    /// Whether the note with this `id` is in the list, or can be brought back there.
+    pub fn lists_fuel(&self, id: FuelId) -> bool {
+        self.fuel.iter().any(|entry| match entry {
+            FuelEntry::Note(note) => note.id == id,
+            FuelEntry::Deleted(deleted) => *deleted == id,
+        })
+    }
+
+    /// Whether to invite the owner to write their first note.
+    pub fn asks_for_first_fuel(&self) -> bool {
+        self.fuel.is_empty()
+    }
+
+    fn notes(&self) -> impl Iterator<Item = &Fuel> {
+        self.fuel.iter().filter_map(|entry| match entry {
+            FuelEntry::Note(note) => Some(note),
+            FuelEntry::Deleted(_) => None,
+        })
+    }
+
     /// Whether it is still about today. If not, it must not be shown any more.
     pub fn is_for(&self, now: &Zoned) -> bool {
         self.day == day_of(now)
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// Another day's screen proves nothing.
-    pub fn lacks(&self, action: Action, at: &Zoned) -> bool {
-        let is_missing = match action {
-            Action::CheckIn(habit) => habit == self.habit && !self.checked_in,
-            Action::UndoCheckIn(habit) => habit == self.habit && self.checked_in,
+    /// About a day, another day's screen proves nothing. Notes belong to no day.
+    pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
+        let is_about_that_day = self.is_for(at);
+        match action {
+            Action::CheckIn(habit) => is_about_that_day && *habit == self.habit && !self.checked_in,
+            Action::UndoCheckIn(habit) => {
+                is_about_that_day && *habit == self.habit && self.checked_in
+            }
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
-            Action::StartTestWeek => self.test_week_ends.is_none(),
-            Action::StopTestWeek => self.test_week_ends.is_some(),
-        };
-        self.is_for(at) && is_missing
+            Action::StartTestWeek => is_about_that_day && self.test_week_ends.is_none(),
+            Action::StopTestWeek => is_about_that_day && self.test_week_ends.is_some(),
+            Action::WriteFuel(fuel) => !self.has_fuel(fuel),
+            Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
+            Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
+        }
     }
 
     /// Whether the owner must hear that `action`, whose answer got lost, may have failed,
     /// because this newer screen shows nothing about it. When pushes are broken, the
     /// screen already says why a test can't have arrived.
-    pub fn cannot_tell(&self, action: Action) -> bool {
-        action == Action::SendTest && !self.pushes_broken
+    pub fn cannot_tell(&self, action: &Action) -> bool {
+        *action == Action::SendTest && !self.pushes_broken
     }
 }
 
@@ -268,6 +319,7 @@ impl Screen {
 /// [`Action::SendTest`] does the same again.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
+    state.fuel.forget_deleted(now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
@@ -282,6 +334,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
+        Event::Owner(Action::WriteFuel(fuel)) => state.fuel.write(fuel),
+        Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
+        Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
         Event::AlarmFired => pushes.extend(state.test_weeks.take_due(now)),
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
         Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
@@ -323,6 +378,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         test_week_ends: state.test_weeks.ends(now),
         test_logs: state.test_weeks.logs(now),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
+        fuel: state.fuel.entries(now),
     }
 }
 
