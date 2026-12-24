@@ -1,0 +1,47 @@
+/* The whole stylesheet. scripts/build.sh turns it into frontend/target/style.css. */
+@import "tailwindcss" source(none);
+@import "./theme.css";
+@import "./old.css";
+@source "../src/**/*.rs";
+
+@layer base {
+  html {
+    /* Behind everything, also where a page is pulled past its end. */
+    background: var(--color-sheet);
+    color: var(--color-ink);
+    font-size: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  /* Until the app runs, which is when the sky is known. The same colour as in index.html
+     and manifest.webmanifest: dark enough not to glare at night. */
+  html:not([data-sky]) {
+    background: #17453b;
+  }
+
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
+/* For everything, so that no component has to think of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

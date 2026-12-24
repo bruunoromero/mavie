@@ -414,6 +414,44 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
     }
 }
 
+/// The time of day as the hill shows it, whatever the phone's light or dark setting is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    Morning,
+    Afternoon,
+    Sunset,
+    Night,
+}
+
+/// When each sky begins, in the phone's time zone. The last one goes on until the first.
+const SKIES: [(Time, Sky); 4] = [
+    (time(5, 0, 0, 0), Sky::Morning),
+    (time(12, 0, 0, 0), Sky::Afternoon),
+    (time(17, 30, 0, 0), Sky::Sunset),
+    (time(20, 0, 0, 0), Sky::Night),
+];
+
+/// Which sky to show. It isn't part of a [`Screen`], because the app shows it before
+/// anything is loaded, and must be able to change it without a connection.
+pub fn sky(now: &Zoned) -> Sky {
+    let begun = SKIES.iter().rfind(|(begins, _)| *begins <= now.time());
+    begun.map_or(Sky::Night, |(_, sky)| *sky)
+}
+
+/// When the sky changes next.
+pub fn next_sky(now: &Zoned) -> Timestamp {
+    let (first, _) = SKIES[0];
+    let later_today = SKIES.iter().find(|(begins, _)| *begins > now.time());
+    let next = match later_today {
+        Some((begins, _)) => now.with().time(*begins).build(),
+        None => now
+            .tomorrow()
+            .and_then(|tomorrow| tomorrow.with().time(first).build()),
+    };
+    // Fails only at the end of the calendar.
+    next.map_or(Timestamp::MAX, |next| next.timestamp())
+}
+
 fn is_silent(now: &Zoned) -> bool {
     now.time() < SILENT_UNTIL
 }

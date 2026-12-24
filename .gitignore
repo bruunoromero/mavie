@@ -2,6 +2,7 @@
 /.tools
 /node_modules
 /frontend/dist
+/frontend/target
 /backend/build
 /.wrangler
 .dev.vars*

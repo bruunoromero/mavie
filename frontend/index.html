@@ -3,14 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+    <!-- frontend/src/sky.rs changes it with the sky. -->
+    <meta name="theme-color" content="#17453b" />
+    <!-- Lets the picture reach behind the iPhone's status bar. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <link rel="preload" href="/fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link data-trunk rel="copy-file" href="manifest.webmanifest" />
     <link data-trunk rel="copy-dir" href="icons" />
-    <link data-trunk rel="css" href="style.css" />
+    <link data-trunk rel="copy-file" data-target-path="fonts" href="../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2" />
+    <link data-trunk rel="copy-file" data-target-path="fonts" href="../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-ext-wght-normal.woff2" />
+    <!-- Its licence asks to stay with it. -->
+    <link data-trunk rel="copy-file" data-target-path="fonts" href="../node_modules/@fontsource-variable/fredoka/LICENSE" />
+    <!-- Made from style/ by scripts/build.sh. -->
+    <link data-trunk rel="css" href="target/style.css" />
     <link data-trunk rel="rust" data-wasm-opt="z" />
   </head>
   <body></body>

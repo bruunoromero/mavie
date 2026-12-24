@@ -1,0 +1,55 @@
+# Design
+
+How Mavie looks and talks, for whoever builds a screen. The values (colours, sizes, corners, motion) are only in [`frontend/style/theme.css`](frontend/style/theme.css); this file says how to use them.
+
+## Rules
+
+- At most one main action per screen, in the action colour. Choices of equal weight never use that colour. The way out is always quiet and always there.
+- Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at.
+- Big movement belongs to check-ins. Everything else is short and never makes the owner wait.
+- No points, streaks, scores or charts.
+
+## Voice
+
+Mavie speaks for the app: short, warm, "a gente".
+
+- No orders and no scolding. Not every line gets an exclamation mark.
+- Mavie has no stated gender, so their words about themselves avoid it: "Valeu", not "Obrigado". The owner's gender isn't assumed either.
+
+## Colours
+
+- Tailwind's own theme is switched off, so a class such as `bg-red-500` or `text-lg` does nothing. If a value is missing, add it to the theme under a name that says what it is for. Never write one into a component.
+- `sheet`, `ink` (the text on it), `card`, `line`, and everything in the scene follow the sky, so any page is dark at night by itself. Never use `dark:` or `prefers-color-scheme`: the phone's light or dark setting is ignored.
+- Over the picture, text and icons are `on-sky`. On the action colour, they are `on-action`.
+- Text must be easy to read in all four skies: a contrast of at least 4.5 to 1.
+
+## Type
+
+One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they stand alone, `button` for the main action, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
+
+Sizes are in rem and boxes have a minimum height, never a fixed one, so that larger text fits.
+
+## Patterns
+
+They are components in `frontend/src/`. Use them rather than repeating their classes, and add a missing one with the first screen that needs it.
+
+| Pattern | Component | For |
+| --- | --- | --- |
+| Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
+| Mavie | `Mavie` in `mavie.rs` | The one drawing of them, in the `Pose` it is given |
+| Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene |
+| Message | `Message` in `components.rs` | Title, lead and actions of a sheet. It rises into place |
+| Main action | `MainAction` in `components.rs` | The one thing a screen is for |
+| Quiet action | `QuietAction` in `components.rs` | The way out, or back |
+| Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
+
+## Motion
+
+- `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
+- With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves must check for itself.
+
+## Access
+
+- Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
+- Drawings are hidden from VoiceOver (`aria-hidden`).
+- What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page.

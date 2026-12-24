@@ -1,0 +1,222 @@
+/* The look from before the redesign, for what has no new one yet. Everything inside `.old`
+   gets it, and nothing else. It takes its colours from the theme, so it follows the sky. */
+
+/* Back to the browser's own styles, which the rules below count on. */
+:where(.old *) {
+  all: revert;
+}
+
+.old {
+  text-align: center;
+
+  &.page {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    /* Clear of the status bar, rounded corners and home indicator. */
+    padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+      max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+    display: grid;
+    grid-template-columns: minmax(0, 30rem);
+    place-content: center;
+    justify-items: center;
+  }
+
+  button,
+  .button {
+    min-height: 4rem;
+    padding: 1rem 3rem;
+    border: 0;
+    border-radius: 1rem;
+    font: inherit;
+    font-size: 1.5rem;
+    color: var(--color-sheet);
+    background: var(--color-ink);
+    text-decoration: none;
+  }
+
+  /* A link that looks like a button. */
+  .button {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+  }
+
+  button.quiet {
+    min-height: 3rem;
+    font-size: 1rem;
+    color: inherit;
+    background: none;
+    text-decoration: underline;
+  }
+
+  button:disabled,
+  button[aria-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  p {
+    max-width: 30rem;
+  }
+
+  /* In view also below a long list of notes. */
+  p[role="alert"]:not(:empty) {
+    position: sticky;
+    bottom: 0;
+    padding: 0.75rem 0;
+    background: var(--color-sheet);
+  }
+
+  /* Above the page, without taking its place. */
+  .trouble {
+    margin-bottom: 1.5rem;
+    padding: 0 1rem 1rem;
+    border: 1px solid;
+    border-radius: 1rem;
+  }
+
+  .trouble button {
+    min-height: 3rem;
+    padding: 0.5rem 1.5rem;
+    font-size: 1.125rem;
+  }
+
+  .done {
+    font-size: 1.5rem;
+  }
+
+  .log {
+    width: min(100%, 24rem);
+    margin-top: 1.5rem;
+  }
+
+  .log summary {
+    min-height: 3rem;
+    line-height: 3rem;
+  }
+
+  .log .share {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .log table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .log th,
+  .log td {
+    padding: 0.375rem 0.25rem;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .log tbody th {
+    padding-top: 1rem;
+    border-bottom: 1px solid;
+  }
+
+  .log .missed {
+    font-weight: bold;
+  }
+
+  .fuel {
+    width: 100%;
+    margin: 1rem 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fuel li {
+    border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  }
+
+  .fuel p {
+    margin: 1rem 0 0;
+    text-align: start;
+    /* As the owner wrote it, but never wider than the screen. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .fuel button.quiet {
+    padding: 0.5rem 0;
+  }
+
+  /* Drawn into the margin, so that marking a note moves nothing under the finger. */
+  .fuel .strong {
+    margin-inline: -1.125rem;
+    padding-inline: 0.75rem 1.125rem;
+    border-inline-start: 0.375rem solid;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+  }
+
+  /* Apart from the others, so that it isn't tapped instead of them. */
+  .fuel button.mark {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 3rem;
+    margin-inline-end: auto;
+    text-decoration: none;
+  }
+
+  .fuel .deleted {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .choices {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1.5rem;
+  }
+
+  /* At the top and small enough to leave the buttons above the keyboard. */
+  &.page:has(.editor) {
+    align-content: start;
+  }
+
+  .editor {
+    width: 100%;
+  }
+
+  .editor h2 {
+    margin-top: 0;
+  }
+
+  .editor textarea {
+    box-sizing: border-box;
+    width: 100%;
+    height: 9rem;
+    padding: 0.75rem;
+    border: 1px solid;
+    border-radius: 1rem;
+    /* iPhones zoom in on anything under 16px. */
+    font: inherit;
+    font-size: 1.125rem;
+    color: inherit;
+    background: none;
+    resize: none;
+  }
+
+  .editor .choices {
+    justify-content: space-between;
+  }
+
+  .editor .choices button {
+    min-height: 3rem;
+    padding: 0.5rem 1.5rem;
+    font-size: 1.125rem;
+  }
+}
+
+/* Gets the focus for an instant (`call_keyboard` in fuel_editor.rs). */
+#keyboard {
+  position: fixed;
+  top: 0;
+  opacity: 0;
+  font-size: 1rem;
+}

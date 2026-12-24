@@ -1,19 +1,22 @@
 use crate::{
     api::{ApiError, LOGIN_URL, fetch_screen, send_action},
     clock::now,
+    components::StatusBar,
     fuel_drafts::Drafts,
-    fuel_editor::{self, FuelEditor},
+    fuel_editor::FuelEditor,
     fuel_list::FuelList,
+    home::Home,
     i18n::*,
     notifications::{Notifications, had_pushes},
     notifications_view::{NotificationsView, PushTroubleView},
     pages::Pages,
     receipts::{report, watch_for_reports},
+    sky::watch_sky,
     updates::watch_for_updates,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, Habit, Page, PushRepair, Screen};
+use mavie_rules::{Action, Page, PushRepair, Screen};
 use std::time::Duration;
 
 const RETRY_EVERY: Duration = Duration::from_secs(5);
@@ -22,16 +25,17 @@ const RETRY_EVERY: Duration = Duration::from_secs(5);
 pub fn App() -> impl IntoView {
     view! {
         <I18nContextProvider>
-            <Home />
+            <Root />
         </I18nContextProvider>
     }
 }
 
 #[component]
-fn Home() -> impl IntoView {
+fn Root() -> impl IntoView {
     let i18n = use_i18n();
     document().set_title(t_string!(i18n, app_name));
 
+    let sky = watch_sky();
     let backend = Backend::new();
     let Backend {
         screen,
@@ -153,38 +157,18 @@ fn Home() -> impl IntoView {
         }
     });
 
-    view! {
-        <main>
-            <h1>{t!(i18n, app_name)}</h1>
-            {move || {
-                push_trouble
-                    .get()
-                    .map(|trouble| {
-                        view! { <PushTroubleView trouble busy=notifications.busy repair /> }
-                    })
-            }}
-            {move || match screen.get() {
-                // The editor is below, apart from what the backend says.
-                _ if is_writing.get() => ().into_any(),
-                Some(screen) => {
-                    match pages.current() {
-                        Page::Home => view! { <ScreenView screen backend drafts pages /> }.into_any(),
-                        Page::Fuel => {
-                            view! { <FuelList screen backend drafts pages /> }.into_any()
-                        }
-                        Page::WriteFuel => ().into_any(),
-                        Page::Notifications => {
-                            view! { <NotificationsView notifications push_trouble backend pages /> }
-                                .into_any()
-                        }
-                    }
-                }
-                None if problem.get() == Some(Problem::NoScreen(ApiError::SignedOut)) => {
-                    view! { <SignIn /> }.into_any()
-                }
-                None if problem.get().is_none() => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
-                None => ().into_any(),
-            }}
+    let trouble_view = move || {
+        push_trouble.get().map(|trouble| {
+            view! { <PushTroubleView trouble busy=notifications.busy repair /> }
+        })
+    };
+    let no_screen_view = move || match problem.get() {
+        Some(Problem::NoScreen(ApiError::SignedOut)) => view! { <SignIn /> }.into_any(),
+        None => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
+        Some(_) => ().into_any(),
+    };
+    let problem_view = move || {
+        view! {
             <p role="alert">
                 {move || {
                     match problem.get()? {
@@ -197,15 +181,61 @@ fn Home() -> impl IntoView {
                     }
                 }}
             </p>
-            <Show when=move || is_writing.get()>
-                <FuelEditor drafts backend pages />
-            </Show>
+        }
+    };
+    let retry_view = move || {
+        view! {
             <Show when=move || can_retry()>
                 <button disabled=busy on:click=move |_| load()>
                     {t!(i18n, retry)}
                 </button>
             </Show>
-        </main>
+        }
+    };
+    let page_view = move || match screen.get() {
+        // The editor is below, apart from what the backend says.
+        _ if is_writing.get() => ().into_any(),
+        None => no_screen_view(),
+        Some(screen) => match pages.current() {
+            Page::Home | Page::WriteFuel => ().into_any(),
+            Page::Fuel => view! { <FuelList screen backend drafts pages /> }.into_any(),
+            Page::Notifications => {
+                view! { <NotificationsView notifications push_trouble backend pages /> }.into_any()
+            }
+        },
+    };
+    let is_home = Memo::new(move |_| pages.current() == Page::Home);
+
+    view! {
+        <StatusBar />
+        <Show
+            when=move || is_home.get()
+            fallback=move || {
+                view! {
+                    <main class="old page">
+                        <h1>{t!(i18n, app_name)}</h1>
+                        {trouble_view} {page_view} {problem_view}
+                        <Show when=move || is_writing.get()>
+                            <FuelEditor drafts backend pages />
+                        </Show> {retry_view}
+                    </main>
+                }
+            }
+        >
+            <Home
+                sky
+                backend
+                pages
+                trouble=trouble_view
+                no_screen=move || {
+                    view! {
+                        <h1>{t!(i18n, app_name)}</h1>
+                        {no_screen_view()}
+                    }
+                }
+                problem=move || (problem_view(), retry_view())
+            />
+        </Show>
     }
 }
 
@@ -345,48 +375,5 @@ fn SignIn() -> impl IntoView {
         <a class="button" href=LOGIN_URL>
             {t!(i18n, login.button)}
         </a>
-    }
-}
-
-#[component]
-fn ScreenView(screen: Screen, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
-    let i18n = use_i18n();
-    let busy = backend.busy;
-    let habit = screen.habit;
-    let name = match habit {
-        Habit::Movement => t_string!(i18n, habit.movement),
-    };
-
-    view! {
-        <h2>{name}</h2>
-        {if screen.checked_in {
-            view! {
-                <p class="done">{t!(i18n, check_in.done)}</p>
-                <button
-                    class="quiet"
-                    disabled=busy
-                    on:click=move |_| backend.act(Action::UndoCheckIn(habit))
-                >
-                    {t!(i18n, check_in.undo)}
-                </button>
-            }
-                .into_any()
-        } else {
-            view! {
-                <button disabled=busy on:click=move |_| backend.act(Action::CheckIn(habit))>
-                    {t!(i18n, check_in.make)}
-                </button>
-            }
-                .into_any()
-        }}
-        <button class="quiet" on:click=move |_| fuel_editor::write_new(drafts, pages)>
-            {t!(i18n, fuel.write)}
-        </button>
-        <button class="quiet" on:click=move |_| pages.open(Page::Fuel)>
-            {t!(i18n, fuel.title)}
-        </button>
-        <button class="quiet" on:click=move |_| pages.open(Page::Notifications)>
-            {t!(i18n, notifications.title)}
-        </button>
     }
 }

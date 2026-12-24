@@ -12,6 +12,10 @@ The five default triage labels, unchanged. See `docs/agents/triage-labels.md`.
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.
 
+### Design
+
+Read `DESIGN.md` before changing anything the owner sees or reads.
+
 ## Commands
 
 - Setup, once per checkout or worktree: `npm ci && npm run setup`. The second part takes several minutes; copying `.tools/` from another checkout replaces it.
@@ -24,6 +28,10 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - Test only through the public functions of `rules/`, in `rules/tests/`. The one exception is `push/tests/`, which checks the encryption against the example published in RFC 8291. `backend/` and `frontend/` have no tests, so keep product decisions out of them.
 - Types shared by backend and frontend live in `rules/`. `npm run check` fails if `rules/` depends on platform crates, or on `push/`.
 - Visible text goes in `frontend/locales/pt-BR.json` under English keys and is read with `t!` or `t_string!`. The backend sends data, never text to display. The words of a push are there too, under `push`: `scripts/service-worker.mjs` copies them into the service worker, which shows them.
+- Styles are Tailwind classes in the components, with only the theme in `frontend/style/theme.css`. `scripts/build.sh` makes the stylesheet before Trunk runs, and it only finds class names that are written out whole in `frontend/src/`. `frontend/style/old.css` is the look from before the redesign: it applies inside `class="old"`, wins over Tailwind there, and goes away with the last page that uses it. Never add to it.
+- `sky(now)` in `rules/` says which sky to show. It isn't in `Screen`, because the app shows one before it has any. `frontend/src/sky.rs` puts it on `<html>` as `data-sky`, which sets every colour that follows it.
+- Everything loads from our own address, also fonts, and works offline because `scripts/service-worker.mjs` lists every file of the build.
+- The home stays on the page while its screen is loaded again, and so does the picture above the sheet. Read only what a part needs from the `Screen`, through a `Memo`, or it is built anew and its entrance plays again.
 - The Worker only receives `/api/*` (`run_worker_first` in `wrangler.toml`). Any other path gets a frontend file, or `index.html`.
 - `auth::protect` in `backend/src/auth/` refuses every `/api` request without the owner's session, so a new endpoint needs nothing extra. It also refuses any method but `GET` and `HEAD` from another origin, so a `GET` must never change anything.
 - The local login exists only in debug builds of the backend (`#[cfg(debug_assertions)]`), and only `wrangler dev` makes those. `scripts/build.sh` checks both kinds of build for it. Never enable debug assertions for a release.
@@ -31,7 +39,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - A new setting goes in `scripts/deploy.sh`, that step's `env`, `backend/src/auth/settings.rs` (or where it is read), README.md and `docs/setup.md`. Until the owner adds it, deployments are skipped.
 - `wrangler.toml` is at the root because its build command and watch paths resolve from where Wrangler starts.
 - A new tool version goes in `package.json` (`setup`); `frontend/Trunk.toml` must name the same Trunk version.
-- The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`. The frontend asks a `Screen` itself whether it is still about today or proves that an action was lost, and so keeps no rule of its own. Every new behaviour is another `Action`, `Event` or `Message`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
+- The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`; only the sky is asked for apart. The frontend asks a `Screen` itself whether it is still about today or proves that an action was lost, and so keeps no rule of its own. Every new behaviour is another `Action`, `Event` or `Message`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
 - "Today" is always `day_of(now)` in `rules/`: a day ends at 04:00 in the phone's time zone. The phone names its zone in the `Time-Zone` header of every `/api` request.
 - After a failed save nobody knows what was saved, so the frontend drops the old screen and loads a new one before showing a check-in or "couldn't save" (`Backend` in `app.rs`). A new `Action` needs its case in `Screen::lacks`, or in `Screen::cannot_tell` if no screen shows it.
 - `frontend/service-worker.js` serves every page and file from one saved build and must leave `/api/*` alone: the login is a page navigation there, with redirects and cookies. The build adds the file list (`scripts/service-worker.mjs`).

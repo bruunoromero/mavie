@@ -1,0 +1,165 @@
+/* Every value of the design. DESIGN.md says how to use them. */
+
+/* From @fontsource-variable/fredoka in package.json, copied by index.html. */
+@font-face {
+  font-family: "Fredoka";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Fredoka";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@theme {
+  /* Nothing of Tailwind's own theme, so that only what is here can be used. */
+  --*: initial;
+
+  --default-font-family: "Fredoka", system-ui, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* One step of every size and distance: `p-4` is 16px. */
+  --spacing: 0.25rem;
+  /* The app is one column, also on a wide window. */
+  --container-app: 26.875rem;
+
+  /* In rem, so that they grow with the owner's text size. */
+  --text-title: 1.875rem;
+  --text-title--line-height: 1.08;
+  --text-title--font-weight: 600;
+  --text-fuel: 1.5rem;
+  --text-fuel--line-height: 1.25;
+  --text-fuel--font-weight: 500;
+  --text-button: 1.3125rem;
+  --text-button--line-height: 1.2;
+  --text-button--font-weight: 600;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.3;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.35;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.3;
+
+  --radius-sheet: 30px;
+  --radius-action: 20px;
+  --radius-card: 18px;
+
+  /* The edge that a main action stands on, and sinks into when pressed. */
+  --shadow-action: 0 5px 0 var(--color-action-edge);
+
+  --transition-duration-press: 80ms;
+  --transition-duration-quick: 180ms;
+  --transition-duration-slide: 380ms;
+  --ease-spring: cubic-bezier(0.2, 1.1, 0.3, 1);
+  --default-transition-duration: var(--transition-duration-quick);
+  --default-transition-timing-function: ease;
+  --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  /* The same in every sky. */
+  --color-action: #ff7f50;
+  --color-action-edge: #d95a2e;
+  --color-on-action: #3a1206;
+  --color-mavie-head: #ff9166;
+  --color-mavie-body: #fff4e0;
+  --color-mavie-face: #5b1f0c;
+  --color-water: #4cb8dd;
+  --color-cloud: #fff;
+
+  /* These follow the sky. The afternoon is here and the others are below. */
+  --color-sky-top: #8fd3ee;
+  --color-sky-low: #dff4ee;
+  --color-on-sky: #17453b;
+  --color-sun: #ffd34d;
+  --color-hill-far: #a6d8a4;
+  --color-hill-mid: #5bb084;
+  --color-hill-near: #2a7d62;
+  --color-sheet: #fffaf0;
+  --color-ink: #17453b;
+  --color-card: #dff0e2;
+  --color-line: #c5dfcb;
+  --color-wall: #cfe6d6;
+  --color-floor: #c39468;
+  --color-wood: #86583c;
+  /* Behind the iPhone's clock, which is always white there. */
+  --color-status-bar: #3585ad;
+}
+
+/* Set by frontend/src/sky.rs. */
+:root {
+  color-scheme: light;
+
+  &[data-sky="morning"] {
+    --color-sky-top: #ffd9b0;
+    --color-sky-low: #fff0cf;
+    --color-on-sky: #17453b;
+    --color-sun: #ffb347;
+    --color-hill-far: #a9cf9b;
+    --color-hill-mid: #5fa37d;
+    --color-hill-near: #2f7560;
+    --color-sheet: #fff8ea;
+    --color-ink: #17453b;
+    --color-card: #fbe7c9;
+    --color-line: #ead5b2;
+    --color-wall: #f7dcb4;
+    --color-floor: #c98f62;
+    --color-wood: #8f5a3a;
+    --color-status-bar: #c77f4a;
+  }
+
+  &[data-sky="sunset"] {
+    --color-sky-top: #7a4a86;
+    --color-sky-low: #ff9d7a;
+    --color-on-sky: #fff;
+    --color-sun: #ffe08a;
+    --color-hill-far: #a5607c;
+    --color-hill-mid: #5c4a70;
+    --color-hill-near: #2c3f56;
+    --color-sheet: #fff1e6;
+    --color-ink: #3b2348;
+    --color-card: #fcdccb;
+    --color-line: #eec1ab;
+    --color-wall: #94587e;
+    --color-floor: #5a3658;
+    --color-wood: #3b2348;
+    --color-status-bar: #5c3369;
+  }
+
+  &[data-sky="night"] {
+    color-scheme: dark;
+    --color-sky-top: #0c1f33;
+    --color-sky-low: #1f4a57;
+    --color-on-sky: #e9f3e6;
+    --color-sun: #fbf3d0;
+    --color-hill-far: #235059;
+    --color-hill-mid: #1a3f49;
+    --color-hill-near: #123038;
+    --color-sheet: #0e262d;
+    --color-ink: #e9f3e6;
+    --color-card: #1d424b;
+    --color-line: #2f5a63;
+    --color-wall: #1f424d;
+    --color-floor: #16303a;
+    --color-wood: #0b1c23;
+    --color-status-bar: #0c1f33;
+  }
+}

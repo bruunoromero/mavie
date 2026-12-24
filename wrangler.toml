@@ -28,7 +28,7 @@ watch_dir = [
   "frontend/src",
   "frontend/locales",
   "frontend/index.html",
-  "frontend/style.css",
+  "frontend/style",
   "frontend/icons",
   "frontend/manifest.webmanifest",
   "frontend/service-worker.js",

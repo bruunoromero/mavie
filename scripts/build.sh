@@ -14,6 +14,7 @@ build_frontend() {
       exit 1
     fi
   done
+  npx --no-install tailwindcss --input frontend/style/main.css --output frontend/target/style.css --minify
   (cd frontend && "$tools/trunk" build)
   node scripts/service-worker.mjs
 }

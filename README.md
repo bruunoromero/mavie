@@ -59,7 +59,7 @@ A session lasts a year from the last use. To sign out every device, for example 
 
 ## Fuel notes
 
-**Escrever uma nota** on the main screen opens an empty note, and **Suas notas** lists them all. So far they are only collected; nothing sends them. **Forte** marks a note as one that hits hardest, or takes the mark off again.
+The left icon on the home opens **Suas notas**, which lists them all, and **Escrever uma nota** there opens an empty one. So far they are only collected; nothing sends them. **Forte** marks a note as one that hits hardest, or takes the mark off again.
 
 A deleted note can be brought back from its place in the list until 04:00 two days after the day it was deleted, so for at least 24 hours. Only somebody who deletes a great many notes in that time loses the first ones earlier.
 
@@ -71,7 +71,7 @@ If a note was changed or deleted elsewhere while it was being edited, saving cha
 
 Pushes use standard Web Push, with no account or setting to add: the backend makes its own signing key the first time a phone subscribes, and keeps it with the rest of its data. Deleting that data means a new key; the app then subscribes again the next time it is opened.
 
-The owner allows them under **Notificações** in the app. One device gets them: the one that last opened the app with notifications allowed.
+The owner allows them under **Notificações** in the app, behind the right icon on the home (**Ajustes**). One device gets them: the one that last opened the app with notifications allowed.
 
 iPhones offer pushes only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 

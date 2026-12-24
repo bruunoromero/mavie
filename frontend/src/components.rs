@@ -1,0 +1,114 @@
+//! The patterns that every screen is made of. DESIGN.md says when to use which.
+
+use leptos::{ev::MouseEvent, prelude::*};
+
+/// Keeps the iPhone's clock and battery, which are white, readable over any page. Takes no
+/// room where the page doesn't reach behind them.
+#[component]
+pub fn StatusBar() -> impl IntoView {
+    view! {
+        <div class="pointer-events-none fixed inset-x-0 top-0 z-10 h-[calc(1.5*env(safe-area-inset-top))] bg-linear-to-b from-status-bar from-25% to-transparent"></div>
+    }
+}
+
+/// Lies over the lower edge of the scene, with what there is to say and do.
+#[component]
+pub fn Sheet(children: Children) -> impl IntoView {
+    view! {
+        <div class="relative -mt-7 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))]">
+            {children()}
+        </div>
+    }
+}
+
+/// What the screen says, and below it what the owner can do. It rises into place.
+#[component]
+pub fn Message(title: &'static str, lead: &'static str, children: Children) -> impl IntoView {
+    view! {
+        <div class="grid animate-rise gap-3.5">
+            <div>
+                <h1 class="text-title text-balance">{title}</h1>
+                <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p>
+            </div>
+            {children()}
+        </div>
+    }
+}
+
+/// The one thing a screen is for. At most one per screen.
+#[component]
+pub fn MainAction(
+    label: &'static str,
+    #[prop(into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="mb-1.25 min-h-15.5 w-full rounded-action bg-action px-4.5 py-2 text-button text-on-action shadow-action transition duration-press active:translate-y-1.25 active:shadow-none disabled:opacity-60 disabled:delay-300"
+            disabled=disabled
+            on:click=on_tap
+        >
+            {label}
+        </button>
+    }
+}
+
+/// The way out, or back. Always there, never loud.
+#[component]
+pub fn QuietAction(
+    label: &'static str,
+    #[prop(into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="min-h-11 rounded-action px-2.5 font-medium transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300"
+            disabled=disabled
+            on:click=on_tap
+        >
+            {label}
+        </button>
+    }
+}
+
+/// A small drawing on a square of 24, in the colour of the text around it.
+#[derive(Clone, Copy)]
+pub enum Icon {
+    Notes,
+    Settings,
+}
+
+/// `label` is only heard, by VoiceOver.
+#[component]
+pub fn IconButton(
+    icon: Icon,
+    label: &'static str,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    let lines = match icon {
+        Icon::Notes => "M5 4h14v11l-5 5H5zM14 20v-5h5M9 9h6M9 13h3",
+        Icon::Settings => {
+            "M4 8h8.4M17.6 8H20M4 16h2.4M11.6 16H20\
+             M12.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0\
+             M6.4 16a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"
+        }
+    };
+    view! {
+        <button
+            class="grid size-11.5 place-items-center rounded-full transition duration-press active:opacity-60"
+            aria-label=label
+            on:click=on_tap
+        >
+            <svg
+                class="size-6.5 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d=lines />
+            </svg>
+        </button>
+    }
+}

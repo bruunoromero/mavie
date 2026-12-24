@@ -230,11 +230,11 @@ From now on, every change merged to `main` goes online by itself.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see **Movimento** and the button **Comecei**.
+You should see Mavie on a hill and the button **Comecei**.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
-11. Tap **Notificações**, then **Permitir notificações**, and allow them when the iPhone asks.
+11. Tap the right icon at the top (**Ajustes**), then **Permitir notificações**, and allow them when the iPhone asks.
 12. Tap **Enviar um teste**. A notification should arrive within seconds.
 13. Leave the notification where it is. In Mavie, tap **Voltar**, so that you see **Movimento** again, then lock the iPhone.
 14. Wake the iPhone and tap the notification. Mavie should change to the **Notificações** page by itself.
@@ -250,7 +250,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 
 ### Start
 
-1. On the iPhone, open **Mavie** from the Home Screen and tap **Notificações**.
+1. On the iPhone, open **Mavie** from the Home Screen and tap the right icon at the top (**Ajustes**).
 2. Tap **Enviar um teste** and check that it arrives. If not, fix that first.
 3. Tap **Começar a semana de teste**.
 
@@ -269,7 +269,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 ### After the week
 
 1. Connect to the internet and open Mavie on the iPhone. Wait a few seconds: it reports any arrival it couldn't report before.
-2. Tap **Notificações** and look under **Resultado do teste**. The big number is the share that arrived within 2 minutes.
+2. Tap the right icon at the top (**Ajustes**) and look under **Resultado do teste**. The big number is the share that arrived within 2 minutes.
 3. Take a screenshot, and write your decision in [issue #14](https://github.com/bruunoromero/mavie/issues/14).
 
 | What the list says | What it means |

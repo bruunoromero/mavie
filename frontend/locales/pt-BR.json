@@ -11,13 +11,16 @@
     "refused": "Desculpe, esta conta não tem acesso. Se você tiver outra, tente com ela.",
     "failed": "Não consegui concluir a entrada. Tente de novo."
   },
-  "habit": {
-    "movement": "Movimento"
-  },
   "check_in": {
+    "invite": "Bora se mexer hoje?",
+    "invite_lead": "Do jeito que der. Começar já vale.",
     "make": "Comecei",
-    "done": "Feito por hoje.",
+    "done": "Você começou!",
+    "done_lead": "Começar era a parte difícil.",
     "undo": "Desfazer"
+  },
+  "settings": {
+    "title": "Ajustes"
   },
   "fuel": {
     "title": "Suas notas",

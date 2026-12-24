@@ -1,0 +1,95 @@
+//! The home: Mavie on the hill, and a sheet with the one thing to do.
+
+use crate::{
+    app::Backend,
+    components::{Icon, IconButton, MainAction, Message, QuietAction, Sheet},
+    i18n::*,
+    mavie::Pose,
+    pages::Pages,
+    scene::Scene,
+};
+use leptos::prelude::*;
+use mavie_rules::{Action, Page, Sky};
+
+/// `trouble` and `problem` are what every page says when something is wrong. `no_screen`
+/// takes the place of the message while there is no screen from the backend.
+#[component]
+pub fn Home(
+    #[prop(into)] sky: Signal<Sky>,
+    backend: Backend,
+    pages: Pages,
+    #[prop(into)] trouble: ViewFn,
+    #[prop(into)] no_screen: ViewFn,
+    #[prop(into)] problem: ViewFn,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let Backend { screen, busy, .. } = backend;
+    let has_screen = Memo::new(move |_| screen.with(Option::is_some));
+    // Only what the message depends on, so that it stays put when the same comes again.
+    let movement = Memo::new(move |_| {
+        screen.with(|screen| {
+            screen
+                .as_ref()
+                .map(|screen| (screen.habit, screen.checked_in))
+        })
+    });
+
+    view! {
+        <main class="mx-auto flex min-h-dvh max-w-app flex-col select-none">
+            <Scene sky pose=Pose::STAND>
+                <Show when=move || has_screen.get()>
+                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
+                        <IconButton
+                            icon=Icon::Notes
+                            label=t_string!(i18n, fuel.title)
+                            on_tap=move |_| pages.open(Page::Fuel)
+                        />
+                        // The notifications are the only settings so far.
+                        <IconButton
+                            icon=Icon::Settings
+                            label=t_string!(i18n, settings.title)
+                            on_tap=move |_| pages.open(Page::Notifications)
+                        />
+                    </nav>
+                </Show>
+            </Scene>
+            <Sheet>
+                <div class="old">{move || trouble.run()}</div>
+                {move || match movement.get() {
+                    None => view! { <div class="old">{no_screen.run()}</div> }.into_any(),
+                    Some((habit, false)) => {
+                        view! {
+                            <Message
+                                title=t_string!(i18n, check_in.invite)
+                                lead=t_string!(i18n, check_in.invite_lead)
+                            >
+                                <MainAction
+                                    label=t_string!(i18n, check_in.make)
+                                    disabled=busy
+                                    on_tap=move |_| backend.act(Action::CheckIn(habit))
+                                />
+                            </Message>
+                        }
+                            .into_any()
+                    }
+                    Some((habit, true)) => {
+                        view! {
+                            <Message
+                                title=t_string!(i18n, check_in.done)
+                                lead=t_string!(i18n, check_in.done_lead)
+                            >
+                                <QuietAction
+                                    label=t_string!(i18n, check_in.undo)
+                                    disabled=busy
+                                    on_tap=move |_| backend.act(Action::UndoCheckIn(habit))
+                                />
+                            </Message>
+                        }
+                            .into_any()
+                    }
+                }}
+                <div class="old">{problem.run()}</div>
+            </Sheet>
+        </main>
+    }
+}
