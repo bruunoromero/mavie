@@ -36,7 +36,7 @@ pub fn Scene(
 #[component]
 pub fn Vignette(#[prop(into)] sky: Signal<Sky>, #[prop(into)] pose: Signal<Pose>) -> impl IntoView {
     view! {
-        <div class="mb-4 flex h-55 shrink-0 flex-col overflow-hidden rounded-card">
+        <div class="mb-4 flex h-55 shrink-0 flex-col overflow-clip rounded-card">
             <div class="-mx-8 -mb-10 flex grow flex-col">
                 <Scene sky pose />
             </div>
