@@ -1,9 +1,13 @@
 //! Every behaviour of Mavie, in plain Rust.
 //!
-//! This library knows nothing about Cloudflare, HTTP, push or screens (ADR-0002).
-//! Time and random choices are always passed in, never read here.
+//! [`handle`] is the only way anything changes and [`screen`] is the only way to
+//! see the result. This library knows nothing about Cloudflare, HTTP, push or
+//! screens (ADR-0002). Time and random choices are always passed in, never read here.
 
+use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
+
+const DAY_ENDS_AT_HOUR: i64 = 4;
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,15 +16,106 @@ pub enum Habit {
     Movement,
 }
 
+/// Something the owner did in the app. The frontend sends it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Action {
+    CheckIn(Habit),
+    /// Takes back today's check-in.
+    UndoCheckIn(Habit),
+}
+
+/// Something the rules react to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    Owner(Action),
+    /// The wake time asked for in [`Outcome::next_wake`] came. It can arrive late or twice.
+    AlarmFired,
+}
+
+/// Everything Mavie remembers. Callers store it as they get it and never look inside.
+///
+/// It outlives every version of this code, so what was stored must stay readable:
+/// a new field needs a default, and a stored name keeps its meaning.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    check_ins: Vec<CheckIn>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct CheckIn {
+    habit: Habit,
+    /// The day it counts for, fixed when made so that travelling can't move it.
+    day: Date,
+}
+
+impl CheckIn {
+    fn today(habit: Habit, now: &Zoned) -> Self {
+        Self {
+            habit,
+            day: day_of(now),
+        }
+    }
+}
+
+/// A nudge to send. None exist yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Nudge {}
+
+/// What the caller must do after an event: store the state, send the nudges and
+/// replace any pending alarm with the next wake time.
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    pub state: State,
+    pub nudges: Vec<Nudge>,
+    pub next_wake: Option<Timestamp>,
+}
+
 /// What the owner sees. The backend sends it and the frontend renders it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
     pub habit: Habit,
+    /// Whether `habit` has a check-in today.
+    pub checked_in: bool,
+}
+
+/// Applies one event. `now` carries the owner's time zone.
+///
+/// Repeating an event is harmless: requests are retried and alarms can fire twice.
+pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
+    match event {
+        Event::Owner(Action::CheckIn(habit)) => {
+            let check_in = CheckIn::today(habit, now);
+            if !state.check_ins.contains(&check_in) {
+                state.check_ins.push(check_in);
+            }
+        }
+        Event::Owner(Action::UndoCheckIn(habit)) => {
+            let undone = CheckIn::today(habit, now);
+            state.check_ins.retain(|check_in| *check_in != undone);
+        }
+        Event::AlarmFired => {}
+    }
+    Outcome {
+        state,
+        nudges: Vec::new(),
+        next_wake: None,
+    }
 }
 
 /// Decides what the screen shows. Read-only.
-pub fn screen() -> Screen {
+pub fn screen(state: &State, now: &Zoned) -> Screen {
+    let habit = Habit::Movement;
     Screen {
-        habit: Habit::Movement,
+        habit,
+        checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
     }
+}
+
+/// The day the owner is living, which ends at 04:00 local time instead of midnight.
+fn day_of(now: &Zoned) -> Date {
+    now.datetime()
+        .saturating_sub(DAY_ENDS_AT_HOUR.hours())
+        .date()
 }

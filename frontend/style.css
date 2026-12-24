@@ -13,3 +13,30 @@ main {
   place-content: center;
   text-align: center;
 }
+
+button {
+  min-height: 4rem;
+  padding: 1rem 3rem;
+  border: 0;
+  border-radius: 1rem;
+  font: inherit;
+  font-size: 1.5rem;
+  color: Canvas;
+  background: CanvasText;
+}
+
+button.quiet {
+  min-height: 3rem;
+  font-size: 1rem;
+  color: inherit;
+  background: none;
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.done {
+  font-size: 1.5rem;
+}

@@ -7,7 +7,7 @@ A single-person app that helps its owner start, and keep returning to, healthy h
 | Folder | What it is |
 | --- | --- |
 | `rules/` | Plain Rust library with every behaviour. Knows nothing about Cloudflare, HTTP, push or screens |
-| `backend/` | Rust Cloudflare Worker. Answers `/api/*` by asking the rules |
+| `backend/` | Rust Cloudflare Worker. Passes `/api/*` to one Durable Object, which asks the rules, stores the state and sets the alarm |
 | `frontend/` | Leptos web app. Shows what the backend returns; Cloudflare serves its files next to the Worker |
 
 ## Setup
@@ -27,7 +27,7 @@ npm run setup
 npm run dev
 ```
 
-Open <http://localhost:8787>. Saving a file rebuilds; reload the page to see the change.
+Open <http://localhost:8787>. Saving a file rebuilds; reload the page to see the change. What you save stays in `.wrangler/state/`; delete that folder to start over.
 
 ## Check
 

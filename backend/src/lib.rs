@@ -1,16 +1,17 @@
 //! The Cloudflare Worker around the rules library. It makes no product decisions.
 //!
 //! Only `/api/*` reaches this code; Cloudflare serves the frontend's files itself
-//! (see `[assets]` in `wrangler.toml`).
+//! (see `[assets]` in `wrangler.toml`). Everything it receives goes to the one
+//! Durable Object, in [`object`].
 
-use worker::{Context, Env, Request, Response, Result, Router, event};
+mod object;
+
+use worker::{Context, Env, Request, Response, Result, event};
 
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
-    Router::new()
-        .get("/api/screen", |_, _| {
-            Response::from_json(&mavie_rules::screen())
-        })
-        .run(req, env)
+    env.durable_object("MAVIE")?
+        .get_by_name("mavie")?
+        .fetch_with_request(req)
         .await
 }

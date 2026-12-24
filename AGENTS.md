@@ -27,3 +27,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - The Worker only receives `/api/*` (`run_worker_first` in `wrangler.toml`). Any other path gets a frontend file, or `index.html`.
 - `wrangler.toml` is at the root because its build command and watch paths resolve from where Wrangler starts.
 - A new tool version goes in `package.json` (`setup`); `frontend/Trunk.toml` must name the same Trunk version.
+- The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`. Every new behaviour is another `Action`, `Event` or `Nudge`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
+- "Today" is always `day_of(now)` in `rules/`: a day ends at 04:00 in the phone's time zone. The phone names its zone in the `Time-Zone` header of every `/api` request.
+- Stored state outlives the code. Give every new field of `State`, or of anything inside it, a serde default, and never rename or remove a stored name.
+- Handling an event twice must be harmless: requests are retried and alarms repeat.

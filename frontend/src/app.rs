@@ -1,9 +1,9 @@
 use crate::{
-    api::{Unavailable, fetch_screen},
+    api::{Unavailable, fetch_screen, send_action},
     i18n::*,
 };
-use leptos::prelude::*;
-use mavie_rules::{Habit, Screen};
+use leptos::{ev, prelude::*, task::spawn_local};
+use mavie_rules::{Action, Habit, Screen};
 
 #[component]
 pub fn App() -> impl IntoView {
@@ -17,32 +17,111 @@ pub fn App() -> impl IntoView {
 #[component]
 fn Home() -> impl IntoView {
     let i18n = use_i18n();
-    let screen = LocalResource::new(fetch_screen);
     document().set_title(t_string!(i18n, app_name));
+
+    // Only ever holds what the backend answered, so nothing unsaved looks saved.
+    let screen = RwSignal::new(None::<Screen>);
+    let problem = RwSignal::new(None::<Problem>);
+    let busy = RwSignal::new(false);
+
+    let load = move || ask(fetch_screen(), Problem::Load, screen, problem, busy);
+    let act = move |action| ask(send_action(action), Problem::Save, screen, problem, busy);
+
+    load();
+    // A Home Screen app is resumed rather than reopened, possibly on another day.
+    let resumed = window_event_listener(ev::visibilitychange, move |_| {
+        if !document().hidden() {
+            load();
+        }
+    });
+    on_cleanup(move || resumed.remove());
 
     view! {
         <main>
             <h1>{t!(i18n, app_name)}</h1>
-            <Suspense fallback=move || {
-                view! { <p>{t!(i18n, loading)}</p> }
-            }>
-                {move || Suspend::new(async move {
-                    match screen.await {
-                        Ok(screen) => view! { <ScreenView screen /> }.into_any(),
-                        Err(Unavailable) => view! { <p role="alert">{t!(i18n, load_failed)}</p> }.into_any(),
-                    }
-                })}
-            </Suspense>
+            {move || match screen.get() {
+                Some(screen) => view! { <ScreenView screen busy act /> }.into_any(),
+                None if problem.get().is_none() => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
+                None => ().into_any(),
+            }}
+            <p role="alert">
+                {move || {
+                    problem
+                        .get()
+                        .map(|problem| match problem {
+                            Problem::Load => t_string!(i18n, load_failed),
+                            Problem::Save => t_string!(i18n, save_failed),
+                        })
+                }}
+            </p>
         </main>
     }
 }
 
+/// What the owner tried that didn't work.
+#[derive(Clone, Copy)]
+enum Problem {
+    Load,
+    Save,
+}
+
+/// Sends one request at a time and shows its answer. A tap while busy is dropped.
+fn ask(
+    request: impl Future<Output = Result<Screen, Unavailable>> + 'static,
+    on_failure: Problem,
+    screen: RwSignal<Option<Screen>>,
+    problem: RwSignal<Option<Problem>>,
+    busy: RwSignal<bool>,
+) {
+    if busy.get_untracked() {
+        return;
+    }
+    busy.set(true);
+    spawn_local(async move {
+        match request.await {
+            Ok(fresh) => {
+                screen.set(Some(fresh));
+                problem.set(None);
+            }
+            Err(Unavailable) => problem.set(Some(on_failure)),
+        }
+        busy.set(false);
+    });
+}
+
 #[component]
-fn ScreenView(screen: Screen) -> impl IntoView {
+fn ScreenView(
+    screen: Screen,
+    #[prop(into)] busy: Signal<bool>,
+    act: impl Fn(Action) + Copy + 'static,
+) -> impl IntoView {
     let i18n = use_i18n();
-    let habit = match screen.habit {
+    let habit = screen.habit;
+    let name = match habit {
         Habit::Movement => t_string!(i18n, habit.movement),
     };
 
-    view! { <h2>{habit}</h2> }
+    view! {
+        <h2>{name}</h2>
+        {if screen.checked_in {
+            view! {
+                <p class="done">{t!(i18n, check_in.done)}</p>
+                <button
+                    class="quiet"
+                    disabled=busy
+                    on:click=move |_| act(Action::UndoCheckIn(habit))
+                >
+                    {t!(i18n, check_in.undo)}
+                </button>
+            }
+                .into_any()
+        } else {
+            view! {
+                <button disabled=busy on:click=move |_| act(Action::CheckIn(habit))>
+                    {t!(i18n, check_in.make)}
+                </button>
+            }
+                .into_any()
+        }}
+    }
 }

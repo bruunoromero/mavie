@@ -2,7 +2,13 @@
   "app_name": "Mavie",
   "loading": "Carregando…",
   "load_failed": "Não consegui carregar. Tente abrir de novo.",
+  "save_failed": "Não consegui salvar. Tente de novo.",
   "habit": {
     "movement": "Movimento"
+  },
+  "check_in": {
+    "make": "Comecei",
+    "done": "Feito por hoje.",
+    "undo": "Desfazer"
   }
 }
