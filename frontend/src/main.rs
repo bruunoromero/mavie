@@ -7,6 +7,7 @@ mod api;
 mod app;
 mod clock;
 mod components;
+mod flowers;
 mod fuel_drafts;
 mod fuel_editor;
 mod fuel_list;

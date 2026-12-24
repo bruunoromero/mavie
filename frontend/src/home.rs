@@ -2,14 +2,14 @@
 
 use crate::{
     app::Backend,
-    components::{Icon, IconButton, MainAction, Message, QuietAction, Sheet},
+    components::{Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
     i18n::*,
     motion::Pose,
     pages::Pages,
     scene::Scene,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Mood, Page, Sky, mood};
+use mavie_rules::{Action, Mood, Page, Screen, Sky, mood};
 
 /// `trouble` and `problem` are what every page says when something is wrong. `no_screen`
 /// takes the place of the message while there is no screen from the backend.
@@ -33,6 +33,11 @@ pub fn Home(
                 .map(|screen| (screen.habit, screen.checked_in))
         })
     });
+    let flowers = Memo::new(move |_| {
+        screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
+    });
+    let note =
+        Memo::new(move |_| screen.with(|screen| screen.as_ref()?.note_of_day().map(str::to_owned)));
 
     let pose = Memo::new(move |_| {
         let checked_in = movement.get().is_some_and(|(_, checked_in)| checked_in);
@@ -45,7 +50,7 @@ pub fn Home(
 
     view! {
         <main class="mx-auto flex min-h-dvh max-w-app flex-col select-none">
-            <Scene sky pose>
+            <Scene sky pose flowers>
                 <Show when=move || has_screen.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton
@@ -97,6 +102,7 @@ pub fn Home(
                             .into_any()
                     }
                 }}
+                {move || note.get().map(|text| view! { <Quote text /> })}
                 <div class="old">{problem.run()}</div>
             </Sheet>
         </main>

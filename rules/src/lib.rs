@@ -6,6 +6,7 @@
 //! choices are always passed in, never read here.
 
 mod fuel;
+mod note_of_day;
 mod test_week;
 
 use fuel::Notes;
@@ -14,6 +15,7 @@ use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{Date, Time, time},
 };
+use note_of_day::NotesOfDays;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use test_week::TestWeeks;
@@ -24,6 +26,8 @@ const DAY_ENDS_AT_HOUR: i64 = 4;
 const SILENT_UNTIL: Time = time(10, 30, 0, 0);
 /// Long enough that a late push still shows up, as late.
 const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
+/// How many flowers the hill has room for in any week.
+const FEWEST_FLOWERS: usize = 3;
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +97,7 @@ pub struct State {
     check_ins: Vec<CheckIn>,
     test_weeks: TestWeeks,
     fuel: Notes,
+    notes_of_days: NotesOfDays,
     phone: Option<Phone>,
 }
 
@@ -201,6 +206,12 @@ pub struct Screen {
     /// The owner's notes to themselves, newest first.
     #[serde(default)]
     pub fuel: Vec<FuelEntry>,
+    /// How many days of this week, Monday to Sunday, have a check-in for Movement.
+    #[serde(default)]
+    days_moved: usize,
+    /// The one of `fuel` to show on the home.
+    #[serde(default)]
+    note_of_day: Option<FuelId>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -257,6 +268,22 @@ impl Screen {
         } else {
             PushRepair::Subscribe
         }
+    }
+
+    /// The places for flowers on the hill, in order, and whether each is in bloom or a bud.
+    ///
+    /// There is always a bud for today until the owner moved, so that undoing the check-in
+    /// finds one again. It says nothing about the days before, and neither may anything else.
+    pub fn flowers(&self) -> Vec<bool> {
+        let today = usize::from(!self.checked_in);
+        let places = FEWEST_FLOWERS.max(self.days_moved + today);
+        (0..places).map(|place| place < self.days_moved).collect()
+    }
+
+    /// The words of the note to show on the home today, if there is one.
+    pub fn note_of_day(&self) -> Option<&str> {
+        let note = self.notes().find(|note| Some(note.id) == self.note_of_day);
+        note.map(|note| note.text.as_str())
     }
 
     /// Why `draft` can't be saved as it is now, or `None` if it can.
@@ -351,6 +378,7 @@ impl Screen {
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
     state.fuel.forget_deleted(now);
+    state.notes_of_days.remember(now, &state.fuel);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
@@ -411,7 +439,18 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         test_logs: state.test_weeks.logs(now),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.entries(now),
+        days_moved: days_moved(state, now),
+        note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
     }
+}
+
+/// In the week the owner is living, by the days the check-ins count for.
+fn days_moved(state: &State, now: &Zoned) -> usize {
+    let week = |day: Date| (day.iso_week_date().year(), day.iso_week_date().week());
+    let this_week = week(day_of(now));
+    // `handle` keeps no more than one check-in for a habit and day.
+    let moved = |made: &&CheckIn| made.habit == Habit::Movement && week(made.day) == this_week;
+    state.check_ins.iter().filter(moved).count()
 }
 
 /// The time of day as the hill shows it, whatever the phone's light or dark setting is.
