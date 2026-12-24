@@ -10,7 +10,7 @@ use leptos::{
     task::spawn_local,
     wasm_bindgen::{JsCast, JsValue},
 };
-use mavie_rules::{Permission, PushInvitation};
+use mavie_rules::{Mood, Permission, PushInvitation};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     DomException, Notification, NotificationPermission, PushManager, PushSubscription,
@@ -76,7 +76,7 @@ impl Notifications {
     }
 
     /// Whether to ask on the home for what `allow` does.
-    pub fn is_invitation_due(self) -> bool {
+    pub fn is_invitation_due(self, mood: Mood) -> bool {
         let put_off = self.put_off.get();
         self.status.get().permission().is_some_and(|permission| {
             let invitation = PushInvitation {
@@ -84,6 +84,7 @@ impl Notifications {
                 is_installed: is_installed(),
                 had_pushes: had_pushes(),
                 put_off,
+                mood,
             };
             invitation.is_due()
         })

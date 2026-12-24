@@ -6,13 +6,15 @@ use mavie_rules::{Celebration, Sky};
 
 /// Fills what the sheet below leaves free. `flowers` are those of `Screen::flowers`, or none
 /// while they are not known, or in a picture that isn't the home's. `celebration` is the one
-/// that is playing. `children` lie over the picture, such as icons.
+/// that is playing. Mavie rests while a page covers them. `children` lie over the picture,
+/// such as icons.
 #[component]
 pub fn Scene(
     #[prop(into)] sky: Signal<Sky>,
     #[prop(into)] pose: Signal<Pose>,
     #[prop(optional, into)] flowers: Signal<Vec<bool>>,
     #[prop(optional, into)] celebration: Signal<Option<Celebration>>,
+    #[prop(optional, into)] is_covered: Signal<bool>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
@@ -22,7 +24,7 @@ pub fn Scene(
                 <Layer>
                     <Hill />
                     <Flowers flowers />
-                    <Mavie pose celebration x=112. y=150. size=176. />
+                    <Mavie pose celebration is_covered x=112. y=150. size=176. />
                 </Layer>
             </svg>
             {children.map(|children| children())}

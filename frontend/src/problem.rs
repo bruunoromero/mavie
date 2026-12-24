@@ -64,8 +64,8 @@ pub fn ProblemCard(
             view! {
                 <div class="max-w-28 shrink-0">
                     <QuietAction
+                        attr:aria-disabled=move || busy.get().to_string()
                         label=t_string!(i18n, retry)
-                        disabled=busy
                         on_tap=move |_| retry.run(())
                     />
                 </div>

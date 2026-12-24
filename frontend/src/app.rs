@@ -7,8 +7,7 @@ use crate::{
     fuel_list::FuelList,
     home::Home,
     i18n::*,
-    motion::Pose,
-    no_screen::NoScreen,
+    no_screen::{NoScreen, waiting_pose},
     notifications::{Notifications, had_pushes},
     notifications_view::PushTroubleView,
     pages::Pages,
@@ -21,10 +20,11 @@ use crate::{
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, Celebration, Page, PushRepair, Screen};
+use mavie_rules::{Action, Celebration, Page, PushRepair, PushTrouble, Screen};
 use std::time::Duration;
 
-const RETRY_EVERY: Duration = Duration::from_secs(5);
+/// How often an open app checks whether it needs a new screen by itself.
+const LOOK_EVERY: Duration = Duration::from_secs(5);
 
 #[component]
 pub fn App() -> impl IntoView {
@@ -69,24 +69,27 @@ fn Root() -> impl IntoView {
     load();
     // Says so as soon as the connection is lost, then keeps trying until it is back.
     let offline = window_event_listener(ev::offline, move |_| load());
-    let retry = move || {
-        let offline = Some(Problem::NoScreen(ApiError::Offline));
-        if problem.get_untracked() == offline && !document().hidden() {
+    // So does an app that stays open until the day after, while the sky moves on.
+    let look_again = move || {
+        let is_offline = problem.get_untracked() == Some(Problem::NoScreen(ApiError::Offline));
+        if !document().hidden() && (backend.forget_another_day() || is_offline) {
             load();
         }
     };
-    let retries = set_interval_with_handle(retry, RETRY_EVERY);
+    let looks = set_interval_with_handle(look_again, LOOK_EVERY);
     // A Home Screen app is resumed rather than reopened, possibly on another day.
     let resumed = window_event_listener(ev::visibilitychange, move |_| {
-        if !document().hidden() {
+        if document().hidden() {
+            backend.was_left.set_value(true);
+        } else {
             backend.forget_another_day();
             load();
         }
     });
     on_cleanup(move || {
         offline.remove();
-        if let Ok(retries) = retries {
-            retries.clear();
+        if let Ok(looks) = looks {
+            looks.clear();
         }
         resumed.remove();
     });
@@ -114,14 +117,15 @@ fn Root() -> impl IntoView {
             backend.ask(None);
         }
     });
-    let push_trouble = Memo::new(move |_| {
+    // What was said before stays until every answer is in: it must not move an open editor,
+    // and without a connection the phone only seems to have trouble.
+    let push_trouble = Memo::new(move |said: Option<&Option<PushTrouble>>| {
         let permission = notifications.status.get().permission()?;
-        let trouble = screen.with(|screen| {
-            screen
-                .as_ref()
-                .and_then(|screen| screen.push_trouble(permission, had_pushes()))
-        });
-        trouble.filter(|_| !notifications.just_saved.get())
+        let is_asking = busy.get() || notifications.busy.get() || notifications.just_saved.get();
+        screen.with(|screen| match screen {
+            Some(screen) if !is_asking => screen.push_trouble(permission, had_pushes()),
+            _ => said.copied().flatten(),
+        })
     });
     let repair = move || match untrack(push_repair) {
         Some(PushRepair::SubscribeAnew) => notifications.repair(),
@@ -165,17 +169,27 @@ fn Root() -> impl IntoView {
         }
     });
 
+    // One trouble at a time, except above the editor, where nothing may move.
+    let shown_trouble = Memo::new(move |_| {
+        let has_no_screen = matches!(problem.get(), Some(Problem::NoScreen(_)));
+        push_trouble
+            .get()
+            .filter(|_| !has_no_screen || is_writing.get())
+    });
     let trouble_view = move || {
-        push_trouble.get().map(|trouble| {
+        shown_trouble.get().map(|trouble| {
             view! { <PushTroubleView trouble busy=notifications.busy repair /> }
         })
     };
     let retry = Callback::new(move |()| load());
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
+    // Every try that ends the same way leaves the page as it is.
+    let why_no_screen = Memo::new(move |_| problem.get());
     let no_screen_view = move || {
-        let problem = problem.get();
+        let problem = why_no_screen.get();
+        let pose = Signal::derive(move || waiting_pose(sky.get(), problem));
         view! {
-            {problem.map(|_| view! { <Vignette sky pose=Pose::Sitting /> })}
+            {problem.map(|_| view! { <Vignette sky pose /> })}
             <NoScreen problem busy retry />
         }
     };
@@ -194,7 +208,7 @@ fn Root() -> impl IntoView {
         problem.filter(|_| has_screen.get() || is_writing.get())
     });
     let page_trouble_view = move || {
-        let trouble = push_trouble.get().is_some();
+        let trouble = shown_trouble.get().is_some();
         trouble.then(|| view! { <div class="mb-3 shrink-0">{trouble_view}</div> })
     };
     let page_title = move || match pages.current() {
@@ -222,23 +236,13 @@ fn Root() -> impl IntoView {
                 on_close=close_page
             >
                 <ProblemCard problem=page_problem busy retry />
-                // The editor is apart from what the backend says, and starts at the top.
-                <Show
-                    when=move || is_writing.get()
-                    fallback=move || {
-                        view! {
-                            <PageBody>
-                                {page_trouble_view}
-                                {page_view}
-                            </PageBody>
-                        }
-                    }
-                >
-                    <PageBody>
-                        {page_trouble_view}
+                <PageBody page=Signal::derive(move || pages.current())>
+                    {page_trouble_view}
+                    // The editor is apart from what the backend says.
+                    <Show when=move || is_writing.get() fallback=move || page_view>
                         <FuelEditor drafts backend pages />
-                    </PageBody>
-                </Show>
+                    </Show>
+                </PageBody>
             </PageFrame>
         </Show>
     }
@@ -258,6 +262,8 @@ pub struct Backend {
     /// An action that may not have been saved, and when it was taken. The next screen
     /// tells.
     unsure: StoredValue<Option<(Action, Zoned)>>,
+    /// Whether the owner left the app since their last action.
+    was_left: StoredValue<bool>,
 }
 
 impl Backend {
@@ -269,6 +275,7 @@ impl Backend {
             test_sent: RwSignal::new(false),
             celebration: RwSignal::new(None),
             unsure: StoredValue::new(None),
+            was_left: StoredValue::new(false),
         }
     }
 
@@ -284,6 +291,9 @@ impl Backend {
         }
         self.busy.set(true);
         self.test_sent.set(false);
+        if action.is_some() {
+            self.was_left.set_value(false);
+        }
         spawn_local(async move {
             let asked = now();
             let is_test = action == Some(Action::SendTest);
@@ -328,9 +338,11 @@ impl Backend {
         match answer {
             Ok(fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
+                // Whoever left doesn't come back for a celebration.
                 let settled = unsure.as_ref().or(taken.as_ref());
+                let settled = settled.filter(|_| !self.was_left.get_value());
                 self.celebration
-                    .set(settled.and_then(|(action, at)| fresh.celebration(action, at)));
+                    .set(settled.and_then(|(action, at)| fresh.celebration(action, at, &now())));
                 self.problem.set(match unsure {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
                     Some((action, _)) if fresh.cannot_tell(&action) => Some(Problem::MaybeNotSent),
@@ -353,12 +365,15 @@ impl Backend {
         }
     }
 
-    /// Yesterday's check-in must not pass for today's while a new screen loads.
-    fn forget_another_day(self) {
+    /// Yesterday's check-in must not pass for today's while a new screen loads. Tells
+    /// whether there was one to forget.
+    fn forget_another_day(self) -> bool {
         let is_old = |screen: &Option<Screen>| screen.as_ref().is_some_and(|s| !s.is_for(&now()));
-        if self.screen.with_untracked(is_old) {
+        let is_old = self.screen.with_untracked(is_old);
+        if is_old {
             self.screen.set(None);
             self.problem.set(None);
         }
+        is_old
     }
 }

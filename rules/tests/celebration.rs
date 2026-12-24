@@ -14,9 +14,8 @@ use mavie_rules::{
 /// The owner does something, and the app gets the screen that follows.
 fn celebrated(mavie: &mut Mavie, local_time: &str, action: Action) -> Option<Celebration> {
     mavie.owner(local_time, action.clone());
-    mavie
-        .screen(local_time)
-        .celebration(&action, &mavie.now(local_time))
+    let now = mavie.now(local_time);
+    mavie.screen(local_time).celebration(&action, &now, &now)
 }
 
 /// What the check-ins of 200 days in a row get, all at the same time of day.
@@ -117,20 +116,43 @@ fn a_check_in_that_was_not_saved_is_not_celebrated() {
 
     let tapped = mavie.now("2026-12-24 11:00");
 
-    let after = mavie.screen("2026-12-24 11:01");
-    assert_eq!(after.celebration(&CheckIn(Movement), &tapped), None);
+    let after = mavie.screen("2026-12-24 11:00");
+    assert_eq!(
+        after.celebration(&CheckIn(Movement), &tapped, &tapped),
+        None
+    );
 }
 
 #[test]
 fn a_check_in_is_not_celebrated_once_its_day_is_over() {
     let mut mavie = Mavie::new();
+    mavie.owner("2026-12-25 03:59:58", CheckIn(Movement));
+    mavie.owner("2026-12-25 04:00:01", CheckIn(Movement));
+
+    let tapped = mavie.now("2026-12-25 03:59:58");
+    let now = mavie.now("2026-12-25 04:00:02");
+
+    let next_day = mavie.screen("2026-12-25 04:00:02");
+    assert_eq!(
+        next_day.celebration(&CheckIn(Movement), &tapped, &now),
+        None
+    );
+}
+
+/// By then the owner has moved on, and only finds a happy Mavie.
+#[test]
+fn a_check_in_confirmed_much_later_is_not_celebrated() {
+    let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", CheckIn(Movement));
-    mavie.owner("2026-12-25 11:00", CheckIn(Movement));
-
     let tapped = mavie.now("2026-12-24 11:00");
+    let confirmed = |local_time| {
+        let screen = mavie.screen(local_time);
+        screen.celebration(&CheckIn(Movement), &tapped, &mavie.now(local_time))
+    };
 
-    let next_day = mavie.screen("2026-12-25 11:01");
-    assert_eq!(next_day.celebration(&CheckIn(Movement), &tapped), None);
+    assert!(confirmed("2026-12-24 11:00:08").is_some());
+    assert_eq!(confirmed("2026-12-24 11:01"), None);
+    assert!(mavie.screen("2026-12-24 11:01").checked_in);
 }
 
 #[test]
@@ -153,7 +175,10 @@ fn the_app_reads_the_screen_of_a_backend_from_before_there_were_celebrations() {
     .unwrap();
 
     let tapped = Mavie::new().now("2026-12-24 11:00");
-    assert_eq!(screen.celebration(&CheckIn(Movement), &tapped), None);
+    assert_eq!(
+        screen.celebration(&CheckIn(Movement), &tapped, &tapped),
+        None
+    );
 }
 
 #[test]

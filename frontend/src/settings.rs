@@ -30,7 +30,7 @@ pub fn Settings(
     let can_start = Memo::new(move |_| notifications.status.get() == Status::On);
 
     view! {
-        <div class="grid shrink-0 animate-rise grid-cols-1 gap-3">
+        <div class="grid shrink-0 grid-cols-1 gap-3">
             <NotificationsView notifications push_trouble backend />
             <TestWeek ends can_start backend />
             <PushLog logs />

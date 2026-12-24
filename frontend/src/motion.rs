@@ -1,7 +1,7 @@
 //! Moves Mavie from pose to pose, and lets them breathe, blink and wave in between.
 //!
 //! Everything that moves Mavie belongs in [`Motion`], so that [`move_mavie`] can keep it
-//! cheap: nothing runs while the app is hidden or with reduced motion, and at rest it
+//! cheap: nothing runs while the app is hidden, below an open page or with reduced motion, and at rest it
 //! draws only a few times a second.
 
 use leptos::{ev, prelude::*};
@@ -324,16 +324,18 @@ impl Next {
 
 /// What to draw from now on, for as long as the component that asks is on the page. They
 /// begin in the first pose and move to each one that follows. They leap for as long as
-/// `celebration` says how.
+/// `celebration` says how, and stop while `is_covered`.
 pub fn move_mavie(
     pose: Signal<Pose>,
     celebration: Signal<Option<Celebration>>,
+    is_covered: Signal<bool>,
 ) -> ReadSignal<Figure> {
     let motion = Motion::new(pose.get_untracked());
     let (figure, set_figure) = signal(motion.still());
     let player = Player {
         motion: StoredValue::new(motion),
         figure: set_figure,
+        is_covered,
         drawn_at: StoredValue::new(None),
         next: StoredValue::new(None),
     };
@@ -349,6 +351,10 @@ pub fn move_mavie(
             .update_value(|motion| motion.celebrate(celebration));
         player.play();
     });
+    Effect::new(move |_| {
+        is_covered.track();
+        player.play();
+    });
     let visibility = window_event_listener(ev::visibilitychange, move |_| player.play());
     on_cleanup(move || {
         visibility.remove();
@@ -361,6 +367,7 @@ pub fn move_mavie(
 struct Player {
     motion: StoredValue<Motion>,
     figure: WriteSignal<Figure>,
+    is_covered: Signal<bool>,
     /// When it was last drawn, unless it has stopped since.
     drawn_at: StoredValue<Option<f64>>,
     /// The one thing that is waiting to draw again.
@@ -378,7 +385,7 @@ impl Player {
     /// or ended.
     fn play(self) {
         self.stop();
-        if document().hidden() {
+        if document().hidden() || self.is_covered.get_untracked() {
             self.motion.update_value(Motion::land);
             // This is what the owner sees first when they come back.
             self.figure.set(self.motion.with_value(Motion::figure));

@@ -13,10 +13,10 @@
     overscroll-behavior: none;
   }
 
-  /* Until the app runs, which is when the sky is known. The same colour as in index.html
+  /* Until the app runs, which is when the sky is known. It is #17453b, as in index.html
      and manifest.webmanifest: dark enough not to glare at night. */
   html:not([data-sky]) {
-    background: #17453b;
+    background: var(--color-ink);
   }
 
   body {
@@ -33,6 +33,12 @@
     outline: 3px solid currentColor;
     outline-offset: 3px;
   }
+}
+
+/* How everything to tap answers a finger, and looks while it can't be tapped. Only the main
+   action sinks instead. */
+@utility pressable {
+  @apply transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
 }
 
 /* For everything, so that no component has to think of it. */

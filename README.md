@@ -89,7 +89,7 @@ Measured only on a development computer (release build, local `workerd`, the who
 
 ## Updates on the phone
 
-An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded, but not while the note editor is open. Only the name and icon stay as they were when it was added.
+An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded, but not while the note editor is open. Only the name and icon stay as they were when it was added: an iPhone may keep the old icon until the app is removed and added again. That also loses the permission for notifications, so do it only after the test week.
 
 The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 

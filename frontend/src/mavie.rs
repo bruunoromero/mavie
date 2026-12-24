@@ -9,11 +9,12 @@ use mavie_rules::Celebration;
 pub fn Mavie(
     #[prop(into)] pose: Signal<Pose>,
     celebration: Signal<Option<Celebration>>,
+    is_covered: Signal<bool>,
     x: f64,
     y: f64,
     size: f64,
 ) -> impl IntoView {
-    let figure = move_mavie(pose, celebration);
+    let figure = move_mavie(pose, celebration, is_covered);
     let leap = move || {
         let leap = figure.get().leap;
         format!(

@@ -27,9 +27,11 @@ Mavie speaks for the app: short, warm, "a gente".
 
 ## Type
 
-One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they stand alone, `button` for the main action, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
+One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they are what the screen is about (on the home they only support the action, so there they are `body`), `button` for the main action, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
 
-Sizes are in rem and boxes have a minimum height, never a fixed one, so that larger text fits.
+Sizes are in rem and boxes have a minimum height, never a fixed one, so that larger text fits. The one exception is the field of the note editor: it scrolls inside, and its height is fixed so that the buttons stay above the keyboard.
+
+Fredoka's "í" leans over the letter after it, and its accent runs into a tall one: "aí!" looks broken. In our own words, avoid "í" right before "!", "?", "l", "b" and the like.
 
 ## Patterns
 
@@ -40,9 +42,9 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
 | Flowers | `Flowers` in `flowers.rs` | The days the owner moved this week, as `Screen::flowers` says. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
-| Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene |
-| Message | `Message` in `components.rs` | Title, lead and actions of a sheet. It rises into place |
-| Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own |
+| Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
+| Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else |
+| Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
@@ -56,13 +58,13 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 ## Motion
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
-- Only a page that opens over the home slides. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there.
+- Only a page that opens over the home slides. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves must check for itself.
-- Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden.
+- Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden or a page covers the home.
 - Celebrations, in `celebrations.rs`, are the only big movement: about a second and a half, over in one tap, and never with reduced motion. What flies in one lies over the scene and never moves anything else.
 
 ## Access
 
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
 - Drawings are hidden from VoiceOver (`aria-hidden`).
-- What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page.
+- What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page. iOS draws that clock, always in white, so in the morning and the afternoon its contrast is only about 2.5 to 4 to 1: a shade dark enough for 4.5 lies over those skies like a heavy bar.

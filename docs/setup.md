@@ -286,6 +286,10 @@ All pushes count in the share, also the ones that were never sent. If **não env
 - **Mavie said that notifications stopped arriving:** the iPhone had dropped them, which counts against the web app. Tap **Consertar** as soon as you see that message, and note the day.
 - **Otherwise** the problem is in the backend. Going native would not help; it needs a fix first. The logs described below say "Push not sent" and why.
 
+### Get the new icon
+
+The app updates itself, but the iPhone may keep an old icon on the Home Screen. To replace it, remove Mavie from the Home Screen and do [part 5](#part-5-on-the-iphone) again. **Wait until the test week is over:** removing the app also takes away its permission for notifications, and the pushes would stop arriving. What you saved in Mavie stays, except a note that you were still writing.
+
 ### Check the CPU time
 
 Cloudflare's free plan limits how much computing each run may use. Its documentation says 10 ms for requests and 30 seconds for the part of Mavie that sends pushes, but not clearly what holds for that part on the free plan. So look at what really happens:
@@ -312,7 +316,7 @@ If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts i
 | Google says `redirect_uri_mismatch` | Compare the address in 2D with your app's address, letter by letter. Changes at Google can take a few minutes |
 | Google says `access_denied`, or that the app is being tested | Add your address in 2C |
 | Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
-| "Desculpe, esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
+| "Esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
 | "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
 | "As notificações estão bloqueadas" | On the iPhone, open **Settings**, then **Notifications**, choose **Mavie** and turn on **Allow Notifications**. Then go back to Mavie |
 | "No iPhone, as notificações só funcionam no app da Tela de Início" | You are in Safari. Open Mavie from the Home Screen |

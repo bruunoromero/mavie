@@ -3,13 +3,14 @@
 mod common;
 
 use common::Mavie;
-use mavie_rules::{Permission, PushInvitation, Screen};
+use mavie_rules::{Mood, Permission, PushInvitation, Screen};
 
 const NEW_PHONE: PushInvitation = PushInvitation {
     permission: Permission::NotAsked,
     is_installed: true,
     had_pushes: false,
     put_off: false,
+    mood: Mood::Ready,
 };
 
 fn screen() -> Screen {
@@ -28,6 +29,13 @@ fn whoever_put_it_off_is_not_asked_again() {
         ..NEW_PHONE
     };
     assert!(!invitation.is_due());
+}
+
+#[test]
+fn the_question_waits_until_mavie_is_awake() {
+    let at = |mood| PushInvitation { mood, ..NEW_PHONE };
+    assert!(!at(Mood::Asleep).is_due());
+    assert!(at(Mood::Happy).is_due());
 }
 
 #[test]

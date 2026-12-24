@@ -1,7 +1,8 @@
 //! The patterns that every screen is made of. DESIGN.md says when to use which.
 
 use crate::i18n::*;
-use leptos::{ev::MouseEvent, prelude::*};
+use leptos::{ev::MouseEvent, html, prelude::*};
+use mavie_rules::Page;
 
 /// Keeps the iPhone's clock and battery, which are white, readable over any page. Takes no
 /// room where the page doesn't reach behind them.
@@ -13,11 +14,12 @@ pub fn StatusBar() -> impl IntoView {
 }
 
 /// Lies over the lower edge of the scene, with what there is to say and do. Never lower than
-/// with one action, so that the hill stays in place while the screen loads.
+/// with one action, so that the hill stays in place while the screen loads. What comes into it
+/// rises.
 #[component]
 pub fn Sheet(children: Children) -> impl IntoView {
     view! {
-        <div class="relative -mt-7 min-h-46.5 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))]">
+        <div class="relative -mt-7 min-h-46.5 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))] *:animate-rise">
             {children()}
         </div>
     }
@@ -49,11 +51,18 @@ pub fn PageFrame(
 /// For a field that the title of its page already names.
 pub const PAGE_TITLE_ID: &str = "page-title";
 
-/// The part of a page that scrolls.
+/// The part of a page that scrolls. It starts at the top each time another `page` is in it.
 #[component]
-pub fn PageBody(children: Children) -> impl IntoView {
+pub fn PageBody(#[prop(into)] page: Signal<Page>, children: Children) -> impl IntoView {
+    let body = NodeRef::<html::Div>::new();
+    Effect::new(move |_| {
+        page.track();
+        if let Some(body) = body.get() {
+            body.set_scroll_top(0);
+        }
+    });
     view! {
-        <div class="flex min-h-0 grow flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0">
+        <div node_ref=body class="flex min-h-0 grow flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0">
             {children()}
         </div>
     }
@@ -72,7 +81,7 @@ pub fn Dock(children: Children) -> impl IntoView {
     }
 }
 
-/// What the screen says, and below it what the owner can do. It rises into place.
+/// What the screen says, and below it what the owner can do.
 #[component]
 pub fn Message(
     title: &'static str,
@@ -83,7 +92,7 @@ pub fn Message(
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
-        <div class="grid animate-rise gap-3.5">
+        <div class="grid gap-3.5">
             <div role=is_alert.then_some("alert")>
                 <h1 class="text-title text-balance wrap-anywhere hyphens-auto">{title}</h1>
                 {lead
@@ -102,7 +111,7 @@ pub fn Message(
 pub fn Quote(text: String) -> impl IntoView {
     let i18n = use_i18n();
     view! {
-        <p class="mt-3.5 line-clamp-4 animate-rise wrap-anywhere text-pretty">
+        <p class="mt-3.5 line-clamp-4 wrap-anywhere text-pretty">
             {t!(i18n, fuel.quote, text)}
         </p>
     }
@@ -113,7 +122,7 @@ pub fn Quote(text: String) -> impl IntoView {
 #[component]
 pub fn Banner(children: Children) -> impl IntoView {
     view! {
-        <section class="flex animate-rise flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-sheet py-3 pr-3 pl-4">
+        <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-sheet py-3 pr-3 pl-4">
             {children()}
         </section>
     }
@@ -128,7 +137,7 @@ pub fn BannerAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="min-h-11 min-w-0 rounded-card bg-card px-4 py-1.5 font-semibold wrap-anywhere hyphens-auto transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300"
+            class="pressable min-h-11 min-w-0 rounded-card bg-card px-4 py-1.5 font-semibold wrap-anywhere hyphens-auto"
             disabled=disabled
             on:click=on_tap
         >
@@ -178,7 +187,7 @@ pub fn QuietAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-action px-2.5 font-medium transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300"
+            class="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-action px-2.5 font-medium"
             disabled=disabled
             on:click=on_tap
         >
@@ -232,7 +241,7 @@ pub fn SettingsAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="min-h-14 w-full py-2 text-left font-medium transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300"
+            class="pressable min-h-14 w-full py-2 text-left font-medium"
             disabled=disabled
             on:click=on_tap
         >
@@ -267,7 +276,7 @@ pub fn IconButton(
     };
     view! {
         <button
-            class="grid size-11.5 shrink-0 place-items-center rounded-full transition duration-press active:opacity-60"
+            class="pressable grid size-11.5 shrink-0 place-items-center rounded-full"
             aria-label=label
             on:click=on_tap
         >

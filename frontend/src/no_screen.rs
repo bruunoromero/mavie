@@ -4,9 +4,20 @@ use crate::{
     api::{ApiError, LOGIN_URL},
     components::{MainAction, MainLink, Message, QuietAction},
     i18n::*,
+    motion::Pose,
     problem::Problem,
 };
 use leptos::prelude::*;
+use mavie_rules::{Mood, Sky, mood};
+
+/// How Mavie waits for a screen. Trouble doesn't wake them.
+pub fn waiting_pose(sky: Sky, problem: Option<Problem>) -> Pose {
+    match mood(sky, false) {
+        Mood::Asleep => Pose::Sleeping,
+        _ if problem.is_some() => Pose::Sitting,
+        _ => Pose::Standing,
+    }
+}
 
 /// Loading, or why that didn't work. `problem` is one that leaves no screen, but not that
 /// nobody is signed in: that is [`Welcome`].
@@ -25,7 +36,9 @@ pub fn NoScreen(
     let on_tap = move |_| retry.run(());
     // Without a connection the app keeps trying by itself.
     let action = if problem == Some(Problem::NoScreen(ApiError::Offline)) {
-        view! { <QuietAction label disabled=busy on_tap /> }.into_any()
+        // Each try would take the focus from a button that is really disabled.
+        view! { <QuietAction attr:aria-disabled=move || busy.get().to_string() label on_tap /> }
+            .into_any()
     } else {
         view! { <MainAction label disabled=busy on_tap /> }.into_any()
     };

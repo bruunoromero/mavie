@@ -47,7 +47,7 @@ fn Week(first: Option<DateTime>, logs: Signal<Vec<TestLog>>) -> impl IntoView {
         <SettingsGroup>
             <div class="py-3">{move || log.get().map(|log| view! { <Summary log /> })}</div>
             <details class="group">
-                <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 font-medium transition duration-press active:opacity-60 [&::-webkit-details-marker]:hidden">
+                <summary class="pressable flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 font-medium [&::-webkit-details-marker]:hidden">
                     {t!(i18n, push_log.each)}
                     <svg
                         class="size-5 shrink-0 fill-none stroke-current transition group-open:rotate-180"

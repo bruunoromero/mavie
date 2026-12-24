@@ -15,7 +15,7 @@ pub use celebration::Celebration;
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 use jiff::{
-    Timestamp, ToSpan, Zoned,
+    SignedDuration, Timestamp, ToSpan, Zoned,
     civil::{Date, Time, time},
 };
 use note_of_day::NotesOfDays;
@@ -31,6 +31,9 @@ const SILENT_UNTIL: Time = time(10, 30, 0, 0);
 const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
 /// How many flowers the hill has room for in any week.
 const FEWEST_FLOWERS: usize = 3;
+/// How soon a check-in must be confirmed to be celebrated. Long enough for the app to lose
+/// the answer and ask once more.
+const CELEBRATED_WITHIN: SignedDuration = SignedDuration::from_secs(10);
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -261,6 +264,7 @@ pub struct PushInvitation {
     pub had_pushes: bool,
     /// Whether the owner said "not now" on this device before.
     pub put_off: bool,
+    pub mood: Mood,
 }
 
 impl PushInvitation {
@@ -269,6 +273,8 @@ impl PushInvitation {
             && self.is_installed
             && !self.had_pushes
             && !self.put_off
+            // Whoever sleeps doesn't ask. The question waits for the day.
+            && self.mood != Mood::Asleep
     }
 }
 
@@ -319,13 +325,15 @@ impl Screen {
     }
 
     /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was
-    /// saved. Only a check-in is celebrated, and only on its day.
-    pub fn celebration(&self, action: &Action, at: &Zoned) -> Option<Celebration> {
+    /// saved. Only a check-in is celebrated, only on its day and never long after it.
+    pub fn celebration(&self, action: &Action, at: &Zoned, now: &Zoned) -> Option<Celebration> {
         let is_celebrated = match action {
             Action::CheckIn(habit) => *habit == self.habit && self.is_for(at),
             _ => false,
         };
-        self.todays_celebration().filter(|_| is_celebrated)
+        let is_in_time = now.duration_since(at) <= CELEBRATED_WITHIN;
+        self.todays_celebration()
+            .filter(|_| is_celebrated && is_in_time)
     }
 
     /// How today's check-in was celebrated, for as long as there is one.

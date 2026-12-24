@@ -7,7 +7,7 @@ use crate::{
     components::{Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
     i18n::*,
     motion::Pose,
-    no_screen::{NoScreen, Welcome},
+    no_screen::{NoScreen, Welcome, waiting_pose},
     notifications::Notifications,
     notifications_view::PushInvitationView,
     pages::Pages,
@@ -57,14 +57,19 @@ pub fn Home(
     let celebrations = Celebrations::new(backend.celebration, is_covered);
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
     let has_icons = Memo::new(move |_| has_screen.get() && !is_covered.get());
-    let is_inviting = Memo::new(move |_| has_screen.get() && notifications.is_invitation_due());
+    let mood = Memo::new(move |_| {
+        let checked_in = screen.with(|screen| screen.as_ref().is_some_and(|s| s.checked_in));
+        mood(sky.get(), checked_in)
+    });
+    let is_inviting =
+        Memo::new(move |_| has_screen.get() && notifications.is_invitation_due(mood.get()));
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
         let problem = problem.get();
         screen.with(|screen| match screen {
             Some(screen) => Subject::Today {
                 habit: screen.habit,
-                mood: mood(sky.get(), screen.checked_in),
+                mood: mood.get(),
                 celebration: screen.todays_celebration(),
                 problem,
             },
@@ -81,8 +86,7 @@ pub fn Home(
     let pose = Memo::new(move |_| {
         let mood = match subject.get() {
             Subject::Welcome => return Pose::Waving,
-            Subject::NoScreen(Some(_)) => return Pose::Sitting,
-            Subject::NoScreen(None) => mood(sky.get(), false),
+            Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
             Subject::Today { mood, .. } => mood,
         };
         match mood {
@@ -139,7 +143,7 @@ pub fn Home(
             on:pointerdown:capture=move |_| celebrations.touched()
             on:click:capture=move |tap| celebrations.tapped(&tap)
         >
-            <Scene sky pose flowers celebration=celebrations.playing>
+            <Scene sky pose flowers celebration=celebrations.playing is_covered>
                 <Show when=move || has_icons.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton
@@ -156,7 +160,7 @@ pub fn Home(
                     </nav>
                 </Show>
                 // Below the icons, and leaves room for Mavie.
-                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-52">
+                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-52 *:animate-rise">
                     {move || trouble.run()}
                     <Show when=move || is_inviting.get()>
                         <PushInvitationView notifications />

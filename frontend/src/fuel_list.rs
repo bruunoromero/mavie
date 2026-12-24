@@ -54,7 +54,7 @@ pub fn FuelList(
             when=move || asks_for_first.get()
             fallback=move || {
                 view! {
-                    <ul role="list" class="grid shrink-0 animate-rise gap-3 pb-4">
+                    <ul role="list" class="grid shrink-0 gap-3 pb-4">
                         {entries}
                     </ul>
                 }
