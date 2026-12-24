@@ -4,12 +4,11 @@ use crate::{
     app::Backend,
     i18n::*,
     notifications::{Notifications, Status},
-    pages::Pages,
     push_log::PushLog,
     test_week::TestWeek,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Page, PushTrouble};
+use mavie_rules::{Action, PushTrouble};
 
 /// Says that pushes stopped working, with one tap to repair them where that is possible.
 #[component]
@@ -56,7 +55,6 @@ pub fn NotificationsView(
     notifications: Notifications,
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
     backend: Backend,
-    pages: Pages,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend {
@@ -68,7 +66,6 @@ pub fn NotificationsView(
     let setting_up = notifications.busy;
 
     view! {
-        <h2>{t!(i18n, notifications.title)}</h2>
         {move || match notifications.status.get() {
             // It is already above every page.
             _ if push_trouble.get().is_some() => ().into_any(),
@@ -105,9 +102,6 @@ pub fn NotificationsView(
             can_start=Signal::derive(move || notifications.status.get() == Status::On)
             backend
         />
-        <button class="quiet" on:click=move |_| pages.open(Page::Home)>
-            {t!(i18n, notifications.back)}
-        </button>
         <PushLog logs=Signal::derive(move || {
             screen.with(|s| s.as_ref().map(|s| s.test_logs.clone()).unwrap_or_default())
         }) />

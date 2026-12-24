@@ -30,11 +30,17 @@ pub fn Flowers(flowers: Signal<Vec<bool>>) -> impl IntoView {
     PLACES.into_iter().enumerate().map(place).collect_view()
 }
 
+/// The five petals around the middle of a flower, which has a radius of 6.
 #[component]
-fn Flower(x: u32, y: u32, blooms: Memo<bool>) -> impl IntoView {
+pub fn Petals() -> impl IntoView {
     let petal = |turn: u32| {
         view! { <ellipse cy="-9" rx="6" ry="9" transform=format!("rotate({turn})") /> }
     };
+    (0..5).map(|turn| petal(turn * 72)).collect_view()
+}
+
+#[component]
+fn Flower(x: u32, y: u32, blooms: Memo<bool>) -> impl IntoView {
     let bud = move || {
         if blooms.get() {
             "scale-0 fill-bud transition duration-slide"
@@ -55,7 +61,7 @@ fn Flower(x: u32, y: u32, blooms: Memo<bool>) -> impl IntoView {
             <g transform="translate(0 -32)">
                 <ellipse class=bud rx="6" ry="9" />
                 <g class=bloom>
-                    {(0..5).map(|turn| petal(turn * 72)).collect_view()}
+                    <Petals />
                     <circle class="fill-flower-heart" r="6" />
                 </g>
             </g>

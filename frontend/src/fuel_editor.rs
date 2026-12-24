@@ -1,13 +1,19 @@
 //! Where the owner writes a note.
 
-use crate::{app::Backend, fuel_drafts::Drafts, i18n::*, pages::Pages};
+use crate::{
+    app::Backend,
+    components::{MainAction, PAGE_TITLE_ID, QuietAction},
+    fuel_drafts::Drafts,
+    i18n::*,
+    pages::Pages,
+};
 use leptos::{
     html,
     prelude::*,
     wasm_bindgen::JsCast,
-    web_sys::{HtmlElement, HtmlTextAreaElement},
+    web_sys::{FocusOptions, HtmlElement, HtmlTextAreaElement},
 };
-use mavie_rules::{Action, Fuel, FuelDraft, FuelRefusal, Page};
+use mavie_rules::{Action, Fuel, FuelRefusal, Page};
 
 const KEYBOARD_ID: &str = "keyboard";
 
@@ -35,7 +41,6 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
         drafts.write_new();
     }
     let opened = untrack(|| drafts.open());
-    let is_new = opened.as_ref().is_none_or(FuelDraft::is_new);
     let text = opened.map(|draft| draft.text).unwrap_or_default();
 
     let input = NodeRef::<html::Textarea>::new();
@@ -80,55 +85,53 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
         }
     };
 
+    let save_label = move || {
+        if is_overtaken.get() {
+            t_string!(i18n, fuel.save_anyway)
+        } else {
+            t_string!(i18n, fuel.save)
+        }
+    };
+    let leads_to_list = move || is_overtaken.get() || refusal.get() == Some(FuelRefusal::Full);
+
+    // Small enough to leave the buttons above the keyboard, also with something to say.
     view! {
-        <section class="editor">
-            <h2>
-                <label for="fuel">
-                    {if is_new {
-                        t_string!(i18n, fuel.new_title)
-                    } else {
-                        t_string!(i18n, fuel.edit_title)
-                    }}
-                </label>
-            </h2>
-            // The text is only set once: setting it again would disturb dictation.
-            <textarea
-                id="fuel"
-                node_ref=input
-                placeholder=t_string!(i18n, fuel.placeholder)
-                prop:value=text
-                on:input=move |event| drafts.type_text(event_target_value(&event))
-            ></textarea>
-            <p role="status">
-                {move || match refusal.get()? {
-                    FuelRefusal::Blank => None,
-                    FuelRefusal::TooLong => Some(t_string!(i18n, fuel.too_long)),
-                    FuelRefusal::Full => Some(t_string!(i18n, fuel.full)),
-                    FuelRefusal::Changed => Some(t_string!(i18n, fuel.changed)),
-                    FuelRefusal::Deleted => Some(t_string!(i18n, fuel.gone)),
-                }}
-            </p>
-            <div class="choices">
-                <button class="quiet" disabled=busy on:click=cancel>
-                    {t!(i18n, fuel.cancel)}
-                </button>
-                <button disabled=cannot_save on:click=save>
-                    {move || {
-                        if is_overtaken.get() {
-                            t_string!(i18n, fuel.save_anyway)
-                        } else {
-                            t_string!(i18n, fuel.save)
-                        }
-                    }}
-                </button>
+        // The text is only set once: setting it again would disturb dictation.
+        <textarea
+            id="fuel"
+            class="h-40 shrink-0 resize-none rounded-card border-2 border-line p-3.5 text-lead outline-none placeholder:text-ink/75 focus:border-action"
+            aria-labelledby=PAGE_TITLE_ID
+            node_ref=input
+            placeholder=t_string!(i18n, fuel.placeholder)
+            prop:value=text
+            on:input=move |event| drafts.type_text(event_target_value(&event))
+        ></textarea>
+        <p role="status" class="text-small text-pretty not-empty:pt-2">
+            {move || match refusal.get()? {
+                FuelRefusal::Blank => None,
+                FuelRefusal::TooLong => Some(t_string!(i18n, fuel.too_long)),
+                FuelRefusal::Full => Some(t_string!(i18n, fuel.full)),
+                FuelRefusal::Changed => Some(t_string!(i18n, fuel.changed)),
+                FuelRefusal::Deleted => Some(t_string!(i18n, fuel.gone)),
+            }}
+        </p>
+        <div class="-ml-2.5 mt-3 flex shrink-0 items-center justify-between gap-3">
+            <QuietAction label=t_string!(i18n, fuel.cancel) disabled=busy on_tap=cancel />
+            <div class="min-w-36">
+                <MainAction
+                    label=Signal::derive(save_label)
+                    disabled=Signal::derive(cannot_save)
+                    on_tap=save
+                />
             </div>
-            // The text stays: the list leads back here.
-            <Show when=move || is_overtaken.get() || refusal.get() == Some(FuelRefusal::Full)>
-                <button class="quiet" on:click=move |_| pages.open(Page::Fuel)>
-                    {t!(i18n, fuel.title)}
-                </button>
-            </Show>
-        </section>
+        </div>
+        // The text stays: the list leads back here.
+        <Show when=leads_to_list>
+            <QuietAction
+                label=t_string!(i18n, fuel.title)
+                on_tap=move |_| pages.open(Page::Fuel)
+            />
+        </Show>
     }
 }
 
@@ -139,18 +142,28 @@ fn call_keyboard() {
         return;
     };
     stand_in.set_id(KEYBOARD_ID);
+    // Not under 16px, or iPhones zoom in.
+    stand_in.set_class_name("fixed top-0 text-body opacity-0");
     let stand_in: HtmlElement = stand_in.unchecked_into();
     if let Some(body) = document().body() {
         _ = body.append_child(&stand_in);
-        _ = stand_in.focus();
+        focus(&stand_in);
     }
 }
 
 fn take_keyboard(input: &HtmlTextAreaElement) {
-    _ = input.focus();
+    focus(input);
     let end = input.value().encode_utf16().count() as u32;
     _ = input.set_selection_range(end, end);
     if let Some(stand_in) = document().get_element_by_id(KEYBOARD_ID) {
         stand_in.remove();
     }
+}
+
+/// The page may still be sliding into place, and scrolling to where the field is by now
+/// would leave the page in the wrong one.
+fn focus(field: &HtmlElement) {
+    let options = FocusOptions::new();
+    options.set_prevent_scroll(true);
+    _ = field.focus_with_options(&options);
 }

@@ -384,6 +384,8 @@ impl Player {
         self.stop();
         if document().hidden() {
             self.motion.update_value(Motion::land);
+            // This is what the owner sees first when they come back.
+            self.figure.set(self.motion.with_value(Motion::figure));
             self.drawn_at.set_value(None);
             return;
         }

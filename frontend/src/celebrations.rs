@@ -10,6 +10,8 @@ const LASTS: Duration = Duration::from_millis(1600);
 
 #[derive(Clone, Copy)]
 pub struct Celebrations {
+    /// Whether a page lies over the scene.
+    is_covered: Memo<bool>,
     pub playing: ReadSignal<Option<Celebration>>,
     set_playing: WriteSignal<Option<Celebration>>,
     ending: StoredValue<Option<TimeoutHandle>>,
@@ -18,17 +20,16 @@ pub struct Celebrations {
 }
 
 impl Celebrations {
-    /// Plays what comes up in `next`, and takes it out, for as long as the component that
-    /// asks is on the page. What came up before is not played any more.
-    pub fn new(next: RwSignal<Option<Celebration>>) -> Self {
+    /// Plays what comes up in `next`, and takes it out.
+    pub fn new(next: RwSignal<Option<Celebration>>, is_covered: Memo<bool>) -> Self {
         let (playing, set_playing) = signal(None);
         let celebrations = Self {
+            is_covered,
             playing,
             set_playing,
             ending: StoredValue::new(None),
             ended_by_touch: StoredValue::new(false),
         };
-        next.set(None);
         Effect::new(move |_| {
             if let Some(celebration) = next.get() {
                 next.set(None);
@@ -36,6 +37,11 @@ impl Celebrations {
             }
         });
         // Whoever left doesn't come back for the rest of it.
+        Effect::new(move |_| {
+            if is_covered.get() {
+                celebrations.end();
+            }
+        });
         let left = window_event_listener(ev::visibilitychange, move |_| celebrations.end());
         on_cleanup(move || {
             left.remove();
@@ -47,7 +53,7 @@ impl Celebrations {
     /// Unseen or with reduced motion, there is only the happy screen.
     fn play(self, celebration: Celebration) {
         self.end();
-        if document().hidden() || wants_stillness() {
+        if self.is_covered.get_untracked() || document().hidden() || wants_stillness() {
             return;
         }
         self.set_playing.set(Some(celebration));

@@ -37,6 +37,12 @@ impl Drafts {
         self.open.get()
     }
 
+    /// Whether the editor adds a note, rather than changing a saved one.
+    pub fn is_new(self) -> bool {
+        self.open
+            .with(|open| open.as_ref().is_none_or(FuelDraft::is_new))
+    }
+
     /// The changes to a note that were left unfinished.
     pub fn unfinished(self, id: FuelId) -> Option<FuelDraft> {
         draft(id).filter(FuelDraft::is_changed)

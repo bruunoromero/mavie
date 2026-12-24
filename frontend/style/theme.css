@@ -67,6 +67,7 @@
   --default-transition-duration: var(--transition-duration-quick);
   --default-transition-timing-function: ease;
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
+  --animate-slide-up: slide-up var(--transition-duration-slide) var(--ease-spring);
 
   /* What flies in a celebration, to where `--fly-x`, `--fly-y` and `--fly-turn` say. All of
      it, with the longest delay, fits in `LASTS` in frontend/src/celebrations.rs. */
@@ -98,6 +99,13 @@
   @keyframes flap {
     to {
       transform: scaleY(-0.5);
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(40%);
     }
   }
 

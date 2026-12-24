@@ -5,14 +5,15 @@ use leptos::prelude::*;
 use mavie_rules::{Celebration, Sky};
 
 /// Fills what the sheet below leaves free. `flowers` are those of `Screen::flowers`, or none
-/// while they are not known. `celebration` is the one that is playing. `children` lie over the picture, such as icons.
+/// while they are not known, or in a picture that isn't the home's. `celebration` is the one
+/// that is playing. `children` lie over the picture, such as icons.
 #[component]
 pub fn Scene(
     #[prop(into)] sky: Signal<Sky>,
     #[prop(into)] pose: Signal<Pose>,
-    #[prop(into)] flowers: Signal<Vec<bool>>,
+    #[prop(optional, into)] flowers: Signal<Vec<bool>>,
     #[prop(optional, into)] celebration: Signal<Option<Celebration>>,
-    children: Children,
+    #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <div class="relative shrink-0 grow basis-52.5 bg-linear-to-b/srgb from-sky-top to-sky-low">
@@ -24,7 +25,7 @@ pub fn Scene(
                     <Mavie pose celebration x=112. y=150. size=176. />
                 </Layer>
             </svg>
-            {children()}
+            {children.map(|children| children())}
             {move || celebration.get().map(|celebration| view! { <Shower celebration /> })}
         </div>
     }

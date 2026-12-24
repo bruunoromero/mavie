@@ -22,16 +22,69 @@ pub fn Sheet(children: Children) -> impl IntoView {
     }
 }
 
+/// Slides up over the hill, whose sky stays visible above it. It stays in place when one page
+/// follows another, so that an editor opened from a page never moves under the keyboard.
+/// Inside go a [`PageBody`] and what must stay in view above it.
+#[component]
+pub fn PageFrame(
+    #[prop(into)] title: Signal<&'static str>,
+    close_label: &'static str,
+    on_close: impl FnMut(MouseEvent) + 'static,
+    children: Children,
+) -> impl IntoView {
+    view! {
+        <main class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto flex max-w-app animate-slide-up flex-col rounded-t-sheet bg-sheet">
+            <header class="flex shrink-0 items-center justify-between gap-2 pt-3.5 pr-2.5 pb-1.5 pl-5">
+                <h1 id=PAGE_TITLE_ID class="text-title">
+                    {title}
+                </h1>
+                <IconButton icon=Icon::Close label=close_label on_tap=on_close />
+            </header>
+            {children()}
+        </main>
+    }
+}
+
+/// For a field that the title of its page already names.
+pub const PAGE_TITLE_ID: &str = "page-title";
+
+/// The part of a page that scrolls.
+#[component]
+pub fn PageBody(children: Children) -> impl IntoView {
+    view! {
+        <div class="flex min-h-0 grow flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0">
+            {children()}
+        </div>
+    }
+}
+
+/// Keeps the main action of a page in view: the last thing in a [`PageBody`].
+#[component]
+pub fn Dock(children: Children) -> impl IntoView {
+    view! {
+        <div
+            data-dock
+            class="sticky bottom-0 -mx-5 mt-auto shrink-0 border-t border-line bg-sheet px-5 pt-2.5 pb-[max(--spacing(4),env(safe-area-inset-bottom))]"
+        >
+            {children()}
+        </div>
+    }
+}
+
 /// What the screen says, and below it what the owner can do. It rises into place.
 #[component]
-pub fn Message(title: &'static str, lead: &'static str, children: Children) -> impl IntoView {
+pub fn Message(
+    title: &'static str,
+    lead: &'static str,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
     view! {
         <div class="grid animate-rise gap-3.5">
             <div>
                 <h1 class="text-title text-balance">{title}</h1>
                 <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p>
             </div>
-            {children()}
+            {children.map(|children| children())}
         </div>
     }
 }
@@ -51,8 +104,8 @@ pub fn Quote(text: String) -> impl IntoView {
 /// The one thing a screen is for. At most one per screen.
 #[component]
 pub fn MainAction(
-    label: &'static str,
-    #[prop(into)] disabled: Signal<bool>,
+    #[prop(into)] label: Signal<&'static str>,
+    #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     view! {
@@ -66,19 +119,22 @@ pub fn MainAction(
     }
 }
 
-/// The way out, or back. Always there, never loud.
+/// The way out, or back. Always there, never loud. Also what can be done with one of many
+/// things. A drawing can go inside, before the label.
 #[component]
 pub fn QuietAction(
     label: &'static str,
-    #[prop(into)] disabled: Signal<bool>,
+    #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
+    #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <button
-            class="min-h-11 rounded-action px-2.5 font-medium transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300"
+            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-action px-2.5 font-medium transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300"
             disabled=disabled
             on:click=on_tap
         >
+            {children.map(|children| children())}
             {label}
         </button>
     }
@@ -89,6 +145,7 @@ pub fn QuietAction(
 pub enum Icon {
     Notes,
     Settings,
+    Close,
 }
 
 /// `label` is only heard, by VoiceOver.
@@ -105,10 +162,11 @@ pub fn IconButton(
              M12.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0\
              M6.4 16a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"
         }
+        Icon::Close => "M6 6l12 12M18 6L6 18",
     };
     view! {
         <button
-            class="grid size-11.5 place-items-center rounded-full transition duration-press active:opacity-60"
+            class="grid size-11.5 shrink-0 place-items-center rounded-full transition duration-press active:opacity-60"
             aria-label=label
             on:click=on_tap
         >

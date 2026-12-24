@@ -20,6 +20,7 @@ Mavie speaks for the app: short, warm, "a gente".
 
 - Tailwind's own theme is switched off, so a class such as `bg-red-500` or `text-lg` does nothing. If a value is missing, add it to the theme under a name that says what it is for. Never write one into a component.
 - `sheet`, `ink` (the text on it), `card`, `line`, and everything in the scene follow the sky, so any page is dark at night by itself. Never use `dark:` or `prefers-color-scheme`: the phone's light or dark setting is ignored.
+- A strong note wears the action colour too: it is the owner's own fire. That, and its flower, is all that sets it apart, because marking a note must move nothing under the finger.
 - Over the picture, text and icons are `on-sky`. On the action colour, they are `on-action`.
 - Text must be easy to read in all four skies: a contrast of at least 4.5 to 1.
 
@@ -40,14 +41,18 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet. It rises into place |
+| Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
+| Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
+| Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
 | Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long |
 | Main action | `MainAction` in `components.rs` | The one thing a screen is for |
-| Quiet action | `QuietAction` in `components.rs` | The way out, or back |
+| Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
 
 ## Motion
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
+- Only a page that opens over the home slides. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves must check for itself.
 - Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden.
 - Celebrations, in `celebrations.rs`, are the only big movement: about a second and a half, over in one tap, and never with reduced motion. What flies in one lies over the scene and never moves anything else.

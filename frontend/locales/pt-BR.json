@@ -5,6 +5,7 @@
   "save_failed": "Não consegui salvar. Tente de novo.",
   "load_offline": "Você está sem internet. Quando a conexão voltar, eu tento de novo.",
   "retry": "Tentar de novo",
+  "close": "Fechar",
   "login": {
     "intro": "Este app é particular. Entre com a sua conta para continuar.",
     "button": "Entrar com o Google",
@@ -25,7 +26,8 @@
   "fuel": {
     "title": "Suas notas",
     "quote": "“{{ text }}”",
-    "first": "Por que você quer se cuidar? Vale uma cena boa que você imagina ou um motivo sincero. Uma linha já basta.",
+    "first": "Por que você quer se cuidar?",
+    "first_lead": "Vale uma cena boa que você imagina ou um motivo sincero. Uma linha já basta.",
     "write": "Escrever uma nota",
     "new_title": "Uma nota para você",
     "strong": "Forte",
@@ -44,8 +46,7 @@
     "delete": "Apagar",
     "deleted": "Nota apagada.",
     "restore": "Desfazer",
-    "too_late": "Não dá mais para trazer esta nota de volta. Ela já foi apagada de vez.",
-    "back": "Voltar"
+    "too_late": "Não dá mais para trazer esta nota de volta. Ela já foi apagada de vez."
   },
   "notifications": {
     "title": "Notificações",
@@ -61,8 +62,7 @@
     "on": "As notificações estão ligadas.",
     "test": "Enviar um teste",
     "sent": "Teste enviado. Quando chegar, toque nele.",
-    "not_sent": "Não sei se o teste foi enviado. Se ele não chegar, tente de novo.",
-    "back": "Voltar"
+    "not_sent": "Não sei se o teste foi enviado. Se ele não chegar, tente de novo."
   },
   "test_week": {
     "intro": "Posso testar por uma semana: uns 6 avisos por dia, em horários variados, sempre entre 10:30 e meia-noite.",

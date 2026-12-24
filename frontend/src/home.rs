@@ -12,6 +12,8 @@ use crate::{
 use leptos::prelude::*;
 use mavie_rules::{Action, Mood, Page, Screen, Sky, mood};
 
+/// It stays below an open page, out of reach.
+///
 /// `trouble` and `problem` are what every page says when something is wrong. `no_screen`
 /// takes the place of the message while there is no screen from the backend.
 #[component]
@@ -25,8 +27,9 @@ pub fn Home(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend { screen, busy, .. } = backend;
-    let celebrations = Celebrations::new(backend.celebration);
-    let has_screen = Memo::new(move |_| screen.with(Option::is_some));
+    let is_covered = Memo::new(move |_| pages.current() != Page::Home);
+    let celebrations = Celebrations::new(backend.celebration, is_covered);
+    let has_icons = Memo::new(move |_| screen.with(Option::is_some) && !is_covered.get());
     // Only what the message depends on, so that it stays put when the same comes again.
     let movement = Memo::new(move |_| {
         screen.with(|screen| {
@@ -52,12 +55,13 @@ pub fn Home(
 
     view! {
         <main
-            class="mx-auto flex min-h-dvh max-w-app flex-col overflow-clip select-none"
+            class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip select-none"
+            inert=is_covered
             on:pointerdown:capture=move |_| celebrations.touched()
             on:click:capture=move |tap| celebrations.tapped(&tap)
         >
             <Scene sky pose flowers celebration=celebrations.playing>
-                <Show when=move || has_screen.get()>
+                <Show when=move || has_icons.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton
                             icon=Icon::Notes
