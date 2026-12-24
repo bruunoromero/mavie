@@ -38,7 +38,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
 | Flowers | `Flowers` in `flowers.rs` | The days the owner moved this week, as `Screen::flowers` says. None while there is no screen, because fewer than before would look like a loss |
-| Mavie | `Mavie` in `mavie.rs` | The one drawing of them, in the `Pose` it is given |
+| Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet. It rises into place |
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
@@ -54,6 +54,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
 - Only a page that opens over the home slides. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves must check for itself.
+- Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden.
 
 ## Access
 

@@ -4,12 +4,12 @@ use crate::{
     app::Backend,
     components::{Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
     i18n::*,
-    mavie::Pose,
+    motion::Pose,
     pages::Pages,
     scene::Scene,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Page, Screen, Sky};
+use mavie_rules::{Action, Mood, Page, Screen, Sky, mood};
 
 /// It stays below an open page, out of reach.
 ///
@@ -42,12 +42,21 @@ pub fn Home(
     let note =
         Memo::new(move |_| screen.with(|screen| screen.as_ref()?.note_of_day().map(str::to_owned)));
 
+    let pose = Memo::new(move |_| {
+        let checked_in = movement.get().is_some_and(|(_, checked_in)| checked_in);
+        match mood(sky.get(), checked_in) {
+            Mood::Asleep => Pose::Sleeping,
+            Mood::Happy => Pose::ArmsUp,
+            Mood::Ready => Pose::Standing,
+        }
+    });
+
     view! {
         <main
             class="isolate mx-auto flex min-h-dvh max-w-app flex-col select-none"
             inert=is_covered
         >
-            <Scene sky pose=Pose::STAND flowers>
+            <Scene sky pose flowers>
                 <Show when=move || has_icons.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton

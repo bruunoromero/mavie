@@ -1,9 +1,6 @@
 //! The picture: the sky of the moment over the hill where Mavie lives.
 
-use crate::{
-    flowers::Flowers,
-    mavie::{Mavie, Pose},
-};
+use crate::{flowers::Flowers, mavie::Mavie, motion::Pose};
 use leptos::prelude::*;
 use mavie_rules::Sky;
 

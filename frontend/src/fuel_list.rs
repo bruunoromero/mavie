@@ -7,7 +7,7 @@ use crate::{
     fuel_drafts::Drafts,
     fuel_editor,
     i18n::*,
-    mavie::Pose,
+    motion::Pose,
     pages::Pages,
     scene::Scene,
 };
@@ -61,7 +61,7 @@ pub fn FuelList(
             }
         >
             <div class="mb-4 flex h-55 shrink-0 flex-col overflow-hidden rounded-card">
-                <Scene sky pose=Pose::STAND />
+                <Scene sky pose=Pose::Waving />
             </div>
             <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead) />
         </Show>

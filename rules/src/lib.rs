@@ -491,6 +491,26 @@ pub fn next_sky(now: &Zoned) -> Timestamp {
     next.map_or(Timestamp::MAX, |next| next.timestamp())
 }
 
+/// How Mavie is doing. There is no mood for a missed day, on purpose: they are never sad,
+/// hurt or disappointed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mood {
+    /// The day is over.
+    Asleep,
+    /// The owner started today, and that is worth being happy about until the day ends.
+    Happy,
+    Ready,
+}
+
+/// Like the sky, it is shown before anything is loaded, and then `checked_in` is false.
+pub fn mood(sky: Sky, checked_in: bool) -> Mood {
+    match sky {
+        _ if checked_in => Mood::Happy,
+        Sky::Night => Mood::Asleep,
+        Sky::Morning | Sky::Afternoon | Sky::Sunset => Mood::Ready,
+    }
+}
+
 fn is_silent(now: &Zoned) -> bool {
     now.time() < SILENT_UNTIL
 }
