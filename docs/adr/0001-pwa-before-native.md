@@ -1,0 +1,7 @@
+# PWA before native iOS
+
+Mavie ships as an iPhone Home Screen web app rather than a native app, because it keeps the whole product in Rust and avoids App Store tooling for a single user. We accept that nudges are expected to have no action buttons (every check-in means opening the app) and that Apple Health is out of reach without a bridge.
+
+## Consequences
+
+- The first thing built is a push test on the real iPhone. If, after a week, pushes regularly arrive late or not at all, or opening the app from one feels bad, we go native and keep the backend and rules.

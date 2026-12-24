@@ -13,7 +13,7 @@ The **Habit** of moving the body regularly. The gym is one way to do it, not the
 _Avoid_: Gym, workout, exercise (as the name of the habit)
 
 **Check-in**:
-The owner's own one-tap statement that they did something for a **Habit**.
+The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing.
 _Avoid_: Log, entry, tracking
 
 **Nudge**:
@@ -32,8 +32,16 @@ _Avoid_: Fail, miss, dismiss
 A run of days in which a **Habit** has gone quiet. It is expected, and measured by how soon the owner returns.
 _Avoid_: Broken streak, failure
 
+**Home Day**:
+A day the owner does not go to the office, and so a day the app asks for **Movement**.
+_Avoid_: Gym day, free day, day off
+
+**Office Day**:
+A day the owner works from the office. The app does not ask for **Movement**; Water and Meals carry on as usual.
+_Avoid_: Workday, rest day
+
 **Movement Slot**:
-The rough part of a day the owner picks that morning for **Movement**: before work, lunch or after work.
+The rough part of a **Home Day** the owner picks that morning for **Movement**: before work, lunch or after work.
 _Avoid_: Schedule, appointment, workout time
 
 **Launch Sequence**:
