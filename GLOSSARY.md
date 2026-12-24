@@ -21,8 +21,12 @@ A prompt to act on a **Habit** now. It stays open until the owner does it, shrin
 _Avoid_: Reminder, alert, notification
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**, such as ten minutes of **Movement**. It counts as a full success.
+A deliberately small way of doing a **Habit**, such as one **Treadmill Episode** or ten minutes at home. It counts as a full success.
 _Avoid_: Partial, fallback, minimum
+
+**Treadmill Episode**:
+An anime episode watched while walking on the treadmill of the building's gym. It is the first **Tiny Version** offered for **Movement**.
+_Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
 The owner's explicit choice not to act on a **Nudge**, always free of guilt. Ignoring a **Nudge** is not a Conscious Skip.
@@ -49,7 +53,7 @@ The ordered tiny steps that carry the owner from what they are absorbed in to ac
 _Avoid_: Checklist, routine, warm-up
 
 **Fuel**:
-One item from the owner's own collection of things that make them want to move: a video, a photo, a scene of their future self, or an honest note on why their health matters.
+One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters.
 _Avoid_: Motivation, quote, content, inspiration
 
 **Theme**:

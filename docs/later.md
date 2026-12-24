@@ -14,6 +14,8 @@ Ideas parked on purpose. Nothing here is considered until Movement, Water and Me
 - Automatic detection of movement from Apple Health / Apple Watch
 - Apple Watch: confirm nudges mirror well, then consider more
 - Nudges on the Mac. Low value while the computer in use is a work machine
+- Videos and photos as Fuel (v1 is notes only)
+- Export of all data
 - Native iOS / watchOS app, if the PWA falls short
 - Self-hosting on a VPS with Coolify
 
