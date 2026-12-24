@@ -14,7 +14,9 @@ pub fn FuelList(
     let i18n = use_i18n();
     let asks_for_first = screen.asks_for_first_fuel();
     let entries = screen.fuel.into_iter().map(|entry| match entry {
-        FuelEntry::Note(fuel) => view! { <Note fuel busy drafts pages act /> }.into_any(),
+        FuelEntry::Note { fuel, strong } => {
+            view! { <Note fuel strong busy drafts pages act /> }.into_any()
+        }
         FuelEntry::Deleted(id) => view! {
             <li class="deleted">
                 <span role="status">{t!(i18n, fuel.deleted)}</span>
@@ -49,6 +51,7 @@ pub fn FuelList(
 #[component]
 fn Note(
     fuel: Fuel,
+    strong: bool,
     busy: Signal<bool>,
     drafts: Drafts,
     pages: Pages,
@@ -61,9 +64,21 @@ fn Note(
     let text = fuel.text.clone();
 
     view! {
-        <li>
+        <li class:strong=strong>
             <p id=text_id.clone()>{text}</p>
             <div class="choices">
+                // The name stays the same: `aria-pressed` tells whether it is on. It isn't
+                // really disabled while busy, or it would lose the focus with every change.
+                <button
+                    class="quiet mark"
+                    aria-pressed=strong.to_string()
+                    aria-describedby=text_id.clone()
+                    aria-disabled=move || busy.get().to_string()
+                    on:click=move |_| act(Action::MarkFuel { id, strong: !strong })
+                >
+                    <span aria-hidden="true">{if strong { "★" } else { "☆" }}</span>
+                    {t!(i18n, fuel.strong)}
+                </button>
                 <button
                     class="quiet"
                     aria-describedby=text_id.clone()

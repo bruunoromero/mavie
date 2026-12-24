@@ -56,7 +56,8 @@ button.quiet {
   text-decoration: underline;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.5;
 }
 
@@ -140,6 +141,24 @@ p {
 
 .fuel button.quiet {
   padding: 0.5rem 0;
+}
+
+/* Drawn into the margin, so that marking a note moves nothing under the finger. */
+.fuel .strong {
+  margin-inline: -1.125rem;
+  padding-inline: 0.75rem 1.125rem;
+  border-inline-start: 0.375rem solid;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+/* Apart from the others, so that it isn't tapped instead of them. */
+.fuel button.mark {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 3rem;
+  margin-inline-end: auto;
+  text-decoration: none;
 }
 
 .fuel .deleted {

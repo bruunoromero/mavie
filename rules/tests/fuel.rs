@@ -4,7 +4,7 @@ mod common;
 
 use common::Mavie;
 use mavie_rules::{
-    Action::{self, DeleteFuel, RestoreFuel, WriteFuel},
+    Action::{self, DeleteFuel, MarkFuel, RestoreFuel, WriteFuel},
     Event, Fuel, FuelEntry, FuelId,
     FuelRefusal::{Blank, Full, TooLong},
     Screen,
@@ -24,11 +24,27 @@ fn write(id: FuelId, text: &str) -> Action {
     WriteFuel(note(id, text))
 }
 
+fn mark(id: FuelId, strong: bool) -> Action {
+    MarkFuel { id, strong }
+}
+
+/// The text of the notes marked as strong, in the order of the list.
+fn strong(screen: &Screen) -> Vec<&str> {
+    let text = |entry| match entry {
+        &FuelEntry::Note {
+            ref fuel,
+            strong: true,
+        } => Some(fuel.text.as_str()),
+        _ => None,
+    };
+    screen.fuel.iter().filter_map(text).collect()
+}
+
 /// The notes as listed, with a deleted one in brackets.
 fn listed(screen: &Screen) -> Vec<&str> {
     let text = |entry| match entry {
         &FuelEntry::Deleted(_) => "[deleted]",
-        FuelEntry::Note(note) => note.text.as_str(),
+        FuelEntry::Note { fuel, .. } => fuel.text.as_str(),
     };
     screen.fuel.iter().map(text).collect()
 }
@@ -290,4 +306,91 @@ fn a_test_week_from_before_there_were_notes_goes_on_next_to_them() {
     let screen = mavie.screen("2026-12-24 17:29");
     assert!(screen.checked_in && screen.test_week_ends.is_some());
     assert_eq!(listed(&screen), ["Subir a serra"]);
+}
+
+#[test]
+fn a_note_marked_as_strong_stays_strong_in_its_place_until_unmarked() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    mavie.owner("2026-12-24 12:00", write(SECOND, "Brincar no chão"));
+    assert_eq!(strong(&mavie.screen("2026-12-24 12:00")), [""; 0]);
+
+    mavie.owner("2026-12-24 12:01", mark(FIRST, true));
+    let marked = mavie.screen("2027-03-01 11:00");
+    assert_eq!(strong(&marked), ["Subir a serra"]);
+    assert_eq!(listed(&marked), ["Brincar no chão", "Subir a serra"]);
+
+    mavie.owner("2027-03-01 11:00", mark(FIRST, false));
+    let unmarked = mavie.screen("2027-03-01 11:00");
+    assert_eq!(strong(&unmarked), [""; 0]);
+    assert_eq!(listed(&unmarked), ["Brincar no chão", "Subir a serra"]);
+}
+
+#[test]
+fn a_fresh_screen_tells_whether_a_lost_mark_was_saved() {
+    let mut mavie = Mavie::new();
+    let tapped = mavie.now("2026-12-25 03:59");
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    // Notes belong to no day, so the next day's screen tells as well.
+    let before = mavie.screen("2026-12-25 04:00");
+    assert!(before.lacks(&mark(FIRST, true), &tapped));
+    assert!(!before.lacks(&mark(FIRST, false), &tapped));
+
+    mavie.owner("2026-12-25 04:01", mark(FIRST, true));
+
+    let after = mavie.screen("2026-12-25 04:01");
+    assert!(!after.lacks(&mark(FIRST, true), &tapped));
+    assert!(after.lacks(&mark(FIRST, false), &tapped));
+}
+
+#[test]
+fn a_strong_note_stays_strong_when_edited_or_brought_back() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    mavie.owner("2026-12-24 11:01", mark(FIRST, true));
+
+    mavie.owner("2026-12-24 11:02", write(FIRST, "Subir a serra sem parar"));
+    assert_eq!(
+        strong(&mavie.screen("2026-12-24 11:02")),
+        ["Subir a serra sem parar"]
+    );
+
+    mavie.owner("2026-12-24 11:03", DeleteFuel(FIRST));
+    mavie.owner("2026-12-24 11:04", RestoreFuel(FIRST));
+    assert_eq!(
+        strong(&mavie.screen("2026-12-24 11:04")),
+        ["Subir a serra sem parar"]
+    );
+}
+
+#[test]
+fn marking_twice_or_marking_a_note_that_is_gone_changes_nothing_more() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+
+    mavie.owner("2026-12-24 11:01", mark(FIRST, true));
+    mavie.owner("2026-12-24 11:01", mark(FIRST, true));
+    mavie.owner("2026-12-24 11:01", mark(SECOND, true));
+    let marked = mavie.screen("2026-12-24 11:01");
+    assert_eq!(strong(&marked), ["Subir a serra"]);
+    assert_eq!(listed(&marked), ["Subir a serra"]);
+
+    mavie.owner("2026-12-24 11:02", mark(FIRST, false));
+    mavie.owner("2026-12-24 11:02", mark(FIRST, false));
+    assert_eq!(strong(&mavie.screen("2026-12-24 11:02")), [""; 0]);
+}
+
+#[test]
+fn notes_from_before_they_could_be_strong_are_ordinary_and_can_be_marked() {
+    // Stored by the version before this one.
+    let mut mavie = Mavie::stored(
+        r#"{"check_ins":[],"test_weeks":{"running":null,"pushes":[]},"fuel":[{"id":1,"text":"Subir a serra","deleted_on":null},{"id":2,"text":"Brincar no chão","deleted_on":"2026-12-24"}],"phone":null}"#,
+    );
+    let before = mavie.screen("2026-12-24 11:00");
+    assert_eq!(listed(&before), ["[deleted]", "Subir a serra"]);
+    assert_eq!(strong(&before), [""; 0]);
+
+    mavie.owner("2026-12-24 11:00", mark(FIRST, true));
+
+    assert_eq!(strong(&mavie.screen("2026-12-24 11:00")), ["Subir a serra"]);
 }

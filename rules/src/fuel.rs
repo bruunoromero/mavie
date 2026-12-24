@@ -49,7 +49,13 @@ pub(crate) fn refusal(fuel: &Fuel, there: impl Iterator<Item = FuelId>) -> Optio
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FuelEntry {
-    Note(Fuel),
+    Note {
+        /// Flat, so that an app from before notes could be strong still reads the list.
+        #[serde(flatten)]
+        fuel: Fuel,
+        /// Whether the owner marked it as one that hits hardest.
+        strong: bool,
+    },
     /// A note was deleted here and can still be brought back.
     Deleted(FuelId),
 }
@@ -63,6 +69,8 @@ pub(crate) struct Notes(Vec<StoredFuel>);
 struct StoredFuel {
     id: FuelId,
     text: String,
+    #[serde(default)]
+    strong: bool,
     /// Set while a deleted note can still be brought back, which is until this day ends
     /// or another note is deleted. After that nothing of it is kept.
     #[serde(default)]
@@ -85,8 +93,15 @@ impl Notes {
             None => self.0.push(StoredFuel {
                 id: fuel.id,
                 text,
+                strong: false,
                 deleted_on: None,
             }),
+        }
+    }
+
+    pub(crate) fn mark(&mut self, id: FuelId, strong: bool) {
+        for stored in self.0.iter_mut().filter(|stored| stored.id == id) {
+            stored.strong = strong;
         }
     }
 
@@ -121,10 +136,13 @@ impl Notes {
             .filter(|stored| stored.is_there(now))
             .map(|stored| match stored.deleted_on {
                 Some(_) => FuelEntry::Deleted(stored.id),
-                None => FuelEntry::Note(Fuel {
-                    id: stored.id,
-                    text: stored.text.clone(),
-                }),
+                None => FuelEntry::Note {
+                    fuel: Fuel {
+                        id: stored.id,
+                        text: stored.text.clone(),
+                    },
+                    strong: stored.strong,
+                },
             })
             .collect()
     }

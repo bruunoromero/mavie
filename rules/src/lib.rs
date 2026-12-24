@@ -48,6 +48,12 @@ pub enum Action {
     StopTestWeek,
     /// Adds a note, or changes the one with the same id.
     WriteFuel(Fuel),
+    /// Says whether a note is strong, one of those that hit hardest. It names the wanted
+    /// state instead of switching it, so that a repeated request changes nothing.
+    MarkFuel {
+        id: FuelId,
+        strong: bool,
+    },
     /// The last note deleted that day can be brought back.
     DeleteFuel(FuelId),
     RestoreFuel(FuelId),
@@ -264,7 +270,7 @@ impl Screen {
     /// Whether the note with this `id` is in the list, or can be brought back there.
     pub fn lists_fuel(&self, id: FuelId) -> bool {
         self.fuel.iter().any(|entry| match entry {
-            FuelEntry::Note(note) => note.id == id,
+            FuelEntry::Note { fuel, .. } => fuel.id == id,
             FuelEntry::Deleted(deleted) => *deleted == id,
         })
     }
@@ -276,7 +282,7 @@ impl Screen {
 
     fn notes(&self) -> impl Iterator<Item = &Fuel> {
         self.fuel.iter().filter_map(|entry| match entry {
-            FuelEntry::Note(note) => Some(note),
+            FuelEntry::Note { fuel, .. } => Some(fuel),
             FuelEntry::Deleted(_) => None,
         })
     }
@@ -300,6 +306,10 @@ impl Screen {
             Action::StartTestWeek => is_about_that_day && self.test_week_ends.is_none(),
             Action::StopTestWeek => is_about_that_day && self.test_week_ends.is_some(),
             Action::WriteFuel(fuel) => !self.has_fuel(fuel),
+            Action::MarkFuel { id, strong } => self.fuel.iter().any(|entry| match entry {
+                FuelEntry::Note { fuel, strong: is } => fuel.id == *id && is != strong,
+                FuelEntry::Deleted(_) => false,
+            }),
             Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
             Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
         }
@@ -335,6 +345,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
         Event::Owner(Action::WriteFuel(fuel)) => state.fuel.write(fuel),
+        Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
         Event::AlarmFired => pushes.extend(state.test_weeks.take_due(now)),

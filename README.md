@@ -59,7 +59,7 @@ A session lasts a year from the last use. To sign out every device, for example 
 
 ## Fuel notes
 
-**Escrever uma nota** on the main screen opens an empty note, and **Suas notas** lists them all. So far they are only collected; nothing sends them.
+**Escrever uma nota** on the main screen opens an empty note, and **Suas notas** lists them all. So far they are only collected; nothing sends them. **Forte** marks a note as one that hits hardest, or takes the mark off again.
 
 The note deleted last can be brought back from the list until the day ends, at 04:00. A note that is being written stays on the phone until it is saved, also when the connection fails, the session expires or the app is closed, and comes back the next time the app is opened there.
 
