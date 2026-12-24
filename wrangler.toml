@@ -3,6 +3,12 @@ main = "backend/build/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+# Keeps logs in Cloudflare, with the CPU time of every request and alarm (docs/setup.md).
+# Login addresses carry one-time codes, so what follows the `?` is left out.
+[observability]
+enabled = true
+redact_query_string = true
+
 # Builds the frontend and the Worker, for both `wrangler dev` and `wrangler deploy`.
 [build]
 command = "npm run build"

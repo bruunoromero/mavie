@@ -239,7 +239,65 @@ You should see **Movimento** and the button **Comecei**.
 13. Tap the notification. Mavie should open on the **Notificações** page.
 14. Tap **Enviar um teste** again, but this time don't tap the notification. Close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Notificações** again.
 
-**Done.** Mavie is on your phone.
+**Done.** Mavie is on your phone. Next comes the [week-long push test](#week-long-push-test).
+
+---
+
+## Week-long push test
+
+This decides whether Mavie stays a Home Screen app or becomes a native one. It takes a week, and about five minutes of your time. The goal: at least 95% of the pushes arrive within 2 minutes.
+
+### Start
+
+1. On the iPhone, open **Mavie** from the Home Screen and tap **Notificações**.
+2. Tap **Enviar um teste** and check that it arrives. If not, fix that first.
+3. In the iPhone's **Settings**, open **General**, then **Date & Time**. **Set Automatically** should be on.
+4. Back in Mavie, tap **Começar a semana de teste**.
+
+### During the week
+
+- **Use the phone as usual.** Let it lock, and don't keep Mavie open. About 6 pushes come each day, between 10:30 and midnight. You don't have to tap them.
+- **Don't open Mavie on another device where you allowed its notifications.** The pushes go to the device that opened it last, so the week would stop measuring your iPhone. If it happens, open Mavie on the iPhone again.
+- **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
+- **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.
+- **If Mavie says that notifications stopped arriving,** tap the button it shows and write down the day.
+- **Don't stop and start the test.** Each start begins a new result, shown separately.
+- Tap a few of them, to see whether opening Mavie that way feels good.
+- **On day 2 or 3, check the CPU time**, as described below. Cloudflare deletes its logs after a few days.
+
+### After the week
+
+1. Connect to the internet and open Mavie on the iPhone. Wait a few seconds: it reports any arrival it couldn't report before.
+2. Tap **Notificações** and look under **Resultado do teste**. The big number is the share that arrived within 2 minutes.
+3. Take a screenshot, and write your decision in [issue #14](https://github.com/bruunoromero/mavie/issues/14).
+
+| What the list says | What it means |
+| --- | --- |
+| A time under **Enviado** | When Apple accepted the push. Whether it arrived is the next column |
+| A time under **Recebido** | When it reached the iPhone, even if it was locked and you didn't tap |
+| **atrasado** | It arrived more than 2 minutes after the planned time |
+| **não recebido** | It was sent, but the iPhone never reported it |
+| **não enviado** | As far as Mavie knows, it never left. See below for why |
+| **aguardando** | It isn't counted yet, because its 2 minutes aren't over |
+
+All pushes count in the share, also the ones that were never sent. If **não enviado** is what keeps you below 95%, find out why before you decide:
+
+- **Mavie said that notifications stopped arriving:** the iPhone had dropped them, which counts against the web app. Tap **Consertar notificações** as soon as you see that message, and note the day.
+- **Otherwise** the problem is in the backend. Going native would not help; it needs a fix first. The logs described below say "Push not sent" and why.
+
+### Check the CPU time
+
+Cloudflare's free plan limits how much computing each run may use. Its documentation says 10 ms for requests and 30 seconds for the part of Mavie that sends pushes, but not clearly what holds for that part on the free plan. So look at what really happens:
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and click **mavie**.
+2. Click **Observability**. Every run is in the list, and the ones that sent a test push have a date and time as their message instead of an address.
+3. Click one of those and find `cpuTimeMs`, under `$workers`. That is its CPU time in milliseconds. To see only those runs, add the filter `$workers.eventType` = `alarm`.
+4. Find `outcome` there too. It should say `ok`.
+5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the pushes with every other request.
+
+Write the usual and the highest value of `cpuTimeMs` in issue #14.
+
+If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts it as **Exceeded CPU limit** under **Errors by outcome**. In Mavie, that push is normally **não enviado**. It can also have a time under **Recebido** but none under **Enviado**, if it was stopped just after sending.
 
 ---
 

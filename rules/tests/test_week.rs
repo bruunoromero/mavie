@@ -199,8 +199,8 @@ fn a_new_test_after_stopping_never_reuses_a_number() {
     let first = mavie.event(&local(started.next_wake), AlarmFired);
     assert_eq!(first.nudges[0].test_push, Some(1));
 
-    mavie.owner("2026-12-25 02:00", StopTestWeek);
-    let restarted = mavie.owner("2026-12-25 02:01", StartTestWeek);
+    mavie.owner(&later(started.next_wake, 1), StopTestWeek);
+    let restarted = mavie.owner(&later(started.next_wake, 2), StartTestWeek);
     let next = mavie.event(&local(restarted.next_wake), AlarmFired);
 
     assert_eq!(next.nudges[0].test_push, Some(2));

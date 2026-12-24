@@ -42,6 +42,22 @@
     "running": "A semana de teste está em andamento. Ela termina sozinha em {{ day }}/{{ month }}.",
     "stop": "Parar a semana de teste"
   },
+  "push_log": {
+    "title": "Resultado do teste",
+    "measured": "Cada tempo conta da hora prevista até o aviso chegar ao aparelho, mesmo sem você tocar nele.",
+    "week": "De {{ first }} a {{ last }}",
+    "share": "{{ percent }}% em até 2 minutos",
+    "in_time": "{{ in_time }} de {{ judged }} avisos chegaram a tempo.",
+    "others": "Atrasados: {{ late }}. Não recebidos: {{ not_received }}. Não enviados: {{ not_sent }}.",
+    "too_early": "Um aviso só entra na conta 2 minutos depois da hora prevista.",
+    "planned": "Previsto",
+    "sent": "Enviado",
+    "received": "Recebido",
+    "late": "atrasado",
+    "not_received": "não recebido",
+    "not_sent": "não enviado",
+    "waiting": "aguardando"
+  },
   "push": {
     "test": {
       "title": "Teste do Mavie",

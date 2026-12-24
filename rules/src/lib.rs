@@ -13,6 +13,7 @@ use jiff::{
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use test_week::TestWeeks;
+pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
 /// No push is sent from midnight until then.
@@ -58,6 +59,11 @@ pub enum Event {
     PhoneSaved(Subscription),
     /// The push service said that nothing sent to this subscription can arrive any more.
     PhoneGone(Subscription),
+    /// The push service took the push of a test week with this number.
+    TestPushSent(u32),
+    /// The phone tells when a push of a test week arrived. That can be days later, more
+    /// than once, and before it is known that the push was sent.
+    TestPushReceived(Receipt),
 }
 
 /// Everything Mavie remembers. Callers store it as they get it and never look inside.
@@ -146,6 +152,9 @@ pub struct Screen {
     pub checked_in: bool,
     /// While a week of test pushes runs, the day it ends by itself.
     pub test_week_ends: Option<Date>,
+    /// How the pushes of each test week arrived so far, newest week first. A week is here
+    /// from its first push on, and stays after its end.
+    pub test_logs: Vec<TestLog>,
     /// Whether pushes no longer reach the phone that last asked for them.
     pub pushes_broken: bool,
 }
@@ -231,8 +240,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             test_push: None,
         }),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
-        Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(),
+        Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
         Event::AlarmFired => nudges.extend(state.test_weeks.take_due(now)),
+        Event::TestPushSent(number) => state.test_weeks.sent(number, now),
+        Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
         Event::PhoneSaved(subscription) => {
             // Only a new subscription can work again after the old one is gone.
             if state.phone.map(|phone| phone.subscription) != Some(subscription) {
@@ -269,6 +280,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
         test_week_ends: state.test_weeks.ends(now),
+        test_logs: state.test_weeks.logs(now),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
     }
 }

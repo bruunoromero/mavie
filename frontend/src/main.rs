@@ -8,6 +8,8 @@ mod app;
 mod clock;
 mod notifications;
 mod pages;
+mod push_log;
+mod receipts;
 mod test_week;
 mod updates;
 

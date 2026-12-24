@@ -2,7 +2,7 @@
 
 use crate::push::{self, NotSent};
 use jiff::{Timestamp, Zoned, tz::TimeZone};
-use mavie_rules::{Action, Event, Outcome, State, handle, screen};
+use mavie_rules::{Action, Event, Outcome, Receipt, State, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
@@ -53,6 +53,16 @@ impl DurableObject for Mavie {
                     return Response::error("Saved, but a push could not be sent", 502);
                 }
                 applied.state
+            }
+            // From `report` in frontend/service-worker.js, once for each push that arrived.
+            (Method::Post, "/api/push/receipt") => {
+                let Ok(receipt) = req.json::<Receipt>().await else {
+                    return Response::error("Unreadable receipt", 400);
+                };
+                let state = self.load().await?.state;
+                self.record(state, &now, Event::TestPushReceived(receipt))
+                    .await?;
+                return Response::empty();
             }
             // Not a `GET`, because the first request makes the key.
             (Method::Post, "/api/push/key") => {
@@ -105,15 +115,21 @@ impl Mavie {
 
         let mut all_sent = true;
         for nudge in outcome.nudges {
-            if let Err(reason) = push::send(&self.object.storage(), &nudge).await {
-                console_error!("Push not sent: {reason}");
-                all_sent = false;
-                if let NotSent::Gone(subscription) = reason {
-                    // Other requests may have changed the state while this waited.
-                    let Stored { time_zone, state } = self.load().await?;
-                    self.record(state, &now_in(&time_zone)?, Event::PhoneGone(subscription))
-                        .await?;
+            let news = match push::send(&self.object.storage(), &nudge).await {
+                Ok(()) => nudge.test_push.map(Event::TestPushSent),
+                Err(reason) => {
+                    console_error!("Push not sent: {reason}");
+                    all_sent = false;
+                    match reason {
+                        NotSent::Gone(subscription) => Some(Event::PhoneGone(subscription)),
+                        NotSent::NoPhone | NotSent::Failed(_) => None,
+                    }
                 }
+            };
+            if let Some(news) = news {
+                // Other requests may have changed the state while this waited.
+                let Stored { time_zone, state } = self.load().await?;
+                self.record(state, &now_in(&time_zone)?, news).await?;
             }
         }
         Ok(Applied {

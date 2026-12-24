@@ -4,6 +4,8 @@ use crate::{
     i18n::*,
     notifications::{Notifications, Status, had_pushes},
     pages::Pages,
+    push_log::PushLog,
+    receipts::{report, watch_for_reports},
     test_week::TestWeek,
     updates::watch_for_updates,
 };
@@ -40,6 +42,7 @@ fn Home() -> impl IntoView {
     let load = move || {
         backend.ask(None);
         notifications.refresh();
+        report();
     };
     let act = move |action| backend.ask(Some(action));
 
@@ -83,6 +86,14 @@ fn Home() -> impl IntoView {
         }
         notifications.just_saved.set(false);
         false
+    });
+    let reported = watch_for_reports();
+    Effect::new(move |_| {
+        // The current screen may be older than what was just reported.
+        if reported.get() && !busy.get() {
+            reported.set(false);
+            backend.ask(None);
+        }
     });
     let push_trouble = Memo::new(move |_| {
         let permission = notifications.status.get().permission()?;
@@ -430,5 +441,8 @@ fn NotificationsView(
         <button class="quiet" on:click=move |_| pages.open(Page::Home)>
             {t!(i18n, notifications.back)}
         </button>
+        <PushLog logs=Signal::derive(move || {
+            screen.with(|s| s.as_ref().map(|s| s.test_logs.clone()).unwrap_or_default())
+        }) />
     }
 }

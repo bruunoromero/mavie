@@ -80,3 +80,40 @@ p {
 .done {
   font-size: 1.5rem;
 }
+
+.log {
+  width: min(100%, 24rem);
+  margin-top: 1.5rem;
+}
+
+.log summary {
+  min-height: 3rem;
+  line-height: 3rem;
+}
+
+.log .share {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.log table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.log th,
+.log td {
+  padding: 0.375rem 0.25rem;
+  text-align: start;
+  vertical-align: top;
+}
+
+.log tbody th {
+  padding-top: 1rem;
+  border-bottom: 1px solid;
+}
+
+.log .missed {
+  font-weight: bold;
+}
