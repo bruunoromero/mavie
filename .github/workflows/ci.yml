@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
-# Runs on the main branch wait for each other, checks included, so an older commit can't
-# be deployed after a newer one. Runs on other branches are independent.
+# Runs on the main branch wait for each other, checks included, so two deployments never
+# overlap. That alone doesn't stop "Re-run jobs" on an old run; the `deploy` job checks for
+# that. Runs on other branches are independent.
 concurrency:
   group: ci-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && 'main' || github.run_id }}
   cancel-in-progress: false
@@ -68,7 +69,22 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build
+      # No newer run can deploy between this and the next step: it waits for this one.
+      - name: Check that this is still the newest commit
+        id: newest
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "is_newest=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          message="This run is for ${GITHUB_SHA:0:7}, but $GITHUB_REF_NAME is now at ${tip:0:7}, so what is online was left alone. The newer commit has its own run. To deploy it again, use Run workflow."
+          echo "::warning title=Not deployed::$message"
+          printf '### Not deployed\n\n%s\n' "$message" >>"$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }} # can only read this repository's contents
       - name: Deploy, or say which secrets are missing
+        if: steps.newest.outputs.is_newest == 'true'
         run: scripts/deploy.sh
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -43,7 +43,7 @@ impl Mavie {
         serde_json::from_str(&self.stored).unwrap()
     }
 
-    fn now(&self, local_time: &str) -> Zoned {
+    pub fn now(&self, local_time: &str) -> Zoned {
         format!("{local_time}[{}]", self.time_zone).parse().unwrap()
     }
 }

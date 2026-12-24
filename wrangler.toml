@@ -6,7 +6,27 @@ workers_dev = true
 # Builds the frontend and the Worker, for both `wrangler dev` and `wrangler deploy`.
 [build]
 command = "npm run build"
-watch_dir = ["backend/src", "rules/src", "frontend/src", "frontend/locales", "frontend/index.html", "frontend/style.css", "frontend/icons", "frontend/manifest.webmanifest", "frontend/service-worker.js"]
+watch_dir = [
+  "Cargo.toml",
+  "Cargo.lock",
+  "rust-toolchain.toml",
+  "rules/Cargo.toml",
+  "rules/src",
+  "backend/Cargo.toml",
+  "backend/src",
+  "frontend/Cargo.toml",
+  "frontend/Trunk.toml",
+  "frontend/build.rs",
+  "frontend/src",
+  "frontend/locales",
+  "frontend/index.html",
+  "frontend/style.css",
+  "frontend/icons",
+  "frontend/manifest.webmanifest",
+  "frontend/service-worker.js",
+  "scripts/build.sh",
+  "scripts/service-worker.mjs",
+]
 
 [assets]
 directory = "frontend/dist"

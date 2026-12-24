@@ -27,14 +27,15 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - The Worker only receives `/api/*` (`run_worker_first` in `wrangler.toml`). Any other path gets a frontend file, or `index.html`.
 - `auth::protect` in `backend/src/auth/` refuses every `/api` request without the owner's session, so a new endpoint needs nothing extra. It also refuses any method but `GET` and `HEAD` from another origin, so a `GET` must never change anything.
 - The local login exists only in debug builds of the backend (`#[cfg(debug_assertions)]`), and only `wrangler dev` makes those. `scripts/build.sh` checks both kinds of build for it. Never enable debug assertions for a release.
-- Only the last step of the `deploy` job in `.github/workflows/ci.yml` gets secrets. It uploads the files the `check` job built and checked, through `scripts/deploy.sh`. Never give a secret to another step, print one or put one on a command line.
+- Only the last step of the `deploy` job in `.github/workflows/ci.yml` gets secrets, and it runs only for the newest commit on the default branch. It uploads the files the `check` job built and checked, through `scripts/deploy.sh`. Never give a secret to another step, print one or put one on a command line.
 - A new setting goes in `scripts/deploy.sh`, that step's `env`, `backend/src/auth/settings.rs` (or where it is read), README.md and `docs/setup.md`. Until the owner adds it, deployments are skipped.
 - `wrangler.toml` is at the root because its build command and watch paths resolve from where Wrangler starts.
 - A new tool version goes in `package.json` (`setup`); `frontend/Trunk.toml` must name the same Trunk version.
-- The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`. Every new behaviour is another `Action`, `Event` or `Nudge`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
+- The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`. The frontend asks a `Screen` itself whether it is still about today or proves that an action was lost, and so keeps no rule of its own. Every new behaviour is another `Action`, `Event` or `Nudge`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
 - "Today" is always `day_of(now)` in `rules/`: a day ends at 04:00 in the phone's time zone. The phone names its zone in the `Time-Zone` header of every `/api` request.
+- After a failed save nobody knows what was saved, so the frontend drops the old screen and loads a new one before showing a check-in or "couldn't save" (`Backend` in `app.rs`). A new `Action` needs its case in `Screen::lacks`.
 - `frontend/service-worker.js` serves every page and file from one saved build and must leave `/api/*` alone: the login is a page navigation there, with redirects and cookies. The build adds the file list (`scripts/service-worker.mjs`).
 - The app reloads itself when a new build arrives, unless a request is running (`outdated` in `app.rs`). Anything else a reload would lose, such as text being typed, must hold it off too.
-- A new file outside the folders already in `watch_dir` (`wrangler.toml`) must be added there, or `npm run dev` won't rebuild.
+- A new file that the build reads, outside the folders already in `watch_dir` (`wrangler.toml`), must be added there, or `npm run dev` won't rebuild.
 - Stored state outlives the code. Give every new field of `State`, or of anything inside it, a serde default, and never rename or remove a stored name.
 - Handling an event twice must be harmless: requests are retried and alarms repeat.

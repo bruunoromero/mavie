@@ -131,6 +131,8 @@ If Google offers a free trial or asks for a card, skip it. You don't need either
 
 You should see your address under **Test users**.
 
+Any other account may be stopped by a page of Google's, before it reaches Mavie's own message. Both mean the same: no access.
+
 <details>
 <summary>Why stay in "Testing"? Doesn't that expire after 7 days?</summary>
 
@@ -208,8 +210,8 @@ You never have to type or remember this one. Mavie uses it to keep you signed in
 
 You should see **Deployed** at the bottom of the run's page.
 
-- **Not deployed**? The message names the secret to fix. Fix it, then start part 4 again.
-- Don't trust the green tick alone: a run is also green when it was skipped because a secret is missing.
+- **Not deployed**? The message names the secret to fix. Fix it, then start part 4 again. If it says there is a newer commit, just start part 4 again.
+- Don't trust the green tick alone: a run is also green when it was skipped because a secret is missing or there is a newer commit.
 
 6. Open your app's address on the computer. You should see Mavie and the button **Entrar com o Google**. If you still see "Hello World", wait five minutes and reload.
 

@@ -13,7 +13,8 @@ mod signing;
 use google::Outcome;
 use settings::Settings;
 use worker::{
-    Env, Headers, Method, Request, Response, ResponseBuilder, Result, console_error, console_log,
+    Date, Env, Headers, Method, Request, Response, ResponseBuilder, Result, console_error,
+    console_log,
 };
 
 const LOGIN_PATH: &str = "/api/auth/login";
@@ -49,6 +50,7 @@ where
             let (url, attempt) = google::begin(&settings, &origin(&req)?)?;
             redirect(url.as_str(), &[&attempt])
         }
+        // `login_problem` in frontend/src/app.rs reads `?login=`; keep both ends the same.
         (Method::Get, CALLBACK_PATH) => match google::finish(&settings, &req).await {
             Ok(Outcome::Owner) => signed_in(&settings),
             Ok(Outcome::SomeoneElse) => {
@@ -103,6 +105,11 @@ fn redirect(location: &str, cookies: &[&str]) -> Result<Response> {
         .with_status(302)
         .with_headers(headers)
         .empty())
+}
+
+/// In seconds since 1970, as cookies and ID tokens count.
+fn now() -> u64 {
+    Date::now().as_millis() / 1000
 }
 
 /// The status is the whole answer: no data, and no hint about what exists.

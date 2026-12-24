@@ -4,4 +4,4 @@ Mavie ships as an iPhone Home Screen web app rather than a native app, because i
 
 ## Consequences
 
-- The first thing built is a push test on the real iPhone. If, after a week, pushes regularly arrive late or not at all, or opening the app from one feels bad, we go native and keep the backend and rules.
+- Once the smallest installable app works, and before any other feature, comes a push test on the real iPhone. If, after a week, pushes regularly arrive late or not at all, or opening the app from one feels bad, we go native and keep the backend and rules.

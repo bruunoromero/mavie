@@ -4,7 +4,6 @@
   "load_failed": "Não consegui carregar.",
   "save_failed": "Não consegui salvar. Tente de novo.",
   "load_offline": "Você está sem internet. Quando a conexão voltar, eu tento de novo.",
-  "save_offline": "Você está sem internet. Não consegui salvar. Tente de novo quando a conexão voltar.",
   "retry": "Tentar de novo",
   "login": {
     "intro": "Este app é particular. Entre com a sua conta para continuar.",

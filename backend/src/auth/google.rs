@@ -1,7 +1,7 @@
 //! Google sign-in: OAuth 2.0 authorization code flow with PKCE, and OpenID Connect.
 
 use super::{
-    CALLBACK_PATH, cookies, origin,
+    CALLBACK_PATH, cookies, now, origin,
     settings::Settings,
     signing::{Purpose, Signer},
 };
@@ -155,7 +155,7 @@ impl Claims {
             "issuer"
         } else if !is_client(&self.aud) || !self.azp.as_deref().is_none_or(is_client) {
             "audience"
-        } else if self.exp <= cookies::now() {
+        } else if self.exp <= now() {
             "expiry"
         } else if !signer.verify(Purpose::Nonce, seed, self.nonce.as_deref().unwrap_or("")) {
             "nonce"

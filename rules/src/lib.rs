@@ -75,9 +75,28 @@ pub struct Outcome {
 /// What the owner sees. The backend sends it and the frontend renders it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
+    /// The day it was made for.
+    pub day: Date,
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
+}
+
+impl Screen {
+    /// Whether it is still about today. If not, it must not be shown any more.
+    pub fn is_for(&self, now: &Zoned) -> bool {
+        self.day == day_of(now)
+    }
+
+    /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
+    /// Another day's screen proves nothing.
+    pub fn lacks(&self, action: Action, at: &Zoned) -> bool {
+        let is_missing = match action {
+            Action::CheckIn(habit) => habit == self.habit && !self.checked_in,
+            Action::UndoCheckIn(habit) => habit == self.habit && self.checked_in,
+        };
+        self.is_for(at) && is_missing
+    }
 }
 
 /// Applies one event. `now` carries the owner's time zone.
@@ -108,6 +127,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
     Screen {
+        day: day_of(now),
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
     }

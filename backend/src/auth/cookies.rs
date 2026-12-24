@@ -5,10 +5,11 @@
 //! app has to carry the login cookie.
 
 use super::{
+    now,
     settings::Settings,
     signing::{Purpose, Signer},
 };
-use worker::{Date, Request, Result};
+use worker::{Request, Result};
 
 const SESSION: &str = "__Host-mavie-session";
 const ATTEMPT: &str = "__Host-mavie-login";
@@ -61,10 +62,6 @@ pub fn attempt_seed(signer: &Signer, req: &Request) -> Result<Option<String>> {
 
 pub fn clear_attempt() -> String {
     set(ATTEMPT, "", 0)
-}
-
-pub fn now() -> u64 {
-    Date::now().as_millis() / 1000
 }
 
 fn is_future(expiry: &str) -> bool {

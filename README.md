@@ -37,7 +37,7 @@ To try the real Google login locally, put the last four settings below in a `.de
 
 Every push to `main` deploys, once all checks pass. [`docs/setup.md`](docs/setup.md) sets up the accounts this needs, step by step. Until all the secrets exist, the deployment is skipped and the run's page names the missing ones.
 
-To deploy again without a new commit, use **Run workflow** on the **CI** page of the Actions tab. Nothing needs to be deployed from your computer.
+To deploy again without a new commit, use **Run workflow** on the **CI** page of the Actions tab. **Re-run jobs** on an old run doesn't bring that version back: only the newest commit on `main` is deployed. Nothing needs to be deployed from your computer.
 
 ## Settings
 

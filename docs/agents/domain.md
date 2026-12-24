@@ -19,7 +19,9 @@ This is a single-context repo:
 ├── docs/adr/
 │   ├── 0001-pwa-before-native.md
 │   └── 0002-one-durable-object-with-a-portable-core.md
-└── src/
+├── rules/       every behaviour, in plain Rust
+├── backend/     Cloudflare Worker and Durable Object
+└── frontend/    Leptos web app
 ```
 
 ## Use the glossary's vocabulary
