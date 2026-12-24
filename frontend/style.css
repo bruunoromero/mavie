@@ -30,6 +30,13 @@ button,
   text-decoration: none;
 }
 
+/* A link that looks like a button. */
+.button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+
 button.quiet {
   min-height: 3rem;
   font-size: 1rem;
