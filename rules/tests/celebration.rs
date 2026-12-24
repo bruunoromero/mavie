@@ -155,3 +155,25 @@ fn the_app_reads_the_screen_of_a_backend_from_before_there_were_celebrations() {
     let tapped = Mavie::new().now("2026-12-24 11:00");
     assert_eq!(screen.celebration(&CheckIn(Movement), &tapped), None);
 }
+
+#[test]
+fn the_screen_tells_how_today_was_celebrated_until_the_day_ends() {
+    let mut mavie = Mavie::new();
+    let celebration = celebrated(&mut mavie, "2026-12-24 11:00", CheckIn(Movement));
+    assert!(celebration.is_some());
+
+    let shown = |local_time| mavie.screen(local_time).todays_celebration();
+    assert_eq!(shown("2026-12-24 11:01"), celebration);
+    assert_eq!(shown("2026-12-25 03:59"), celebration);
+    assert_eq!(shown("2026-12-25 04:00"), None);
+}
+
+#[test]
+fn an_undone_check_in_leaves_nothing_celebrated() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", CheckIn(Movement));
+    mavie.owner("2026-12-24 11:05", UndoCheckIn(Movement));
+
+    let screen = mavie.screen("2026-12-24 11:06");
+    assert_eq!(screen.todays_celebration(), None);
+}

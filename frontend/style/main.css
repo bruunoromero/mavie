@@ -1,7 +1,6 @@
 /* The whole stylesheet. scripts/build.sh turns it into frontend/target/style.css. */
 @import "tailwindcss" source(none);
 @import "./theme.css";
-@import "./old.css";
 @source "../src/**/*.rs";
 
 @layer base {

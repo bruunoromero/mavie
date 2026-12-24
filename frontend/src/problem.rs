@@ -1,0 +1,90 @@
+//! What can go wrong between the owner and the backend, and how the app says so.
+
+use crate::{api::ApiError, components::QuietAction, i18n::*};
+use leptos::prelude::*;
+use leptos_i18n::I18nContext;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Problem {
+    /// There is no screen to show.
+    NoScreen(ApiError),
+    /// The screen shows that the last action was not saved.
+    NotSaved,
+    /// The last action no longer makes sense, and trying again won't help.
+    TooLate,
+    /// Nobody knows whether the test push was sent, and no screen can tell.
+    MaybeNotSent,
+}
+
+impl Problem {
+    /// What happened, and what comes next. Nothing about being signed out, because the
+    /// welcome takes the place of everything else then.
+    pub fn words(self, i18n: I18nContext<Locale>) -> Option<(&'static str, &'static str)> {
+        let words = match self {
+            Self::NoScreen(ApiError::SignedOut) => return None,
+            Self::NoScreen(ApiError::Offline) => (
+                t_string!(i18n, offline.title),
+                t_string!(i18n, offline.lead),
+            ),
+            Self::NoScreen(ApiError::Failed) => (
+                t_string!(i18n, load_failed.title),
+                t_string!(i18n, load_failed.lead),
+            ),
+            Self::NotSaved => (
+                t_string!(i18n, save_failed.title),
+                t_string!(i18n, save_failed.lead),
+            ),
+            Self::TooLate => (
+                t_string!(i18n, fuel.too_late.title),
+                t_string!(i18n, fuel.too_late.lead),
+            ),
+            Self::MaybeNotSent => (
+                t_string!(i18n, notifications.not_sent.title),
+                t_string!(i18n, notifications.not_sent.lead),
+            ),
+        };
+        Some(words)
+    }
+}
+
+/// Above what scrolls in a page: in view also in a long list, or with the keyboard open.
+#[component]
+pub fn ProblemCard(
+    #[prop(into)] problem: Signal<Option<Problem>>,
+    #[prop(into)] busy: Signal<bool>,
+    /// Loads the screen again.
+    retry: Callback<()>,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let problem = Memo::new(move |_| problem.get());
+    let card = move || {
+        let problem = problem.get()?;
+        let (title, lead) = problem.words(i18n)?;
+        let retry_view = matches!(problem, Problem::NoScreen(_)).then(|| {
+            view! {
+                <div class="max-w-28 shrink-0">
+                    <QuietAction
+                        label=t_string!(i18n, retry)
+                        disabled=busy
+                        on_tap=move |_| retry.run(())
+                    />
+                </div>
+            }
+        });
+        Some(view! {
+            <div class="mb-2 flex items-center justify-between gap-2 rounded-card bg-card px-4 py-2">
+                <p class="text-small text-pretty">
+                    <strong class="font-semibold">{title}</strong>
+                    " "
+                    {lead}
+                </p>
+                {retry_view}
+            </div>
+        })
+    };
+    view! {
+        <div role="alert" class="shrink-0 px-5">
+            {card}
+        </div>
+    }
+}

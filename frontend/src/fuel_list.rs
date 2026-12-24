@@ -9,7 +9,7 @@ use crate::{
     i18n::*,
     motion::Pose,
     pages::Pages,
-    scene::Scene,
+    scene::Vignette,
 };
 use leptos::prelude::*;
 use mavie_rules::{Action, Fuel, FuelEntry, Screen, Sky};
@@ -60,9 +60,7 @@ pub fn FuelList(
                 }
             }
         >
-            <div class="mb-4 flex h-55 shrink-0 flex-col overflow-hidden rounded-card">
-                <Scene sky pose=Pose::Waving />
-            </div>
+            <Vignette sky pose=Pose::Waving />
             <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead) />
         </Show>
         <Dock>

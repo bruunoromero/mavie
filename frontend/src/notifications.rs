@@ -10,7 +10,7 @@ use leptos::{
     task::spawn_local,
     wasm_bindgen::{JsCast, JsValue},
 };
-use mavie_rules::Permission;
+use mavie_rules::{Permission, PushInvitation};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     DomException, Notification, NotificationPermission, PushManager, PushSubscription,
@@ -22,6 +22,8 @@ const TIMEOUT_MS: i32 = 15_000;
 /// Kept on this device once it has been subscribed. A withdrawn permission looks the same
 /// as one that was never given, so only this tells them apart.
 const HAD_PUSHES: &str = "had_pushes";
+/// Kept on this device once the owner said "not now" to the question on the home.
+const PUT_OFF_PUSHES: &str = "put_off_pushes";
 
 /// Where this phone stands. Only the phone knows, so no `Screen` has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,6 +62,7 @@ pub struct Notifications {
     /// Whether the backend was just given a subscription, so that an older screen may be
     /// wrong about it.
     pub just_saved: RwSignal<bool>,
+    put_off: RwSignal<bool>,
 }
 
 impl Notifications {
@@ -68,7 +71,28 @@ impl Notifications {
             status: RwSignal::new(Status::Checking),
             busy: RwSignal::new(false),
             just_saved: RwSignal::new(false),
+            put_off: RwSignal::new(is_noted(PUT_OFF_PUSHES)),
         }
+    }
+
+    /// Whether to ask on the home for what `allow` does.
+    pub fn is_invitation_due(self) -> bool {
+        let put_off = self.put_off.get();
+        self.status.get().permission().is_some_and(|permission| {
+            let invitation = PushInvitation {
+                permission,
+                is_installed: is_installed(),
+                had_pushes: had_pushes(),
+                put_off,
+            };
+            invitation.is_due()
+        })
+    }
+
+    /// The owner said "not now".
+    pub fn put_off(self) {
+        note(PUT_OFF_PUSHES);
+        self.put_off.set(true);
     }
 
     /// Looks again, and refreshes the subscription if notifications are allowed. Never
@@ -109,7 +133,7 @@ impl Notifications {
                 Some(status) => status,
                 None => match subscribe(how).await {
                     Ok(()) => {
-                        remember_pushes();
+                        note(HAD_PUSHES);
                         self.just_saved.set(true);
                         Status::On
                     }
@@ -135,23 +159,31 @@ enum Subscribe {
 
 /// Whether this device was ever subscribed.
 pub fn had_pushes() -> bool {
-    storage().is_some_and(|storage| matches!(storage.get_item(HAD_PUSHES), Ok(Some(_))))
+    is_noted(HAD_PUSHES)
 }
 
-fn remember_pushes() {
+fn is_noted(key: &str) -> bool {
+    storage().is_some_and(|storage| matches!(storage.get_item(key), Ok(Some(_))))
+}
+
+fn note(key: &str) {
     if let Some(storage) = storage() {
-        _ = storage.set_item(HAD_PUSHES, "yes");
+        _ = storage.set_item(key, "yes");
     }
+}
+
+/// Whether the app was opened from the Home Screen.
+fn is_installed() -> bool {
+    window()
+        .match_media("(display-mode: standalone)")
+        .is_ok_and(|query| query.is_some_and(|query| query.matches()))
 }
 
 /// Why this phone can't be subscribed now, if so.
 fn without_permission() -> Option<Status> {
     let has = |name: &str| Reflect::has(&window(), &name.into()).unwrap_or(false);
     if !(has("PushManager") && has("Notification")) {
-        let is_installed = window()
-            .match_media("(display-mode: standalone)")
-            .is_ok_and(|query| query.is_some_and(|query| query.matches()));
-        return Some(if is_installed {
+        return Some(if is_installed() {
             Status::Unsupported
         } else {
             Status::NotInstalled

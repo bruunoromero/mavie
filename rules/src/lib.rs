@@ -218,7 +218,8 @@ pub struct Screen {
     /// The one of `fuel` to show on the home.
     #[serde(default)]
     note_of_day: Option<FuelId>,
-    /// That of the newest check-in. When to show it is up to [`Screen::celebration`].
+    /// That of the newest check-in. When to show it is up to [`Screen::celebration`]
+    /// and [`Screen::todays_celebration`].
     #[serde(default)]
     last_celebration: Option<Celebration>,
 }
@@ -247,6 +248,28 @@ pub enum PushTrouble {
     Withdrawn,
     /// The permission can only be given again in the device's settings.
     Blocked,
+}
+
+/// What decides whether to ask the owner, without them looking for it, to allow pushes on this
+/// device. The settings always offer it, whatever this says.
+#[derive(Clone, Copy, Debug)]
+pub struct PushInvitation {
+    pub permission: Permission,
+    /// Whether the app runs as an app of its own, and not in a browser's window.
+    pub is_installed: bool,
+    /// Whether this device ever was subscribed. Then it is a [`PushTrouble`] instead.
+    pub had_pushes: bool,
+    /// Whether the owner said "not now" on this device before.
+    pub put_off: bool,
+}
+
+impl PushInvitation {
+    pub fn is_due(self) -> bool {
+        self.permission == Permission::NotAsked
+            && self.is_installed
+            && !self.had_pushes
+            && !self.put_off
+    }
 }
 
 /// How to make pushes arrive again. The permission may have to be given again first.
@@ -299,10 +322,15 @@ impl Screen {
     /// saved. Only a check-in is celebrated, and only on its day.
     pub fn celebration(&self, action: &Action, at: &Zoned) -> Option<Celebration> {
         let is_celebrated = match action {
-            Action::CheckIn(habit) => *habit == self.habit && self.checked_in && self.is_for(at),
+            Action::CheckIn(habit) => *habit == self.habit && self.is_for(at),
             _ => false,
         };
-        self.last_celebration.filter(|_| is_celebrated)
+        self.todays_celebration().filter(|_| is_celebrated)
+    }
+
+    /// How today's check-in was celebrated, for as long as there is one.
+    pub fn todays_celebration(&self) -> Option<Celebration> {
+        self.last_celebration.filter(|_| self.checked_in)
     }
 
     /// Why `draft` can't be saved as it is now, or `None` if it can.

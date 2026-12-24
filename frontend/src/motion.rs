@@ -10,10 +10,6 @@ use std::{f64::consts::PI, time::Duration};
 
 /// How Mavie holds themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(
-    dead_code,
-    reason = "the first page to invite or console needs the others"
-)]
 pub enum Pose {
     ArmsUp,
     Standing,

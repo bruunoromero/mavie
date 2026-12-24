@@ -31,6 +31,16 @@ pub fn Scene(
     }
 }
 
+/// The scene as a small picture, on a page that has little else to show.
+#[component]
+pub fn Vignette(#[prop(into)] sky: Signal<Sky>, #[prop(into)] pose: Signal<Pose>) -> impl IntoView {
+    view! {
+        <div class="mb-4 flex h-55 shrink-0 flex-col overflow-hidden rounded-card">
+            <Scene sky pose />
+        </div>
+    }
+}
+
 /// A drawing on a square of 400 that covers the scene and stands on its lower edge. What
 /// sticks out is cut off, at both sides unless `x` says `xMin` or `xMax`.
 #[component]

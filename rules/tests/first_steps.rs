@@ -1,0 +1,67 @@
+//! On a new phone, Mavie asks once whether they may send notifications.
+
+mod common;
+
+use common::Mavie;
+use mavie_rules::{Permission, PushInvitation, Screen};
+
+const NEW_PHONE: PushInvitation = PushInvitation {
+    permission: Permission::NotAsked,
+    is_installed: true,
+    had_pushes: false,
+    put_off: false,
+};
+
+fn screen() -> Screen {
+    Mavie::new().screen("2026-12-24 11:00")
+}
+
+#[test]
+fn a_new_phone_is_asked() {
+    assert!(NEW_PHONE.is_due());
+}
+
+#[test]
+fn whoever_put_it_off_is_not_asked_again() {
+    let invitation = PushInvitation {
+        put_off: true,
+        ..NEW_PHONE
+    };
+    assert!(!invitation.is_due());
+}
+
+#[test]
+fn a_browser_window_is_not_asked() {
+    let invitation = PushInvitation {
+        is_installed: false,
+        ..NEW_PHONE
+    };
+    assert!(!invitation.is_due());
+}
+
+#[test]
+fn whoever_answered_the_phone_is_not_asked() {
+    for permission in [
+        Permission::Subscribed,
+        Permission::NotSubscribed,
+        Permission::Blocked,
+    ] {
+        let invitation = PushInvitation {
+            permission,
+            ..NEW_PHONE
+        };
+        assert!(!invitation.is_due(), "asked although {permission:?}");
+    }
+}
+
+/// Then the pushes have stopped, and the app says that instead.
+#[test]
+fn a_withdrawn_permission_is_trouble_and_not_a_first_question() {
+    let invitation = PushInvitation {
+        had_pushes: true,
+        ..NEW_PHONE
+    };
+    assert!(!invitation.is_due());
+    assert!(screen().push_trouble(Permission::NotAsked, true).is_some());
+    assert!(screen().push_trouble(Permission::NotAsked, false).is_none());
+}

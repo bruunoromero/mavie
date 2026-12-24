@@ -71,7 +71,7 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
             drafts.overrule();
         }
         match drafts.send() {
-            // Once a screen shows it, the editor closes (`Home` in app.rs).
+            // Once a screen shows it, the editor closes (`Root` in app.rs).
             Some(draft) => backend.act(Action::WriteFuel(draft)),
             None => show_all(),
         }
@@ -115,9 +115,9 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
                 FuelRefusal::Deleted => Some(t_string!(i18n, fuel.gone)),
             }}
         </p>
-        <div class="-ml-2.5 mt-3 flex shrink-0 items-center justify-between gap-3">
+        <div class="-ml-2.5 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3">
             <QuietAction label=t_string!(i18n, fuel.cancel) disabled=busy on_tap=cancel />
-            <div class="min-w-36">
+            <div class="min-w-[min(--spacing(36),100%)]">
                 <MainAction
                     label=Signal::derive(save_label)
                     disabled=Signal::derive(cannot_save)

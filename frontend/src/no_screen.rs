@@ -1,0 +1,69 @@
+//! What there is to say while the backend has given no screen.
+
+use crate::{
+    api::{ApiError, LOGIN_URL},
+    components::{MainAction, MainLink, Message, QuietAction},
+    i18n::*,
+    problem::Problem,
+};
+use leptos::prelude::*;
+
+/// Loading, or why that didn't work. `problem` is one that leaves no screen, but not that
+/// nobody is signed in: that is [`Welcome`].
+#[component]
+pub fn NoScreen(
+    problem: Option<Problem>,
+    #[prop(into)] busy: Signal<bool>,
+    /// Loads the screen again.
+    retry: Callback<()>,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let Some((title, lead)) = problem.and_then(|problem| problem.words(i18n)) else {
+        return view! { <Message title=t_string!(i18n, loading) /> }.into_any();
+    };
+    let label = t_string!(i18n, retry);
+    let on_tap = move |_| retry.run(());
+    // Without a connection the app keeps trying by itself.
+    let action = if problem == Some(Problem::NoScreen(ApiError::Offline)) {
+        view! { <QuietAction label disabled=busy on_tap /> }.into_any()
+    } else {
+        view! { <MainAction label disabled=busy on_tap /> }.into_any()
+    };
+    view! {
+        <Message title lead is_alert=true>
+            {action}
+        </Message>
+    }
+    .into_any()
+}
+
+/// For whoever isn't signed in, also when the last login didn't work out.
+///
+/// The backend adds the reason to the address, in `protect` in `backend/src/auth/mod.rs`;
+/// keep both ends the same.
+#[component]
+pub fn Welcome() -> impl IntoView {
+    let i18n = use_i18n();
+    let (title, lead, is_alert) = match window().location().search().as_deref() {
+        Ok("?login=refused") => (
+            t_string!(i18n, login.refused.title),
+            t_string!(i18n, login.refused.lead),
+            true,
+        ),
+        Ok("?login=failed") => (
+            t_string!(i18n, login.failed.title),
+            t_string!(i18n, login.failed.lead),
+            true,
+        ),
+        _ => (
+            t_string!(i18n, login.title),
+            t_string!(i18n, login.lead),
+            false,
+        ),
+    };
+    view! {
+        <Message title lead is_alert>
+            <MainLink label=t_string!(i18n, login.button) href=LOGIN_URL />
+        </Message>
+    }
+}

@@ -1,16 +1,20 @@
 use crate::{
-    api::{ApiError, LOGIN_URL, fetch_screen, send_action},
+    api::{ApiError, fetch_screen, send_action},
     clock::now,
-    components::{PageBody, PageFrame, QuietAction, StatusBar},
+    components::{PageBody, PageFrame, StatusBar},
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
     fuel_list::FuelList,
     home::Home,
     i18n::*,
+    motion::Pose,
+    no_screen::NoScreen,
     notifications::{Notifications, had_pushes},
     notifications_view::PushTroubleView,
     pages::Pages,
+    problem::{Problem, ProblemCard},
     receipts::{report, watch_for_reports},
+    scene::Vignette,
     settings::Settings,
     sky::watch_sky,
     updates::watch_for_updates,
@@ -124,16 +128,19 @@ fn Root() -> impl IntoView {
         Some(PushRepair::Subscribe) | None => notifications.allow(),
     };
 
-    let can_retry = move || {
-        matches!(
-            problem.get(),
-            Some(Problem::NoScreen(ApiError::Offline | ApiError::Failed))
-        )
-    };
-
-    let is_writing = Memo::new(move |_| {
-        let signed_out = Some(Problem::NoScreen(ApiError::SignedOut));
-        pages.current() == Page::WriteFuel && problem.get() != signed_out
+    // The welcome of whoever isn't signed in is on the hill, whatever page they came for.
+    let is_covered = Memo::new(move |_| {
+        let is_signed_out = problem.get() == Some(Problem::NoScreen(ApiError::SignedOut));
+        pages.current() != Page::Home && !is_signed_out
+    });
+    let is_writing = Memo::new(move |_| pages.current() == Page::WriteFuel && is_covered.get());
+    // What a page had to say was read there, and isn't about what the home offers.
+    Effect::new(move |was_home: Option<bool>| {
+        let is_home = pages.current() == Page::Home;
+        if was_home == Some(false) && is_home {
+            backend.forget_failed_action();
+        }
+        is_home
     });
     // Only when it was open before: after a login that failed, the draft must still open
     // once one works.
@@ -163,65 +170,32 @@ fn Root() -> impl IntoView {
             view! { <PushTroubleView trouble busy=notifications.busy repair /> }
         })
     };
-    let no_screen_view = move || match problem.get() {
-        Some(Problem::NoScreen(ApiError::SignedOut)) => view! { <SignIn /> }.into_any(),
-        None => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
-        Some(_) => ().into_any(),
-    };
-    let problem_text = Memo::new(move |_| match problem.get()? {
-        Problem::NoScreen(ApiError::SignedOut) => login_problem(i18n),
-        Problem::NoScreen(ApiError::Offline) => Some(t_string!(i18n, load_offline)),
-        Problem::NoScreen(ApiError::Failed) => Some(t_string!(i18n, load_failed)),
-        Problem::NotSaved => Some(t_string!(i18n, save_failed)),
-        Problem::TooLate => Some(t_string!(i18n, fuel.too_late)),
-        Problem::MaybeNotSent => Some(t_string!(i18n, notifications.not_sent)),
-    });
-    let home_problem_view = move || {
-        view! {
-            <p role="alert">{problem_text}</p>
-            <Show when=move || can_retry()>
-                <button disabled=busy on:click=move |_| load()>
-                    {t!(i18n, retry)}
-                </button>
-            </Show>
-        }
-    };
-    // Above what scrolls: in view also in a long list, or with the keyboard open.
-    let page_problem_view = move || {
-        view! {
-            <div role="alert" class="shrink-0 px-5">
-                {move || {
-                    problem_text
-                        .get()
-                        .map(|text| {
-                            view! {
-                                <div class="mb-2 flex items-center justify-between gap-2 rounded-card bg-card px-4 py-2">
-                                    <p class="text-small text-pretty">{text}</p>
-                                    <Show when=move || can_retry()>
-                                        <div class="max-w-28 shrink-0">
-                                            <QuietAction
-                                                label=t_string!(i18n, retry)
-                                                disabled=busy
-                                                on_tap=move |_| load()
-                                            />
-                                        </div>
-                                    </Show>
-                                </div>
-                            }
-                        })
-                }}
-            </div>
-        }
-    };
+    let retry = Callback::new(move |()| load());
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
+    let no_screen_view = move || {
+        let problem = problem.get();
+        view! {
+            {problem.map(|_| view! { <Vignette sky pose=Pose::Sitting /> })}
+            <NoScreen problem busy retry />
+        }
+    };
     let page_view = move || match pages.current() {
-        _ if !has_screen.get() => view! { <div class="old">{no_screen_view}</div> }.into_any(),
+        _ if !has_screen.get() => no_screen_view().into_any(),
         Page::Home | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::Notifications => view! {
             <Settings notifications push_trouble backend />
         }
         .into_any(),
+    };
+    // Without a screen, only the editor has something else to show.
+    let page_problem = Signal::derive(move || {
+        let problem = problem.get();
+        problem.filter(|_| has_screen.get() || is_writing.get())
+    });
+    let page_trouble_view = move || {
+        let trouble = push_trouble.get().is_some();
+        trouble.then(|| view! { <div class="mb-3 shrink-0">{trouble_view}</div> })
     };
     let page_title = move || match pages.current() {
         Page::Home => t_string!(i18n, app_name),
@@ -237,44 +211,31 @@ fn Root() -> impl IntoView {
             _ => Page::Home,
         });
     };
-    let is_home = Memo::new(move |_| pages.current() == Page::Home);
 
     view! {
         <StatusBar />
-        <Home
-            sky
-            backend
-            pages
-            trouble=trouble_view
-            no_screen=move || {
-                view! {
-                    <h1>{t!(i18n, app_name)}</h1>
-                    {no_screen_view()}
-                }
-            }
-            problem=home_problem_view
-        />
-        <Show when=move || !is_home.get()>
+        <Home sky backend notifications pages is_covered trouble=trouble_view retry />
+        <Show when=move || is_covered.get()>
             <PageFrame
                 title=Signal::derive(page_title)
                 close_label=t_string!(i18n, close)
                 on_close=close_page
             >
-                {page_problem_view}
+                <ProblemCard problem=page_problem busy retry />
                 // The editor is apart from what the backend says, and starts at the top.
                 <Show
                     when=move || is_writing.get()
                     fallback=move || {
                         view! {
                             <PageBody>
-                                <div class="old">{trouble_view}</div>
+                                {page_trouble_view}
                                 {page_view}
                             </PageBody>
                         }
                     }
                 >
                     <PageBody>
-                        <div class="old">{trouble_view}</div>
+                        {page_trouble_view}
                         <FuelEditor drafts backend pages />
                     </PageBody>
                 </Show>
@@ -283,34 +244,12 @@ fn Root() -> impl IntoView {
     }
 }
 
-/// Why the last login did not work out. The backend adds these to the address, in
-/// `protect` in `backend/src/auth/mod.rs`; keep both ends the same.
-fn login_problem(i18n: leptos_i18n::I18nContext<Locale>) -> Option<&'static str> {
-    match window().location().search().as_deref() {
-        Ok("?login=refused") => Some(t_string!(i18n, login.refused)),
-        Ok("?login=failed") => Some(t_string!(i18n, login.failed)),
-        _ => None,
-    }
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Problem {
-    /// There is no screen to show.
-    NoScreen(ApiError),
-    /// The screen shows that the last action was not saved.
-    NotSaved,
-    /// The last action no longer makes sense, and trying again won't help.
-    TooLate,
-    /// Nobody knows whether the test push was sent, and no screen can tell.
-    MaybeNotSent,
-}
-
 /// What the backend last said, and the one request that may be running.
 #[derive(Clone, Copy)]
 pub struct Backend {
     /// Only ever holds an answer that nothing has cast doubt on since.
     pub screen: RwSignal<Option<Screen>>,
-    problem: RwSignal<Option<Problem>>,
+    pub problem: RwSignal<Option<Problem>>,
     pub busy: RwSignal<bool>,
     /// Whether the last request was for a test push, and it was sent.
     pub test_sent: RwSignal<bool>,
@@ -407,6 +346,13 @@ impl Backend {
         }
     }
 
+    /// Why there is no screen stays, because that is still so.
+    fn forget_failed_action(self) {
+        if self.screen.with_untracked(Option::is_some) {
+            self.problem.set(None);
+        }
+    }
+
     /// Yesterday's check-in must not pass for today's while a new screen loads.
     fn forget_another_day(self) {
         let is_old = |screen: &Option<Screen>| screen.as_ref().is_some_and(|s| !s.is_for(&now()));
@@ -414,17 +360,5 @@ impl Backend {
             self.screen.set(None);
             self.problem.set(None);
         }
-    }
-}
-
-#[component]
-fn SignIn() -> impl IntoView {
-    let i18n = use_i18n();
-
-    view! {
-        <p>{t!(i18n, login.intro)}</p>
-        <a class="button" href=LOGIN_URL>
-            {t!(i18n, login.button)}
-        </a>
     }
 }

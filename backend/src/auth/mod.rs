@@ -50,7 +50,7 @@ where
             let (url, attempt) = google::begin(&settings, &origin(&req)?)?;
             redirect(url.as_str(), &[&attempt])
         }
-        // `login_problem` in frontend/src/app.rs reads `?login=`; keep both ends the same.
+        // `Welcome` in frontend/src/no_screen.rs reads `?login=`; keep both ends the same.
         (Method::Get, CALLBACK_PATH) => match google::finish(&settings, &req).await {
             Ok(Outcome::Owner) => signed_in(&settings),
             Ok(Outcome::SomeoneElse) => {

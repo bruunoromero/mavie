@@ -12,11 +12,12 @@ pub fn StatusBar() -> impl IntoView {
     }
 }
 
-/// Lies over the lower edge of the scene, with what there is to say and do.
+/// Lies over the lower edge of the scene, with what there is to say and do. Never lower than
+/// with one action, so that the hill stays in place while the screen loads.
 #[component]
 pub fn Sheet(children: Children) -> impl IntoView {
     view! {
-        <div class="relative -mt-7 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))]">
+        <div class="relative -mt-7 min-h-46.5 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))]">
             {children()}
         </div>
     }
@@ -35,7 +36,7 @@ pub fn PageFrame(
     view! {
         <main class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto flex max-w-app animate-slide-up flex-col rounded-t-sheet bg-sheet">
             <header class="flex shrink-0 items-center justify-between gap-2 pt-3.5 pr-2.5 pb-1.5 pl-5">
-                <h1 id=PAGE_TITLE_ID class="text-title">
+                <h1 id=PAGE_TITLE_ID class="min-w-0 text-title wrap-anywhere hyphens-auto">
                     {title}
                 </h1>
                 <IconButton icon=Icon::Close label=close_label on_tap=on_close />
@@ -75,14 +76,20 @@ pub fn Dock(children: Children) -> impl IntoView {
 #[component]
 pub fn Message(
     title: &'static str,
-    lead: &'static str,
+    #[prop(optional)] lead: Option<&'static str>,
+    /// Whether VoiceOver says it at once, because something went wrong.
+    #[prop(optional)]
+    is_alert: bool,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <div class="grid animate-rise gap-3.5">
-            <div>
-                <h1 class="text-title text-balance">{title}</h1>
-                <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p>
+            <div role=is_alert.then_some("alert")>
+                <h1 class="text-title text-balance wrap-anywhere hyphens-auto">{title}</h1>
+                {lead
+                    .map(|lead| {
+                        view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
+                    })}
             </div>
             {children.map(|children| children())}
         </div>
@@ -101,6 +108,37 @@ pub fn Quote(text: String) -> impl IntoView {
     }
 }
 
+/// Something that matters whatever the owner came for: a few words, then what they can do. It
+/// lies over the scene, or above the content of a page, and never replaces either.
+#[component]
+pub fn Banner(children: Children) -> impl IntoView {
+    view! {
+        <section class="flex animate-rise flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-sheet py-3 pr-3 pl-4">
+            {children()}
+        </section>
+    }
+}
+
+/// What a [`Banner`] is there for. The main action of the screen stays the only loud one.
+#[component]
+pub fn BannerAction(
+    label: &'static str,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="min-h-11 min-w-0 rounded-card bg-card px-4 py-1.5 font-semibold wrap-anywhere hyphens-auto transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300"
+            disabled=disabled
+            on:click=on_tap
+        >
+            {label}
+        </button>
+    }
+}
+
+const MAIN_ACTION: &str = "mb-1.25 grid min-h-15.5 w-full place-items-center rounded-action bg-action px-4.5 py-2 text-center text-button text-on-action shadow-action transition duration-press active:translate-y-1.25 active:shadow-none disabled:opacity-60 disabled:delay-300";
+
 /// The one thing a screen is for. At most one per screen.
 #[component]
 pub fn MainAction(
@@ -110,12 +148,22 @@ pub fn MainAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="mb-1.25 min-h-15.5 w-full rounded-action bg-action px-4.5 py-2 text-button text-on-action shadow-action transition duration-press active:translate-y-1.25 active:shadow-none disabled:opacity-60 disabled:delay-300"
+            class=MAIN_ACTION
             disabled=disabled
             on:click=on_tap
         >
             {label}
         </button>
+    }
+}
+
+/// A [`MainAction`] that leaves the app for another address.
+#[component]
+pub fn MainLink(label: &'static str, href: &'static str) -> impl IntoView {
+    view! {
+        <a class=MAIN_ACTION href=href>
+            {label}
+        </a>
     }
 }
 
@@ -163,8 +211,8 @@ pub fn SettingsGroup(children: Children) -> impl IntoView {
 pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
     view! {
         <p class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 py-2">
-            <span>{label}</span>
-            <span class="opacity-80">{children()}</span>
+            <span class="wrap-anywhere">{label}</span>
+            <span class="wrap-anywhere opacity-80">{children()}</span>
         </p>
     }
 }

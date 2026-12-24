@@ -1,22 +1,47 @@
 {
   "app_name": "Mavie",
-  "loading": "Carregando…",
-  "load_failed": "Não consegui carregar.",
-  "save_failed": "Não consegui salvar. Tente de novo.",
-  "load_offline": "Você está sem internet. Quando a conexão voltar, eu tento de novo.",
+  "loading": "Só um instante…",
+  "load_failed": {
+    "title": "Não consegui carregar.",
+    "lead": "Não foi você. Vamos tentar de novo?"
+  },
+  "save_failed": {
+    "title": "Não consegui salvar.",
+    "lead": "Não foi você. Vamos tentar de novo?"
+  },
+  "offline": {
+    "title": "Você está sem internet.",
+    "lead": "Quando a conexão voltar, eu tento de novo."
+  },
   "retry": "Tentar de novo",
   "close": "Fechar",
   "login": {
-    "intro": "Este app é particular. Entre com a sua conta para continuar.",
+    "title": "Oi, eu sou Mavie!",
+    "lead": "Este app é particular. Para continuar, é só entrar com a sua conta.",
     "button": "Entrar com o Google",
-    "refused": "Desculpe, esta conta não tem acesso. Se você tiver outra, tente com ela.",
-    "failed": "Não consegui concluir a entrada. Tente de novo."
+    "refused": {
+      "title": "Esta conta não tem acesso.",
+      "lead": "Se você tiver outra, dá para entrar com ela."
+    },
+    "failed": {
+      "title": "Não consegui concluir a entrada.",
+      "lead": "Vamos tentar de novo?"
+    }
   },
   "check_in": {
     "invite": "Bora se mexer hoje?",
     "invite_lead": "Do jeito que der. Começar já vale.",
+    "night": "Boa noite!",
+    "night_lead": "Amanhã a gente se fala. Se rolar algo ainda hoje, vale igual.",
     "make": "Comecei",
     "done": "Você começou!",
+    "celebrated": {
+      "leaves": "Olha você indo!",
+      "dance": "Você começou!",
+      "fireflies": "Que orgulho!",
+      "birds": "É isso aí!",
+      "somersault": "A gente foi!"
+    },
     "done_lead": "Começar era a parte difícil.",
     "undo": "Desfazer"
   },
@@ -40,13 +65,16 @@
     "cancel": "Cancelar",
     "discard": "Descartar o que você escreveu?",
     "too_long": "Esta nota ficou longa demais. Que tal dividir em duas?",
-    "full": "Não cabem mais notas. Para salvar esta, apague uma que não serve mais.",
+    "full": "Não cabem mais notas. Para salvar esta, dá para apagar uma que não serve mais.",
     "changed": "Esta nota mudou enquanto você escrevia. Se você salvar, o seu texto fica no lugar do que está lá.",
     "gone": "Esta nota foi apagada enquanto você escrevia. Se você salvar, o seu texto vira uma nota nova.",
     "delete": "Apagar",
     "deleted": "Nota apagada.",
     "restore": "Desfazer",
-    "too_late": "Não dá mais para trazer esta nota de volta. Ela já foi apagada de vez."
+    "too_late": {
+      "title": "Não dá mais para trazer esta nota de volta.",
+      "lead": "Ela já foi apagada de vez."
+    }
   },
   "notifications": {
     "title": "Notificações",
@@ -56,18 +84,25 @@
     "blocked": "Bloqueadas",
     "unavailable": "Indisponíveis",
     "failing": "Com problema",
+    "invite": "Posso te chamar na hora certa?",
+    "invite_lead": "Para isso, preciso das notificações.",
+    "not_now": "Agora não",
     "intro": "Com as notificações ligadas, eu consigo te chamar na hora certa.",
     "allow": "Permitir notificações",
-    "not_installed": "No iPhone, as notificações só funcionam no app da Tela de Início. No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois, abra o Mavie por lá.",
-    "unsupported": "Este aparelho ainda não aceita notificações do Mavie. Atualize o iOS e abra o app de novo.",
-    "refused": "As notificações estão bloqueadas. Abra os Ajustes do iPhone, toque em Notificações, escolha Mavie e ligue Permitir Notificações. Depois, volte aqui.",
+    "not_installed": "No iPhone, as notificações só funcionam no app da Tela de Início. No Safari, o caminho é Compartilhar e depois Adicionar à Tela de Início. Aí é só abrir o app por lá.",
+    "unsupported": "Este aparelho ainda não aceita as minhas notificações. Talvez uma atualização do iOS resolva.",
+    "refused": "As notificações estão bloqueadas. Dá para liberar nos Ajustes do iPhone, em Notificações, Mavie, Permitir Notificações. Depois, é só voltar aqui.",
     "failed": "As notificações estão permitidas, mas não consegui ligar este aparelho.",
     "gone": "As notificações pararam de chegar neste aparelho.",
-    "repair": "Consertar notificações",
+    "repair": "Consertar",
     "withdrawn": "As notificações foram desligadas, e eu não consigo mais te chamar.",
+    "turn_on_again": "Ligar de novo",
     "test": "Enviar um teste",
-    "sent": "Teste enviado. Quando chegar, toque nele.",
-    "not_sent": "Não sei se o teste foi enviado. Se ele não chegar, tente de novo."
+    "sent": "Teste enviado. Quando chegar, é só tocar nele.",
+    "not_sent": {
+      "title": "Não sei se o teste foi enviado.",
+      "lead": "Se ele não chegar, dá para tentar de novo."
+    }
   },
   "test_week": {
     "title": "Semana de teste",
@@ -97,12 +132,12 @@
   },
   "push": {
     "test": {
-      "title": "Teste do Mavie",
-      "body": "Chegou! Toque para abrir."
+      "title": "Passei para dar um oi.",
+      "body": "É só um teste. Que bom que chegou!"
     },
     "unknown": {
       "title": "Mavie",
-      "body": "Toque para abrir."
+      "body": "Tem algo para você no app."
     }
   }
 }

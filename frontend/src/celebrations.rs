@@ -7,6 +7,8 @@ use std::time::Duration;
 
 /// How long all of it takes, Mavie and what flies around them.
 const LASTS: Duration = Duration::from_millis(1600);
+/// With reduced motion nothing plays, but a second tap on the check-in may still be coming.
+const SETTLES: Duration = Duration::from_millis(700);
 
 #[derive(Clone, Copy)]
 pub struct Celebrations {
@@ -14,6 +16,8 @@ pub struct Celebrations {
     is_covered: Memo<bool>,
     pub playing: ReadSignal<Option<Celebration>>,
     set_playing: WriteSignal<Option<Celebration>>,
+    /// Whether one plays or, with reduced motion, would have just begun.
+    is_on: StoredValue<bool>,
     ending: StoredValue<Option<TimeoutHandle>>,
     /// Whether the finger that ended one may still be down, or has just been lifted.
     ended_by_touch: StoredValue<bool>,
@@ -27,6 +31,7 @@ impl Celebrations {
             is_covered,
             playing,
             set_playing,
+            is_on: StoredValue::new(false),
             ending: StoredValue::new(None),
             ended_by_touch: StoredValue::new(false),
         };
@@ -53,11 +58,17 @@ impl Celebrations {
     /// Unseen or with reduced motion, there is only the happy screen.
     fn play(self, celebration: Celebration) {
         self.end();
-        if self.is_covered.get_untracked() || document().hidden() || wants_stillness() {
+        if self.is_covered.get_untracked() || document().hidden() {
             return;
         }
-        self.set_playing.set(Some(celebration));
-        let ending = set_timeout_with_handle(move || self.end(), LASTS).ok();
+        let lasts = if wants_stillness() {
+            SETTLES
+        } else {
+            self.set_playing.set(Some(celebration));
+            LASTS
+        };
+        self.is_on.set_value(true);
+        let ending = set_timeout_with_handle(move || self.end(), lasts).ok();
         self.ending.set_value(ending);
     }
 
@@ -65,18 +76,15 @@ impl Celebrations {
         if let Some(ending) = self.ending.try_update_value(Option::take).flatten() {
             ending.clear();
         }
-        if self.is_playing() {
+        self.is_on.set_value(false);
+        if self.playing.with_untracked(Option::is_some) {
             self.set_playing.set(None);
         }
     }
 
-    fn is_playing(self) -> bool {
-        self.playing.with_untracked(Option::is_some)
-    }
-
     /// For every finger that comes down, before anything else hears of it.
     pub fn touched(self) {
-        self.ended_by_touch.set_value(self.is_playing());
+        self.ended_by_touch.set_value(self.is_on.get_value());
         self.end();
     }
 
@@ -85,7 +93,7 @@ impl Celebrations {
     pub fn tapped(self, tap: &ev::MouseEvent) {
         let ended_by_touch = self.ended_by_touch.try_update_value(std::mem::take);
         // The finger may have come down before it began, and a keyboard has none.
-        if self.is_playing() || ended_by_touch == Some(true) {
+        if self.is_on.get_value() || ended_by_touch == Some(true) {
             self.end();
             tap.stop_propagation();
             tap.prevent_default();

@@ -1,9 +1,11 @@
-//! What the owner sees about notifications: their settings, and the warning when they stop.
+//! What the owner sees about notifications: the first question, their settings, and the
+//! warning when they stop.
 
 use crate::{
     app::Backend,
     components::{
-        MainAction, SettingsAction, SettingsGroup, SettingsRow, SettingsSection, SettingsText,
+        Banner, BannerAction, MainAction, QuietAction, SettingsAction, SettingsGroup, SettingsRow,
+        SettingsSection, SettingsText,
     },
     i18n::*,
     notifications::{Notifications, Status},
@@ -16,7 +18,7 @@ use mavie_rules::{Action, PushTrouble};
 pub fn PushTroubleView(
     trouble: PushTrouble,
     #[prop(into)] busy: Signal<bool>,
-    repair: impl Fn() + Copy + 'static,
+    repair: impl Fn() + Copy + Send + 'static,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let (explanation, button) = match trouble {
@@ -30,23 +32,47 @@ pub fn PushTroubleView(
         ),
         PushTrouble::Withdrawn => (
             t_string!(i18n, notifications.withdrawn),
-            Some(t_string!(i18n, notifications.allow)),
+            Some(t_string!(i18n, notifications.turn_on_again)),
         ),
         PushTrouble::Blocked => (t_string!(i18n, notifications.refused), None),
     };
 
     view! {
-        <section class="trouble" role="alert">
-            <p>{explanation}</p>
+        <Banner attr:role="alert">
+            <p class="grow basis-44 text-pretty">{explanation}</p>
             {button
                 .map(|label| {
-                    view! {
-                        <button disabled=busy on:click=move |_| repair()>
-                            {label}
-                        </button>
-                    }
+                    view! { <BannerAction label disabled=busy on_tap=move |_| repair() /> }
                 })}
-        </section>
+        </Banner>
+    }
+}
+
+/// Asks a new phone's owner for notifications, next to what they came for. Whoever puts it
+/// off finds the same in the settings.
+#[component]
+pub fn PushInvitationView(notifications: Notifications) -> impl IntoView {
+    let i18n = use_i18n();
+    let busy = notifications.busy;
+    view! {
+        <Banner>
+            <div class="basis-full">
+                <h2 class="text-lead font-semibold text-balance">
+                    {t!(i18n, notifications.invite)}
+                </h2>
+                <p class="text-pretty">{t!(i18n, notifications.invite_lead)}</p>
+            </div>
+            <BannerAction
+                label=t_string!(i18n, notifications.allow)
+                disabled=busy
+                on_tap=move |_| notifications.allow()
+            />
+            <QuietAction
+                label=t_string!(i18n, notifications.not_now)
+                disabled=busy
+                on_tap=move |_| notifications.put_off()
+            />
+        </Banner>
     }
 }
 
