@@ -1,12 +1,13 @@
 //! The single Durable Object that holds all state and the alarm (ADR-0002).
 
+use crate::push;
 use jiff::{Timestamp, Zoned, tz::TimeZone};
-use mavie_rules::{Action, Event, Nudge, State, handle, screen};
+use mavie_rules::{Action, Event, State, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
-    Date, DurableObject, Env, Error, Method, Request, Response, Result, durable_object,
-    wasm_bindgen,
+    Date, DurableObject, Env, Error, Method, Request, Response, Result, console_error,
+    durable_object, wasm_bindgen,
 };
 
 /// Carries the phone's time zone as an IANA name, on every request.
@@ -47,7 +48,29 @@ impl DurableObject for Mavie {
                     return Response::error("Unknown action", 400);
                 };
                 let state = self.load().await?.state;
-                self.apply(state, &now, Event::Owner(action)).await?
+                let applied = self.apply(state, &now, Event::Owner(action)).await?;
+                if !applied.all_sent {
+                    return Response::error("Saved, but a push could not be sent", 502);
+                }
+                applied.state
+            }
+            // Not a `GET`, because the first request makes the key.
+            (Method::Post, "/api/push/key") => {
+                return Response::ok(push::public_key(&self.object.storage()).await?);
+            }
+            (Method::Post, "/api/push/subscription") => {
+                let app = req.url()?.origin().ascii_serialization();
+                let is_saved = match req.json().await {
+                    Ok(subscription) => {
+                        push::save(&self.object.storage(), subscription, app).await?
+                    }
+                    Err(_) => false,
+                };
+                return if is_saved {
+                    Response::empty()
+                } else {
+                    Response::error("Unusable subscription", 400)
+                };
             }
             _ => return Response::error("Not found", 404),
         };
@@ -56,6 +79,8 @@ impl DurableObject for Mavie {
 
     async fn alarm(&self) -> Result<Response> {
         let Stored { time_zone, state } = self.load().await?;
+        // A push that fails is only logged: an error would repeat the alarm, and by then
+        // the rules have already counted the push as sent.
         self.apply(state, &now_in(&time_zone)?, Event::AlarmFired)
             .await?;
         Response::empty()
@@ -71,8 +96,9 @@ impl Mavie {
         }
     }
 
-    /// Runs one event through the rules and carries out what they decide.
-    async fn apply(&self, state: State, now: &Zoned, event: Event) -> Result<State> {
+    /// Runs one event through the rules and carries out what they decide. The state is
+    /// saved before anything is sent, so that a repeated event can't send it again.
+    async fn apply(&self, state: State, now: &Zoned, event: Event) -> Result<Applied> {
         let outcome = handle(state, now, event);
         let storage = self.object.storage();
 
@@ -91,16 +117,28 @@ impl Mavie {
             }
             None => storage.delete_alarm().await?,
         }
+
+        // Other requests may change the stored state while this waits for the push
+        // service, so whoever records the answer must load it again.
+        let mut all_sent = true;
         for nudge in outcome.nudges {
-            send(nudge);
+            if let Err(reason) = push::send(&storage, &nudge).await {
+                console_error!("Push not sent: {reason}");
+                all_sent = false;
+            }
         }
-        Ok(stored.state)
+        Ok(Applied {
+            state: stored.state,
+            all_sent,
+        })
     }
 }
 
-/// No nudge exists yet; adding one won't compile until it is sent here.
-fn send(nudge: Nudge) {
-    match nudge {}
+/// What came of an event.
+struct Applied {
+    state: State,
+    /// Whether the push service took every push.
+    all_sent: bool,
 }
 
 fn now_in(time_zone: &str) -> Result<Zoned> {

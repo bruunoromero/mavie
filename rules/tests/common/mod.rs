@@ -1,5 +1,8 @@
 //! Lets tests read like days in the owner's life.
 
+// Each test file compiles its own copy and uses only part of it.
+#![allow(dead_code)]
+
 use jiff::Zoned;
 use mavie_rules::{Action, Event, Outcome, Screen, State, handle, screen};
 

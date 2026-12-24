@@ -12,6 +12,8 @@ watch_dir = [
   "rust-toolchain.toml",
   "rules/Cargo.toml",
   "rules/src",
+  "push/Cargo.toml",
+  "push/src",
   "backend/Cargo.toml",
   "backend/src",
   "frontend/Cargo.toml",

@@ -234,6 +234,10 @@ You should see **Movimento** and the button **Comecei**.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
+11. Tap **Notificações**, then **Permitir notificações**, and allow them when the iPhone asks.
+12. Tap **Enviar um teste**. A notification should arrive within seconds.
+13. Tap the notification. Mavie should open on the **Notificações** page.
+14. Tap **Enviar um teste** again, but this time don't tap the notification. Close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Notificações** again.
 
 **Done.** Mavie is on your phone.
 
@@ -251,6 +255,9 @@ You should see **Movimento** and the button **Comecei**.
 | Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
 | "Desculpe, esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
 | "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
+| "As notificações estão bloqueadas" | On the iPhone, open **Settings**, then **Notifications**, choose **Mavie** and turn on **Allow Notifications**. Then go back to Mavie |
+| "No iPhone, as notificações só funcionam no app da Tela de Início" | You are in Safari. Open Mavie from the Home Screen |
+| "Não sei se o teste foi enviado" | Try once more. If it repeats, look at the logs of `mavie` in Cloudflare for "Push not sent" |
 | "Não consegui carregar" | Check your connection. If it repeats, open the last run in part 4 and look for **Deployed** |
 
 To replace a value in GitHub, click the pencil next to its name and paste the new one. It reaches the app only after you do part 4 again.

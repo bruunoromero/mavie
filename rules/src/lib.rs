@@ -6,8 +6,11 @@
 
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
+/// Long enough that a late push still shows up, as late.
+const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,6 +26,8 @@ pub enum Action {
     CheckIn(Habit),
     /// Takes back today's check-in.
     UndoCheckIn(Habit),
+    /// Asks for one push right now, to see whether it arrives.
+    SendTest,
 }
 
 /// Something the rules react to.
@@ -59,9 +64,32 @@ impl CheckIn {
     }
 }
 
-/// A nudge to send. None exist yet.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Nudge {}
+/// A page of the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Page {
+    Home,
+    /// Where the owner allows notifications and tests them.
+    Notifications,
+}
+
+/// What a push says. The phone has the words, in `push` in `frontend/locales/`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Message {
+    Test,
+}
+
+/// A push to send. As JSON, it is exactly what the phone receives.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Nudge {
+    pub message: Message,
+    /// What tapping it shows.
+    pub opens: Page,
+    /// How long it is still worth delivering to a phone that was out of reach.
+    #[serde(skip)]
+    pub useful_for: Duration,
+}
 
 /// What the caller must do after an event: store the state, send the nudges and
 /// replace any pending alarm with the next wake time.
@@ -94,6 +122,8 @@ impl Screen {
         let is_missing = match action {
             Action::CheckIn(habit) => habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => habit == self.habit && self.checked_in,
+            // No screen shows test pushes, so none can tell.
+            Action::SendTest => false,
         };
         self.is_for(at) && is_missing
     }
@@ -103,6 +133,7 @@ impl Screen {
 ///
 /// Repeating an event is harmless: requests are retried and alarms can fire twice.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
+    let mut nudges = Vec::new();
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
@@ -114,11 +145,16 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             let undone = CheckIn::today(habit, now);
             state.check_ins.retain(|check_in| *check_in != undone);
         }
+        Event::Owner(Action::SendTest) => nudges.push(Nudge {
+            message: Message::Test,
+            opens: Page::Notifications,
+            useful_for: TEST_USEFUL_FOR,
+        }),
         Event::AlarmFired => {}
     }
     Outcome {
         state,
-        nudges: Vec::new(),
+        nudges,
         next_wake: None,
     }
 }

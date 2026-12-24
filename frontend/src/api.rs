@@ -1,8 +1,9 @@
-//! Calls to the backend. Every call answers with the screen to show.
+//! Calls to the backend. Except for the push setup, every call answers with the screen to
+//! show.
 
 use gloo_net::http::{Request, RequestBuilder, Response};
 use mavie_rules::{Action, Screen};
-use web_sys::AbortSignal;
+use web_sys::{AbortSignal, PushSubscription};
 
 /// Where the browser goes to sign in with Google. It must open in the same window, so
 /// that a Home Screen app ends up signed in itself.
@@ -11,7 +12,7 @@ pub const LOGIN_URL: &str = "/api/auth/login";
 /// On a bad connection a request can hang for a minute; the owner shouldn't wait that long.
 const TIMEOUT_MS: u32 = 15_000;
 
-/// Why the backend gave no screen.
+/// Why the backend gave no usable answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ApiError {
     /// Nobody is signed in.
@@ -40,9 +41,29 @@ pub async fn send_action(action: Action) -> Result<Screen, ApiError> {
     read(request.send().await?).await
 }
 
+/// The key to subscribe to pushes with.
+pub async fn fetch_push_key() -> Result<String, ApiError> {
+    let response = prepare(Request::post("/api/push/key")).send().await?;
+    Ok(accept(response)?.text().await?)
+}
+
+/// Makes this phone the one that gets the pushes.
+pub async fn save_subscription(subscription: &PushSubscription) -> Result<(), ApiError> {
+    let json = js_sys::JSON::stringify(subscription).map_err(|_| ApiError::Failed)?;
+    let request = prepare(Request::post("/api/push/subscription"))
+        .header("Content-Type", "application/json")
+        .body(json)?;
+    accept(request.send().await?)?;
+    Ok(())
+}
+
 async fn read(response: Response) -> Result<Screen, ApiError> {
+    Ok(accept(response)?.json().await?)
+}
+
+fn accept(response: Response) -> Result<Response, ApiError> {
     match response.status() {
-        200 => Ok(response.json().await?),
+        200 => Ok(response),
         401 => Err(ApiError::SignedOut),
         _ => Err(ApiError::Failed),
     }

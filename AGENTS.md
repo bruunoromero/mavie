@@ -16,14 +16,14 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 
 - Setup, once per checkout or worktree: `npm ci && npm run setup`. The second part takes several minutes; copying `.tools/` from another checkout replaces it.
 - Run: `npm run dev`, then http://localhost:8787
-- Fast tests: `cargo test -p mavie-rules`
+- Fast tests: `cargo test -p mavie-rules -p mavie-push`
 - Before finishing: `npm run check` (all of CI)
 
 ## Conventions
 
-- Test only through the public functions of `rules/`, in `rules/tests/`. `backend/` and `frontend/` have no tests, so keep product decisions out of them.
-- Types shared by backend and frontend live in `rules/`. `npm run check` fails if `rules/` depends on platform crates.
-- Visible text goes in `frontend/locales/pt-BR.json` under English keys and is read with `t!` or `t_string!`. The backend sends data, never text to display.
+- Test only through the public functions of `rules/`, in `rules/tests/`. The one exception is `push/tests/`, which checks the encryption against the example published in RFC 8291. `backend/` and `frontend/` have no tests, so keep product decisions out of them.
+- Types shared by backend and frontend live in `rules/`. `npm run check` fails if `rules/` depends on platform crates, or on `push/`.
+- Visible text goes in `frontend/locales/pt-BR.json` under English keys and is read with `t!` or `t_string!`. The backend sends data, never text to display. The words of a push are there too, under `push`: `scripts/service-worker.mjs` copies them into the service worker, which shows them.
 - The Worker only receives `/api/*` (`run_worker_first` in `wrangler.toml`). Any other path gets a frontend file, or `index.html`.
 - `auth::protect` in `backend/src/auth/` refuses every `/api` request without the owner's session, so a new endpoint needs nothing extra. It also refuses any method but `GET` and `HEAD` from another origin, so a `GET` must never change anything.
 - The local login exists only in debug builds of the backend (`#[cfg(debug_assertions)]`), and only `wrangler dev` makes those. `scripts/build.sh` checks both kinds of build for it. Never enable debug assertions for a release.
@@ -39,3 +39,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - A new file that the build reads, outside the folders already in `watch_dir` (`wrangler.toml`), must be added there, or `npm run dev` won't rebuild.
 - Stored state outlives the code. Give every new field of `State`, or of anything inside it, a serde default, and never rename or remove a stored name.
 - Handling an event twice must be harmless: requests are retried and alarms repeat.
+- A push is a `Nudge`: the rules choose its message, the page it opens and how long it is worth delivering. Its JSON is what the phone receives, so give a new field a `#[serde(skip)]` if the phone doesn't need it. A new `Message` needs its words in the locale file, and a new `Page` its address in `frontend/src/pages.rs`, equal to its JSON name.
+- `apply` in `backend/src/object.rs` sends every nudge, for owner actions and alarms alike, after saving the state. `push::send` in `backend/src/push.rs` tells a subscription that is gone (`NotSent::Gone`) from other failures. After waiting for a push service, load the state again before changing it.
+- The backend makes the push key by itself and keeps it in the Durable Object. Never return, log or replace the private half: every subscription is tied to it. A subscription's endpoint is a secret too.
+- Every `push` event in `frontend/service-worker.js` must show a notification, whatever the data, or iPhones withdraw the permission.
+- Whether this phone allows pushes is known only to the phone: `Status` in `frontend/src/notifications.rs`. It is checked, and the subscription saved again, each time the app opens or resumes.

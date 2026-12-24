@@ -2,11 +2,13 @@ use crate::{
     api::{ApiError, LOGIN_URL, fetch_screen, send_action},
     clock::now,
     i18n::*,
+    notifications::{Notifications, Status},
+    pages::Pages,
     updates::watch_for_updates,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, Habit, Screen};
+use mavie_rules::{Action, Habit, Page, Screen};
 use std::time::Duration;
 
 const RETRY_EVERY: Duration = Duration::from_secs(5);
@@ -32,7 +34,12 @@ fn Home() -> impl IntoView {
         busy,
         ..
     } = backend;
-    let load = move || backend.ask(None);
+    let notifications = Notifications::new();
+    let pages = Pages::new();
+    let load = move || {
+        backend.ask(None);
+        notifications.refresh();
+    };
     let act = move |action| backend.ask(Some(action));
 
     load();
@@ -69,8 +76,8 @@ fn Home() -> impl IntoView {
 
     let outdated = watch_for_updates();
     Effect::new(move |_| {
-        // Never in the middle of a check-in.
-        if outdated.get() && !busy.get() {
+        // Never in the middle of a check-in, or of allowing notifications.
+        if outdated.get() && !busy.get() && !notifications.busy.get() {
             _ = location().reload();
         }
     });
@@ -79,7 +86,15 @@ fn Home() -> impl IntoView {
         <main>
             <h1>{t!(i18n, app_name)}</h1>
             {move || match screen.get() {
-                Some(screen) => view! { <ScreenView screen busy act /> }.into_any(),
+                Some(screen) => {
+                    match pages.current() {
+                        Page::Home => view! { <ScreenView screen busy pages act /> }.into_any(),
+                        Page::Notifications => {
+                            view! { <NotificationsView notifications backend pages act /> }
+                                .into_any()
+                        }
+                    }
+                }
                 None if problem.get() == Some(Problem::NoScreen(ApiError::SignedOut)) => {
                     view! { <SignIn /> }.into_any()
                 }
@@ -93,6 +108,7 @@ fn Home() -> impl IntoView {
                         Problem::NoScreen(ApiError::Offline) => Some(t_string!(i18n, load_offline)),
                         Problem::NoScreen(ApiError::Failed) => Some(t_string!(i18n, load_failed)),
                         Problem::NotSaved => Some(t_string!(i18n, save_failed)),
+                        Problem::MaybeNotSent => Some(t_string!(i18n, notifications.not_sent)),
                     }
                 }}
             </p>
@@ -121,6 +137,8 @@ enum Problem {
     NoScreen(ApiError),
     /// The screen shows that the last action was not saved.
     NotSaved,
+    /// Nobody knows whether the test push was sent, and no screen can tell.
+    MaybeNotSent,
 }
 
 /// What the backend last said, and the one request that may be running.
@@ -130,6 +148,8 @@ struct Backend {
     screen: RwSignal<Option<Screen>>,
     problem: RwSignal<Option<Problem>>,
     busy: RwSignal<bool>,
+    /// Whether the last request was for a test push, and it was sent.
+    test_sent: RwSignal<bool>,
     /// An action that may or may not have been saved, and when it was taken. The next
     /// screen tells.
     unsure: StoredValue<Option<(Action, Zoned)>>,
@@ -141,6 +161,7 @@ impl Backend {
             screen: RwSignal::new(None),
             problem: RwSignal::new(None),
             busy: RwSignal::new(false),
+            test_sent: RwSignal::new(false),
             unsure: StoredValue::new(None),
         }
     }
@@ -152,6 +173,7 @@ impl Backend {
             return;
         }
         self.busy.set(true);
+        self.test_sent.set(false);
         spawn_local(async move {
             let asked = now();
             let answer = match action {
@@ -164,6 +186,9 @@ impl Backend {
                 answer => answer,
             };
             self.show(answer);
+            let is_fine = self.problem.get_untracked().is_none();
+            self.test_sent
+                .set(is_fine && action == Some(Action::SendTest));
             self.busy.set(false);
         });
     }
@@ -186,8 +211,11 @@ impl Backend {
         match answer {
             Ok(fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
-                let not_saved = unsure.is_some_and(|(action, at)| fresh.lacks(action, &at));
-                self.problem.set(not_saved.then_some(Problem::NotSaved));
+                self.problem.set(match unsure {
+                    Some((Action::SendTest, _)) => Some(Problem::MaybeNotSent),
+                    Some((action, at)) if fresh.lacks(action, &at) => Some(Problem::NotSaved),
+                    _ => None,
+                });
                 self.screen.set(Some(fresh));
             }
             Err(error) => {
@@ -223,6 +251,7 @@ fn SignIn() -> impl IntoView {
 fn ScreenView(
     screen: Screen,
     #[prop(into)] busy: Signal<bool>,
+    pages: Pages,
     act: impl Fn(Action) + Copy + 'static,
 ) -> impl IntoView {
     let i18n = use_i18n();
@@ -253,5 +282,68 @@ fn ScreenView(
             }
                 .into_any()
         }}
+        <button class="quiet" on:click=move |_| pages.open(Page::Notifications)>
+            {t!(i18n, notifications.title)}
+        </button>
+    }
+}
+
+/// Where the owner allows notifications and tests them.
+#[component]
+fn NotificationsView(
+    notifications: Notifications,
+    backend: Backend,
+    pages: Pages,
+    act: impl Fn(Action) + Copy + Send + 'static,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let Backend {
+        busy, test_sent, ..
+    } = backend;
+    let setting_up = notifications.busy;
+
+    view! {
+        <h2>{t!(i18n, notifications.title)}</h2>
+        {move || match notifications.status.get() {
+            Status::Checking => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
+            Status::NotInstalled => {
+                view! { <p>{t!(i18n, notifications.not_installed)}</p> }.into_any()
+            }
+            Status::Unsupported => view! { <p>{t!(i18n, notifications.unsupported)}</p> }.into_any(),
+            Status::NotAsked => {
+                view! {
+                    <p>{t!(i18n, notifications.intro)}</p>
+                    <button disabled=setting_up on:click=move |_| notifications.allow()>
+                        {t!(i18n, notifications.allow)}
+                    </button>
+                }
+                    .into_any()
+            }
+            Status::Refused => view! { <p>{t!(i18n, notifications.refused)}</p> }.into_any(),
+            Status::Failed => {
+                view! {
+                    <p>{t!(i18n, notifications.failed)}</p>
+                    <button disabled=setting_up on:click=move |_| notifications.refresh()>
+                        {t!(i18n, retry)}
+                    </button>
+                }
+                    .into_any()
+            }
+            Status::On => {
+                view! {
+                    <p>{t!(i18n, notifications.on)}</p>
+                    <button disabled=busy on:click=move |_| act(Action::SendTest)>
+                        {t!(i18n, notifications.test)}
+                    </button>
+                    <Show when=move || test_sent.get()>
+                        <p role="status">{t!(i18n, notifications.sent)}</p>
+                    </Show>
+                }
+                    .into_any()
+            }
+        }}
+        <button class="quiet" on:click=move |_| pages.open(Page::Home)>
+            {t!(i18n, notifications.back)}
+        </button>
     }
 }

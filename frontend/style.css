@@ -59,6 +59,10 @@ button:disabled {
   opacity: 0.5;
 }
 
+p {
+  max-width: 30rem;
+}
+
 .done {
   font-size: 1.5rem;
 }

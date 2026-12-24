@@ -6,6 +6,7 @@
 
 mod auth;
 mod object;
+mod push;
 
 use worker::{Context, Env, Request, Response, Result, event};
 

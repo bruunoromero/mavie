@@ -7,6 +7,7 @@ A single-person app that helps its owner start, and keep returning to, healthy h
 | Folder | What it is |
 | --- | --- |
 | `rules/` | Plain Rust library with every behaviour. Knows nothing about Cloudflare, HTTP, push or screens |
+| `push/` | Plain Rust library that encrypts and signs pushes. Sending them is up to the backend |
 | `backend/` | Rust Cloudflare Worker. Passes `/api/*` to one Durable Object, which asks the rules, stores the state and sets the alarm |
 | `frontend/` | Leptos web app. Shows what the backend returns; Cloudflare serves its files next to the Worker |
 
@@ -56,6 +57,14 @@ The Google client needs one authorized redirect URI: `https://<worker address>/a
 
 A session lasts a year from the last use. To sign out every device, for example after losing the phone, change `SESSION_SECRET` and deploy again.
 
+## Pushes
+
+Pushes use standard Web Push, with no account or setting to add: the backend makes its own signing key the first time a phone subscribes, and keeps it with the rest of its data. Deleting that data means a new key; the app then subscribes again the next time it is opened.
+
+The owner allows them under **Notificações** in the app. One device gets them: the one that last opened the app with notifications allowed.
+
+iPhones offer them only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
+
 ## Updates on the phone
 
 An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded. Only the name and icon stay as they were when it was added.
@@ -68,6 +77,6 @@ The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 npm run check
 ```
 
-This is exactly what CI runs on every push: formatting, linting, tests, the WebAssembly builds and the compressed Worker size, which must stay below 3 MB. For quick feedback while working on the rules, run `cargo test -p mavie-rules`.
+This is exactly what CI runs on every push: formatting, linting, tests, the WebAssembly builds and the compressed Worker size, which must stay below 3 MB. For quick feedback while working on the rules, run `cargo test -p mavie-rules`. `push/` has one test, the example published in RFC 8291.
 
 `npm run build` runs only the builds and the size check.

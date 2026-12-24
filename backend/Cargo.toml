@@ -11,14 +11,15 @@ test = false
 doctest = false
 
 [dependencies]
-base64 = "0.23.1"
+base64.workspace = true
 getrandom = { version = "0.4.4", features = ["wasm_js"] }
 hmac = "0.13.0"
 jiff.workspace = true
+mavie-push.workspace = true
 mavie-rules.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.11.3"
+sha2.workspace = true
 worker = "0.9.0"
 
 [lints.clippy]
