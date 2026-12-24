@@ -1,6 +1,14 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+  /* The same colours as `theme-color` in index.html. */
+  background: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #121212;
+  }
 }
 
 body {
@@ -8,7 +16,11 @@ body {
 }
 
 main {
+  box-sizing: border-box;
   min-height: 100dvh;
+  /* Clear of the status bar, rounded corners and home indicator. */
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   display: grid;
   place-content: center;
   text-align: center;

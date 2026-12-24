@@ -29,5 +29,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - A new tool version goes in `package.json` (`setup`); `frontend/Trunk.toml` must name the same Trunk version.
 - The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`. Every new behaviour is another `Action`, `Event` or `Nudge`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
 - "Today" is always `day_of(now)` in `rules/`: a day ends at 04:00 in the phone's time zone. The phone names its zone in the `Time-Zone` header of every `/api` request.
+- `frontend/service-worker.js` serves every page and file from one saved build and never touches `/api/*`. A page under `/api/` therefore always needs the network. The build adds the file list (`scripts/service-worker.mjs`).
+- The app reloads itself when a new build arrives, unless a request is running (`outdated` in `app.rs`). Anything else a reload would lose, such as text being typed, must hold it off too.
+- A new file outside the folders already in `watch_dir` (`wrangler.toml`) must be added there, or `npm run dev` won't rebuild.
 - Stored state outlives the code. Give every new field of `State`, or of anything inside it, a serde default, and never rename or remove a stored name.
 - Handling an event twice must be harmless: requests are retried and alarms repeat.

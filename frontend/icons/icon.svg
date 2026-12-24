@@ -1,0 +1,8 @@
+<!-- Source of the PNG icons next to it. After a change, export it again at 180, 192 and 512 pixels.
+     No transparency or rounded corners: each phone cuts its own shape. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#17453b" />
+  <!-- An M that is also someone with their arms up. -->
+  <path d="M142 366V188L256 312L370 188V366" fill="none" stroke="#fff4e0" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="256" cy="172" r="42" fill="#ff9166" />
+</svg>

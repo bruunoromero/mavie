@@ -5,6 +5,7 @@ include!(concat!(env!("OUT_DIR"), "/i18n/mod.rs"));
 
 mod api;
 mod app;
+mod updates;
 
 fn main() {
     console_error_panic_hook::set_once();

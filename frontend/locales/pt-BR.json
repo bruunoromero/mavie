@@ -1,8 +1,11 @@
 {
   "app_name": "Mavie",
   "loading": "Carregando…",
-  "load_failed": "Não consegui carregar. Tente abrir de novo.",
+  "load_failed": "Não consegui carregar.",
   "save_failed": "Não consegui salvar. Tente de novo.",
+  "load_offline": "Você está sem internet. Quando a conexão voltar, eu tento de novo.",
+  "save_offline": "Você está sem internet. Não consegui salvar. Tente de novo quando a conexão voltar.",
+  "retry": "Tentar de novo",
   "habit": {
     "movement": "Movimento"
   },

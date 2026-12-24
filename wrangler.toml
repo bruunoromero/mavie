@@ -6,7 +6,7 @@ workers_dev = true
 # Builds the frontend and the Worker, for both `wrangler dev` and `wrangler deploy`.
 [build]
 command = "npm run build"
-watch_dir = ["backend/src", "rules/src", "frontend/src", "frontend/locales", "frontend/index.html", "frontend/style.css"]
+watch_dir = ["backend/src", "rules/src", "frontend/src", "frontend/locales", "frontend/index.html", "frontend/style.css", "frontend/icons", "frontend/manifest.webmanifest", "frontend/service-worker.js"]
 
 [assets]
 directory = "frontend/dist"

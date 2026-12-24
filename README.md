@@ -27,7 +27,13 @@ npm run setup
 npm run dev
 ```
 
-Open <http://localhost:8787>. Saving a file rebuilds; reload the page to see the change. What you save stays in `.wrangler/state/`; delete that folder to start over.
+Open <http://localhost:8787>. Saving a file rebuilds; reload the page when the build is done, and it switches to the new version by itself a moment later. What you save stays in `.wrangler/state/`; delete that folder to start over.
+
+## Add to the Home Screen
+
+On the iPhone, open the deployed address in Safari, then Share, then Add to Home Screen. New versions arrive by themselves: the app looks for one each time it is opened or resumed, and reloads once it is downloaded. Only the name and icon are fixed when it is added.
+
+The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 
 ## Check
 

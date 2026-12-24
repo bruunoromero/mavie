@@ -13,5 +13,6 @@ done
 tools="$PWD/.tools/bin"
 
 (cd frontend && "$tools/trunk" build)
+node scripts/service-worker.mjs
 (cd backend && "$tools/worker-build" --release)
 node scripts/worker-size.mjs
