@@ -31,3 +31,23 @@ _Avoid_: Fail, miss, dismiss
 **Lapse**:
 A run of days in which a **Habit** has gone quiet. It is expected, and measured by how soon the owner returns.
 _Avoid_: Broken streak, failure
+
+**Movement Slot**:
+The rough part of a day the owner picks that morning for **Movement**: before work, lunch or after work.
+_Avoid_: Schedule, appointment, workout time
+
+**Launch Sequence**:
+The ordered tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time.
+_Avoid_: Checklist, routine, warm-up
+
+**Fuel**:
+One item from the owner's own collection of things that make them want to move: a video, a photo, a scene of their future self, or an honest note on why their health matters.
+_Avoid_: Motivation, quote, content, inspiration
+
+**Theme**:
+An optional small variation offered for a fortnight to keep **Movement** from getting boring.
+_Avoid_: Challenge, quest, program
+
+**Comeback**:
+The app's response to a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**.
+_Avoid_: Restart, reset, penalty
