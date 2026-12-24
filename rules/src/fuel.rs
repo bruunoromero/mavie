@@ -203,6 +203,16 @@ impl Notes {
         }
     }
 
+    pub(crate) fn has(&self, id: FuelId) -> bool {
+        self.live().any(|(live, _)| live == id)
+    }
+
+    /// The notes that are not deleted, and whether each is strong.
+    pub(crate) fn live(&self) -> impl Iterator<Item = (FuelId, bool)> + Clone {
+        let live = self.0.iter().filter(|stored| stored.deleted_on.is_none());
+        live.map(|stored| (stored.id, stored.strong))
+    }
+
     fn find(&mut self, id: FuelId) -> Option<&mut StoredFuel> {
         self.0.iter_mut().find(|stored| stored.id == id)
     }

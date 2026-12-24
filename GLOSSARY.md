@@ -60,6 +60,10 @@ _Avoid_: Checklist, routine, warm-up
 One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters. The owner marks the ones that hit hardest as **strong**; the app never decides that itself.
 _Avoid_: Motivation, quote, content, inspiration
 
+**Note of the Day**:
+The one **Fuel** note the home shows today. It is another one tomorrow, and strong ones come up more often.
+_Avoid_: Quote of the day, daily motivation
+
 **Theme**:
 An optional small variation offered for a fortnight to keep **Movement** from getting boring.
 _Avoid_: Challenge, quest, program

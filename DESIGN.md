@@ -36,9 +36,11 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Pattern | Component | For |
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
+| Flowers | `Flowers` in `flowers.rs` | The days the owner moved this week, as `Screen::flowers` says. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them, in the `Pose` it is given |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet. It rises into place |
+| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long |
 | Main action | `MainAction` in `components.rs` | The one thing a screen is for |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
