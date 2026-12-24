@@ -8,6 +8,7 @@ mod app;
 mod clock;
 mod notifications;
 mod pages;
+mod test_week;
 mod updates;
 
 fn main() {

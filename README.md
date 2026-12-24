@@ -65,6 +65,8 @@ The owner allows them under **Notificações** in the app. One device gets them:
 
 When they stop working, the app says so on every page, with one tap to repair them. It notices when the push service reports the subscription as gone, which takes a push to find out, and when the permission was withdrawn, which it checks each time it is opened. The second is only noticed on a device that had notifications before.
 
+The same page starts a week of test pushes, about 6 a day between 10:30 and midnight. They come while the app is closed, and the test can be stopped there at any time. A push is sent at most once: if the backend fails while sending one, or only gets to it more than 15 minutes late, that push is skipped.
+
 iPhones offer them only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 
 ## Updates on the phone

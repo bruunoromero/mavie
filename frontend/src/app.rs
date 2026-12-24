@@ -4,6 +4,7 @@ use crate::{
     i18n::*,
     notifications::{Notifications, Status, had_pushes},
     pages::Pages,
+    test_week::TestWeek,
     updates::watch_for_updates,
 };
 use jiff::Zoned;
@@ -380,7 +381,10 @@ fn NotificationsView(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend {
-        busy, test_sent, ..
+        screen,
+        busy,
+        test_sent,
+        ..
     } = backend;
     let setting_up = notifications.busy;
 
@@ -417,6 +421,12 @@ fn NotificationsView(
                     .into_any()
             }
         }}
+        <TestWeek
+            ends=Signal::derive(move || screen.with(|s| s.as_ref()?.test_week_ends))
+            can_start=Signal::derive(move || notifications.status.get() == Status::On)
+            busy
+            act
+        />
         <button class="quiet" on:click=move |_| pages.open(Page::Home)>
             {t!(i18n, notifications.back)}
         </button>

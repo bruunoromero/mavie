@@ -36,6 +36,12 @@
     "not_sent": "Não sei se o teste foi enviado. Se ele não chegar, tente de novo.",
     "back": "Voltar"
   },
+  "test_week": {
+    "intro": "Posso testar por uma semana: uns 6 avisos por dia, em horários variados, sempre entre 10:30 e meia-noite.",
+    "start": "Começar a semana de teste",
+    "running": "A semana de teste está em andamento. Ela termina sozinha em {{ day }}/{{ month }}.",
+    "stop": "Parar a semana de teste"
+  },
   "push": {
     "test": {
       "title": "Teste do Mavie",

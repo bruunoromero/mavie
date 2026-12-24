@@ -17,8 +17,13 @@ pub struct Mavie {
 
 impl Mavie {
     pub fn new() -> Self {
+        Self::stored(&serde_json::to_string(&State::default()).unwrap())
+    }
+
+    /// Mavie with what an earlier version stored.
+    pub fn stored(state: &str) -> Self {
         Self {
-            stored: serde_json::to_string(&State::default()).unwrap(),
+            stored: state.to_owned(),
             time_zone: SAO_PAULO,
         }
     }

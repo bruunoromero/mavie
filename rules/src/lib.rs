@@ -4,11 +4,19 @@
 //! see the result. This library knows nothing about Cloudflare, HTTP, push or
 //! screens (ADR-0002). Time and random choices are always passed in, never read here.
 
-use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
+mod test_week;
+
+use jiff::{
+    Timestamp, ToSpan, Zoned,
+    civil::{Date, Time, time},
+};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use test_week::TestWeeks;
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
+/// No push is sent from midnight until then.
+const SILENT_UNTIL: Time = time(10, 30, 0, 0);
 /// Long enough that a late push still shows up, as late.
 const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
 
@@ -28,6 +36,10 @@ pub enum Action {
     UndoCheckIn(Habit),
     /// Asks for one push right now, to see whether it arrives.
     SendTest,
+    /// Starts a week of test pushes. While one runs, it changes nothing.
+    StartTestWeek,
+    /// Ends the running test early, if there is one.
+    StopTestWeek,
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -56,6 +68,7 @@ pub enum Event {
 #[serde(default)]
 pub struct State {
     check_ins: Vec<CheckIn>,
+    test_weeks: TestWeeks,
     phone: Option<Phone>,
 }
 
@@ -109,6 +122,9 @@ pub struct Nudge {
     /// How long it is still worth delivering to a phone that was out of reach.
     #[serde(skip)]
     pub useful_for: Duration,
+    /// Which push of a test week it is. No two have the same number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_push: Option<u32>,
 }
 
 /// What the caller must do after an event: store the state, send the nudges and
@@ -128,6 +144,8 @@ pub struct Screen {
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
+    /// While a week of test pushes runs, the day it ends by itself.
+    pub test_week_ends: Option<Date>,
     /// Whether pushes no longer reach the phone that last asked for them.
     pub pushes_broken: bool,
 }
@@ -183,6 +201,8 @@ impl Screen {
             Action::UndoCheckIn(habit) => habit == self.habit && self.checked_in,
             // No screen shows test pushes, so none can tell.
             Action::SendTest => false,
+            Action::StartTestWeek => self.test_week_ends.is_none(),
+            Action::StopTestWeek => self.test_week_ends.is_some(),
         };
         self.is_for(at) && is_missing
     }
@@ -208,8 +228,11 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             message: Message::Test,
             opens: Page::Notifications,
             useful_for: TEST_USEFUL_FOR,
+            test_push: None,
         }),
-        Event::AlarmFired => {}
+        Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
+        Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(),
+        Event::AlarmFired => nudges.extend(state.test_weeks.take_due(now)),
         Event::PhoneSaved(subscription) => {
             // Only a new subscription can work again after the old one is gone.
             if state.phone.map(|phone| phone.subscription) != Some(subscription) {
@@ -230,10 +253,11 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             }
         }
     }
+    state.test_weeks.follow_phone(now);
     Outcome {
+        next_wake: state.test_weeks.next_wake(),
         state,
         nudges,
-        next_wake: None,
     }
 }
 
@@ -244,8 +268,13 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         day: day_of(now),
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
+        test_week_ends: state.test_weeks.ends(now),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
     }
+}
+
+fn is_silent(now: &Zoned) -> bool {
+    now.time() < SILENT_UNTIL
 }
 
 /// The day the owner is living, which ends at 04:00 local time instead of midnight.
