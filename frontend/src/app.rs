@@ -17,7 +17,7 @@ use crate::{
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, Page, PushRepair, Screen};
+use mavie_rules::{Action, Celebration, Page, PushRepair, Screen};
 use std::time::Duration;
 
 const RETRY_EVERY: Duration = Duration::from_secs(5);
@@ -314,6 +314,8 @@ pub struct Backend {
     pub busy: RwSignal<bool>,
     /// Whether the last request was for a test push, and it was sent.
     pub test_sent: RwSignal<bool>,
+    /// How to celebrate what was just saved. The home takes it out.
+    pub celebration: RwSignal<Option<Celebration>>,
     /// An action that may not have been saved, and when it was taken. The next screen
     /// tells.
     unsure: StoredValue<Option<(Action, Zoned)>>,
@@ -326,6 +328,7 @@ impl Backend {
             problem: RwSignal::new(None),
             busy: RwSignal::new(false),
             test_sent: RwSignal::new(false),
+            celebration: RwSignal::new(None),
             unsure: StoredValue::new(None),
         }
     }
@@ -345,7 +348,7 @@ impl Backend {
         spawn_local(async move {
             let asked = now();
             let is_test = action == Some(Action::SendTest);
-            let answer = match action {
+            let answer = match action.clone() {
                 Some(action) => self.save(action, &asked).await,
                 None => fetch_screen().await,
             };
@@ -354,7 +357,7 @@ impl Backend {
                 Ok(old) if old.is_for(&asked) && !old.is_for(&now()) => fetch_screen().await,
                 answer => answer,
             };
-            self.show(answer);
+            self.show(answer, action.map(|action| (action, asked)));
             let is_fine = self.problem.get_untracked().is_none();
             self.test_sent.set(is_fine && is_test);
             self.busy.set(false);
@@ -381,10 +384,14 @@ impl Backend {
         }
     }
 
-    fn show(self, answer: Result<Screen, ApiError>) {
+    /// `taken` is the action that this is the answer to, if any, and when it was taken.
+    fn show(self, answer: Result<Screen, ApiError>, taken: Option<(Action, Zoned)>) {
         match answer {
             Ok(fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
+                let settled = unsure.as_ref().or(taken.as_ref());
+                self.celebration
+                    .set(settled.and_then(|(action, at)| fresh.celebration(action, at)));
                 self.problem.set(match unsure {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
                     Some((action, _)) if fresh.cannot_tell(&action) => Some(Problem::MaybeNotSent),

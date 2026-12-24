@@ -2,6 +2,7 @@
 
 use crate::{
     app::Backend,
+    celebrations::Celebrations,
     components::{Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
     i18n::*,
     motion::Pose,
@@ -27,6 +28,7 @@ pub fn Home(
     let i18n = use_i18n();
     let Backend { screen, busy, .. } = backend;
     let is_covered = Memo::new(move |_| pages.current() != Page::Home);
+    let celebrations = Celebrations::new(backend.celebration, is_covered);
     let has_icons = Memo::new(move |_| screen.with(Option::is_some) && !is_covered.get());
     // Only what the message depends on, so that it stays put when the same comes again.
     let movement = Memo::new(move |_| {
@@ -53,10 +55,12 @@ pub fn Home(
 
     view! {
         <main
-            class="isolate mx-auto flex min-h-dvh max-w-app flex-col select-none"
+            class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip select-none"
             inert=is_covered
+            on:pointerdown:capture=move |_| celebrations.touched()
+            on:click:capture=move |tap| celebrations.tapped(&tap)
         >
-            <Scene sky pose flowers>
+            <Scene sky pose flowers celebration=celebrations.playing>
                 <Show when=move || has_icons.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton

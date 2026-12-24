@@ -20,6 +20,10 @@ _Avoid_: Gym, workout, exercise (as the name of the habit)
 The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing.
 _Avoid_: Log, entry, tracking
 
+**Celebration**:
+The short, happy moment that follows a **Check-in**, in another way each time. Undoing one stays quiet.
+_Avoid_: Reward, confetti, animation
+
 **Nudge**:
 A prompt to act on a **Habit** now. It stays open until the owner does it, shrinks it to a **Tiny Version**, or makes a **Conscious Skip**.
 _Avoid_: Reminder, alert, notification

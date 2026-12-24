@@ -5,6 +5,7 @@
 //! draws only a few times a second.
 
 use leptos::{ev, prelude::*};
+use mavie_rules::Celebration;
 use std::{f64::consts::PI, time::Duration};
 
 /// How Mavie holds themselves.
@@ -68,9 +69,65 @@ pub enum Face {
     EyesClosed,
 }
 
+/// How far the whole of Mavie is from their place, above their shadow.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Leap {
+    pub x: f64,
+    pub y: f64,
+    /// To the right, in degrees.
+    pub turn: f64,
+}
+
+impl Leap {
+    /// Where Mavie is once this much of a celebration is done, from 0 to 1. Each one begins
+    /// and ends in their place.
+    fn of(celebration: Celebration, done: f64) -> Self {
+        match celebration {
+            Celebration::Leaves | Celebration::Fireflies | Celebration::Birds => Self {
+                y: -(done * 3. * PI).sin().abs() * 90. * (1. - done),
+                ..Self::default()
+            },
+            Celebration::Dance => {
+                let swing = (done * 6. * PI).sin();
+                Self {
+                    x: swing * 62. * (1. - done * 0.4),
+                    y: -swing.abs() * 34.,
+                    turn: swing * 13.,
+                }
+            }
+            Celebration::Somersault => Self {
+                y: -(done * PI).sin() * 210.,
+                turn: 360. * done * done * (3. - 2. * done),
+                ..Self::default()
+            },
+        }
+    }
+
+    /// The way back after `seconds`, if a celebration ended early.
+    fn landing(self, seconds: f64) -> Self {
+        let left = (-seconds / LANDING).exp();
+        // The shorter way round.
+        let turn = if self.turn > 180. {
+            self.turn - 360.
+        } else {
+            self.turn
+        };
+        let next = Self {
+            x: self.x * left,
+            y: self.y * left,
+            turn: turn * left,
+        };
+        let has_landed = [next.x, next.y, next.turn]
+            .iter()
+            .all(|distance| distance.abs() < ARRIVED);
+        if has_landed { Self::default() } else { next }
+    }
+}
+
 /// What to draw at one moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Figure {
+    pub leap: Leap,
     pub shape: Shape,
     pub face: Face,
 }
@@ -110,6 +167,12 @@ const WAVE_EVERY: f64 = 5.;
 const WAVE_FOR: f64 = 2.1;
 const WAVE_WIDTH: f64 = 24.;
 
+/// First the arms go up, and then they leap.
+const LEAP_AFTER: f64 = 0.1;
+const LEAP_FOR: f64 = 1.5;
+/// Two thirds of the way back to the ground take this long.
+const LANDING: f64 = 0.06;
+
 /// Mavie between two moments. All times are in seconds.
 struct Motion {
     pose: Pose,
@@ -121,6 +184,9 @@ struct Motion {
     age: f64,
     /// `age` when the pose began.
     posed_at: f64,
+    /// The one that is playing, and `age` when it began.
+    celebration: Option<(Celebration, f64)>,
+    leap: Leap,
 }
 
 impl Motion {
@@ -132,6 +198,8 @@ impl Motion {
             is_moving: false,
             age: 0.,
             posed_at: 0.,
+            celebration: None,
+            leap: Leap::default(),
         }
     }
 
@@ -143,7 +211,17 @@ impl Motion {
         }
     }
 
-    /// Goes straight to the pose, for reduced motion.
+    fn celebrate(&mut self, celebration: Option<Celebration>) {
+        self.celebration = celebration.map(|celebration| (celebration, self.age));
+    }
+
+    /// Is back on the ground at once, and stays there.
+    fn land(&mut self) {
+        self.celebration = None;
+        self.leap = Leap::default();
+    }
+
+    /// Goes straight to the pose.
     fn arrive(&mut self) {
         self.shape = self.pose.shape();
         self.speed = Shape::default();
@@ -152,6 +230,13 @@ impl Motion {
 
     fn advance(&mut self, seconds: f64) {
         self.age += seconds;
+        self.leap = match self.celebration {
+            Some((celebration, began_at)) => {
+                let done = (self.age - began_at - LEAP_AFTER) / LEAP_FOR;
+                Leap::of(celebration, done.clamp(0., 1.))
+            }
+            None => self.leap.landing(seconds),
+        };
         if !self.is_moving || seconds <= 0. {
             return;
         }
@@ -180,6 +265,7 @@ impl Motion {
             Pose::Sleeping => Face::EyesClosed,
         };
         Figure {
+            leap: self.leap,
             shape: self.shape,
             face,
         }
@@ -187,6 +273,7 @@ impl Motion {
 
     fn figure(&self) -> Figure {
         let Figure {
+            leap,
             mut shape,
             mut face,
         } = self.still();
@@ -206,7 +293,7 @@ impl Motion {
         if face == Face::Smiling && self.age % BLINK_EVERY > BLINK_EVERY - BLINK_FOR {
             face = Face::EyesClosed;
         }
-        Figure { shape, face }
+        Figure { leap, shape, face }
     }
 
     /// How much of a wave is done, from 0 to 1, while there is one.
@@ -216,7 +303,8 @@ impl Motion {
     }
 
     fn pace(&self) -> Pace {
-        if self.is_moving || self.waved().is_some() {
+        let is_leaping = self.celebration.is_some() || self.leap != Leap::default();
+        if self.is_moving || is_leaping || self.waved().is_some() {
             Pace::Smooth
         } else {
             Pace::Resting
@@ -239,8 +327,12 @@ impl Next {
 }
 
 /// What to draw from now on, for as long as the component that asks is on the page. They
-/// begin in the first pose and move to each one that follows.
-pub fn move_mavie(pose: Signal<Pose>) -> ReadSignal<Figure> {
+/// begin in the first pose and move to each one that follows. They leap for as long as
+/// `celebration` says how.
+pub fn move_mavie(
+    pose: Signal<Pose>,
+    celebration: Signal<Option<Celebration>>,
+) -> ReadSignal<Figure> {
     let motion = Motion::new(pose.get_untracked());
     let (figure, set_figure) = signal(motion.still());
     let player = Player {
@@ -252,6 +344,13 @@ pub fn move_mavie(pose: Signal<Pose>) -> ReadSignal<Figure> {
     Effect::new(move |_| {
         let pose = pose.get();
         player.motion.update_value(|motion| motion.take(pose));
+        player.play();
+    });
+    Effect::new(move |_| {
+        let celebration = celebration.get();
+        player
+            .motion
+            .update_value(|motion| motion.celebrate(celebration));
         player.play();
     });
     let visibility = window_event_listener(ev::visibilitychange, move |_| player.play());
@@ -284,11 +383,17 @@ impl Player {
     fn play(self) {
         self.stop();
         if document().hidden() {
+            self.motion.update_value(Motion::land);
+            // This is what the owner sees first when they come back.
+            self.figure.set(self.motion.with_value(Motion::figure));
             self.drawn_at.set_value(None);
             return;
         }
         let pace = if wants_stillness() {
-            self.motion.update_value(Motion::arrive);
+            self.motion.update_value(|motion| {
+                motion.land();
+                motion.arrive();
+            });
             self.figure.set(self.motion.with_value(Motion::still));
             Pace::Still
         } else {
@@ -315,7 +420,7 @@ impl Player {
 }
 
 /// Whether the owner's phone asks for reduced motion.
-fn wants_stillness() -> bool {
+pub fn wants_stillness() -> bool {
     let query = window().match_media("(prefers-reduced-motion: reduce)");
     query.ok().flatten().is_some_and(|query| query.matches())
 }

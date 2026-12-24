@@ -1,29 +1,32 @@
 //! The picture: the sky of the moment over the hill where Mavie lives.
 
-use crate::{flowers::Flowers, mavie::Mavie, motion::Pose};
+use crate::{celebrations::Shower, flowers::Flowers, mavie::Mavie, motion::Pose};
 use leptos::prelude::*;
-use mavie_rules::Sky;
+use mavie_rules::{Celebration, Sky};
 
 /// Fills what the sheet below leaves free. `flowers` are those of `Screen::flowers`, or none
-/// while they are not known, or in a picture that isn't the home's. `children` lie over the picture, such as icons.
+/// while they are not known, or in a picture that isn't the home's. `celebration` is the one
+/// that is playing. `children` lie over the picture, such as icons.
 #[component]
 pub fn Scene(
     #[prop(into)] sky: Signal<Sky>,
     #[prop(into)] pose: Signal<Pose>,
     #[prop(optional, into)] flowers: Signal<Vec<bool>>,
+    #[prop(optional, into)] celebration: Signal<Option<Celebration>>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
-        <div class="relative shrink-0 grow basis-52.5 overflow-hidden bg-linear-to-b/srgb from-sky-top to-sky-low">
+        <div class="relative shrink-0 grow basis-52.5 bg-linear-to-b/srgb from-sky-top to-sky-low">
             <svg class="absolute inset-0 size-full" aria-hidden="true">
                 {move || view! { <Heavens sky=sky.get() /> }}
                 <Layer>
                     <Hill />
                     <Flowers flowers />
-                    <Mavie pose x=112. y=150. size=176. />
+                    <Mavie pose celebration x=112. y=150. size=176. />
                 </Layer>
             </svg>
             {children.map(|children| children())}
+            {move || celebration.get().map(|celebration| view! { <Shower celebration /> })}
         </div>
     }
 }

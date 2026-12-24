@@ -5,10 +5,13 @@
 //! about sending it, Cloudflare, HTTP or how a screen is drawn (ADR-0002). Time and random
 //! choices are always passed in, never read here.
 
+mod celebration;
+mod chance;
 mod fuel;
 mod note_of_day;
 mod test_week;
 
+pub use celebration::Celebration;
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 use jiff::{
@@ -98,6 +101,8 @@ pub struct State {
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
+    /// That of the newest check-in, also if it was undone since.
+    last_celebration: Option<Celebration>,
     phone: Option<Phone>,
 }
 
@@ -213,6 +218,9 @@ pub struct Screen {
     /// The one of `fuel` to show on the home.
     #[serde(default)]
     note_of_day: Option<FuelId>,
+    /// That of the newest check-in. When to show it is up to [`Screen::celebration`].
+    #[serde(default)]
+    last_celebration: Option<Celebration>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -285,6 +293,16 @@ impl Screen {
     pub fn note_of_day(&self) -> Option<&str> {
         let note = self.notes().find(|note| Some(note.id) == self.note_of_day);
         note.map(|note| note.text.as_str())
+    }
+
+    /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was
+    /// saved. Only a check-in is celebrated, and only on its day.
+    pub fn celebration(&self, action: &Action, at: &Zoned) -> Option<Celebration> {
+        let is_celebrated = match action {
+            Action::CheckIn(habit) => *habit == self.habit && self.checked_in && self.is_for(at),
+            _ => false,
+        };
+        self.last_celebration.filter(|_| is_celebrated)
     }
 
     /// Why `draft` can't be saved as it is now, or `None` if it can.
@@ -385,6 +403,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             let check_in = CheckIn::today(habit, now);
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
+                let celebration = Celebration::draw(now, state.last_celebration);
+                state.last_celebration = Some(celebration);
             }
         }
         Event::Owner(Action::UndoCheckIn(habit)) => {
@@ -442,6 +462,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         fuel: state.fuel.entries(now),
         days_moved: days_moved(state, now),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
+        last_celebration: state.last_celebration,
     }
 }
 
