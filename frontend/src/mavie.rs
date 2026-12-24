@@ -2,11 +2,25 @@
 
 use crate::motion::{Face, Pose, move_mavie};
 use leptos::prelude::*;
+use mavie_rules::Celebration;
 
 /// Part of a scene: goes inside its `<svg>`, with the left top corner at `x` and `y`.
 #[component]
-pub fn Mavie(#[prop(into)] pose: Signal<Pose>, x: f64, y: f64, size: f64) -> impl IntoView {
-    let figure = move_mavie(pose);
+pub fn Mavie(
+    #[prop(into)] pose: Signal<Pose>,
+    celebration: Signal<Option<Celebration>>,
+    x: f64,
+    y: f64,
+    size: f64,
+) -> impl IntoView {
+    let figure = move_mavie(pose, celebration);
+    let leap = move || {
+        let leap = figure.get().leap;
+        format!(
+            "translate({:.1} {:.1}) rotate({:.1} 256 300)",
+            leap.x, leap.y, leap.turn
+        )
+    };
     let body = move || {
         let body = figure.get().shape.body;
         let [first, rest @ ..] = body.map(|[x, y]| format!("{x:.1} {y:.1}"));
@@ -35,18 +49,20 @@ pub fn Mavie(#[prop(into)] pose: Signal<Pose>, x: f64, y: f64, size: f64) -> imp
     view! {
         <svg x=x y=y width=size height=size viewBox="0 0 512 512" overflow="visible">
             <ellipse cx="256" cy="424" rx="170" ry="15" opacity=".17" />
-            <path
-                class="fill-none stroke-mavie-body"
-                stroke-width="58"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d=body
-            />
-            <g transform=head>
-                <circle class="fill-mavie-head" r="50" />
-                <g class="fill-none stroke-mavie-face" stroke-linecap="round">
-                    <path d=eyes stroke-width=eye_width />
-                    <path d=mouth stroke-width="8" />
+            <g transform=leap>
+                <path
+                    class="fill-none stroke-mavie-body"
+                    stroke-width="58"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d=body
+                />
+                <g transform=head>
+                    <circle class="fill-mavie-head" r="50" />
+                    <g class="fill-none stroke-mavie-face" stroke-linecap="round">
+                        <path d=eyes stroke-width=eye_width />
+                        <path d=mouth stroke-width="8" />
+                    </g>
                 </g>
             </g>
         </svg>

@@ -2,6 +2,7 @@
 
 use crate::{
     app::Backend,
+    celebrations::Celebrations,
     components::{Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
     i18n::*,
     motion::Pose,
@@ -24,6 +25,7 @@ pub fn Home(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend { screen, busy, .. } = backend;
+    let celebrations = Celebrations::new(backend.celebration);
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
     // Only what the message depends on, so that it stays put when the same comes again.
     let movement = Memo::new(move |_| {
@@ -49,8 +51,12 @@ pub fn Home(
     });
 
     view! {
-        <main class="mx-auto flex min-h-dvh max-w-app flex-col select-none">
-            <Scene sky pose flowers>
+        <main
+            class="mx-auto flex min-h-dvh max-w-app flex-col overflow-clip select-none"
+            on:pointerdown:capture=move |_| celebrations.touched()
+            on:click:capture=move |tap| celebrations.tapped(&tap)
+        >
+            <Scene sky pose flowers celebration=celebrations.playing>
                 <Show when=move || has_screen.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton

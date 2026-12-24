@@ -49,7 +49,8 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves must check for itself.
-- Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden.
+- Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden.
+- Celebrations, in `celebrations.rs`, are the only big movement: about a second and a half, over in one tap, and never with reduced motion. What flies in one lies over the scene and never moves anything else.
 
 ## Access
 

@@ -68,6 +68,39 @@
   --default-transition-timing-function: ease;
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
 
+  /* What flies in a celebration, to where `--fly-x`, `--fly-y` and `--fly-turn` say. All of
+     it, with the longest delay, fits in `LASTS` in frontend/src/celebrations.rs. */
+  --animate-fly: fly 1.4s cubic-bezier(0.1, 0.7, 0.5, 1) both;
+  --animate-glow: glow 1.2s ease-in-out both;
+  --animate-flap: flap 220ms alternate infinite;
+  --shadow-firefly: 0 0 12px 4px color-mix(in srgb, var(--color-firefly) 53%, transparent);
+
+  @keyframes fly {
+    to {
+      opacity: 0;
+      transform: translate(var(--fly-x), var(--fly-y)) rotate(var(--fly-turn, 0deg));
+    }
+  }
+
+  @keyframes glow {
+    from,
+    to {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+    to {
+      transform: translate(var(--fly-x), -90px);
+    }
+  }
+
+  @keyframes flap {
+    to {
+      transform: scaleY(-0.5);
+    }
+  }
+
   @keyframes rise {
     from {
       opacity: 0;
@@ -88,6 +121,11 @@
   --color-bud: #ffd2b8;
   --color-flower: #ff7f50;
   --color-flower-heart: #fff4e0;
+  --color-leaf-red: #ff7f50;
+  --color-leaf-yellow: #ffd34d;
+  --color-leaf-pale: #fff4e0;
+  --color-leaf-green: #5bb084;
+  --color-firefly: #ffe88a;
 
   /* These follow the sky. The afternoon is here and the others are below. */
   --color-sky-top: #8fd3ee;

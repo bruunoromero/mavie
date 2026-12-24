@@ -1,6 +1,7 @@
 //! Which of the owner's notes the home shows on which day.
 
 use crate::{
+    chance::scramble,
     day_of,
     fuel::{FuelId, Notes},
 };
@@ -68,15 +69,11 @@ fn pick(day: Date, notes: &Notes, before: Option<FuelId>) -> Option<FuelId> {
         .filter(|(id, _)| is_only || Some(*id) != before)
         .flat_map(|(id, strong)| std::iter::repeat_n(id, if strong { STRONG_WEIGHT } else { 1 }));
     let count = lots.clone().count() as u64;
-    let drawn = scramble(day).checked_rem(count)?;
+    let drawn = scramble(number(day)).checked_rem(count)?;
     lots.nth(drawn as usize)
 }
 
-/// A number that looks random, but is always the same for a day (SplitMix64).
-fn scramble(day: Date) -> u64 {
-    let number = i64::from(day.year()) * 1000 + i64::from(day.day_of_year());
-    let mixed = (number as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    let mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    mixed ^ (mixed >> 31)
+/// A different number for each day.
+fn number(day: Date) -> u64 {
+    (i64::from(day.year()) * 1000 + i64::from(day.day_of_year())) as u64
 }
