@@ -31,24 +31,30 @@ Open <http://localhost:8787>. Saving a file rebuilds; reload the page to see the
 
 You sign in there without Google: the button logs you in at once. That shortcut is compiled only by `wrangler dev`; `wrangler deploy` always makes a build without it. Use Chrome or Firefox, because Safari may not keep secure cookies from `http://localhost`.
 
-To try the real Google login locally, put the four settings below in a `.dev.vars` file (git ignores it) and add `http://localhost:8787/api/auth/callback` to the Google client's redirect URIs.
+To try the real Google login locally, put the last four settings below in a `.dev.vars` file (git ignores it) and add `http://localhost:8787/api/auth/callback` to the Google client's redirect URIs.
+
+## Deploy
+
+Every push to `main` deploys, once all checks pass. [`docs/setup.md`](docs/setup.md) sets up the accounts this needs, step by step. Until all the secrets exist, the deployment is skipped and the run's page names the missing ones.
+
+To deploy again without a new commit, use **Run workflow** on the **CI** page of the Actions tab. Nothing needs to be deployed from your computer.
 
 ## Settings
 
-The deployed Worker needs these four. Until all are set, every `/api` request gets a 500 and the Worker's log names the ones missing.
+The deployment needs these as GitHub repository secrets (Settings → Secrets and variables → Actions). The last four go to the Worker in the same upload as the code, and replace what is there. Without them, every `/api` request gets a 500 and the Worker's log names the ones missing.
 
 | Name | Value |
 | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | The account that has the Worker |
+| `CLOUDFLARE_API_TOKEN` | An account API token with the Editor role on the Worker `mavie` only. It can't create Workers, so `mavie` has to exist first |
 | `GOOGLE_CLIENT_ID` | From the Google OAuth client, of type "Web application" |
 | `GOOGLE_CLIENT_SECRET` | From the same client |
 | `OWNER_EMAIL` | The one Google account that may sign in, written exactly as Google shows it |
 | `SESSION_SECRET` | At least 32 random characters, such as the output of `openssl rand -base64 32` |
 
-Set each as a secret, with `npx wrangler secret put <NAME>`. That keeps the address out of the repository, and a deployment doesn't erase secrets as it does plain variables.
-
 The Google client needs one authorized redirect URI: `https://<worker address>/api/auth/callback`, for example `https://mavie.<your subdomain>.workers.dev/api/auth/callback`.
 
-A session lasts a year from the last use. To sign out every device, for example after losing the phone, change `SESSION_SECRET`.
+A session lasts a year from the last use. To sign out every device, for example after losing the phone, change `SESSION_SECRET` and deploy again.
 
 ## Check
 

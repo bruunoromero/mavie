@@ -28,6 +28,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - `auth::protect` in `backend/src/auth/` refuses every `/api` request without the owner's session, so a new endpoint needs nothing extra. It also refuses any method but `GET` and `HEAD` from another origin, so a `GET` must never change anything.
 - The local login exists only in debug builds of the backend (`#[cfg(debug_assertions)]`), and only `wrangler dev` makes those. `scripts/build.sh` checks both kinds of build for it. Never enable debug assertions for a release.
 - A service worker must leave `/api/*` alone: the login is a page navigation there, with redirects and cookies.
+- Only the last step of the `deploy` job in `.github/workflows/ci.yml` gets secrets. It uploads the files the `check` job built and checked, through `scripts/deploy.sh`. Never give a secret to another step, print one or put one on a command line.
+- A new setting goes in `scripts/deploy.sh`, that step's `env`, `backend/src/auth/settings.rs` (or where it is read), README.md and `docs/setup.md`. Until the owner adds it, deployments are skipped.
 - `wrangler.toml` is at the root because its build command and watch paths resolve from where Wrangler starts.
 - A new tool version goes in `package.json` (`setup`); `frontend/Trunk.toml` must name the same Trunk version.
 - The rules have one entry point, `handle(state, now, event)`, and one read-only view, `screen(state, now)`. Every new behaviour is another `Action`, `Event` or `Nudge`, or another field of `Screen`; the backend only passes them through. Tests drive both through `Mavie` in `rules/tests/common/`.
