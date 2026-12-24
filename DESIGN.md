@@ -5,6 +5,7 @@ How Mavie looks and talks, for whoever builds a screen. The values (colours, siz
 ## Rules
 
 - At most one main action per screen, in the action colour. Choices of equal weight never use that colour. The way out is always quiet and always there.
+- Trouble is said by Mavie, in place of what the screen says otherwise or in a card, and never as the owner's fault. The hill stays.
 - Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at.
 - Big movement belongs to check-ins. Everything else is short and never makes the owner wait.
 - No points, streaks, scores or charts.
@@ -41,12 +42,14 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet. It rises into place |
+| Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own |
+| Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
 | Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does. A row to tap is of `medium` weight, one to read isn't |
-| Main action | `MainAction` in `components.rs` | The one thing a screen is for |
+| Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
 

@@ -59,11 +59,11 @@ A session lasts a year from the last use. To sign out every device, for example 
 
 ## Fuel notes
 
-The left icon on the home opens **Suas notas**, which lists them all, and **Escrever uma nota** there opens an empty one. So far they are only collected; nothing sends them. **Forte** marks a note as one that hits hardest, or takes the mark off again.
+The left icon on the home opens **Suas notas**, which lists them all, and **Escrever uma nota** there opens an empty one. The home shows one of them each day; nothing sends them yet. **Forte** marks a note as one that hits hardest, or takes the mark off again.
 
 A deleted note can be brought back from its place in the list until 04:00 two days after the day it was deleted, so for at least 24 hours. Only somebody who deletes a great many notes in that time loses the first ones earlier.
 
-What is typed stays on the phone until it is saved or thrown away, also when the connection fails, the session expires or the note is deleted elsewhere. If the editor was still open when the app was closed or the login ran out, it opens again by itself the next time. After **Voltar** or a swipe back it doesn't: then the list says **Continuar editando** at that note, and **Escrever uma nota** goes on with an unfinished note that isn't in the list. **Cancelar** throws the text away, after asking.
+What is typed stays on the phone until it is saved or thrown away, also when the connection fails, the session expires or the note is deleted elsewhere. If the editor was still open when the app was closed or the login ran out, it opens again by itself the next time. After closing it with the **X** or a swipe back it doesn't: then the list says **Continuar editando** at that note, and **Escrever uma nota** goes on with an unfinished note that isn't in the list. **Cancelar** throws the text away, after asking.
 
 If a note was changed or deleted elsewhere while it was being edited, saving changes nothing at first. The editor says so, and the owner can save theirs anyway.
 
@@ -71,11 +71,11 @@ If a note was changed or deleted elsewhere while it was being edited, saving cha
 
 Pushes use standard Web Push, with no account or setting to add: the backend makes its own signing key the first time a phone subscribes, and keeps it with the rest of its data. Deleting that data means a new key; the app then subscribes again the next time it is opened.
 
-The owner allows them under **Ajustes** in the app, behind the right icon on the home. One device gets them: the one that last opened the app with notifications allowed.
+On a new phone, the home asks for them once the app is on the Home Screen, until the owner answers or taps **Agora não**. They can always be allowed under **Ajustes**, behind the right icon on the home. One device gets them: the one that last opened the app with notifications allowed.
 
 iPhones offer pushes only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 
-When they stop working, the app says so on every page, with one tap to repair them. It notices when the push service reports the subscription as gone, which takes a push to find out, and when the permission was withdrawn, which it checks each time it is opened. The second is only noticed on a device that had notifications before.
+When they stop working, the app says so on every page, with one button that repairs them, unless only the iPhone's own settings can. It notices when the push service reports the subscription as gone, which takes a push to find out, and when the permission was withdrawn, which it checks each time it is opened. The second is only noticed on a device that had notifications before.
 
 The same page starts a week of test pushes, about 6 a day between 10:30 and midnight. They come while the app is closed, and the test can be stopped there at any time. A push is sent at most once: if the backend fails while sending one, or only gets to it more than 15 minutes late, that push is skipped. One sent late in the evening is no longer delivered once it is midnight.
 

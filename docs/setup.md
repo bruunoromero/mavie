@@ -234,8 +234,8 @@ You should see Mavie on a hill and the button **Comecei**.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
-11. Tap the right icon at the top (**Ajustes**), then **Permitir notificações**, and allow them when the iPhone asks.
-12. Tap **Enviar um teste**. A notification should arrive within seconds.
+11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
+12. Tap that icon, then **Enviar um teste**. A notification should arrive within seconds.
 13. Leave the notification where it is. In Mavie, close **Ajustes** with the **X**, so that you see the hill again, then lock the iPhone.
 14. Wake the iPhone and tap the notification. Mavie should open **Ajustes** by itself.
 15. Tap **Enviar um teste** again, wait for the notification, but don't tap it. Close **Ajustes**, close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Ajustes** again.
@@ -283,7 +283,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 
 All pushes count in the share, also the ones that were never sent. If **não enviado** is what keeps you below 95%, find out why before you decide:
 
-- **Mavie said that notifications stopped arriving:** the iPhone had dropped them, which counts against the web app. Tap **Consertar notificações** as soon as you see that message, and note the day.
+- **Mavie said that notifications stopped arriving:** the iPhone had dropped them, which counts against the web app. Tap **Consertar** as soon as you see that message, and note the day.
 - **Otherwise** the problem is in the backend. Going native would not help; it needs a fix first. The logs described below say "Push not sent" and why.
 
 ### Check the CPU time

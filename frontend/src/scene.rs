@@ -31,12 +31,15 @@ pub fn Scene(
     }
 }
 
-/// The scene as a small picture, on a page that has little else to show.
+/// The scene as a small picture, on a page that has little else to show. Its edges are cut
+/// off, so that Mavie isn't too small in it.
 #[component]
 pub fn Vignette(#[prop(into)] sky: Signal<Sky>, #[prop(into)] pose: Signal<Pose>) -> impl IntoView {
     view! {
         <div class="mb-4 flex h-55 shrink-0 flex-col overflow-hidden rounded-card">
-            <Scene sky pose />
+            <div class="-mx-8 -mb-10 flex grow flex-col">
+                <Scene sky pose />
+            </div>
         </div>
     }
 }
