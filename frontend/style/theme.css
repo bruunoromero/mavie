@@ -68,6 +68,15 @@
   --default-transition-timing-function: ease;
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
 
+  --animate-slide-up: slide-up var(--transition-duration-slide) var(--ease-spring);
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(40%);
+    }
+  }
+
   @keyframes rise {
     from {
       opacity: 0;

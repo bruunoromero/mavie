@@ -1,7 +1,7 @@
 use crate::{
     api::{ApiError, LOGIN_URL, fetch_screen, send_action},
     clock::now,
-    components::StatusBar,
+    components::{PageBody, PageFrame, QuietAction, StatusBar},
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
     fuel_list::FuelList,
@@ -167,24 +167,17 @@ fn Root() -> impl IntoView {
         None => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
         Some(_) => ().into_any(),
     };
-    let problem_view = move || {
+    let problem_text = Memo::new(move |_| match problem.get()? {
+        Problem::NoScreen(ApiError::SignedOut) => login_problem(i18n),
+        Problem::NoScreen(ApiError::Offline) => Some(t_string!(i18n, load_offline)),
+        Problem::NoScreen(ApiError::Failed) => Some(t_string!(i18n, load_failed)),
+        Problem::NotSaved => Some(t_string!(i18n, save_failed)),
+        Problem::TooLate => Some(t_string!(i18n, fuel.too_late)),
+        Problem::MaybeNotSent => Some(t_string!(i18n, notifications.not_sent)),
+    });
+    let home_problem_view = move || {
         view! {
-            <p role="alert">
-                {move || {
-                    match problem.get()? {
-                        Problem::NoScreen(ApiError::SignedOut) => login_problem(i18n),
-                        Problem::NoScreen(ApiError::Offline) => Some(t_string!(i18n, load_offline)),
-                        Problem::NoScreen(ApiError::Failed) => Some(t_string!(i18n, load_failed)),
-                        Problem::NotSaved => Some(t_string!(i18n, save_failed)),
-                        Problem::TooLate => Some(t_string!(i18n, fuel.too_late)),
-                        Problem::MaybeNotSent => Some(t_string!(i18n, notifications.not_sent)),
-                    }
-                }}
-            </p>
-        }
-    };
-    let retry_view = move || {
-        view! {
+            <p role="alert">{problem_text}</p>
             <Show when=move || can_retry()>
                 <button disabled=busy on:click=move |_| load()>
                     {t!(i18n, retry)}
@@ -192,49 +185,103 @@ fn Root() -> impl IntoView {
             </Show>
         }
     };
-    let page_view = move || match screen.get() {
-        // The editor is below, apart from what the backend says.
-        _ if is_writing.get() => ().into_any(),
-        None => no_screen_view(),
-        Some(screen) => match pages.current() {
-            Page::Home | Page::WriteFuel => ().into_any(),
-            Page::Fuel => view! { <FuelList screen backend drafts pages /> }.into_any(),
-            Page::Notifications => {
-                view! { <NotificationsView notifications push_trouble backend pages /> }.into_any()
+    // Above what scrolls: in view also in a long list, or with the keyboard open.
+    let page_problem_view = move || {
+        view! {
+            <div role="alert" class="shrink-0 px-5">
+                {move || {
+                    problem_text
+                        .get()
+                        .map(|text| {
+                            view! {
+                                <div class="mb-2 flex items-center justify-between gap-2 rounded-card bg-card px-4 py-2">
+                                    <p class="text-small text-pretty">{text}</p>
+                                    <Show when=move || can_retry()>
+                                        <div class="max-w-28 shrink-0">
+                                            <QuietAction
+                                                label=t_string!(i18n, retry)
+                                                disabled=busy
+                                                on_tap=move |_| load()
+                                            />
+                                        </div>
+                                    </Show>
+                                </div>
+                            }
+                        })
+                }}
+            </div>
+        }
+    };
+    let has_screen = Memo::new(move |_| screen.with(Option::is_some));
+    let page_view = move || match pages.current() {
+        _ if !has_screen.get() => view! { <div class="old">{no_screen_view}</div> }.into_any(),
+        Page::Home | Page::WriteFuel => ().into_any(),
+        Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
+        Page::Notifications => {
+            view! {
+                <div class="old">
+                    <NotificationsView notifications push_trouble backend />
+                </div>
             }
-        },
+            .into_any()
+        }
+    };
+    let page_title = move || match pages.current() {
+        Page::Home => t_string!(i18n, app_name),
+        Page::Notifications => t_string!(i18n, notifications.title),
+        Page::Fuel => t_string!(i18n, fuel.title),
+        Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),
+        Page::WriteFuel => t_string!(i18n, fuel.edit_title),
+    };
+    // What is being typed stays for the next time.
+    let close_page = move |_| {
+        pages.open(match untrack(|| pages.current()) {
+            Page::WriteFuel => Page::Fuel,
+            _ => Page::Home,
+        });
     };
     let is_home = Memo::new(move |_| pages.current() == Page::Home);
 
     view! {
         <StatusBar />
-        <Show
-            when=move || is_home.get()
-            fallback=move || {
+        <Home
+            sky
+            backend
+            pages
+            trouble=trouble_view
+            no_screen=move || {
                 view! {
-                    <main class="old page">
-                        <h1>{t!(i18n, app_name)}</h1>
-                        {trouble_view} {page_view} {problem_view}
-                        <Show when=move || is_writing.get()>
-                            <FuelEditor drafts backend pages />
-                        </Show> {retry_view}
-                    </main>
+                    <h1>{t!(i18n, app_name)}</h1>
+                    {no_screen_view()}
                 }
             }
-        >
-            <Home
-                sky
-                backend
-                pages
-                trouble=trouble_view
-                no_screen=move || {
-                    view! {
-                        <h1>{t!(i18n, app_name)}</h1>
-                        {no_screen_view()}
+            problem=home_problem_view
+        />
+        <Show when=move || !is_home.get()>
+            <PageFrame
+                title=Signal::derive(page_title)
+                close_label=t_string!(i18n, close)
+                on_close=close_page
+            >
+                {page_problem_view}
+                // The editor is apart from what the backend says, and starts at the top.
+                <Show
+                    when=move || is_writing.get()
+                    fallback=move || {
+                        view! {
+                            <PageBody>
+                                <div class="old">{trouble_view}</div>
+                                {page_view}
+                            </PageBody>
+                        }
                     }
-                }
-                problem=move || (problem_view(), retry_view())
-            />
+                >
+                    <PageBody>
+                        <div class="old">{trouble_view}</div>
+                        <FuelEditor drafts backend pages />
+                    </PageBody>
+                </Show>
+            </PageFrame>
         </Show>
     }
 }

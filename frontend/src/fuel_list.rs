@@ -1,93 +1,155 @@
-use crate::{app::Backend, fuel_drafts::Drafts, fuel_editor, i18n::*, pages::Pages};
-use leptos::prelude::*;
-use mavie_rules::{Action, Fuel, FuelEntry, Page, Screen};
+//! All the owner's notes.
 
-/// All the owner's notes.
+use crate::{
+    app::Backend,
+    components::{Dock, MainAction, Message, QuietAction},
+    fuel_drafts::Drafts,
+    fuel_editor,
+    i18n::*,
+    mavie::Pose,
+    pages::Pages,
+    scene::Scene,
+};
+use leptos::prelude::*;
+use mavie_rules::{Action, Fuel, FuelEntry, Screen, Sky};
+
 #[component]
-pub fn FuelList(screen: Screen, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
+pub fn FuelList(
+    #[prop(into)] sky: Signal<Sky>,
+    backend: Backend,
+    drafts: Drafts,
+    pages: Pages,
+) -> impl IntoView {
     let i18n = use_i18n();
-    let asks_for_first = screen.asks_for_first_fuel();
-    let entries = screen.fuel.into_iter().map(|entry| match entry {
-        FuelEntry::Note { fuel, strong } => {
-            view! { <Note fuel strong backend drafts pages /> }.into_any()
-        }
-        FuelEntry::Deleted(id) => view! {
-            <li class="deleted">
-                <span role="status">{t!(i18n, fuel.deleted)}</span>
-                <button
-                    class="quiet"
-                    disabled=backend.busy
-                    on:click=move |_| backend.act(Action::RestoreFuel(id))
-                >
-                    {t!(i18n, fuel.restore)}
-                </button>
-            </li>
-        }
-        .into_any(),
+    let screen = backend.screen;
+    let asks_for_first = Memo::new(move |_| {
+        screen.with(|screen| screen.as_ref().is_some_and(Screen::asks_for_first_fuel))
     });
-    let entries = entries.collect_view();
+    let entries = move || {
+        let entries = screen.with(|screen| screen.as_ref().map(|screen| screen.fuel.clone()));
+        let entries = entries.unwrap_or_default().into_iter();
+        entries
+            .map(|entry| match entry {
+                FuelEntry::Note { fuel, strong } => {
+                    view! { <Note fuel strong backend drafts pages /> }.into_any()
+                }
+                FuelEntry::Deleted(id) => view! {
+                    <li class="flex items-center justify-between rounded-card bg-card py-1 pr-1.5 pl-4">
+                        <span role="status">{t!(i18n, fuel.deleted)}</span>
+                        <QuietAction
+                            label=t_string!(i18n, fuel.restore)
+                            disabled=backend.busy
+                            on_tap=move |_| backend.act(Action::RestoreFuel(id))
+                        />
+                    </li>
+                }
+                .into_any(),
+            })
+            .collect_view()
+    };
 
     view! {
-        <h2>{t!(i18n, fuel.title)}</h2>
-        <Show when=move || asks_for_first>
-            <p>{t!(i18n, fuel.first)}</p>
+        <Show
+            when=move || asks_for_first.get()
+            fallback=move || {
+                view! {
+                    <ul role="list" class="grid shrink-0 animate-rise gap-3 pb-4">
+                        {entries}
+                    </ul>
+                }
+            }
+        >
+            <div class="mb-4 flex h-55 shrink-0 flex-col overflow-hidden rounded-card">
+                <Scene sky pose=Pose::STAND />
+            </div>
+            <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead) />
         </Show>
-        <button on:click=move |_| fuel_editor::write_new(drafts, pages)>
-            {t!(i18n, fuel.write)}
-        </button>
-        <ul class="fuel">{entries}</ul>
-        <button class="quiet" on:click=move |_| pages.open(Page::Home)>
-            {t!(i18n, fuel.back)}
-        </button>
+        <Dock>
+            <MainAction
+                label=t_string!(i18n, fuel.write)
+                on_tap=move |_| fuel_editor::write_new(drafts, pages)
+            />
+        </Dock>
     }
 }
 
+/// A strong note stands out by its colour and its flower alone: a larger text would move the
+/// buttons under the finger that marks it.
 #[component]
 fn Note(fuel: Fuel, strong: bool, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
     let busy = backend.busy;
     let id = fuel.id;
-    let is_unfinished = drafts.unfinished(id).is_some();
+    let edit_label = if drafts.unfinished(id).is_some() {
+        t_string!(i18n, fuel.continue_edit)
+    } else {
+        t_string!(i18n, fuel.edit)
+    };
     // Tells the buttons of one note from those of the next.
     let text_id = format!("fuel-{}", id.0);
     let text = fuel.text.clone();
+    let colors = if strong {
+        "bg-action text-on-action"
+    } else {
+        "bg-card"
+    };
 
     view! {
-        <li class:strong=strong>
-            <p id=text_id.clone()>{text}</p>
-            <div class="choices">
-                // The name stays the same: `aria-pressed` tells whether it is on. It isn't
-                // really disabled while busy, or it would lose the focus with every change.
-                <button
-                    class="quiet mark"
-                    aria-pressed=strong.to_string()
-                    aria-describedby=text_id.clone()
-                    aria-disabled=move || busy.get().to_string()
-                    on:click=move |_| backend.act(Action::MarkFuel { id, strong: !strong })
-                >
-                    <span aria-hidden="true">{if strong { "★" } else { "☆" }}</span>
-                    {t!(i18n, fuel.strong)}
-                </button>
-                <button
-                    class="quiet"
-                    aria-describedby=text_id.clone()
-                    on:click=move |_| fuel_editor::edit(&fuel, drafts, pages)
-                >
-                    {if is_unfinished {
-                        t_string!(i18n, fuel.continue_edit)
-                    } else {
-                        t_string!(i18n, fuel.edit)
-                    }}
-                </button>
-                <button
-                    class="quiet"
-                    aria-describedby=text_id
+        <li class=format!("rounded-card px-4 pt-3.5 pb-1 transition {colors}")>
+            // As the owner wrote it, but never wider than the screen.
+            <p id=text_id.clone() class="wrap-anywhere whitespace-pre-wrap">
+                {text}
+            </p>
+            <div class="-mx-2.5 mt-1 flex flex-wrap justify-end gap-x-1">
+                // Apart from the others, so that it isn't tapped instead of them.
+                <div class="mr-auto">
+                    // The name stays the same: `aria-pressed` tells whether it is on. It isn't
+                    // really disabled while busy, or it would lose the focus with every change.
+                    <QuietAction
+                        attr:aria-pressed=strong.to_string()
+                        attr:aria-describedby=text_id.clone()
+                        attr:aria-disabled=move || busy.get().to_string()
+                        label=t_string!(i18n, fuel.strong)
+                        on_tap=move |_| backend.act(Action::MarkFuel { id, strong: !strong })
+                    >
+                        <StrongMark strong />
+                    </QuietAction>
+                </div>
+                <QuietAction
+                    attr:aria-describedby=text_id.clone()
+                    label=edit_label
+                    on_tap=move |_| fuel_editor::edit(&fuel, drafts, pages)
+                />
+                <QuietAction
+                    attr:aria-describedby=text_id
+                    label=t_string!(i18n, fuel.delete)
                     disabled=busy
-                    on:click=move |_| backend.act(Action::DeleteFuel(id))
-                >
-                    {t!(i18n, fuel.delete)}
-                </button>
+                    on_tap=move |_| backend.act(Action::DeleteFuel(id))
+                />
             </div>
         </li>
+    }
+}
+
+/// A flower in bloom, or only its outline.
+#[component]
+fn StrongMark(strong: bool) -> impl IntoView {
+    let (petals, middle) = if strong {
+        ("fill-mavie-body", "fill-action-edge")
+    } else {
+        ("fill-none stroke-current stroke-2", "fill-current")
+    };
+    view! {
+        <svg class="size-6" viewBox="-17 -20 34 36" aria-hidden="true">
+            <g class=petals>
+                {(0..5)
+                    .map(|petal| {
+                        let turn = format!("rotate({})", petal * 72);
+                        view! { <ellipse cy="-9" rx="6" ry="9" transform=turn /> }
+                    })
+                    .collect_view()}
+            </g>
+            <circle class=middle r="6" />
+        </svg>
     }
 }

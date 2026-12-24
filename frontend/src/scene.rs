@@ -9,7 +9,7 @@ use mavie_rules::Sky;
 pub fn Scene(
     #[prop(into)] sky: Signal<Sky>,
     #[prop(into)] pose: Signal<Pose>,
-    children: Children,
+    #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <div class="relative shrink-0 grow basis-52.5 overflow-hidden bg-linear-to-b/srgb from-sky-top to-sky-low">
@@ -20,7 +20,7 @@ pub fn Scene(
                     <Mavie pose x=112. y=150. size=176. />
                 </Layer>
             </svg>
-            {children()}
+            {children.map(|children| children())}
         </div>
     }
 }
