@@ -1,0 +1,275 @@
+# Setup guide
+
+This puts Mavie online and on your iPhone. You do it once. Everything is free.
+
+- **Time:** about 45 minutes. You can stop after any part and come back.
+- **Use a computer** for parts 1 to 4, and the iPhone for part 5.
+- **No terminal needed.**
+
+You will collect six values and save each one in GitHub right away:
+
+- [ ] `CLOUDFLARE_ACCOUNT_ID` (part 1)
+- [ ] `CLOUDFLARE_API_TOKEN` (part 1)
+- [ ] `GOOGLE_CLIENT_ID` (part 2)
+- [ ] `GOOGLE_CLIENT_SECRET` (part 2)
+- [ ] `OWNER_EMAIL` (part 3)
+- [ ] `SESSION_SECRET` (part 3)
+
+> Cloudflare and Google rename buttons now and then. If a name here doesn't match, pick the closest one.
+
+> Never paste these values into a chat, an issue or a file in this repository. They go only in GitHub's secrets page.
+
+## How to save a value
+
+You will do this six times. Keep this page open in its own tab:
+
+**<https://github.com/bruunoromero/mavie/settings/secrets/actions>**
+
+1. Click **New repository secret**.
+2. In **Name**, paste the name from this guide.
+3. In **Secret**, paste the value.
+4. Click **Add secret**.
+
+You should see the name in the list. GitHub never shows the value again. That is normal.
+
+---
+
+## Part 1: Cloudflare
+
+Cloudflare runs the app.
+
+### 1A. Create the account
+
+1. Open <https://dash.cloudflare.com/sign-up>.
+2. Sign up. If it asks for a plan, choose **Free**.
+3. Open the email Cloudflare sends you and click the link to verify your address.
+
+If it asks you to add a website or domain, skip it. You don't need one.
+
+### 1B. Create an empty app called `mavie`
+
+This reserves the app's address. The real app replaces it later.
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
+2. Click **Create application** (or **Create**).
+3. Choose the simplest starter, **Hello World**. Don't connect a Git repository.
+4. Change the name to exactly:
+   ```
+   mavie
+   ```
+5. Click **Deploy**.
+
+You should see that `mavie` was deployed, with an address like `https://mavie.something.workers.dev`.
+
+6. Click the address. You should see a short text such as "Hello World".
+7. Copy the address into a note. It is not secret. You need it in part 2.
+
+### 1C. Save the account ID
+
+1. Go back to [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
+2. Find **Account ID**, under **Account details**.
+3. Click the copy button next to it. It is 32 letters and digits.
+4. [Save it](#how-to-save-a-value) in GitHub with this name:
+   ```
+   CLOUDFLARE_ACCOUNT_ID
+   ```
+
+Can't find it? Press `Cmd + K` (`Ctrl + K` on Windows), type `Copy account ID` and choose that result.
+
+### 1D. Save the token
+
+The token lets GitHub update `mavie`, and nothing else in your account.
+
+1. Open [Account API tokens](https://dash.cloudflare.com/?to=/:account/settings/api-tokens).
+2. Click **Create token**.
+3. Name it `mavie deploy`.
+4. Choose **Start from scratch**.
+5. For the scope, choose **Specified Workers**, then select **mavie**.
+6. Under **Individual Workers**, choose **Editor**.
+7. Leave the expiration at **No expiration**.
+8. Click **Review token**. You should see only `mavie`, with **Editor**.
+9. Click **Create token**.
+10. Copy the token now. Cloudflare shows it only once.
+11. [Save it](#how-to-save-a-value) in GitHub with this name:
+    ```
+    CLOUDFLARE_API_TOKEN
+    ```
+
+**Part 1 done.** You should have two secrets in GitHub and the app's address in a note.
+
+---
+
+## Part 2: Google
+
+Google handles the sign-in. Use the Google account you want to sign in to Mavie with.
+
+### 2A. Create a project
+
+1. Open <https://console.cloud.google.com/projectcreate>.
+2. Accept the terms if Google asks.
+3. In **Project name**, type `Mavie`.
+4. Click **Create**.
+5. Wait for it to finish, then check that the project picker at the top says **Mavie**. If not, click it and choose **Mavie**.
+
+If Google offers a free trial or asks for a card, skip it. You don't need either.
+
+### 2B. Fill in the sign-in screen
+
+1. Open <https://console.cloud.google.com/auth/overview>.
+2. Click **Get started**.
+3. **App name:** `Mavie`. **User support email:** yours. Click **Next**.
+4. **Audience:** choose **External**. Click **Next**.
+5. **Contact information:** your email. Click **Next**.
+6. Tick the box to agree, click **Continue**, then **Create**.
+
+### 2C. Allow yourself in
+
+1. Open <https://console.cloud.google.com/auth/audience>.
+2. Check that **Publishing status** says **Testing**. Leave it like that. **Don't** click **Publish app**.
+3. Under **Test users**, click **Add users**.
+4. Type your Google address and click **Save**.
+
+You should see your address under **Test users**.
+
+<details>
+<summary>Why stay in "Testing"? Doesn't that expire after 7 days?</summary>
+
+In Testing, Google lets in only the test users, which is what you want: one person.
+
+Google's approval may expire after 7 days, but Mavie only uses it at the moment you sign in. Mavie then keeps you signed in by itself, for a year after you last used it. If you ever sign in again, Google may just ask you to confirm once more.
+
+</details>
+
+### 2D. Create the sign-in key
+
+1. Open <https://console.cloud.google.com/auth/clients>.
+2. Click **Create client**.
+3. **Application type:** choose **Web application**.
+4. **Name:** `Mavie`.
+5. Leave **Authorized JavaScript origins** empty.
+6. Under **Authorized redirect URIs**, click **Add URI**.
+7. Paste the address from step 1B, with `/api/auth/callback` added at the end. It should look like this, with your own address:
+   ```
+   https://mavie.something.workers.dev/api/auth/callback
+   ```
+   Check: it starts with `https://`, there is only one `/` before `api`, and nothing after `callback`.
+8. Click **Create**.
+
+You should see a window with a **Client ID** and a **Client secret**. **Keep it open.** Google may not show the secret again.
+
+9. Copy the **Client ID**. It ends in `.apps.googleusercontent.com`. [Save it](#how-to-save-a-value) with this name:
+   ```
+   GOOGLE_CLIENT_ID
+   ```
+10. Copy the **Client secret**. [Save it](#how-to-save-a-value) with this name:
+    ```
+    GOOGLE_CLIENT_SECRET
+    ```
+11. Close the window.
+
+**Part 2 done.** You should have four secrets in GitHub.
+
+---
+
+## Part 3: Two more values
+
+### 3A. Your address
+
+1. [Save](#how-to-save-a-value) the Google address from step 2C with this name:
+   ```
+   OWNER_EMAIL
+   ```
+
+Write it exactly as Google shows it. Only this account can open Mavie.
+
+### 3B. A random password
+
+You never have to type or remember this one. Mavie uses it to keep you signed in.
+
+1. Open your password manager's generator, or <https://bitwarden.com/password-generator/>.
+2. Set the length to **64**.
+3. Copy the result.
+4. [Save it](#how-to-save-a-value) with this name:
+   ```
+   SESSION_SECRET
+   ```
+
+**Part 3 done.** You should have all six secrets in GitHub.
+
+---
+
+## Part 4: Put it online
+
+1. Open <https://github.com/bruunoromero/mavie/actions/workflows/ci.yml>.
+2. Click **Run workflow**.
+3. Leave the branch at **main** and click the green **Run workflow** button.
+4. Refresh the page and click the new run at the top.
+5. Wait for **check** and **deploy** to finish. The first time can take 20 minutes, so go do something else.
+
+You should see **Deployed** at the bottom of the run's page.
+
+- **Not deployed**? The message names the secret to fix. Fix it, then start part 4 again.
+- Don't trust the green tick alone: a run is also green when it was skipped because a secret is missing.
+
+6. Open your app's address on the computer. You should see Mavie and the button **Entrar com o Google**. If you still see "Hello World", wait five minutes and reload.
+
+From now on, every change merged to `main` goes online by itself.
+
+---
+
+## Part 5: On the iPhone
+
+1. Open your app's address in **Safari**.
+2. Tap the **Share** button. If you don't see it, tap **•••** first.
+3. Tap **Add to Home Screen**. You may need to scroll down.
+4. If there is an **Open as Web App** switch, leave it on.
+5. Tap **Add**.
+6. Open **Mavie** from the Home Screen. Don't sign in from Safari: the two don't share the sign-in.
+7. Tap **Entrar com o Google** and choose your account.
+8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
+
+You should see **Movimento** and the button **Comecei**.
+
+9. Close the app completely: swipe it away in the app switcher.
+10. Open it again. You should still be signed in.
+
+**Done.** Mavie is on your phone.
+
+---
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| The run says **Not deployed** | Fix the secret it names, then do part 4 again |
+| The **deploy** step fails with `Authentication error` | Do 1C and 1D again. Check that the token is for `mavie` and says **Editor** |
+| The **deploy** step says the Worker doesn't exist, or it can't create it | The app in Cloudflare must be called exactly `mavie`. Do 1B again, then 1D |
+| Google says `redirect_uri_mismatch` | Compare the address in 2D with your app's address, letter by letter. Changes at Google can take a few minutes |
+| Google says `access_denied`, or that the app is being tested | Add your address in 2C |
+| Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
+| "Desculpe, esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
+| "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
+| "Não consegui carregar" | Check your connection. If it repeats, open the last run in part 4 and look for **Deployed** |
+
+To replace a value in GitHub, click the pencil next to its name and paste the new one. It reaches the app only after you do part 4 again.
+
+<details>
+<summary>Cloudflare has no "Hello World" starter, or no "Specified Workers"</summary>
+
+GitHub can create the app itself, with a token that covers all the Workers in your account.
+
+1. Skip 1B. In [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), find **Your subdomain**. Your app's address will be `https://mavie.` followed by it, for example `https://mavie.something.workers.dev`.
+2. In 1D, choose **Entire Account** as the scope, then **Admin** for **Workers** and nothing else. If there is no such option, choose **Edit** for **Workers Scripts**.
+
+After the first deployment, you can replace the token with one for `mavie` only.
+
+</details>
+
+<details>
+<summary>Lost your phone, or think a value leaked?</summary>
+
+- **Lost phone:** do 3B again with a new value, then part 4. That signs out every device.
+- **Leaked Cloudflare token:** delete it in [Account API tokens](https://dash.cloudflare.com/?to=/:account/settings/api-tokens), then do 1D again.
+- **Leaked Google secret:** open the client in 2D, add a new secret, save it, do part 4, then delete the old one.
+
+</details>

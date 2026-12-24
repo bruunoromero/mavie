@@ -1,26 +1,35 @@
 #!/usr/bin/env bash
 # Builds the frontend and the Worker, then checks the Worker's size.
-# Wrangler runs this before `dev` and `deploy`.
+# Wrangler runs this before `dev` and `deploy`. With MAVIE_PREBUILT=true it only repeats
+# the checks, on files built earlier (scripts/deploy.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-for tool in trunk worker-build; do
-  if [ ! -x ".tools/bin/$tool" ]; then
-    echo "$tool is missing. Run: npm run setup" >&2
-    exit 1
-  fi
-done
 tools="$PWD/.tools/bin"
 
-(cd frontend && "$tools/trunk" build)
-node scripts/service-worker.mjs
+build_frontend() {
+  for tool in trunk worker-build; do
+    if [ ! -x "$tools/$tool" ]; then
+      echo "$tool is missing. Run: npm run setup" >&2
+      exit 1
+    fi
+  done
+  (cd frontend && "$tools/trunk" build)
+  node scripts/service-worker.mjs
+}
 
 # Wrangler itself sets WRANGLER_COMMAND, to "dev" only for `wrangler dev`. That is the
 # only debug build, and the local login exists only in debug builds.
 if [ "${WRANGLER_COMMAND:-}" = dev ]; then
+  build_frontend
   (cd backend && "$tools/worker-build" --dev)
 else
-  (cd backend && "$tools/worker-build" --release)
+  if [ "${MAVIE_PREBUILT:-}" = true ]; then
+    [ -f frontend/dist/index.html ] || { echo "The built frontend is missing." >&2; exit 1; }
+  else
+    build_frontend
+    (cd backend && "$tools/worker-build" --release)
+  fi
   node scripts/worker-size.mjs
 fi
 
