@@ -1,5 +1,5 @@
 use crate::{
-    api::{Unavailable, fetch_screen},
+    api::{ApiError, LOGIN_URL, fetch_screen},
     i18n::*,
 };
 use leptos::prelude::*;
@@ -29,11 +29,31 @@ fn Home() -> impl IntoView {
                 {move || Suspend::new(async move {
                     match screen.await {
                         Ok(screen) => view! { <ScreenView screen /> }.into_any(),
-                        Err(Unavailable) => view! { <p role="alert">{t!(i18n, load_failed)}</p> }.into_any(),
+                        Err(ApiError::SignedOut) => view! { <SignIn /> }.into_any(),
+                        Err(ApiError::Unavailable) => view! { <p role="alert">{t!(i18n, load_failed)}</p> }.into_any(),
                     }
                 })}
             </Suspense>
         </main>
+    }
+}
+
+#[component]
+fn SignIn() -> impl IntoView {
+    let i18n = use_i18n();
+    // The backend adds this when a login did not work out.
+    let problem = match window().location().search().as_deref() {
+        Ok("?login=refused") => Some(t_string!(i18n, login.refused)),
+        Ok("?login=failed") => Some(t_string!(i18n, login.failed)),
+        _ => None,
+    };
+
+    view! {
+        {problem.map(|problem| view! { <p role="alert">{problem}</p> })}
+        <p>{t!(i18n, login.intro)}</p>
+        <a class="button" href=LOGIN_URL>
+            {t!(i18n, login.button)}
+        </a>
     }
 }
 

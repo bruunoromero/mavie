@@ -2,6 +2,12 @@
   "app_name": "Mavie",
   "loading": "Carregando…",
   "load_failed": "Não consegui carregar. Tente abrir de novo.",
+  "login": {
+    "intro": "Este app é particular. Entre com a sua conta para continuar.",
+    "button": "Entrar com o Google",
+    "refused": "Desculpe, esta conta não tem acesso. Se você tiver outra, tente com ela.",
+    "failed": "Não consegui concluir a entrada. Tente de novo."
+  },
   "habit": {
     "movement": "Movimento"
   }

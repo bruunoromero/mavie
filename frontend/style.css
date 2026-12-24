@@ -11,5 +11,17 @@ main {
   min-height: 100dvh;
   display: grid;
   place-content: center;
+  justify-items: center;
+  padding: 1.5rem;
+  box-sizing: border-box;
   text-align: center;
+}
+
+.button {
+  padding: 0.875rem 1.5rem;
+  border-radius: 0.75rem;
+  background: CanvasText;
+  color: Canvas;
+  font-weight: 600;
+  text-decoration: none;
 }
