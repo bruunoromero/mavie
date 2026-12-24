@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mavie home looks</title>
+<meta name="claude:search" content="Throwaway prototype of the Mavie home screen, a Portuguese healthy-habits phone app, in four switchable looks: Companion, Coach, Ritual and Opening. Tap through times of day, pick a time to move, press start to see the celebration, and add water bottles. UI mock-up, style directions, moodboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700&family=Fredoka:wght@400;500;600&family=Kanit:ital,wght@0,500;1,500;1,800&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&display=swap">
+<style>
+/* PROTOTYPE: throwaway. Answers "which of four looks should Mavie have?" */
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;align-items:center;background:#24262a;font:16px/1.4 Archivo,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+#stage{position:relative;flex:1;width:100%;max-width:430px;max-height:880px;overflow:hidden;container-type:size;user-select:none;-webkit-user-select:none}
+@media(min-width:600px){body{padding-top:20px}#stage{border-radius:36px}}
+#stage>.app{position:absolute;inset:0;overflow:hidden auto;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+#bar{flex:none;width:100%;max-width:430px;padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px));color:#fff;font-size:14px;display:grid;gap:4px}
+#bar div{display:flex;gap:4px}
+#bar button{flex:1 1 auto;height:44px;border-radius:10px;background:#363a40;color:#d5d8dc}
+#bar [aria-pressed=true]{background:#fff;color:#17191c;font-weight:700}
+#toast{position:absolute;left:50%;top:16px;translate:-50% -90px;transition:translate .25s;background:#17191c;color:#fff;padding:10px 16px;border-radius:12px;font:500 14px Archivo,sans-serif;z-index:9;white-space:nowrap}
+#toast.on{translate:-50% 0}
+h1,p{margin:0}
+.nav{display:flex;gap:4px}
+.nav button{height:44px;padding:0 10px;font-size:15px}
+svg{display:block}
+
+/* A. Companion */
+.a{font-family:Fredoka,system-ui,sans-serif;--btn:#ff7f50;--btnd:#d95a2e;--btnt:#3a1206}
+.a.manha{--s1:#ffd9b0;--s2:#fff0cf;--h1:#a9cf9b;--h2:#5fa37d;--h3:#2f7560;--bg:#fff8ea;--ink:#17453b;--soft:#fbe7c9;--sun:#ffb347}
+.a.tarde{--s1:#8fd3ee;--s2:#dff4ee;--h1:#a6d8a4;--h2:#5bb084;--h3:#2a7d62;--bg:#fffaf0;--ink:#17453b;--soft:#dff0e2;--sun:#ffd34d}
+.a.noite{--s1:#7a4a86;--s2:#ff9d7a;--h1:#a5607c;--h2:#5c4a70;--h3:#2c3f56;--bg:#fff1e6;--ink:#3b2348;--soft:#fcdccb;--sun:#ffe08a}
+.a.madrugada{--s1:#0c1f33;--s2:#1f4a57;--h1:#235059;--h2:#1a3f49;--h3:#123038;--bg:#0e262d;--ink:#e9f3e6;--soft:#1a3b43;--sun:#fbf3d0}
+.a .scene{flex:1 0 250px;position:relative;background:linear-gradient(var(--s1),var(--s2))}
+.a .scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.a .nav{position:absolute;right:8px;top:8px;color:var(--ink)}
+.a.noite .nav{color:#fff}
+.a .nav button{border-radius:22px;padding:0 14px;font-weight:500}
+.a .sheet{position:relative;margin-top:-28px;border-radius:30px 30px 0 0;background:var(--bg);padding:22px 20px 18px;display:grid;gap:14px}
+.a h1{font-size:30px;line-height:1.08;font-weight:600;text-wrap:balance}
+.a .s{font-size:17px;opacity:.82;margin-top:4px}
+.a .acts{display:grid;gap:10px}
+.a .acts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.a .act{min-height:58px;border-radius:20px;font-size:21px;font-weight:600;background:var(--soft);padding:8px}
+.a .act small{display:block;font-size:14px;font-weight:500}
+.a .act.main{background:var(--btn);color:var(--btnt);box-shadow:0 5px 0 var(--btnd);transition:translate .08s,box-shadow .08s}
+.a .act.main:active{translate:0 5px;box-shadow:none}
+.a .act.low{min-height:44px;font-size:17px;font-weight:500;background:none}
+.a .foot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.a .water{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:20px;padding:8px 14px 8px 10px;text-align:left;font-weight:500;line-height:1.15}
+.a .note{font-size:16px;line-height:1.3}
+
+/* B. Coach */
+.b{font-family:Archivo,system-ui,sans-serif;font-weight:700}
+.b.manha{--bg:#ff5a36;--ink:#2a0603;--k:#ffe4d6;--kt:#2a0603;--k2:#ffb59c;--k3:#ff8a67}
+.b.tarde{--bg:#1546e0;--ink:#fff;--k:#ffdf3d;--kt:#0c1c5c;--k2:#4f78ff;--k3:#2f5cf0}
+.b.noite{--bg:#e3123f;--ink:#fff;--k:#fff;--kt:#7a0320;--k2:#ff5b7d;--k3:#b80b31}
+.b.madrugada{--bg:#2b0b2e;--ink:#ffb8dc;--k:#ffb8dc;--kt:#2b0b2e;--k2:#4a1a4e;--k3:#3b1340}
+.b .top{display:flex;justify-content:space-between;align-items:center;padding:8px 6px 0 20px}
+.b h1{font:400 min(33cqw,25cqh)/.98 Anton,Impact,sans-serif;text-transform:uppercase;padding:6px 18px 0;letter-spacing:-.01em}
+.b h1.l{font-size:min(23cqw,17cqh)}
+.b .s{padding:10px 20px 0;font-size:19px;line-height:1.25;max-width:19em}
+.b .mid{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;padding:12px 20px 14px;gap:20px;text-align:left}
+.b .mid b{display:block;font:400 46px/1 Anton,Impact,sans-serif}
+.b .mid>*{text-align:left;min-height:66px}
+.b .bars{display:flex;gap:5px;margin-top:6px}.b .bars i{height:10px;flex:1;background:currentColor;opacity:.28}.b .bars i.on{opacity:1}
+.b .acts{display:grid}
+.b .act{min-height:62px;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:19px;background:var(--k2)}
+.b.manha .act{color:var(--kt)}
+.b .act:nth-child(2){background:var(--k3)}
+.b .act.main{background:var(--k);color:var(--kt);min-height:min(130px,20cqh);font:400 54px/1 Anton,Impact,sans-serif;text-transform:uppercase}
+.b .act.slot{min-height:78px;font:400 42px/1 Anton,Impact,sans-serif}.b .act.slot small{font:700 17px Archivo,sans-serif;order:2}
+.b .act.main svg{width:52px;height:52px}
+.flood{position:absolute;inset:0;background:#fff;animation:flood .7s cubic-bezier(.6,0,.2,1) forwards;pointer-events:none;z-index:5;display:grid;place-content:center;color:#7a0320;overflow:hidden}
+.flood span{font:400 34cqw/.95 Anton,Impact,sans-serif;white-space:nowrap;animation:run 1.5s linear}
+.flood span:nth-child(even){animation-direction:reverse;opacity:.35}
+@keyframes flood{from{clip-path:circle(0 at 50% 90%)}to{clip-path:circle(150% at 50% 90%)}}
+@keyframes run{from{transform:translateX(18%)}to{transform:translateX(-18%)}}
+
+/* C. Ritual */
+.c{font-family:Newsreader,Georgia,serif;text-align:center;font-weight:400}
+.c.manha{--bg:#e9efe4;--ink:#26382f;--o1:#ffe9a8;--o2:#f4a988}
+.c.tarde{--bg:#dfeaf0;--ink:#1f3442;--o1:#f7fbff;--o2:#7fb4d1}
+.c.noite{--bg:#e6d3dc;--ink:#432339;--o1:#ffc9a3;--o2:#b4567d}
+.c.madrugada{--bg:#1c1b30;--ink:#d9d6ee;--o1:#efeaff;--o2:#6a63a8}
+.c .top{display:flex;justify-content:center;padding-top:8px}.c .nav button{padding:0 16px;font-size:17px}
+.c h1{font-weight:300;font-size:34px;line-height:1.12;padding:min(4cqh,28px) 28px 0;text-wrap:balance;letter-spacing:-.01em}
+.c .s{font-size:18px;padding:8px 36px 0;opacity:.8;text-wrap:balance}
+.c .mid{flex:1 0 250px;display:grid;place-items:center;position:relative}
+.c .orb{width:min(60cqw,36cqh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 28%,var(--o1),var(--o2));display:grid;place-content:center;font-size:27px;color:#26182a;position:relative;animation:breathe 7s ease-in-out infinite}
+.c .orb small{font-size:16px;font-style:italic}
+.c .orb::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1.5px solid var(--ink);opacity:.35;transition:inset .9s,opacity .9s}
+.c .orb.hold::after{inset:-44px;opacity:1}
+.c .orb.hold{animation:none;transform:scale(1.06);transition:transform .9s}
+.c div.orb::after{inset:-26px}
+.c.done .orb{width:min(66cqw,36cqh)}.c.madrugada .orb{width:min(38cqw,24cqh)}
+@keyframes breathe{50%{transform:scale(1.035)}}
+.c .arc{position:absolute;inset:0}
+.c .arc svg{position:absolute;inset:0;width:100%;height:100%}
+.c .arc button{position:absolute;translate:-50% -50%;width:29cqw;height:29cqw;max-width:120px;max-height:120px;border-radius:50%;background:radial-gradient(circle at 50% 28%,var(--o1),var(--o2));font-size:25px;line-height:1.1;color:#2a1c18}
+.c .arc small{display:block;font-size:14px;line-height:1.05}
+.c .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;padding:0 16px}.c .act{min-height:44px;font-size:18px;font-style:italic;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.c .note{font-style:italic;font-size:19px;line-height:1.35;padding:10px 34px 0;text-wrap:balance}
+.c .foot{display:flex;justify-content:space-between;padding:14px 24px 16px;font-size:16px;align-items:center}
+.c .foot button{min-height:44px;display:flex;align-items:center;gap:9px}
+.c .dots{display:flex;gap:7px;align-items:center}.c .dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid}.c .dots i.on{background:currentColor}
+
+/* D. Opening */
+.d{font-family:Kanit,system-ui,sans-serif;font-weight:500;--ink:#fff}
+.d.manha{--s1:#2aa7d8;--s2:#ffe3a3;--sun:#ffb545;--c1:#7cc4d6;--c2:#3b86a8;--c3:#153a5b;--win:#fff2c2;--bg:#0f2a45;--k:#ff4f3f}
+.d.tarde{--s1:#1f6fe0;--s2:#a9e6ff;--sun:#ffcf3d;--c1:#86bdf0;--c2:#4684cf;--c3:#122f69;--win:#dff5ff;--bg:#0d2352;--k:#ff4f3f}
+.d.noite{--s1:#5a1a78;--s2:#ff6a4a;--sun:#ffd45e;--c1:#c04a72;--c2:#75265f;--c3:#2b0e3c;--win:#ffd45e;--bg:#1f0a2e;--k:#ff3d5a}
+.d.madrugada{--s1:#070b26;--s2:#2b3f8c;--sun:#8c9ff0;--c1:#26397c;--c2:#182659;--c3:#0a1130;--win:#ffe08a;--bg:#080d26;--k:#5470ff}
+.d .scene{position:absolute;inset:0;background:linear-gradient(var(--s1),var(--s2) 62%)}
+.d .scene>svg{position:absolute;left:0;top:0;width:100%;height:62%}
+.d .scene::after{content:"";position:absolute;inset:58% 0 0;background:linear-gradient(transparent,var(--bg) 4cqh)}
+.d .fg{position:relative;flex:1;display:flex;flex-direction:column}
+.d .top{display:flex;justify-content:space-between;align-items:center;padding:8px 6px 0 18px;font-size:15px}
+.d h1{font-style:italic;font-weight:800;font-size:min(14.5cqw,60px);line-height:.95;padding:8px 18px 0;text-transform:uppercase;transform:skewY(-5deg);transform-origin:left;margin-top:14px;text-shadow:4px 4px 0 var(--c3);text-wrap:balance}
+.d .s{margin-top:auto;padding:120px 22px 0;text-align:center;font-size:18px;line-height:1.25}
+.d .sub{padding:8px 22px 2px;text-align:center;font-size:18px;line-height:1.3;font-style:italic;color:#fff;text-shadow:0 0 3px #000,0 2px 3px #000;text-wrap:balance}
+.d .acts{display:grid;gap:8px;padding:12px 22px 6px}
+.d .act{min-height:50px;transform:skewX(-10deg);background:rgba(255,255,255,.16);font-size:18px;border:2px solid #fff;display:flex;justify-content:center;gap:12px;align-items:center;padding:4px 12px}
+.d .act.main{background:var(--k);border-color:var(--k);min-height:64px;font:italic 800 30px Kanit,sans-serif;text-transform:uppercase}
+.d.noite .act.main,.d.manha .act.main,.d.tarde .act.main{color:#22050b}
+.d .act.slot{justify-content:space-between;font:italic 800 25px Kanit,sans-serif;background:var(--c3)}.d .act.slot small{font:500 16px Kanit,sans-serif;order:2}
+.d.manha .act,.d.manha .fg .acts{min-height:44px;gap:6px}.d .act.low{border:0;background:none;min-height:44px}
+.d .hud{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:8px 22px 14px;font-size:15px;text-align:left}
+.d .hud>*{text-align:left;min-height:44px}
+.d .g{display:flex;gap:4px;margin-top:5px;transform:skewX(-20deg)}.d .g i{flex:1;height:13px;border:2px solid #fff}.d .g i.on{background:#fff}.d .w i.on{background:#5fd8ff;border-color:#5fd8ff}
+.burst{position:absolute;inset:-60%;z-index:5;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 46%,#fff 0 1.4deg,transparent 1.4deg 5deg,#fff 5deg 5.7deg,transparent 5.7deg 11deg);-webkit-mask:radial-gradient(circle at 50% 46%,transparent 13%,#000 24%);mask:radial-gradient(circle at 50% 46%,transparent 13%,#000 24%);animation:burst 1.3s steps(9) forwards}
+.flash{position:absolute;inset:0;background:#fff;z-index:6;pointer-events:none;animation:out .35s forwards}
+@keyframes burst{0%{transform:scale(1.5) rotate(0)}80%{opacity:1}100%{transform:scale(1) rotate(14deg);opacity:0}}
+@keyframes out{to{opacity:0}}
+.conf{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.conf i{position:absolute;left:50%;top:34%;width:14px;height:14px;border-radius:50% 0 50% 50%;animation:fly 1.5s cubic-bezier(.1,.7,.5,1) forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.flood,.burst,.flash,.conf{display:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar" aria-label="Prototype controls">
+ <div id="looks"></div><div id="times"></div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s),stage=$('#stage'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LOOKS={a:'Companion',b:'Coach',c:'Ritual',d:'Opening'},TIMES={manha:'10:40',tarde:'15:20',noite:'19:00',madrugada:'00:30'};
+const SLOTS=[['11:00','Antes do trabalho','Antes'],['13:00','Almoço','Almoço'],['19:00','Depois do trabalho','Depois']];
+const NOTE='Quero subir a escada brincando e chegar lá em cima rindo.';
+const S={look:LOOKS[location.hash[1]]?location.hash[1]:'a',time:'noite',slot:'19:00',done:0,tiny:0,water:1,cheer:0};
+// The same moments, each in the voice of its look.
+const T={
+ a:{manha:['Bom dia! Quando a gente se mexe hoje?','Escolha um horário. Dá para mudar depois.'],tarde:['Combinado: hoje às @','Até lá, pode ficar tranquilo.'],noite:['Chegou a nossa hora!','Só começar já vale o dia.'],madrugada:['Boa noite!','Amanhã a gente se fala.'],tiny:['Vamos de pouquinho?','Conta igualzinho.'],done:[['Olha você indo!','Você começou!','Que orgulho!'],'Começar era a parte difícil.']},
+ b:{manha:['Bora quando?','Um horário. Só isso por agora.'],tarde:['@','Seu horário de hoje. Até lá, nada a fazer.'],noite:['É agora.','Levanta. O resto vem depois.'],madrugada:['Dorme.','Isso também é treino.'],tiny:['Faz o mínimo.','O mínimo conta inteiro.'],done:[['Come çou!','Foi!','Isso aí!'],'O mais difícil já ficou para trás.']},
+ c:{manha:['Em que momento de hoje você quer se mover?','Um só já basta.'],tarde:['Hoje, às @','Agora não há nada a fazer.'],noite:['Este é o seu momento.','Basta começar.'],madrugada:['O dia terminou.','Descanse bem.'],tiny:['Pode ser pequeno.','Pequeno também é inteiro.'],done:[['Você começou.','Aqui está você.','Já começou.'],'Isso é o que importa.']},
+ d:{manha:['Um novo dia começa!','Em que hora entra o protagonista?'],tarde:['Hoje, às @!','A cena está marcada. Até lá, respire.'],noite:['Chegou a hora!','O protagonista se levanta.'],madrugada:['Continua amanhã…','Até heróis dormem.'],tiny:['Golpe rápido!','Curto, mas vale o episódio inteiro.'],done:[['É a sua virada!','De pé!','Começou!'],'Ninguém mais segura você hoje.']}};
+function view(){
+ const k=S.done?'done':S.tiny?'tiny':S.time;let [h,s]=T[S.look][k],acts=[];
+ if(Array.isArray(h))h=h[S.cheer%3];h=h.replace('@',S.slot);if(S.look=='b')h=h.replace('Come çou','Come-<br>çou');
+ const start=(c='main')=>({t:'Comecei',go:'start',c});
+ if(k=='manha')acts=SLOTS.map(([t,l,m])=>({t,small:S.look=='a'||S.look=='c'?m:l,go:'slot',c:'slot'}));
+ if(k=='tarde')acts=[{t:'Mudar o horário',go:'re'},{t:'Comecei antes',go:'start'}];
+ if(k=='noite')acts=[start(),{t:'Hoje só dá para algo menor',go:'tiny',c:'low'}];
+ if(k=='tiny')acts=[{t:'Um episódio na esteira',go:'start'},{t:'10 minutos em casa',go:'start'},{t:'Voltar',go:'back',c:'low'}];
+ if(k=='done')acts=[{t:'Desfazer',go:'undo',c:'low'}];
+ return{k,h,s,acts};
+}
+const act=a=>`<button class="act ${a.c||''}" data-go="${a.go}" data-v="${a.t}">${a.t}${a.small?`<small>${a.small}</small>`:''}${a.c=='main'&&S.look=='b'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M3 12h17M13 4l8 8-8 8"/></svg>':''}</button>`;
+const acts=v=>`<div class="acts ${v.k=='manha'?'three':''}">${v.acts.map(act).join('')}</div>`;
+const nav='<div class="nav"><button data-go="no">Notas</button><button data-go="no">Avisos</button></div>';
+const marks=(n,of)=>Array.from({length:Math.max(of,n)},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('');
+const week=()=>1+S.done;
+const cups=()=>S.water+' de 2 garrafas';
+
+// The character: the M of the icon, moved point by point. The last pair is the head.
+const POSE={
+ up:[[142,394],[130,150],[256,300],[382,150],[370,394],[256,150]],
+ stand:[[150,394],[146,232],[256,316],[366,232],[362,394],[256,186]],
+ wave:[[150,394],[146,236],[256,316],[388,150],[362,394],[250,184]],
+ sit:[[112,394],[156,296],[256,356],[356,296],[400,394],[256,236]],
+ sleep:[[72,394],[150,352],[256,384],[362,352],[440,394],[300,304]]};
+let cur=POSE.stand.map(p=>[...p]),goal=cur,vel=cur.map(()=>[0,0]),jump=0,blink=0;
+const poseOf=k=>k=='done'?'up':k=='tiny'?'stand':{manha:'sit',tarde:'stand',noite:'wave',madrugada:'sleep'}[S.time];
+const mascot=(x,y,w,body,head,face,scarf)=>`<svg class="m" x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 -90 512 512" overflow="visible"><g class="mg">${scarf?`<path class="mc" fill="none" stroke="${scarf}" stroke-width="26" stroke-linecap="round"/>`:''}<path class="mb" fill="none" stroke="${body}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><g class="mh"><circle r="50" fill="${head}"/><g class="me" fill="none" stroke="${face}" stroke-width="8" stroke-linecap="round"></g></g></g></svg>`;
+function frame(t){
+ requestAnimationFrame(frame);const m=$('.m');if(!m)return;
+ cur.forEach((p,i)=>p.forEach((v,j)=>{if(calm){p[j]=goal[i][j];return}vel[i][j]=(vel[i][j]+(goal[i][j]-v)*.09)*.78;p[j]+=vel[i][j]}));
+ const b=calm?0:Math.sin(t/900)*4,wv=S.time=='noite'&&!S.done&&!S.tiny&&!calm?Math.sin(t/170)*22:0;
+ const P=cur.map(([x,y],i)=>[x+(i==3?wv:0),y+(i==0||i==4?0:b)]),[a,c,d,e,f,h]=P;
+ m.querySelector('.mb').setAttribute('d',`M${a}L${c}L${d}L${e}L${f}`);
+ const asleep=S.time=='madrugada'&&!S.done;
+ m.querySelector('.mh').setAttribute('transform',`translate(${h}) rotate(${asleep?14:0})`);
+ const shut=asleep||t%4200<130;
+ const mode=S.done?'j':shut?'z':'o',g=m.querySelector('.me');
+ if(g.dataset.m!=mode){g.dataset.m=mode;g.innerHTML={j:'<path d="M-26 -4q8 -12 16 0M10 -4q8 -12 16 0M-14 14q14 18 28 0"/>',z:'<path d="M-26 0q8 8 16 0M10 0q8 8 16 0"/>',o:'<path d="M-18 -4v2M18 -4v2" stroke-width="13"/><path d="M-9 16q9 8 18 0"/>'}[mode]}
+ const sc=m.querySelector('.mc');if(sc){const w=calm?0:Math.sin(t/260)*16;sc.setAttribute('d',`M${h[0]+30} ${h[1]+58}L${h[0]-36} ${h[1]+58}C${h[0]-120} ${h[1]+30+w} ${h[0]-150} ${h[1]+100-w} ${h[0]-230} ${h[1]+50+w}`)}
+ let y=0;if(jump){const q=(t-jump)/1500;if(q>1)jump=0;else y=-Math.abs(Math.sin(q*Math.PI*3))*90*(1-q)}
+ m.querySelector('.mg').setAttribute('transform',`translate(0 ${y})`);
+}
+const flower=(x,y,on)=>`<g transform="translate(${x} ${y})"><path d="M0 0C-2 -14 2 -20 0 -32" stroke="#1f5a48" stroke-width="4" fill="none"/>${on?[0,72,144,216,288].map(r=>`<ellipse cx="0" cy="-41" rx="6" ry="9" fill="#ff7f50" transform="rotate(${r} 0 -32)"/>`).join('')+'<circle cy="-32" r="6" fill="#fff4e0"/>':'<ellipse cy="-34" rx="6" ry="9" fill="#ffd2b8"/>'}</g>`;
+const bottle=n=>`<svg width="30" height="52" viewBox="0 0 30 52"><rect x="8" y="1" width="14" height="9" rx="3" fill="#ff7f50"/><rect x="3" y="11" width="24" height="39" rx="8" fill="#fff" stroke="#17453b" stroke-width="2.5"/><path d="M4.5 ${48-Math.min(n,2)*16}h21v${Math.min(n,2)*16-7}a7 7 0 0 1 -7 7h-7a7 7 0 0 1 -7 -7z" fill="#4cb8dd" opacity="${n?1:0}"/></svg>`;
+const stars=()=>S.time!='madrugada'?'':Array.from({length:34},(_,i)=>`<circle cx="${i*i*37%397}" cy="${i*i*i*11%229}" r="${1+i%3*.6}" fill="#fff" opacity=".8"/>`).join('');
+
+const R={
+a(v){const [sx,sy]={manha:[70,190],tarde:[90,75],noite:[300,205],madrugada:[95,80]}[S.time];
+ return `<div class="scene"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMax slice">${stars()}<circle cx="${sx}" cy="${sy}" r="42" fill="var(--sun)"/>${S.time=='madrugada'?'<circle cx="113" cy="70" r="36" fill="#102b3c"/>':'<g fill="#fff" opacity=".75"><path d="M250 90a18 18 0 0 1 34 -8a15 15 0 0 1 26 8a12 12 0 0 1 4 24h-62a13 13 0 0 1 -2 -24z"/><path d="M20 130a12 12 0 0 1 23 -6a11 11 0 0 1 19 7a8 8 0 0 1 0 16h-42a9 9 0 0 1 0 -17z"/></g>'}<path d="M0 260Q90 170 200 245T400 215V400H0z" fill="var(--h1)"/><path d="M0 300Q120 225 250 290T400 270V400H0z" fill="var(--h2)"/><path d="M0 345Q200 275 400 340V400H0z" fill="var(--h3)"/><ellipse cx="200" cy="322" rx="66" ry="8" fill="#000" opacity=".16"/>${mascot(112,150,176,'#fff4e0','#ff9166','#5b1f0c')}${[56,316,350].map((x,i)=>flower(x,[340,336,342][i],i<week())).join('')}</svg>${nav}</div>
+ <div class="sheet"><div><h1>${v.h}</h1><p class="s">${v.s}</p></div>${acts(v)}<div class="foot"><button class="water" data-go="water">${bottle(S.water)}<span>${S.water} de 2<br>+ garrafa</span></button><p class="note">“${NOTE}”</p></div></div>`},
+b(v){return `<div class="top"><span>${v.k=='done'||v.k=='tiny'?'Movimento':TIMES[S.time]}</span>${nav}</div><h1 class="${v.h.length>7?'l':''}">${v.h}</h1><p class="s">${v.s}</p>
+ <div class="mid"><div><b>${week()}/3</b>dias nesta semana<div class="bars">${marks(week(),3)}</div></div><button data-go="water"><b>${S.water}/2</b>+ garrafa de água<div class="bars">${marks(S.water,2)}</div></button></div>${acts(v)}`},
+c(v){const orb=v.k=='manha'?`<div class="arc"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M-5 95Q50 -35 105 95" fill="none" stroke="var(--ink)" stroke-width="1.2" opacity=".35" vector-effect="non-scaling-stroke"/></svg>${v.acts.map((a,i)=>`<button data-go="slot" data-v="${a.t}" style="left:${[18,50,82][i]}%;top:${[58,31,58][i]}%">${a.t}<small>${a.small}</small></button>`).join('')}</div>`:v.k=='noite'?'<button class="orb" data-hold>Comecei<small>segure</small></button>':'<div class="orb"></div>';
+ return `<div class="top">${nav}</div><h1>${v.h}</h1><p class="s">${v.s}</p><div class="mid">${orb}</div>${v.k=='manha'?'':`<div class="acts">${v.acts.filter(a=>a.c!='main').map(act).join('')}</div>`}<p class="note">${NOTE}</p><div class="foot"><span class="dots">${marks(week(),3)} ${week()} de 3 dias</span><button data-go="water"><span class="dots">${marks(S.water,2)}</span> + garrafa</button></div>`},
+d(v){const by=[60,40,75,30,66,48,80,36,58,44],cl='<g fill="#fff" opacity=".85"><path d="M-10 250h70l14 -16h50l10 -14h44l12 18h36l8 12h44v16h-288z"/><path d="M270 190h30l12 -13h40l10 13h60v13h-152z" opacity=".7"/></g>';
+ return `<div class="scene"><svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMax slice">${stars()}<circle cx="235" cy="330" r="${S.time=='noite'?128:S.time=='manha'?92:66}" fill="var(--sun)"/>${S.time=='madrugada'?'':cl}${by.map((h,i)=>`<rect x="${i*42-8}" y="${440-h*1.7}" width="44" height="300" fill="var(--c1)"/>`).join('')}${by.map((h,i)=>{const x=i*52-30,y=500-by[(i+3)%10]*1.9;return `<rect x="${x}" y="${y}" width="46" height="300" fill="var(--c2)"/>`+[0,1,2,3,4,5].map(j=>(i*3+j)%4?'':`<rect x="${x+9+j%2*16}" y="${y+14+j*13}" width="9" height="7" fill="var(--win)"/>`).join('')}).join('')}<path d="M0 512h400v90H0z" fill="var(--c3)"/><path d="M0 482h400M20 482v32M75 482v32M325 482v32M380 482v32" stroke="var(--c3)" stroke-width="6"/>${mascot(105,310,215,'#fff4e0','#ff9166','#4a1408','#ff3d4a')}</svg></div>
+ <div class="fg"><div class="top"><span>Hoje, ${TIMES[S.time]}</span>${nav}</div><h1>${v.h}</h1><p class="s">${v.s}</p>${acts(v)}<p class="sub">${NOTE}</p><div class="hud"><div>${week()} de 3 dias na semana<div class="g">${marks(week(),3)}</div></div><button data-go="water">+ Água: ${S.water} de 2<div class="g w">${marks(S.water,2)}</div></button></div></div>`}};
+
+function party(){
+ if(calm)return;let e=document.createElement('div');
+ if(S.look=='a'){e.className='conf';e.innerHTML=Array.from({length:34},(_,i)=>`<i style="background:${['#ff7f50','#ffd34d','#fff4e0','#5bb084'][i%4]};--x:${Math.cos(i*2.4)*(90+i*37%130)}px;--y:${Math.sin(i*2.4)*(80+i*53%150)+60}px;--r:${i*70}deg"></i>`).join('')}
+ if(S.look=='b'){e.className='flood';e.innerHTML='<span>BORA BORA BORA</span>'.repeat(6)}
+ if(S.look=='d'){stage.insertAdjacentHTML('beforeend','<div class="flash"></div>');e.className='burst'}
+ if(S.look!='c'){stage.append(e);jump=performance.now()}
+ if(e.className)setTimeout(()=>{if(S.look!='b')return e.remove();e.animate([{transform:'none'},{transform:'translateY(-100%)'}],{duration:320,easing:'ease-in',fill:'forwards'}).onfinish=()=>e.remove()},S.look=='b'?1050:1600);
+}
+function draw(){
+ const v=view();stage.innerHTML=`<div class="app ${S.look} ${S.time} ${v.k=='done'?'done':''}">${R[S.look](v)}</div><div id="toast" role="status"></div>`;goal=POSE[poseOf(v.k)];
+ for(const [id,o,k] of [['#looks',LOOKS,'look'],['#times',TIMES,'time']])$(id).innerHTML=Object.entries(o).map(([i,n])=>`<button data-set="${k}" data-v="${i}" aria-pressed="${S[k]==i}">${n}</button>`).join('');
+}
+let tt;const toast=s=>{const e=$('#toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)};
+function start(){S.done=1;S.tiny=0;S.cheer++;draw();party()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const {set,v,go}=b.dataset;
+ if('hold' in b.dataset){if(!e.detail)start();return}
+ if(set){S[set]=v;S.done=S.tiny=0;if(set=='look')history.replaceState(null,'','#'+v);draw();return}
+ if(go=='no')return toast('Not part of this prototype');
+ if(go=='start')return start();
+ if(go=='slot'){S.slot=v;S.time='tarde'}if(go=='re')S.time='manha';
+ if(go=='tiny')S.tiny=1;if(go=='back')S.tiny=0;if(go=='undo')S.done=0;
+ if(go=='water')S.water=S.water>3?0:S.water+1;
+ draw();
+});
+let hold;
+stage.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-hold]');if(!b)return;b.classList.add('hold');hold=setTimeout(()=>{hold=0;start()},900)});
+for(const n of ['pointerup','pointercancel','pointerleave'])stage.addEventListener(n,()=>{if(!hold)return;clearTimeout(hold);hold=0;$('[data-hold]')?.classList.remove('hold');toast('Segure o círculo um pouco mais')});
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+draw();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
