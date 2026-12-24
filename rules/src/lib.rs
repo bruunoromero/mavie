@@ -9,7 +9,7 @@ mod fuel;
 mod test_week;
 
 use fuel::Notes;
-pub use fuel::{Fuel, FuelEntry, FuelId, FuelRefusal};
+pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{Date, Time, time},
@@ -46,15 +46,16 @@ pub enum Action {
     StartTestWeek,
     /// Ends the running test early, if there is one.
     StopTestWeek,
-    /// Adds a note, or changes the one with the same id.
-    WriteFuel(Fuel),
+    /// Adds a note, or changes the one with the same id if it still has the text that the
+    /// draft started from. If not, it changes nothing.
+    WriteFuel(FuelDraft),
     /// Says whether a note is strong, one of those that hit hardest. It names the wanted
     /// state instead of switching it, so that a repeated request changes nothing.
     MarkFuel {
         id: FuelId,
         strong: bool,
     },
-    /// The last note deleted that day can be brought back.
+    /// It can be brought back for at least 24 hours.
     DeleteFuel(FuelId),
     RestoreFuel(FuelId),
 }
@@ -181,7 +182,8 @@ pub struct Outcome {
     pub next_wake: Option<Timestamp>,
 }
 
-/// What the owner sees. The backend sends it and the frontend renders it.
+/// What the owner sees. The backend sends it and the frontend renders it. Either can be the
+/// older one, so a new field needs a default, and must be one that an older app can ignore.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
     /// The day it was made for.
@@ -197,6 +199,7 @@ pub struct Screen {
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
     /// The owner's notes to themselves, newest first.
+    #[serde(default)]
     pub fuel: Vec<FuelEntry>,
 }
 
@@ -256,23 +259,37 @@ impl Screen {
         }
     }
 
-    /// Why `fuel` can't be saved as it is now, or `None` if it can.
-    pub fn fuel_refusal(&self, fuel: &Fuel) -> Option<FuelRefusal> {
-        fuel::refusal(fuel, self.notes().map(|note| note.id))
+    /// Why `draft` can't be saved as it is now, or `None` if it can.
+    pub fn fuel_refusal(&self, draft: &FuelDraft) -> Option<FuelRefusal> {
+        fuel::refusal(draft, &self.fuel)
     }
 
-    /// Whether `fuel` is saved just as it is here.
-    pub fn has_fuel(&self, fuel: &Fuel) -> bool {
+    /// Turns `draft` into a change of what is there now, for when the owner knows that the
+    /// note was changed or deleted and wants to save their text anyway. For a note that is
+    /// gone, that is a new note with `new_id`.
+    pub fn overrule_fuel(&self, draft: &FuelDraft, new_id: FuelId) -> FuelDraft {
+        let note = self.notes().find(|note| note.id == draft.id);
+        let mut anyway = note.map_or_else(|| FuelDraft::new(new_id), FuelDraft::edit);
+        anyway.text.clone_from(&draft.text);
+        anyway
+    }
+
+    /// Whether `draft` is saved just as it is here.
+    pub fn has_fuel(&self, draft: &FuelDraft) -> bool {
         self.notes()
-            .any(|note| note.id == fuel.id && note.text == fuel.text.trim())
+            .any(|note| note.id == draft.id && note.text == draft.text.trim())
     }
 
-    /// Whether the note with this `id` is in the list, or can be brought back there.
-    pub fn lists_fuel(&self, id: FuelId) -> bool {
-        self.fuel.iter().any(|entry| match entry {
-            FuelEntry::Note { fuel, .. } => fuel.id == id,
-            FuelEntry::Deleted(deleted) => *deleted == id,
-        })
+    /// Whether `draft` has words that are saved nowhere else and must be kept, also when
+    /// its note was deleted.
+    pub fn needs_draft(&self, draft: &FuelDraft) -> bool {
+        draft.is_changed() && !self.has_fuel(draft)
+    }
+
+    /// Whether an unfinished `draft` is found again by writing a new note, because there is
+    /// no note in the list to find it at.
+    pub fn continues_as_new(&self, draft: &FuelDraft) -> bool {
+        draft.is_changed() && !self.notes().any(|note| note.id == draft.id)
     }
 
     /// Whether to invite the owner to write their first note.
@@ -281,10 +298,7 @@ impl Screen {
     }
 
     fn notes(&self) -> impl Iterator<Item = &Fuel> {
-        self.fuel.iter().filter_map(|entry| match entry {
-            FuelEntry::Note { fuel, .. } => Some(fuel),
-            FuelEntry::Deleted(_) => None,
-        })
+        self.fuel.iter().filter_map(FuelEntry::note)
     }
 
     /// Whether it is still about today. If not, it must not be shown any more.
@@ -295,24 +309,31 @@ impl Screen {
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
     /// About a day, another day's screen proves nothing. Notes belong to no day.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
-        let is_about_that_day = self.is_for(at);
         match action {
-            Action::CheckIn(habit) => is_about_that_day && *habit == self.habit && !self.checked_in,
-            Action::UndoCheckIn(habit) => {
-                is_about_that_day && *habit == self.habit && self.checked_in
-            }
-            // No screen shows test pushes. See `cannot_tell`.
-            Action::SendTest => false,
-            Action::StartTestWeek => is_about_that_day && self.test_week_ends.is_none(),
-            Action::StopTestWeek => is_about_that_day && self.test_week_ends.is_some(),
-            Action::WriteFuel(fuel) => !self.has_fuel(fuel),
+            Action::WriteFuel(draft) => !self.has_fuel(draft),
             Action::MarkFuel { id, strong } => self.fuel.iter().any(|entry| match entry {
                 FuelEntry::Note { fuel, strong: is } => fuel.id == *id && is != strong,
                 FuelEntry::Deleted(_) => false,
             }),
             Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
             Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
+            // No screen shows test pushes. See `cannot_tell`.
+            Action::SendTest => false,
+            _ if !self.is_for(at) => false,
+            Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
+            Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
+            Action::StartTestWeek => self.test_week_ends.is_none(),
+            Action::StopTestWeek => self.test_week_ends.is_some(),
         }
+    }
+
+    /// Whether `action` came too late to do anything, and trying again won't help: the note
+    /// to bring back is gone for good.
+    pub fn is_too_late(&self, action: &Action) -> bool {
+        let Action::RestoreFuel(id) = action else {
+            return false;
+        };
+        !self.fuel.contains(&FuelEntry::Deleted(*id)) && !self.notes().any(|note| note.id == *id)
     }
 
     /// Whether the owner must hear that `action`, whose answer got lost, may have failed,
@@ -344,7 +365,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
-        Event::Owner(Action::WriteFuel(fuel)) => state.fuel.write(fuel),
+        Event::Owner(Action::WriteFuel(draft)) => state.fuel.write(draft, now),
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),

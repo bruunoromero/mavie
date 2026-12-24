@@ -7,7 +7,7 @@ use leptos::{
     wasm_bindgen::JsCast,
     web_sys::{HtmlElement, HtmlTextAreaElement},
 };
-use mavie_rules::{Action, Fuel, FuelRefusal, Page};
+use mavie_rules::{Action, Fuel, FuelDraft, FuelRefusal, Page};
 
 const KEYBOARD_ID: &str = "keyboard";
 
@@ -28,20 +28,15 @@ pub fn edit(fuel: &Fuel, drafts: Drafts, pages: Pages) {
 /// The text is not tied to anything the backend says, so the editor stays, with its cursor,
 /// while the screen is loaded again.
 #[component]
-pub fn FuelEditor(
-    drafts: Drafts,
-    backend: Backend,
-    pages: Pages,
-    act: impl Fn(Action) + Copy + Send + 'static,
-) -> impl IntoView {
+pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
     let Backend { screen, busy, .. } = backend;
     if untrack(|| drafts.open()).is_none() {
         drafts.write_new();
     }
     let opened = untrack(|| drafts.open());
-    let is_new = opened.as_ref().is_none_or(|draft| draft.is_new());
-    let text = opened.map(|draft| draft.fuel.text).unwrap_or_default();
+    let is_new = opened.as_ref().is_none_or(FuelDraft::is_new);
+    let text = opened.map(|draft| draft.text).unwrap_or_default();
 
     let input = NodeRef::<html::Textarea>::new();
     Effect::new(move |_| {
@@ -52,14 +47,29 @@ pub fn FuelEditor(
 
     let refusal = Memo::new(move |_| {
         let draft = drafts.open()?;
-        screen.with(|screen| screen.as_ref()?.fuel_refusal(&draft.fuel))
+        screen.with(|screen| screen.as_ref()?.fuel_refusal(&draft))
     });
-    let cannot_save = move || busy.get() || refusal.get().is_some() || screen.with(Option::is_none);
+    // The owner can save anyway, now that they know.
+    let is_overtaken = Memo::new(move |_| {
+        matches!(
+            refusal.get(),
+            Some(FuelRefusal::Changed | FuelRefusal::Deleted)
+        )
+    });
+    let cannot_save = move || {
+        let is_refused = refusal.get().is_some() && !is_overtaken.get();
+        busy.get() || is_refused || screen.with(Option::is_none)
+    };
     let show_all = move || pages.replace(Page::Fuel);
-    let save = move |_| match untrack(|| drafts.open()) {
-        // Once a screen shows it, the editor closes (`Home` in app.rs).
-        Some(draft) if draft.is_changed() => act(Action::WriteFuel(draft.fuel)),
-        _ => show_all(),
+    let save = move |_| {
+        if is_overtaken.get_untracked() {
+            drafts.overrule();
+        }
+        match drafts.send() {
+            // Once a screen shows it, the editor closes (`Home` in app.rs).
+            Some(draft) => backend.act(Action::WriteFuel(draft)),
+            None => show_all(),
+        }
     };
     let cancel = move |_| {
         let is_changed = untrack(|| drafts.open()).is_some_and(|draft| draft.is_changed());
@@ -94,6 +104,8 @@ pub fn FuelEditor(
                     FuelRefusal::Blank => None,
                     FuelRefusal::TooLong => Some(t_string!(i18n, fuel.too_long)),
                     FuelRefusal::Full => Some(t_string!(i18n, fuel.full)),
+                    FuelRefusal::Changed => Some(t_string!(i18n, fuel.changed)),
+                    FuelRefusal::Deleted => Some(t_string!(i18n, fuel.gone)),
                 }}
             </p>
             <div class="choices">
@@ -101,9 +113,21 @@ pub fn FuelEditor(
                     {t!(i18n, fuel.cancel)}
                 </button>
                 <button disabled=cannot_save on:click=save>
-                    {t!(i18n, fuel.save)}
+                    {move || {
+                        if is_overtaken.get() {
+                            t_string!(i18n, fuel.save_anyway)
+                        } else {
+                            t_string!(i18n, fuel.save)
+                        }
+                    }}
                 </button>
             </div>
+            // The text stays: the list leads back here.
+            <Show when=move || is_overtaken.get() || refusal.get() == Some(FuelRefusal::Full)>
+                <button class="quiet" on:click=move |_| pages.open(Page::Fuel)>
+                    {t!(i18n, fuel.title)}
+                </button>
+            </Show>
         </section>
     }
 }

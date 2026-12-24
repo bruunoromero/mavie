@@ -1,29 +1,23 @@
-use crate::{fuel_drafts::Drafts, fuel_editor, i18n::*, pages::Pages};
+use crate::{app::Backend, fuel_drafts::Drafts, fuel_editor, i18n::*, pages::Pages};
 use leptos::prelude::*;
 use mavie_rules::{Action, Fuel, FuelEntry, Page, Screen};
 
 /// All the owner's notes.
 #[component]
-pub fn FuelList(
-    screen: Screen,
-    #[prop(into)] busy: Signal<bool>,
-    drafts: Drafts,
-    pages: Pages,
-    act: impl Fn(Action) + Copy + Send + 'static,
-) -> impl IntoView {
+pub fn FuelList(screen: Screen, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
     let asks_for_first = screen.asks_for_first_fuel();
     let entries = screen.fuel.into_iter().map(|entry| match entry {
         FuelEntry::Note { fuel, strong } => {
-            view! { <Note fuel strong busy drafts pages act /> }.into_any()
+            view! { <Note fuel strong backend drafts pages /> }.into_any()
         }
         FuelEntry::Deleted(id) => view! {
             <li class="deleted">
                 <span role="status">{t!(i18n, fuel.deleted)}</span>
                 <button
                     class="quiet"
-                    disabled=busy
-                    on:click=move |_| act(Action::RestoreFuel(id))
+                    disabled=backend.busy
+                    on:click=move |_| backend.act(Action::RestoreFuel(id))
                 >
                     {t!(i18n, fuel.restore)}
                 </button>
@@ -49,16 +43,11 @@ pub fn FuelList(
 }
 
 #[component]
-fn Note(
-    fuel: Fuel,
-    strong: bool,
-    busy: Signal<bool>,
-    drafts: Drafts,
-    pages: Pages,
-    act: impl Fn(Action) + Copy + Send + 'static,
-) -> impl IntoView {
+fn Note(fuel: Fuel, strong: bool, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
+    let busy = backend.busy;
     let id = fuel.id;
+    let is_unfinished = drafts.unfinished(id).is_some();
     // Tells the buttons of one note from those of the next.
     let text_id = format!("fuel-{}", id.0);
     let text = fuel.text.clone();
@@ -74,7 +63,7 @@ fn Note(
                     aria-pressed=strong.to_string()
                     aria-describedby=text_id.clone()
                     aria-disabled=move || busy.get().to_string()
-                    on:click=move |_| act(Action::MarkFuel { id, strong: !strong })
+                    on:click=move |_| backend.act(Action::MarkFuel { id, strong: !strong })
                 >
                     <span aria-hidden="true">{if strong { "★" } else { "☆" }}</span>
                     {t!(i18n, fuel.strong)}
@@ -84,13 +73,17 @@ fn Note(
                     aria-describedby=text_id.clone()
                     on:click=move |_| fuel_editor::edit(&fuel, drafts, pages)
                 >
-                    {t!(i18n, fuel.edit)}
+                    {if is_unfinished {
+                        t_string!(i18n, fuel.continue_edit)
+                    } else {
+                        t_string!(i18n, fuel.edit)
+                    }}
                 </button>
                 <button
                     class="quiet"
                     aria-describedby=text_id
                     disabled=busy
-                    on:click=move |_| act(Action::DeleteFuel(id))
+                    on:click=move |_| backend.act(Action::DeleteFuel(id))
                 >
                     {t!(i18n, fuel.delete)}
                 </button>

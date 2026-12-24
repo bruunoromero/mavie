@@ -5,23 +5,35 @@ mod common;
 use common::Mavie;
 use mavie_rules::{
     Action::{self, DeleteFuel, MarkFuel, RestoreFuel, WriteFuel},
-    Event, Fuel, FuelEntry, FuelId,
-    FuelRefusal::{Blank, Full, TooLong},
+    Event, Fuel, FuelDraft, FuelEntry, FuelId,
+    FuelRefusal::{Blank, Changed, Deleted, Full, TooLong},
     Screen,
 };
 
 const FIRST: FuelId = FuelId(1);
 const SECOND: FuelId = FuelId(2);
 
-fn note(id: FuelId, text: &str) -> Fuel {
-    Fuel {
-        id,
-        text: text.to_owned(),
-    }
+/// A new note with this text.
+fn note(id: FuelId, text: &str) -> FuelDraft {
+    let mut draft = FuelDraft::new(id);
+    draft.text = text.to_owned();
+    draft
+}
+
+/// The note whose text was `from`, changed to `to`.
+fn change(id: FuelId, from: &str, to: &str) -> FuelDraft {
+    let text = from.to_owned();
+    let mut draft = FuelDraft::edit(&Fuel { id, text });
+    draft.text = to.to_owned();
+    draft
 }
 
 fn write(id: FuelId, text: &str) -> Action {
     WriteFuel(note(id, text))
+}
+
+fn edit(id: FuelId, from: &str, to: &str) -> Action {
+    WriteFuel(change(id, from, to))
 }
 
 fn mark(id: FuelId, strong: bool) -> Action {
@@ -79,7 +91,10 @@ fn an_edited_note_keeps_its_place() {
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     mavie.owner("2026-12-24 12:00", write(SECOND, "Brincar no chão"));
 
-    mavie.owner("2026-12-25 11:00", write(FIRST, "Subir a serra sem parar"));
+    mavie.owner(
+        "2026-12-25 11:00",
+        edit(FIRST, "Subir a serra", "Subir a serra sem parar"),
+    );
 
     assert_eq!(
         listed(&mavie.screen("2026-12-25 11:00")),
@@ -109,7 +124,7 @@ fn a_blank_note_is_not_kept_and_empties_no_other() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", write(FIRST, "Brincar no chão"));
 
-    mavie.owner("2026-12-24 11:01", write(FIRST, " \n"));
+    mavie.owner("2026-12-24 11:01", edit(FIRST, "Brincar no chão", " \n"));
     mavie.owner("2026-12-24 11:01", write(SECOND, ""));
 
     let screen = mavie.screen("2026-12-24 11:01");
@@ -124,12 +139,16 @@ fn a_long_note_is_kept_whole_and_one_that_is_too_long_is_refused_whole() {
     let too_long = "Quero ter fôlego. ".repeat(400);
     mavie.owner("2026-12-24 11:00", write(FIRST, &long));
 
-    mavie.owner("2026-12-24 11:01", write(FIRST, &too_long));
+    let whole = long.trim();
+    mavie.owner("2026-12-24 11:01", edit(FIRST, whole, &too_long));
 
     let screen = mavie.screen("2026-12-24 11:01");
-    assert_eq!(listed(&screen), [long.trim()]);
+    assert_eq!(listed(&screen), [whole]);
     assert_eq!(screen.fuel_refusal(&note(FIRST, &long)), None);
-    assert_eq!(screen.fuel_refusal(&note(FIRST, &too_long)), Some(TooLong));
+    assert_eq!(
+        screen.fuel_refusal(&change(FIRST, whole, &too_long)),
+        Some(TooLong)
+    );
 }
 
 #[test]
@@ -139,7 +158,10 @@ fn when_there_is_no_room_left_notes_can_still_be_edited() {
         mavie.owner("2026-12-24 11:00", write(FuelId(id), "Brincar no chão"));
     }
 
-    mavie.owner("2026-12-24 11:01", write(FIRST, "Subir a serra"));
+    mavie.owner(
+        "2026-12-24 11:01",
+        edit(FIRST, "Brincar no chão", "Subir a serra"),
+    );
 
     let screen = mavie.screen("2026-12-24 11:01");
     let notes = listed(&screen);
@@ -148,7 +170,8 @@ fn when_there_is_no_room_left_notes_can_still_be_edited() {
         screen.fuel_refusal(&note(FuelId(101), "Mais uma")),
         Some(Full)
     );
-    assert_eq!(screen.fuel_refusal(&note(FIRST, "Mais uma")), None);
+    let another_edit = change(FIRST, "Subir a serra", "Mais uma");
+    assert_eq!(screen.fuel_refusal(&another_edit), None);
 }
 
 #[test]
@@ -185,55 +208,226 @@ fn deleting_or_bringing_back_twice_changes_nothing_more() {
 }
 
 #[test]
-fn only_the_note_deleted_last_can_be_brought_back() {
+fn every_deleted_note_can_be_brought_back_for_at_least_24_hours() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     mavie.owner("2026-12-24 12:00", write(SECOND, "Brincar no chão"));
+    // Three minutes before the owner's day ends.
+    mavie.owner("2026-12-25 03:57", DeleteFuel(FIRST));
+    mavie.owner("2026-12-25 03:58", DeleteFuel(SECOND));
 
-    mavie.owner("2026-12-24 13:00", DeleteFuel(FIRST));
-    mavie.owner("2026-12-24 13:01", DeleteFuel(SECOND));
-    // The request to delete the first one arrives once more.
-    mavie.owner("2026-12-24 13:02", DeleteFuel(FIRST));
+    let a_day_later = mavie.screen("2026-12-26 03:58");
+    assert_eq!(listed(&a_day_later), ["[deleted]", "[deleted]"]);
+    mavie.owner("2026-12-26 03:58", RestoreFuel(FIRST));
 
-    assert_eq!(listed(&mavie.screen("2026-12-24 13:02")), ["[deleted]"]);
-    mavie.owner("2026-12-24 13:03", RestoreFuel(FIRST));
-    mavie.owner("2026-12-24 13:03", RestoreFuel(SECOND));
     assert_eq!(
-        listed(&mavie.screen("2026-12-24 13:03")),
-        ["Brincar no chão"]
+        listed(&mavie.screen("2026-12-26 03:58")),
+        ["[deleted]", "Subir a serra"]
     );
 }
 
 #[test]
-fn a_deleted_note_is_gone_for_good_when_the_day_ends() {
+fn a_deleted_note_can_be_brought_back_for_24_hours_across_time_zones() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     mavie.owner("2026-12-24 23:00", DeleteFuel(FIRST));
-    let that_day = mavie.screen("2026-12-25 03:59");
-    assert_eq!(listed(&that_day), ["[deleted]"]);
-    assert!(that_day.lists_fuel(FIRST));
 
-    let next_day = mavie.screen("2026-12-25 04:00");
-    assert_eq!(listed(&next_day), [""; 0]);
-    assert!(!next_day.lists_fuel(FIRST));
-    mavie.owner("2026-12-25 04:00", RestoreFuel(FIRST));
+    // 24 hours later.
+    mavie.travel_to("Pacific/Auckland");
+    mavie.owner("2026-12-26 15:00", RestoreFuel(FIRST));
 
-    assert_eq!(listed(&mavie.screen("2026-12-25 04:00")), [""; 0]);
+    assert_eq!(listed(&mavie.screen("2026-12-26 15:00")), ["Subir a serra"]);
 }
 
 #[test]
-fn writing_a_note_that_was_deleted_meanwhile_keeps_the_new_words() {
+fn bringing_back_a_note_that_is_gone_for_good_is_too_late() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    mavie.owner("2026-12-24 23:00", DeleteFuel(FIRST));
+    let in_time = mavie.screen("2026-12-27 03:59");
+    assert_eq!(listed(&in_time), ["[deleted]"]);
+    assert!(!in_time.is_too_late(&RestoreFuel(FIRST)));
+
+    mavie.owner("2026-12-27 04:00", RestoreFuel(FIRST));
+
+    let gone = mavie.screen("2026-12-27 04:00");
+    assert_eq!(listed(&gone), [""; 0]);
+    assert!(gone.is_too_late(&RestoreFuel(FIRST)));
+    assert!(!gone.is_too_late(&DeleteFuel(FIRST)));
+}
+
+#[test]
+fn a_note_that_was_brought_back_was_not_too_late() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
+    mavie.owner("2026-12-24 11:02", RestoreFuel(FIRST));
 
-    // It was still open for editing on another device.
-    mavie.owner("2026-12-24 11:02", write(FIRST, "Subir a serra sem parar"));
+    let screen = mavie.screen("2026-12-24 11:02");
+
+    assert!(!screen.is_too_late(&RestoreFuel(FIRST)));
+}
+
+#[test]
+fn deleted_notes_only_take_the_room_that_is_left() {
+    let mut mavie = Mavie::new();
+    for id in 1..=30 {
+        mavie.owner("2026-12-24 11:00", write(FuelId(id), "Brincar no chão"));
+        mavie.owner("2026-12-24 11:00", DeleteFuel(FuelId(id)));
+    }
+    for id in 31..=130 {
+        mavie.owner("2026-12-25 11:00", write(FuelId(id), "Subir a serra"));
+    }
+
+    let screen = mavie.screen("2026-12-25 11:00");
+
+    let notes = listed(&screen);
+    assert_eq!(notes.len(), 120);
+    assert_eq!(
+        notes.iter().filter(|text| **text == "[deleted]").count(),
+        20
+    );
+}
+
+#[test]
+fn an_edit_never_replaces_a_newer_text() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    let on_the_phone = change(FIRST, "Subir a serra", "Subir a serra com vento");
+    mavie.owner(
+        "2026-12-24 11:01",
+        edit(FIRST, "Subir a serra", "Subir a serra sem parar"),
+    );
+
+    mavie.owner("2026-12-24 11:02", WriteFuel(on_the_phone.clone()));
+    // The request that added the note arrives once more.
+    mavie.owner("2026-12-24 11:03", write(FIRST, "Subir a serra"));
+
+    let screen = mavie.screen("2026-12-24 11:03");
+    assert_eq!(listed(&screen), ["Subir a serra sem parar"]);
+    assert_eq!(screen.fuel_refusal(&on_the_phone), Some(Changed));
+    assert!(screen.needs_draft(&on_the_phone));
+
+    // The owner knows, and wants theirs.
+    let anyway = screen.overrule_fuel(&on_the_phone, SECOND);
+    assert_eq!(screen.fuel_refusal(&anyway), None);
+    mavie.owner("2026-12-24 11:04", WriteFuel(anyway));
+    assert_eq!(
+        listed(&mavie.screen("2026-12-24 11:04")),
+        ["Subir a serra com vento"]
+    );
+}
+
+#[test]
+fn an_edit_that_arrives_twice_was_saved() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    let edited = change(FIRST, "Subir a serra", "Subir a serra sem parar");
+
+    mavie.owner("2026-12-24 11:01", WriteFuel(edited.clone()));
+    mavie.owner("2026-12-24 11:02", WriteFuel(edited.clone()));
+
+    let screen = mavie.screen("2026-12-24 11:02");
+    assert_eq!(listed(&screen), ["Subir a serra sem parar"]);
+    assert_eq!(screen.fuel_refusal(&edited), None);
+    assert!(!screen.needs_draft(&edited));
+}
+
+#[test]
+fn a_late_request_never_revives_a_deleted_note() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
+    let edited = change(FIRST, "Subir a serra", "Subir a serra sem parar");
+
+    mavie.owner("2026-12-24 11:02", write(FIRST, "Subir a serra"));
+    mavie.owner("2026-12-24 11:02", WriteFuel(edited.clone()));
+
+    let screen = mavie.screen("2026-12-24 11:02");
+    assert_eq!(listed(&screen), ["[deleted]"]);
+    assert_eq!(screen.fuel_refusal(&edited), Some(Deleted));
+
+    let much_later = mavie.screen("2027-03-01 11:00");
+    assert_eq!(much_later.fuel_refusal(&edited), Some(Deleted));
+}
+
+#[test]
+fn an_edit_of_a_deleted_note_can_be_saved_as_a_new_one() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
+    let edited = change(FIRST, "Subir a serra", "Subir a serra sem parar");
+    let screen = mavie.screen("2026-12-24 11:02");
+    assert!(screen.needs_draft(&edited) && screen.continues_as_new(&edited));
+
+    let anyway = screen.overrule_fuel(&edited, SECOND);
+    mavie.owner("2026-12-24 11:02", WriteFuel(anyway));
+    mavie.owner("2026-12-24 11:03", RestoreFuel(FIRST));
 
     assert_eq!(
-        listed(&mavie.screen("2026-12-24 11:02")),
+        listed(&mavie.screen("2026-12-24 11:03")),
+        ["Subir a serra sem parar", "Subir a serra"]
+    );
+}
+
+#[test]
+fn an_older_app_that_sends_only_the_new_text_can_still_edit() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+
+    let request = r#"{"write_fuel":{"id":1,"text":"Subir a serra sem parar"}}"#;
+    mavie.owner("2026-12-24 11:01", serde_json::from_str(request).unwrap());
+
+    assert_eq!(
+        listed(&mavie.screen("2026-12-24 11:01")),
         ["Subir a serra sem parar"]
     );
+}
+
+#[test]
+fn a_draft_is_needed_until_it_is_saved_unless_nothing_was_typed() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    let screen = mavie.screen("2026-12-24 11:00");
+
+    assert!(!screen.needs_draft(&note(FIRST, "Subir a serra ")));
+    assert!(!screen.needs_draft(&note(SECOND, " \n")));
+    assert!(screen.needs_draft(&note(SECOND, "Brincar")));
+    // Blank edges are no change, and an emptied note is not saved like that.
+    assert!(!screen.needs_draft(&change(FIRST, "Subir a serra", " Subir a serra\n")));
+    assert!(screen.needs_draft(&change(FIRST, "Subir a serra", "")));
+}
+
+#[test]
+fn an_unfinished_draft_is_found_at_its_note_or_by_writing_a_new_one() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
+    let screen = mavie.screen("2026-12-24 11:00");
+
+    assert!(!screen.continues_as_new(&change(FIRST, "Subir a serra", "Subir")));
+    assert!(screen.continues_as_new(&note(SECOND, "Brincar")));
+    assert!(!screen.continues_as_new(&note(SECOND, "")));
+}
+
+#[test]
+fn the_app_reads_the_screen_of_a_backend_from_before_there_were_notes() {
+    let screen: Screen = serde_json::from_str(
+        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false}"#,
+    )
+    .unwrap();
+
+    assert!(screen.checked_in && screen.fuel.is_empty());
+}
+
+#[test]
+fn the_app_reads_the_notes_of_a_backend_from_before_they_could_be_strong() {
+    let screen: Screen = serde_json::from_str(
+        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[{"note":{"id":1,"text":"Subir a serra"}},{"deleted":2}]}"#,
+    )
+    .unwrap();
+
+    assert_eq!(listed(&screen), ["Subir a serra", "[deleted]"]);
+    assert_eq!(strong(&screen), [""; 0]);
 }
 
 #[test]
@@ -241,7 +435,7 @@ fn a_fresh_screen_tells_whether_a_lost_change_was_saved() {
     let mut mavie = Mavie::new();
     let tapped = mavie.now("2026-12-24 11:00");
     let first = write(FIRST, " Subir a serra\n");
-    let edited = write(FIRST, "Subir a serra sem parar");
+    let edited = edit(FIRST, "Subir a serra", "Subir a serra sem parar");
     assert!(mavie.screen("2026-12-24 11:00").lacks(&first, &tapped));
 
     mavie.owner("2026-12-24 11:00", first.clone());
@@ -281,7 +475,7 @@ fn the_first_note_is_asked_for_only_while_there_is_none() {
     // Right after deleting, bringing it back is what counts.
     mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
     assert!(!mavie.screen("2026-12-24 11:01").asks_for_first_fuel());
-    assert!(mavie.screen("2026-12-25 11:00").asks_for_first_fuel());
+    assert!(mavie.screen("2026-12-27 11:00").asks_for_first_fuel());
 }
 
 #[test]
@@ -349,7 +543,10 @@ fn a_strong_note_stays_strong_when_edited_or_brought_back() {
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     mavie.owner("2026-12-24 11:01", mark(FIRST, true));
 
-    mavie.owner("2026-12-24 11:02", write(FIRST, "Subir a serra sem parar"));
+    mavie.owner(
+        "2026-12-24 11:02",
+        edit(FIRST, "Subir a serra", "Subir a serra sem parar"),
+    );
     assert_eq!(
         strong(&mavie.screen("2026-12-24 11:02")),
         ["Subir a serra sem parar"]

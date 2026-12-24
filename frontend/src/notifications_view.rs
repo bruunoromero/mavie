@@ -57,7 +57,6 @@ pub fn NotificationsView(
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
     backend: Backend,
     pages: Pages,
-    act: impl Fn(Action) + Copy + Send + 'static,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend {
@@ -91,7 +90,7 @@ pub fn NotificationsView(
             Status::On => {
                 view! {
                     <p>{t!(i18n, notifications.on)}</p>
-                    <button disabled=busy on:click=move |_| act(Action::SendTest)>
+                    <button disabled=busy on:click=move |_| backend.act(Action::SendTest)>
                         {t!(i18n, notifications.test)}
                     </button>
                     <Show when=move || test_sent.get()>
@@ -104,8 +103,7 @@ pub fn NotificationsView(
         <TestWeek
             ends=Signal::derive(move || screen.with(|s| s.as_ref()?.test_week_ends))
             can_start=Signal::derive(move || notifications.status.get() == Status::On)
-            busy
-            act
+            backend
         />
         <button class="quiet" on:click=move |_| pages.open(Page::Home)>
             {t!(i18n, notifications.back)}

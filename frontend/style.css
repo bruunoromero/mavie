@@ -2,12 +2,13 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   /* The same colours as `theme-color` in index.html. */
-  background: #ffffff;
+  --page: #ffffff;
+  background: var(--page);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    background: #121212;
+    --page: #121212;
   }
 }
 
@@ -63,6 +64,14 @@ button[aria-disabled="true"] {
 
 p {
   max-width: 30rem;
+}
+
+/* In view also below a long list of notes. */
+p[role="alert"]:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  padding: 0.75rem 0;
+  background: var(--page);
 }
 
 /* Above the page, without taking its place. */

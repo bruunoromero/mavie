@@ -41,7 +41,7 @@ fn Home() -> impl IntoView {
     } = backend;
     let notifications = Notifications::new();
     let pages = Pages::new();
-    let drafts = Drafts::new();
+    let drafts = Drafts::new(screen);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -56,7 +56,6 @@ fn Home() -> impl IntoView {
         notifications.refresh();
         report();
     };
-    let act = move |action| backend.ask(Some(action));
 
     load();
     // Says so as soon as the connection is lost, then keeps trying until it is back.
@@ -131,14 +130,17 @@ fn Home() -> impl IntoView {
         let signed_out = Some(Problem::NoScreen(ApiError::SignedOut));
         pages.current() == Page::WriteFuel && problem.get() != signed_out
     });
-    Effect::new(move |_| {
-        if pages.current() != Page::WriteFuel {
+    // Only when it was open before: after a login that failed, the draft must still open
+    // once one works.
+    Effect::new(move |was_open: Option<bool>| {
+        let is_open = pages.current() == Page::WriteFuel;
+        if was_open == Some(true) && !is_open {
             drafts.close();
         }
+        is_open
     });
     Effect::new(move |_| {
-        let was_saved = screen.with(|screen| screen.as_ref().is_some_and(|s| drafts.settle(s)));
-        if was_saved && untrack(|| pages.current()) == Page::WriteFuel {
+        if drafts.settle() && untrack(|| pages.current()) == Page::WriteFuel {
             pages.replace(Page::Fuel);
         }
     });
@@ -166,13 +168,13 @@ fn Home() -> impl IntoView {
                 _ if is_writing.get() => ().into_any(),
                 Some(screen) => {
                     match pages.current() {
-                        Page::Home => view! { <ScreenView screen busy drafts pages act /> }.into_any(),
+                        Page::Home => view! { <ScreenView screen backend drafts pages /> }.into_any(),
                         Page::Fuel => {
-                            view! { <FuelList screen busy drafts pages act /> }.into_any()
+                            view! { <FuelList screen backend drafts pages /> }.into_any()
                         }
                         Page::WriteFuel => ().into_any(),
                         Page::Notifications => {
-                            view! { <NotificationsView notifications push_trouble backend pages act /> }
+                            view! { <NotificationsView notifications push_trouble backend pages /> }
                                 .into_any()
                         }
                     }
@@ -190,12 +192,13 @@ fn Home() -> impl IntoView {
                         Problem::NoScreen(ApiError::Offline) => Some(t_string!(i18n, load_offline)),
                         Problem::NoScreen(ApiError::Failed) => Some(t_string!(i18n, load_failed)),
                         Problem::NotSaved => Some(t_string!(i18n, save_failed)),
+                        Problem::TooLate => Some(t_string!(i18n, fuel.too_late)),
                         Problem::MaybeNotSent => Some(t_string!(i18n, notifications.not_sent)),
                     }
                 }}
             </p>
             <Show when=move || is_writing.get()>
-                <FuelEditor drafts backend pages act />
+                <FuelEditor drafts backend pages />
             </Show>
             <Show when=move || can_retry()>
                 <button disabled=busy on:click=move |_| load()>
@@ -222,6 +225,8 @@ enum Problem {
     NoScreen(ApiError),
     /// The screen shows that the last action was not saved.
     NotSaved,
+    /// The last action no longer makes sense, and trying again won't help.
+    TooLate,
     /// Nobody knows whether the test push was sent, and no screen can tell.
     MaybeNotSent,
 }
@@ -235,8 +240,8 @@ pub struct Backend {
     pub busy: RwSignal<bool>,
     /// Whether the last request was for a test push, and it was sent.
     pub test_sent: RwSignal<bool>,
-    /// An action that may or may not have been saved, and when it was taken. The next
-    /// screen tells.
+    /// An action that may not have been saved, and when it was taken. The next screen
+    /// tells.
     unsure: StoredValue<Option<(Action, Zoned)>>,
 }
 
@@ -249,6 +254,10 @@ impl Backend {
             test_sent: RwSignal::new(false),
             unsure: StoredValue::new(None),
         }
+    }
+
+    pub fn act(self, action: Action) {
+        self.ask(Some(action));
     }
 
     /// Takes the owner's action, if there is one, and shows the screen that follows.
@@ -288,6 +297,12 @@ impl Backend {
                 self.problem.set(None);
                 fetch_screen().await
             }
+            Ok(screen) => {
+                if screen.is_too_late(&action) {
+                    self.unsure.set_value(Some((action, asked.clone())));
+                }
+                Ok(screen)
+            }
             answer => answer,
         }
     }
@@ -297,6 +312,7 @@ impl Backend {
             Ok(fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
                 self.problem.set(match unsure {
+                    Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
                     Some((action, _)) if fresh.cannot_tell(&action) => Some(Problem::MaybeNotSent),
                     Some((action, at)) if fresh.lacks(&action, &at) => Some(Problem::NotSaved),
                     _ => None,
@@ -333,14 +349,9 @@ fn SignIn() -> impl IntoView {
 }
 
 #[component]
-fn ScreenView(
-    screen: Screen,
-    #[prop(into)] busy: Signal<bool>,
-    drafts: Drafts,
-    pages: Pages,
-    act: impl Fn(Action) + Copy + 'static,
-) -> impl IntoView {
+fn ScreenView(screen: Screen, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
+    let busy = backend.busy;
     let habit = screen.habit;
     let name = match habit {
         Habit::Movement => t_string!(i18n, habit.movement),
@@ -354,7 +365,7 @@ fn ScreenView(
                 <button
                     class="quiet"
                     disabled=busy
-                    on:click=move |_| act(Action::UndoCheckIn(habit))
+                    on:click=move |_| backend.act(Action::UndoCheckIn(habit))
                 >
                     {t!(i18n, check_in.undo)}
                 </button>
@@ -362,7 +373,7 @@ fn ScreenView(
                 .into_any()
         } else {
             view! {
-                <button disabled=busy on:click=move |_| act(Action::CheckIn(habit))>
+                <button disabled=busy on:click=move |_| backend.act(Action::CheckIn(habit))>
                     {t!(i18n, check_in.make)}
                 </button>
             }

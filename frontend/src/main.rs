@@ -15,6 +15,7 @@ mod pages;
 mod push_log;
 mod receipts;
 mod service_worker;
+mod storage;
 mod test_week;
 mod updates;
 

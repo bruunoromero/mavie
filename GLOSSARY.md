@@ -53,7 +53,7 @@ The ordered tiny steps that carry the owner from what they are absorbed in to ac
 _Avoid_: Checklist, routine, warm-up
 
 **Fuel**:
-One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters.
+One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters. The owner marks the ones that hit hardest as **strong**; the app never decides that itself.
 _Avoid_: Motivation, quote, content, inspiration
 
 **Theme**:

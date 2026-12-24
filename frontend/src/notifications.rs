@@ -1,6 +1,9 @@
 //! Whether this phone gets pushes, and the way to turn them on.
 
-use crate::api::{ApiError, fetch_push_key, save_subscription};
+use crate::{
+    api::{ApiError, fetch_push_key, save_subscription},
+    storage::storage,
+};
 use js_sys::{Promise, Reflect};
 use leptos::{
     prelude::*,
@@ -132,12 +135,11 @@ enum Subscribe {
 
 /// Whether this device was ever subscribed.
 pub fn had_pushes() -> bool {
-    let storage = window().local_storage().ok().flatten();
-    storage.is_some_and(|storage| matches!(storage.get_item(HAD_PUSHES), Ok(Some(_))))
+    storage().is_some_and(|storage| matches!(storage.get_item(HAD_PUSHES), Ok(Some(_))))
 }
 
 fn remember_pushes() {
-    if let Ok(Some(storage)) = window().local_storage() {
+    if let Some(storage) = storage() {
         _ = storage.set_item(HAD_PUSHES, "yes");
     }
 }

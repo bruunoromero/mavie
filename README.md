@@ -61,7 +61,11 @@ A session lasts a year from the last use. To sign out every device, for example 
 
 **Escrever uma nota** on the main screen opens an empty note, and **Suas notas** lists them all. So far they are only collected; nothing sends them. **Forte** marks a note as one that hits hardest, or takes the mark off again.
 
-The note deleted last can be brought back from the list until the day ends, at 04:00. A note that is being written stays on the phone until it is saved, also when the connection fails, the session expires or the app is closed, and comes back the next time the app is opened there.
+A deleted note can be brought back from its place in the list until 04:00 two days after the day it was deleted, so for at least 24 hours. Only somebody who deletes a great many notes in that time loses the first ones earlier.
+
+What is typed stays on the phone until it is saved or thrown away, also when the connection fails, the session expires or the note is deleted elsewhere. If the editor was still open when the app was closed or the login ran out, it opens again by itself the next time. After **Voltar** or a swipe back it doesn't: then the list says **Continuar editando** at that note, and **Escrever uma nota** goes on with an unfinished note that isn't in the list. **Cancelar** throws the text away, after asking.
+
+If a note was changed or deleted elsewhere while it was being edited, saving changes nothing at first. The editor says so, and the owner can save theirs anyway.
 
 ## Pushes
 
@@ -85,7 +89,7 @@ Measured only on a development computer (release build, local `workerd`, the who
 
 ## Updates on the phone
 
-An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded. Only the name and icon stay as they were when it was added.
+An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded, but not while the note editor is open. Only the name and icon stay as they were when it was added.
 
 The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 
