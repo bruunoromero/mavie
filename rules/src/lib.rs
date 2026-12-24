@@ -30,12 +30,22 @@ pub enum Action {
     SendTest,
 }
 
+/// Tells one push subscription of a phone from the next. It is made from the subscription,
+/// but gives nothing of it away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Subscription(pub u64);
+
 /// Something the rules react to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
     Owner(Action),
     /// The wake time asked for in [`Outcome::next_wake`] came. It can arrive late or twice.
     AlarmFired,
+    /// The phone gave its subscription, which gets the pushes from now on. This happens
+    /// each time the app opens, mostly with the same one.
+    PhoneSaved(Subscription),
+    /// The push service said that nothing sent to this subscription can arrive any more.
+    PhoneGone(Subscription),
 }
 
 /// Everything Mavie remembers. Callers store it as they get it and never look inside.
@@ -46,6 +56,16 @@ pub enum Event {
 #[serde(default)]
 pub struct State {
     check_ins: Vec<CheckIn>,
+    phone: Option<Phone>,
+}
+
+/// The phone that gets the pushes.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+struct Phone {
+    subscription: Subscription,
+    /// Whether the push service said that the subscription is gone.
+    #[serde(default)]
+    gone: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,9 +128,48 @@ pub struct Screen {
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
+    /// Whether pushes no longer reach the phone that last asked for them.
+    pub pushes_broken: bool,
+}
+
+/// How a device answers when it is asked for pushes. Only the device itself can tell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    /// Allowed, and the backend has its subscription.
+    Subscribed,
+    /// Allowed, but getting or saving a subscription failed.
+    NotSubscribed,
+    /// A tap can bring up the question.
+    NotAsked,
+    /// Only the device's settings can change it.
+    Blocked,
+}
+
+/// Why pushes that used to arrive don't any more, by what the owner can do about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PushTrouble {
+    /// The subscription is gone and must be replaced.
+    Gone,
+    /// Subscribing failed and can be tried again.
+    NotSubscribed,
+    /// The permission is gone and can be given again.
+    Withdrawn,
+    /// The permission can only be given again in the device's settings.
+    Blocked,
 }
 
 impl Screen {
+    /// What to tell the owner about pushes on this device, whatever page is open.
+    /// `had_pushes` is whether it ever was subscribed.
+    pub fn push_trouble(&self, permission: Permission, had_pushes: bool) -> Option<PushTrouble> {
+        match permission {
+            Permission::Subscribed => self.pushes_broken.then_some(PushTrouble::Gone),
+            Permission::NotSubscribed => Some(PushTrouble::NotSubscribed),
+            Permission::NotAsked => had_pushes.then_some(PushTrouble::Withdrawn),
+            Permission::Blocked => had_pushes.then_some(PushTrouble::Blocked),
+        }
+    }
+
     /// Whether it is still about today. If not, it must not be shown any more.
     pub fn is_for(&self, now: &Zoned) -> bool {
         self.day == day_of(now)
@@ -151,6 +210,25 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             useful_for: TEST_USEFUL_FOR,
         }),
         Event::AlarmFired => {}
+        Event::PhoneSaved(subscription) => {
+            // Only a new subscription can work again after the old one is gone.
+            if state.phone.map(|phone| phone.subscription) != Some(subscription) {
+                state.phone = Some(Phone {
+                    subscription,
+                    gone: false,
+                });
+            }
+        }
+        Event::PhoneGone(subscription) => {
+            // The answer can be late, and the phone may have a new subscription by then.
+            let current = state.phone.get_or_insert(Phone {
+                subscription,
+                gone: true,
+            });
+            if current.subscription == subscription {
+                current.gone = true;
+            }
+        }
     }
     Outcome {
         state,
@@ -166,6 +244,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         day: day_of(now),
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
+        pushes_broken: state.phone.is_some_and(|phone| phone.gone),
     }
 }
 

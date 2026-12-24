@@ -14,7 +14,7 @@ use p256::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 
 /// The only record holds the whole message, so any size above it will do.
 const RECORD_SIZE: u32 = 4096;
@@ -50,6 +50,14 @@ impl Subscription {
     /// Whether messages can be encrypted for it.
     pub fn is_usable(&self) -> bool {
         self.decode().is_ok()
+    }
+
+    /// Differs for each new subscription, even one with the same endpoint, and gives
+    /// nothing of it away.
+    pub fn fingerprint(&self) -> u64 {
+        let parts = [&self.endpoint, &self.keys.p256dh, &self.keys.auth];
+        let hash = Sha256::digest(parts.map(String::as_str).join("\n"));
+        u64::from_be_bytes(hash[..8].try_into().expect("a hash has 32 bytes"))
     }
 
     /// Gives the body of a push, in the `aes128gcm` content encoding. Push services

@@ -63,6 +63,8 @@ Pushes use standard Web Push, with no account or setting to add: the backend mak
 
 The owner allows them under **Notificações** in the app. One device gets them: the one that last opened the app with notifications allowed.
 
+When they stop working, the app says so on every page, with one tap to repair them. It notices when the push service reports the subscription as gone, which takes a push to find out, and when the permission was withdrawn, which it checks each time it is opened. The second is only noticed on a device that had notifications before.
+
 iPhones offer them only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 
 ## Updates on the phone

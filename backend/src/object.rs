@@ -1,8 +1,8 @@
 //! The single Durable Object that holds all state and the alarm (ADR-0002).
 
-use crate::push;
+use crate::push::{self, NotSent};
 use jiff::{Timestamp, Zoned, tz::TimeZone};
-use mavie_rules::{Action, Event, State, handle, screen};
+use mavie_rules::{Action, Event, Outcome, State, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
@@ -60,17 +60,19 @@ impl DurableObject for Mavie {
             }
             (Method::Post, "/api/push/subscription") => {
                 let app = req.url()?.origin().ascii_serialization();
-                let is_saved = match req.json().await {
+                let saved = match req.json().await {
                     Ok(subscription) => {
                         push::save(&self.object.storage(), subscription, app).await?
                     }
-                    Err(_) => false,
+                    Err(_) => None,
                 };
-                return if is_saved {
-                    Response::empty()
-                } else {
-                    Response::error("Unusable subscription", 400)
+                let Some(subscription) = saved else {
+                    return Response::error("Unusable subscription", 400);
                 };
+                let state = self.load().await?.state;
+                self.record(state, &now, Event::PhoneSaved(subscription))
+                    .await?;
+                return Response::empty();
             }
             _ => return Response::error("Not found", 404),
         };
@@ -99,12 +101,36 @@ impl Mavie {
     /// Runs one event through the rules and carries out what they decide. The state is
     /// saved before anything is sent, so that a repeated event can't send it again.
     async fn apply(&self, state: State, now: &Zoned, event: Event) -> Result<Applied> {
+        let outcome = self.record(state, now, event).await?;
+
+        let mut all_sent = true;
+        for nudge in outcome.nudges {
+            if let Err(reason) = push::send(&self.object.storage(), &nudge).await {
+                console_error!("Push not sent: {reason}");
+                all_sent = false;
+                if let NotSent::Gone(subscription) = reason {
+                    // Other requests may have changed the state while this waited.
+                    let Stored { time_zone, state } = self.load().await?;
+                    self.record(state, &now_in(&time_zone)?, Event::PhoneGone(subscription))
+                        .await?;
+                }
+            }
+        }
+        Ok(Applied {
+            state: outcome.state,
+            all_sent,
+        })
+    }
+
+    /// Runs one event through the rules, saves the state and sets the alarm. Sending the
+    /// nudges is left to the caller.
+    async fn record(&self, state: State, now: &Zoned, event: Event) -> Result<Outcome> {
         let outcome = handle(state, now, event);
         let storage = self.object.storage();
 
         let stored = Stored {
             time_zone: now.time_zone().iana_name().unwrap_or("UTC").to_owned(),
-            state: outcome.state,
+            state: outcome.state.clone(),
         };
         storage
             .put(STORAGE_KEY, serde_json::to_string(&stored)?)
@@ -117,20 +143,7 @@ impl Mavie {
             }
             None => storage.delete_alarm().await?,
         }
-
-        // Other requests may change the stored state while this waits for the push
-        // service, so whoever records the answer must load it again.
-        let mut all_sent = true;
-        for nudge in outcome.nudges {
-            if let Err(reason) = push::send(&storage, &nudge).await {
-                console_error!("Push not sent: {reason}");
-                all_sent = false;
-            }
-        }
-        Ok(Applied {
-            state: stored.state,
-            all_sent,
-        })
+        Ok(outcome)
     }
 }
 

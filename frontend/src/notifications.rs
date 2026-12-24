@@ -7,6 +7,7 @@ use leptos::{
     task::spawn_local,
     wasm_bindgen::{JsCast, JsValue},
 };
+use mavie_rules::Permission;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     DomException, Notification, NotificationPermission, PushManager, PushSubscription,
@@ -15,6 +16,9 @@ use web_sys::{
 
 /// The browser gives no limit of its own for these steps.
 const TIMEOUT_MS: i32 = 15_000;
+/// Kept on this device once it has been subscribed. A withdrawn permission looks the same
+/// as one that was never given, so only this tells them apart.
+const HAD_PUSHES: &str = "had_pushes";
 
 /// Where this phone stands. Only the phone knows, so no `Screen` has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,10 +37,26 @@ pub enum Status {
     On,
 }
 
+impl Status {
+    /// `None` while unknown, and where pushes can't be asked for at all.
+    pub fn permission(self) -> Option<Permission> {
+        match self {
+            Self::Checking | Self::NotInstalled | Self::Unsupported => None,
+            Self::NotAsked => Some(Permission::NotAsked),
+            Self::Refused => Some(Permission::Blocked),
+            Self::Failed => Some(Permission::NotSubscribed),
+            Self::On => Some(Permission::Subscribed),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Notifications {
     pub status: RwSignal<Status>,
     pub busy: RwSignal<bool>,
+    /// Whether the backend was just given a subscription, so that an older screen may be
+    /// wrong about it.
+    pub just_saved: RwSignal<bool>,
 }
 
 impl Notifications {
@@ -44,25 +64,38 @@ impl Notifications {
         Self {
             status: RwSignal::new(Status::Checking),
             busy: RwSignal::new(false),
+            just_saved: RwSignal::new(false),
         }
     }
 
     /// Looks again, and refreshes the subscription if notifications are allowed. Never
     /// asks the owner anything.
     pub fn refresh(self) {
-        self.run(async || {});
+        self.run(Subscribe::KeepCurrent, async || {});
     }
 
     /// Asks for permission. iPhones only show the question during a tap, so call this
     /// straight from one.
     pub fn allow(self) {
+        self.ask_and_subscribe(Subscribe::KeepCurrent);
+    }
+
+    /// Replaces a subscription that no longer works. If it stops halfway, the next try or
+    /// the next opening of the app does the rest. Call it straight from a tap too: the
+    /// permission may be gone as well.
+    pub fn repair(self) {
+        self.ask_and_subscribe(Subscribe::Anew);
+    }
+
+    fn ask_and_subscribe(self, how: Subscribe) {
+        // Without a question to show, this answers at once.
         if let Ok(answer) = Notification::request_permission() {
             // The permission itself is read afterwards.
-            self.run(async || _ = JsFuture::from(answer).await);
+            self.run(how, async || _ = JsFuture::from(answer).await);
         }
     }
 
-    fn run(self, first: impl AsyncFnOnce() + 'static) {
+    fn run(self, how: Subscribe, first: impl AsyncFnOnce() + 'static) {
         if self.busy.get_untracked() {
             return;
         }
@@ -71,16 +104,41 @@ impl Notifications {
             first().await;
             let status = match without_permission() {
                 Some(status) => status,
-                None => match subscribe().await {
-                    Ok(()) => Status::On,
-                    // The login is showing, and leads back here.
-                    Err(ApiError::SignedOut) => Status::Checking,
+                None => match subscribe(how).await {
+                    Ok(()) => {
+                        remember_pushes();
+                        self.just_saved.set(true);
+                        Status::On
+                    }
+                    // A new screen will show the login, which leads back here.
+                    Err(ApiError::SignedOut) => {
+                        self.just_saved.set(true);
+                        Status::Checking
+                    }
                     Err(_) => Status::Failed,
                 },
             };
             self.status.set(status);
             self.busy.set(false);
         });
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Subscribe {
+    KeepCurrent,
+    Anew,
+}
+
+/// Whether this device was ever subscribed.
+pub fn had_pushes() -> bool {
+    let storage = window().local_storage().ok().flatten();
+    storage.is_some_and(|storage| matches!(storage.get_item(HAD_PUSHES), Ok(Some(_))))
+}
+
+fn remember_pushes() {
+    if let Ok(Some(storage)) = window().local_storage() {
+        _ = storage.set_item(HAD_PUSHES, "yes");
     }
 }
 
@@ -105,16 +163,18 @@ fn without_permission() -> Option<Status> {
 }
 
 /// Gives the backend this phone's subscription, new or not: the phone may have changed it.
-async fn subscribe() -> Result<(), ApiError> {
+async fn subscribe(how: Subscribe) -> Result<(), ApiError> {
+    // First, so that without a connection nothing gets dropped.
     let key = fetch_push_key().await?;
     let pushes = push_manager().await.map_err(|_| ApiError::Failed)?;
-    let subscription = match subscribe_with(&pushes, &key).await {
-        Ok(subscription) => subscription,
-        Err(error) if is_for_another_key(&error) => replace_subscription(&pushes, &key)
-            .await
-            .map_err(|_| ApiError::Failed)?,
-        Err(_) => return Err(ApiError::Failed),
-    };
+    let subscription = match how {
+        Subscribe::Anew => replace_subscription(&pushes, &key).await,
+        Subscribe::KeepCurrent => match subscribe_with(&pushes, &key).await {
+            Err(error) if is_for_another_key(&error) => replace_subscription(&pushes, &key).await,
+            answer => answer,
+        },
+    }
+    .map_err(|_| ApiError::Failed)?;
     save_subscription(&subscription).await
 }
 

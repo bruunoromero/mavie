@@ -5,7 +5,7 @@
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use mavie_push::{OneTime, ServerKey, Subscription, UnusableKey};
-use mavie_rules::Nudge;
+use mavie_rules::{self as rules, Nudge};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use worker::{
@@ -35,7 +35,7 @@ pub enum NotSent {
     /// No phone has allowed notifications yet.
     NoPhone,
     /// The push service no longer knows the subscription, so nothing sent to it can arrive.
-    Gone,
+    Gone(rules::Subscription),
     Failed(String),
 }
 
@@ -43,7 +43,7 @@ impl fmt::Display for NotSent {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::NoPhone => f.write_str("no phone has allowed notifications"),
-            Self::Gone => f.write_str("the subscription is gone"),
+            Self::Gone(_) => f.write_str("the subscription is gone"),
             Self::Failed(reason) => f.write_str(reason),
         }
     }
@@ -60,14 +60,19 @@ pub async fn public_key(storage: &Storage) -> Result<String> {
     Ok(server_key(storage).await?.public())
 }
 
-/// Replaces the phone that gets the pushes. Returns whether the subscription is usable.
-pub async fn save(storage: &Storage, subscription: Subscription, app: String) -> Result<bool> {
+/// Replaces the phone that gets the pushes. Returns `None` if the subscription is unusable.
+pub async fn save(
+    storage: &Storage,
+    subscription: Subscription,
+    app: String,
+) -> Result<Option<rules::Subscription>> {
     if push_service(&subscription).is_none() || !subscription.is_usable() {
-        return Ok(false);
+        return Ok(None);
     }
+    let saved = rules::Subscription(subscription.fingerprint());
     let phone = Phone { subscription, app };
     storage.put(PHONE, serde_json::to_string(&phone)?).await?;
-    Ok(true)
+    Ok(Some(saved))
 }
 
 /// Succeeds once the push service has taken the push. That doesn't mean it arrived.
@@ -114,7 +119,9 @@ pub async fn send(storage: &Storage, nudge: &Nudge) -> Result<(), NotSent> {
     let mut answer = Fetch::Request(request).send_with_signal(&timeout).await?;
     match answer.status_code() {
         200..300 => Ok(()),
-        404 | 410 => Err(NotSent::Gone),
+        404 | 410 => Err(NotSent::Gone(rules::Subscription(
+            phone.subscription.fingerprint(),
+        ))),
         status => {
             // Push services say why, for example `{"reason":"BadJwtToken"}`.
             let why: String = answer.text().await?.chars().take(200).collect();
