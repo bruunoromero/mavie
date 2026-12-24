@@ -45,7 +45,8 @@
   "push_log": {
     "title": "Resultado do teste",
     "measured": "Cada tempo conta da hora prevista até o aviso chegar ao aparelho, mesmo sem você tocar nele.",
-    "week": "De {{ first }} a {{ last }}",
+    "week": "De {{ first_day }}/{{ first_month }} a {{ last_day }}/{{ last_month }}",
+    "day": "{{ day }}/{{ month }}",
     "share": "{{ percent }}% em até 2 minutos",
     "in_time": "{{ in_time }} de {{ judged }} avisos chegaram a tempo.",
     "others": "Atrasados: {{ late }}. Não recebidos: {{ not_received }}. Não enviados: {{ not_sent }}.",

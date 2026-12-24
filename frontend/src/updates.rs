@@ -1,5 +1,6 @@
 //! Installs `service-worker.js`, which opens the app offline, and notices new builds.
 
+use crate::service_worker::is_offered;
 use leptos::{
     ev,
     prelude::*,
@@ -15,8 +16,7 @@ use web_sys::{ServiceWorker, ServiceWorkerRegistration, ServiceWorkerState};
 /// Call it once: it keeps watching for as long as the page lives.
 pub fn watch_for_updates() -> ReadSignal<bool> {
     let (outdated, set_outdated) = signal(false);
-    // Browsers offer service workers only over HTTPS and on localhost.
-    if window().is_secure_context() {
+    if is_offered() {
         spawn_local(async move {
             let container = window().navigator().service_worker();
             // Without it the app still works, only not offline.

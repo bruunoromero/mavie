@@ -20,6 +20,7 @@ This is a single-context repo:
 │   ├── 0001-pwa-before-native.md
 │   └── 0002-one-durable-object-with-a-portable-core.md
 ├── rules/       every behaviour, in plain Rust
+├── push/        encrypts and signs pushes, in plain Rust
 ├── backend/     Cloudflare Worker and Durable Object
 └── frontend/    Leptos web app
 ```

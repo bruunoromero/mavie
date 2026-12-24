@@ -1,13 +1,9 @@
 //! Which page is open. The address has it too, so it survives a reload and the browser's
 //! back button works.
 
-use leptos::{
-    ev,
-    prelude::*,
-    wasm_bindgen::{JsCast, JsValue, closure::Closure},
-};
+use crate::service_worker::{listen, tell};
+use leptos::{ev, prelude::*, wasm_bindgen::JsValue};
 use mavie_rules::Page;
-use web_sys::MessageEvent;
 
 #[derive(Clone, Copy)]
 pub struct Pages(RwSignal<Page>);
@@ -17,24 +13,21 @@ impl Pages {
     pub fn new() -> Self {
         let pages = Self(RwSignal::new(in_address()));
         _ = window_event_listener(ev::popstate, move |_| pages.0.set(in_address()));
-        // Tapping a push while the app is open (`openPage` in service-worker.js).
-        if window().is_secure_context() {
-            let on_message = Closure::<dyn Fn(MessageEvent)>::new(move |message: MessageEvent| {
-                let page = js_sys::Reflect::get(&message.data(), &"open".into())
-                    .ok()
-                    .and_then(|page| page.as_string());
-                if let Some(page) = page {
-                    pages.open(named(&page));
-                }
-            });
-            _ = window()
-                .navigator()
-                .service_worker()
-                .add_event_listener_with_callback(
-                    "message",
-                    on_message.into_js_value().unchecked_ref(),
-                );
-        }
+        // A tapped push asks for a page (`openPage` in service-worker.js). It is kept there
+        // until this app takes it, because a message only reaches a running app.
+        listen("open", move |page| {
+            if let Some(page) = page.as_string() {
+                pages.open(named(&page));
+            }
+        });
+        let take = || tell("take-page");
+        listen("page_waiting", move |_| take());
+        _ = window_event_listener(ev::visibilitychange, move |_| {
+            if !document().hidden() {
+                take();
+            }
+        });
+        take();
         pages
     }
 

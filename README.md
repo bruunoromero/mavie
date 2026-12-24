@@ -6,7 +6,7 @@ A single-person app that helps its owner start, and keep returning to, healthy h
 
 | Folder | What it is |
 | --- | --- |
-| `rules/` | Plain Rust library with every behaviour. Knows nothing about Cloudflare, HTTP, push or screens |
+| `rules/` | Plain Rust library with every behaviour. Decides what each push says and when, but knows nothing about sending it, Cloudflare, HTTP or how a screen is drawn |
 | `push/` | Plain Rust library that encrypts and signs pushes. Sending them is up to the backend |
 | `backend/` | Rust Cloudflare Worker. Passes `/api/*` to one Durable Object, which asks the rules, stores the state and sets the alarm |
 | `frontend/` | Leptos web app. Shows what the backend returns; Cloudflare serves its files next to the Worker |
@@ -63,19 +63,19 @@ Pushes use standard Web Push, with no account or setting to add: the backend mak
 
 The owner allows them under **Notificações** in the app. One device gets them: the one that last opened the app with notifications allowed.
 
+iPhones offer pushes only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
+
 When they stop working, the app says so on every page, with one tap to repair them. It notices when the push service reports the subscription as gone, which takes a push to find out, and when the permission was withdrawn, which it checks each time it is opened. The second is only noticed on a device that had notifications before.
 
-The same page starts a week of test pushes, about 6 a day between 10:30 and midnight. They come while the app is closed, and the test can be stopped there at any time. A push is sent at most once: if the backend fails while sending one, or only gets to it more than 15 minutes late, that push is skipped.
+The same page starts a week of test pushes, about 6 a day between 10:30 and midnight. They come while the app is closed, and the test can be stopped there at any time. A push is sent at most once: if the backend fails while sending one, or only gets to it more than 15 minutes late, that push is skipped. One sent late in the evening is no longer delivered once it is midnight.
 
-Below that is the result: when each push was planned, sent and received, and the share that arrived within 2 minutes of the planned time. A push that was never sent counts against it. The service worker notes the time when a push reaches the device, without a tap, and keeps it until the backend has it. [`docs/setup.md`](docs/setup.md#week-long-push-test) explains how to run the week.
+Below that is the result: when each push was planned, sent and received, and the share that arrived within 2 minutes of the planned time. A push that was never sent counts against it. The service worker notes when a push reaches the device, without a tap, and keeps that until the backend has it. It reports how long ago the push arrived, not the time, so the device's clock may be wrong. Only setting that clock between the arrival and the report can falsify it, and a slow connection can make an arrival look a few seconds later than it was. [`docs/setup.md`](docs/setup.md#week-long-push-test) explains how to run the week.
 
 ### CPU time
 
 The Worker can't measure its own CPU time, so Cloudflare does: `wrangler.toml` turns on its logs, where each alarm that sends a push has a `cpuTimeMs`. [`docs/setup.md`](docs/setup.md#check-the-cpu-time) says where to look, and what a run stopped by the limit looks like. What applies to alarms on the free plan is still to be observed there.
 
 Measured only on a development computer (release build, local `workerd`, the whole process, so rather too high): about 2.3 ms for a request that sends a push, 1.5 ms for one that only loads the screen, and 5 ms for the first one after a start. Cloudflare's own computers may differ.
-
-iPhones offer them only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 
 ## Updates on the phone
 

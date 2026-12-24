@@ -12,10 +12,11 @@ use mavie_rules::{
     Action::{CheckIn, StartTestWeek, StopTestWeek},
     Event::{AlarmFired, PhoneSaved},
     Habit::Movement,
-    Message, Page, Subscription,
+    Message, Page, SubscriptionFingerprint,
 };
+use std::time::Duration;
 
-const PHONE: Subscription = Subscription(1);
+const PHONE: SubscriptionFingerprint = SubscriptionFingerprint(1);
 
 fn local(wake: Option<Timestamp>) -> String {
     later(wake, 0)
@@ -35,7 +36,7 @@ fn sent_on_time(mavie: &mut Mavie, mut wake: Option<Timestamp>) -> Vec<Zoned> {
         assert!(sent.len() < 100, "the test never ends");
         let at = at.to_zoned(TimeZone::get(common::SAO_PAULO).unwrap());
         let outcome = mavie.event(&at.datetime().to_string(), AlarmFired);
-        sent.extend(outcome.nudges.iter().map(|_| at.clone()));
+        sent.extend(outcome.pushes.iter().map(|_| at.clone()));
         wake = outcome.next_wake;
     }
     sent
@@ -46,7 +47,7 @@ fn a_week_brings_about_six_pushes_a_day_and_ends_by_itself() {
     let mut mavie = Mavie::new();
 
     let started = mavie.owner("2026-12-24 15:00", StartTestWeek);
-    assert!(started.nudges.is_empty());
+    assert!(started.pushes.is_empty());
     let sent = sent_on_time(&mut mavie, started.next_wake);
 
     assert!((40..=44).contains(&sent.len()), "{} pushes", sent.len());
@@ -75,6 +76,31 @@ fn pushes_come_at_varied_times_but_never_between_midnight_and_10_30() {
 }
 
 #[test]
+fn a_phone_that_was_offline_never_gets_a_late_push_after_midnight() {
+    let mut mavie = Mavie::new();
+    let mut wake = mavie.owner("2026-12-24 15:00", StartTestWeek).next_wake;
+    let hour = Duration::from_secs(60 * 60);
+    let mut cut_short = 0;
+
+    while wake.is_some() {
+        let at = mavie.now(&local(wake));
+        let outcome = mavie.event(&local(wake), AlarmFired);
+        let useful_for = outcome.pushes[0].useful_for;
+        if at.hour() < 23 {
+            assert_eq!(useful_for, hour, "at {at}");
+        } else {
+            let until = &at + useful_for;
+            assert_eq!(until.time(), time(0, 0, 0, 0), "at {at}");
+            assert_eq!(until.date(), at.date().tomorrow().unwrap());
+            cut_short += 1;
+        }
+        wake = outcome.next_wake;
+    }
+
+    assert!(cut_short > 0, "no push came after 23:00");
+}
+
+#[test]
 fn each_push_opens_the_notifications_page_and_has_its_own_number() {
     let mut mavie = Mavie::new();
     let first = mavie.owner("2026-12-24 15:00", StartTestWeek).next_wake;
@@ -82,14 +108,14 @@ fn each_push_opens_the_notifications_page_and_has_its_own_number() {
     let one = mavie.event(&local(first), AlarmFired);
     let two = mavie.event(&local(one.next_wake), AlarmFired);
 
-    assert_eq!(one.nudges[0].message, Message::Test);
-    assert_eq!(one.nudges[0].opens, Page::Notifications);
+    assert_eq!(one.pushes[0].message, Message::Test);
+    assert_eq!(one.pushes[0].opens, Page::Notifications);
     // What frontend/service-worker.js reads.
     assert_eq!(
-        serde_json::to_string(&one.nudges[0]).unwrap(),
+        serde_json::to_string(&one.pushes[0]).unwrap(),
         r#"{"message":"test","opens":"notifications","test_push":1}"#
     );
-    assert_eq!(two.nudges[0].test_push, Some(2));
+    assert_eq!(two.pushes[0].test_push, Some(2));
 }
 
 #[test]
@@ -97,11 +123,11 @@ fn a_repeated_alarm_sends_nothing_again() {
     let mut mavie = Mavie::new();
     let due = mavie.owner("2026-12-24 15:00", StartTestWeek).next_wake;
     let first = mavie.event(&local(due), AlarmFired);
-    assert_eq!(first.nudges.len(), 1);
+    assert_eq!(first.pushes.len(), 1);
 
     let again = mavie.event(&local(due), AlarmFired);
 
-    assert!(again.nudges.is_empty());
+    assert!(again.pushes.is_empty());
     assert_eq!(again.next_wake, first.next_wake);
 }
 
@@ -112,7 +138,7 @@ fn an_early_alarm_waits_for_the_planned_time() {
 
     let early = mavie.event(&later(due, -1), AlarmFired);
 
-    assert!(early.nudges.is_empty());
+    assert!(early.pushes.is_empty());
     assert_eq!(early.next_wake, due);
 }
 
@@ -124,8 +150,8 @@ fn a_push_a_few_minutes_late_is_still_sent_once() {
     let late = mavie.event(&later(due, 10), AlarmFired);
     let again = mavie.event(&later(due, 11), AlarmFired);
 
-    assert_eq!(late.nudges.len(), 1);
-    assert!(again.nudges.is_empty());
+    assert_eq!(late.pushes.len(), 1);
+    assert!(again.pushes.is_empty());
 }
 
 #[test]
@@ -133,15 +159,15 @@ fn after_hours_without_alarms_the_missed_pushes_are_dropped_but_keep_their_numbe
     let mut mavie = Mavie::new();
     let started = mavie.owner("2026-12-24 04:00", StartTestWeek);
     let first = mavie.event(&local(started.next_wake), AlarmFired);
-    assert_eq!(first.nudges[0].test_push, Some(1));
+    assert_eq!(first.pushes[0].test_push, Some(1));
 
     // The other five of that day never came.
     let morning = mavie.event("2026-12-25 09:00", AlarmFired);
     let next = mavie.event(&local(morning.next_wake), AlarmFired);
 
-    assert!(morning.nudges.is_empty());
+    assert!(morning.pushes.is_empty());
     assert!(morning.next_wake.unwrap() >= mavie.now("2026-12-25 10:30").timestamp());
-    assert_eq!(next.nudges[0].test_push, Some(7));
+    assert_eq!(next.pushes[0].test_push, Some(7));
 }
 
 #[test]
@@ -151,7 +177,7 @@ fn an_alarm_after_the_whole_week_ends_the_test_silently() {
 
     let outcome = mavie.event("2027-01-10 15:00", AlarmFired);
 
-    assert!(outcome.nudges.is_empty());
+    assert!(outcome.pushes.is_empty());
     assert_eq!(outcome.next_wake, None);
 }
 
@@ -175,7 +201,7 @@ fn a_check_in_leaves_the_next_push_as_planned() {
 
     // Opened just before a late alarm: the push is still due.
     let after = mavie.owner(&later(due, 5), CheckIn(Movement));
-    assert!(after.nudges.is_empty());
+    assert!(after.pushes.is_empty());
     assert_eq!(after.next_wake, due);
 }
 
@@ -188,7 +214,7 @@ fn stopping_sends_nothing_more() {
     let leftover = mavie.event(&local(due), AlarmFired);
 
     assert_eq!(stopped.next_wake, None);
-    assert!(leftover.nudges.is_empty());
+    assert!(leftover.pushes.is_empty());
     assert_eq!(leftover.next_wake, None);
 }
 
@@ -197,13 +223,13 @@ fn a_new_test_after_stopping_never_reuses_a_number() {
     let mut mavie = Mavie::new();
     let started = mavie.owner("2026-12-24 15:00", StartTestWeek);
     let first = mavie.event(&local(started.next_wake), AlarmFired);
-    assert_eq!(first.nudges[0].test_push, Some(1));
+    assert_eq!(first.pushes[0].test_push, Some(1));
 
     mavie.owner(&later(started.next_wake, 1), StopTestWeek);
     let restarted = mavie.owner(&later(started.next_wake, 2), StartTestWeek);
     let next = mavie.event(&local(restarted.next_wake), AlarmFired);
 
-    assert_eq!(next.nudges[0].test_push, Some(2));
+    assert_eq!(next.pushes[0].test_push, Some(2));
 }
 
 #[test]
@@ -263,7 +289,7 @@ fn pushes_follow_the_phone_to_another_time_zone() {
     let opened = mavie.event("2026-12-25 02:00", PhoneSaved(PHONE));
     let next = opened.next_wake.unwrap();
 
-    assert!(opened.nudges.is_empty());
+    assert!(opened.pushes.is_empty());
     assert!(next >= mavie.now("2026-12-25 10:30").timestamp());
     assert!(next < mavie.now("2026-12-25 12:15").timestamp());
 }
@@ -274,7 +300,7 @@ fn travelling_west_does_not_bring_back_or_miss_pushes() {
     mavie.travel_to("Asia/Tokyo");
     mavie.owner("2026-12-24 04:00", StartTestWeek);
     let night = mavie.event("2026-12-24 23:59", AlarmFired);
-    assert!(night.nudges.is_empty());
+    assert!(night.pushes.is_empty());
 
     // The same night in Tokyo is the afternoon in São Paulo.
     mavie.travel_to(common::SAO_PAULO);
@@ -283,7 +309,7 @@ fn travelling_west_does_not_bring_back_or_miss_pushes() {
 
     assert!(opened.next_wake.unwrap() < mavie.now("2026-12-24 21:30").timestamp());
     // Six passed in Tokyo, and none in between.
-    assert_eq!(next.nudges[0].test_push, Some(7));
+    assert_eq!(next.pushes[0].test_push, Some(7));
 }
 
 #[test]
@@ -298,7 +324,7 @@ fn a_late_push_is_dropped_where_it_is_already_night() {
     mavie.travel_to("Asia/Tokyo");
     let outcome = mavie.event(&abroad.datetime().to_string(), AlarmFired);
 
-    assert!(outcome.nudges.is_empty());
+    assert!(outcome.pushes.is_empty());
 }
 
 #[test]

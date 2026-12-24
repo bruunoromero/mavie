@@ -1,5 +1,5 @@
 use crate::i18n::*;
-use jiff::civil::{Date, DateTime};
+use jiff::civil::DateTime;
 use leptos::prelude::*;
 use mavie_rules::{Arrival, LoggedPush, TestLog};
 
@@ -28,8 +28,20 @@ pub fn PushLog(#[prop(into)] logs: Signal<Vec<TestLog>>) -> impl IntoView {
 #[component]
 fn Week(log: TestLog, is_newest: bool) -> impl IntoView {
     let i18n = use_i18n();
-    let day = |push: Option<&LoggedPush>| push.map(|push| day(push.planned.date()));
-    let (first, last) = (day(log.pushes.last()), day(log.pushes.first()));
+    let title = log
+        .pushes
+        .last()
+        .zip(log.pushes.first())
+        .map(|(first, last)| {
+            t!(
+                i18n,
+                push_log.week,
+                first_day = first.planned.day(),
+                first_month = first.planned.month(),
+                last_day = last.planned.day(),
+                last_month = last.planned.month()
+            )
+        });
     let in_time = log.count(Arrival::InTime);
     let judged = log.judged();
     let late = log.count(Arrival::Late);
@@ -43,7 +55,7 @@ fn Week(log: TestLog, is_newest: bool) -> impl IntoView {
 
     view! {
         <details open=is_newest>
-            <summary>{t!(i18n, push_log.week, first, last)}</summary>
+            <summary>{title}</summary>
             {match log.percent_in_time() {
                 Some(percent) => {
                     view! {
@@ -72,7 +84,11 @@ fn Week(log: TestLog, is_newest: bool) -> impl IntoView {
 /// The pushes of one day, which are never none.
 #[component]
 fn Day(pushes: Vec<LoggedPush>) -> impl IntoView {
-    let date = pushes.first().map(|push| day(push.planned.date()));
+    let i18n = use_i18n();
+    let date = pushes.first().map(|push| {
+        let (day, month) = (push.planned.day(), push.planned.month());
+        t!(i18n, push_log.day, day, month)
+    });
 
     view! {
         <tbody>
@@ -117,10 +133,6 @@ fn Row(push: LoggedPush) -> impl IntoView {
             </td>
         </tr>
     }
-}
-
-fn day(date: Date) -> String {
-    format!("{}/{}", date.day(), date.month())
 }
 
 fn second(at: DateTime) -> String {

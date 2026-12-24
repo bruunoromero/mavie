@@ -2,16 +2,15 @@ use crate::{
     api::{ApiError, LOGIN_URL, fetch_screen, send_action},
     clock::now,
     i18n::*,
-    notifications::{Notifications, Status, had_pushes},
+    notifications::{Notifications, had_pushes},
+    notifications_view::{NotificationsView, PushTroubleView},
     pages::Pages,
-    push_log::PushLog,
     receipts::{report, watch_for_reports},
-    test_week::TestWeek,
     updates::watch_for_updates,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, Habit, Page, PushTrouble, Screen};
+use mavie_rules::{Action, Habit, Page, PushRepair, Screen};
 use std::time::Duration;
 
 const RETRY_EVERY: Duration = Duration::from_secs(5);
@@ -73,14 +72,13 @@ fn Home() -> impl IntoView {
 
     // A screen may be older than the subscription it calls broken, so ask again before
     // saying so. The effect's own value is whether that request is running.
-    let calls_broken =
-        move || screen.with(|screen| screen.as_ref().is_some_and(|screen| screen.pushes_broken));
+    let push_repair = move || screen.with(|screen| screen.as_ref().map(Screen::push_repair));
     Effect::new(move |asking: Option<bool>| {
         let asking = asking.unwrap_or(false);
         if !notifications.just_saved.get() || busy.get() {
             return asking;
         }
-        if !asking && untrack(calls_broken) {
+        if !asking && untrack(push_repair) == Some(PushRepair::SubscribeAnew) {
             backend.ask(None);
             return true;
         }
@@ -104,12 +102,9 @@ fn Home() -> impl IntoView {
         });
         trouble.filter(|_| !notifications.just_saved.get())
     });
-    let repair = move || {
-        if untrack(calls_broken) {
-            notifications.repair();
-        } else {
-            notifications.allow();
-        }
+    let repair = move || match untrack(push_repair) {
+        Some(PushRepair::SubscribeAnew) => notifications.repair(),
+        Some(PushRepair::Subscribe) | None => notifications.allow(),
     };
 
     let can_retry = move || {
@@ -195,13 +190,13 @@ enum Problem {
 
 /// What the backend last said, and the one request that may be running.
 #[derive(Clone, Copy)]
-struct Backend {
+pub struct Backend {
     /// Only ever holds an answer that nothing has cast doubt on since.
-    screen: RwSignal<Option<Screen>>,
+    pub screen: RwSignal<Option<Screen>>,
     problem: RwSignal<Option<Problem>>,
-    busy: RwSignal<bool>,
+    pub busy: RwSignal<bool>,
     /// Whether the last request was for a test push, and it was sent.
-    test_sent: RwSignal<bool>,
+    pub test_sent: RwSignal<bool>,
     /// An action that may or may not have been saved, and when it was taken. The next
     /// screen tells.
     unsure: StoredValue<Option<(Action, Zoned)>>,
@@ -264,9 +259,7 @@ impl Backend {
             Ok(fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
                 self.problem.set(match unsure {
-                    // The screen says what is wrong and how to repair it.
-                    Some((Action::SendTest, _)) if fresh.pushes_broken => None,
-                    Some((Action::SendTest, _)) => Some(Problem::MaybeNotSent),
+                    Some((action, _)) if fresh.cannot_tell(action) => Some(Problem::MaybeNotSent),
                     Some((action, at)) if fresh.lacks(action, &at) => Some(Problem::NotSaved),
                     _ => None,
                 });
@@ -339,110 +332,5 @@ fn ScreenView(
         <button class="quiet" on:click=move |_| pages.open(Page::Notifications)>
             {t!(i18n, notifications.title)}
         </button>
-    }
-}
-
-/// Says that pushes stopped working, with one tap to repair them where that is possible.
-#[component]
-fn PushTroubleView(
-    trouble: PushTrouble,
-    #[prop(into)] busy: Signal<bool>,
-    repair: impl Fn() + Copy + 'static,
-) -> impl IntoView {
-    let i18n = use_i18n();
-    let (explanation, button) = match trouble {
-        PushTrouble::Gone => (
-            t_string!(i18n, notifications.gone),
-            Some(t_string!(i18n, notifications.repair)),
-        ),
-        PushTrouble::NotSubscribed => (
-            t_string!(i18n, notifications.failed),
-            Some(t_string!(i18n, retry)),
-        ),
-        PushTrouble::Withdrawn => (
-            t_string!(i18n, notifications.withdrawn),
-            Some(t_string!(i18n, notifications.allow)),
-        ),
-        PushTrouble::Blocked => (t_string!(i18n, notifications.refused), None),
-    };
-
-    view! {
-        <section class="trouble" role="alert">
-            <p>{explanation}</p>
-            {button
-                .map(|label| {
-                    view! {
-                        <button disabled=busy on:click=move |_| repair()>
-                            {label}
-                        </button>
-                    }
-                })}
-        </section>
-    }
-}
-
-/// Where the owner allows notifications and tests them.
-#[component]
-fn NotificationsView(
-    notifications: Notifications,
-    #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
-    backend: Backend,
-    pages: Pages,
-    act: impl Fn(Action) + Copy + Send + 'static,
-) -> impl IntoView {
-    let i18n = use_i18n();
-    let Backend {
-        screen,
-        busy,
-        test_sent,
-        ..
-    } = backend;
-    let setting_up = notifications.busy;
-
-    view! {
-        <h2>{t!(i18n, notifications.title)}</h2>
-        {move || match notifications.status.get() {
-            // It is already above every page.
-            _ if push_trouble.get().is_some() => ().into_any(),
-            Status::Checking | Status::Failed => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
-            Status::NotInstalled => {
-                view! { <p>{t!(i18n, notifications.not_installed)}</p> }.into_any()
-            }
-            Status::Unsupported => view! { <p>{t!(i18n, notifications.unsupported)}</p> }.into_any(),
-            Status::NotAsked => {
-                view! {
-                    <p>{t!(i18n, notifications.intro)}</p>
-                    <button disabled=setting_up on:click=move |_| notifications.allow()>
-                        {t!(i18n, notifications.allow)}
-                    </button>
-                }
-                    .into_any()
-            }
-            Status::Refused => view! { <p>{t!(i18n, notifications.refused)}</p> }.into_any(),
-            Status::On => {
-                view! {
-                    <p>{t!(i18n, notifications.on)}</p>
-                    <button disabled=busy on:click=move |_| act(Action::SendTest)>
-                        {t!(i18n, notifications.test)}
-                    </button>
-                    <Show when=move || test_sent.get()>
-                        <p role="status">{t!(i18n, notifications.sent)}</p>
-                    </Show>
-                }
-                    .into_any()
-            }
-        }}
-        <TestWeek
-            ends=Signal::derive(move || screen.with(|s| s.as_ref()?.test_week_ends))
-            can_start=Signal::derive(move || notifications.status.get() == Status::On)
-            busy
-            act
-        />
-        <button class="quiet" on:click=move |_| pages.open(Page::Home)>
-            {t!(i18n, notifications.back)}
-        </button>
-        <PushLog logs=Signal::derive(move || {
-            screen.with(|s| s.as_ref().map(|s| s.test_logs.clone()).unwrap_or_default())
-        }) />
     }
 }

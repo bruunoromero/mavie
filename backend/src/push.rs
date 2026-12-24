@@ -5,7 +5,7 @@
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use mavie_push::{OneTime, ServerKey, Subscription, UnusableKey};
-use mavie_rules::{self as rules, Nudge};
+use mavie_rules::{Push, SubscriptionFingerprint};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use worker::{
@@ -35,7 +35,7 @@ pub enum NotSent {
     /// No phone has allowed notifications yet.
     NoPhone,
     /// The push service no longer knows the subscription, so nothing sent to it can arrive.
-    Gone(rules::Subscription),
+    Gone(SubscriptionFingerprint),
     Failed(String),
 }
 
@@ -61,22 +61,22 @@ pub async fn public_key(storage: &Storage) -> Result<String> {
 }
 
 /// Replaces the phone that gets the pushes. Returns `None` if the subscription is unusable.
-pub async fn save(
+pub async fn save_subscription(
     storage: &Storage,
     subscription: Subscription,
     app: String,
-) -> Result<Option<rules::Subscription>> {
+) -> Result<Option<SubscriptionFingerprint>> {
     if push_service(&subscription).is_none() || !subscription.is_usable() {
         return Ok(None);
     }
-    let saved = rules::Subscription(subscription.fingerprint());
+    let saved = SubscriptionFingerprint(subscription.fingerprint());
     let phone = Phone { subscription, app };
     storage.put(PHONE, serde_json::to_string(&phone)?).await?;
     Ok(Some(saved))
 }
 
 /// Succeeds once the push service has taken the push. That doesn't mean it arrived.
-pub async fn send(storage: &Storage, nudge: &Nudge) -> Result<(), NotSent> {
+pub async fn send(storage: &Storage, push: &Push) -> Result<(), NotSent> {
     let phone: Option<String> = storage.get(PHONE).await?;
     let phone: Phone = match phone {
         Some(json) => serde_json::from_str(&json).map_err(Error::from)?,
@@ -89,7 +89,7 @@ pub async fn send(storage: &Storage, nudge: &Nudge) -> Result<(), NotSent> {
         private_key: random()?,
         salt: random()?,
     };
-    let message = serde_json::to_vec(nudge).map_err(Error::from)?;
+    let message = serde_json::to_vec(push).map_err(Error::from)?;
     let body = phone
         .subscription
         .encrypt(&message, &one_time)
@@ -105,8 +105,8 @@ pub async fn send(storage: &Storage, nudge: &Nudge) -> Result<(), NotSent> {
     headers.set("Authorization", &authorization)?;
     headers.set("Content-Encoding", "aes128gcm")?;
     headers.set("Content-Type", "application/octet-stream")?;
-    headers.set("TTL", &nudge.useful_for.as_secs().to_string())?;
-    // A nudge is about now, so it must also reach a phone that is saving power.
+    headers.set("TTL", &push.useful_for.as_secs().to_string())?;
+    // A push is about now, so it must also reach a phone that is saving power.
     headers.set("Urgency", "high")?;
     let mut init = RequestInit::new();
     init.with_method(Method::Post)
@@ -119,7 +119,7 @@ pub async fn send(storage: &Storage, nudge: &Nudge) -> Result<(), NotSent> {
     let mut answer = Fetch::Request(request).send_with_signal(&timeout).await?;
     match answer.status_code() {
         200..300 => Ok(()),
-        404 | 410 => Err(NotSent::Gone(rules::Subscription(
+        404 | 410 => Err(NotSent::Gone(SubscriptionFingerprint(
             phone.subscription.fingerprint(),
         ))),
         status => {

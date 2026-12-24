@@ -7,9 +7,11 @@ mod api;
 mod app;
 mod clock;
 mod notifications;
+mod notifications_view;
 mod pages;
 mod push_log;
 mod receipts;
+mod service_worker;
 mod test_week;
 mod updates;
 

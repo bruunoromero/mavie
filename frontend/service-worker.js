@@ -12,6 +12,11 @@ const PAGE = "/";
 const cacheName = `mavie-${FILES[PAGE]}`;
 // Outlives every build: when each push arrived, until the backend knows.
 const RECEIPTS = "receipts";
+// Outlives a restart of this worker: the page a tapped notification asked for, until the
+// app takes it.
+const TAPPED = "tapped";
+// Long enough for the app to load. Later, it would only take the owner by surprise.
+const TAP_LASTS_MS = 60_000;
 // Well within the time a closed app gets to handle a push.
 const REPORT_TIMEOUT_MS = 10_000;
 
@@ -28,18 +33,22 @@ addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => names.filter((name) => name !== cacheName && name !== RECEIPTS))
+      .then((names) => names.filter((name) => ![cacheName, RECEIPTS, TAPPED].includes(name)))
       .then((old) => Promise.all(old.map((name) => caches.delete(name)))),
   );
 });
 
-// The page asks for this once it has loaded, so it never loses files halfway.
+// From the app (frontend/src/service_worker.rs).
 addEventListener("message", (event) => {
   if (event.data === "take-over") {
+    // Asked once the page has loaded, so it never loses files halfway.
     event.waitUntil(skipWaiting());
   } else if (event.data === "report") {
     // The app asks each time it opens or resumes.
     event.waitUntil(reportReceipts());
+  } else if (event.data === "take-page") {
+    // Each time it opens or resumes too, and after `page_waiting`.
+    event.waitUntil(givePage(event.source));
   }
 });
 
@@ -65,34 +74,34 @@ async function fromCache(path, request) {
   return (await cache.match(path)) ?? fetch(request);
 }
 
-// The data is a `Nudge` from the rules. iPhones withdraw the permission from apps that
+// The data is a `Push` from the rules. iPhones withdraw the permission from apps that
 // get a push and show nothing, so this must always show something.
 addEventListener("push", (event) => {
   const received = new Date().toISOString();
-  let nudge = {};
+  let push = {};
   try {
-    nudge = event.data.json() ?? {};
+    push = event.data.json() ?? {};
   } catch {
     // Still a push, only an unreadable one.
   }
-  const { title, body } = MESSAGES[nudge.message] ?? MESSAGES.unknown;
+  const { title, body } = MESSAGES[push.message] ?? MESSAGES.unknown;
   // Without an icon: Chrome would wait for the download, and iPhones show the app's own.
   event.waitUntil(
     registration.showNotification(title, {
       body,
-      data: { opens: nudge.opens ?? "home" },
+      data: { opens: push.opens ?? "home" },
     }),
   );
   // Apart from the notification, which must not wait for this or fail with it.
   event.waitUntil(
-    keepReceipt(nudge.test_push, received)
+    keepReceipt(push.test_push, received)
       .then(reportReceipts)
       .catch((error) => console.error("Receipt not reported", error)),
   );
 });
 
 // Only the pushes of a test week have a number. Each receipt is an entry of its own, so
-// that pushes arriving together can't overwrite each other's. A `Receipt` of the rules.
+// that pushes arriving together can't overwrite each other's.
 async function keepReceipt(number, received) {
   if (!Number.isInteger(number)) {
     return;
@@ -113,7 +122,7 @@ async function reportReceipts() {
     try {
       const kept = await receipts.match(key);
       // Another push or the app may have reported it meanwhile.
-      if (kept && (await report(await kept.text()))) {
+      if (kept && (await report(await kept.json()))) {
         await receipts.delete(key);
         anyReported = true;
       }
@@ -129,14 +138,16 @@ async function reportReceipts() {
   }
 }
 
-async function report(receipt) {
+// Sends a `Receipt` of the rules. It says how long ago the push arrived rather than when,
+// because this phone's clock may be wrong.
+async function report({ number, received }) {
   const { ok } = await fetch("/api/push/receipt", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
-    body: receipt,
+    body: JSON.stringify({ number, arrived_ms_ago: Date.now() - Date.parse(received) }),
     signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
   });
   return ok;
@@ -149,12 +160,32 @@ addEventListener("notificationclick", (event) => {
 
 // `page` is a `Page` from the rules, which is also its address (frontend/src/pages.rs).
 async function openPage(page) {
+  const kept = keepPage(page);
   const [app] = await clients.matchAll({ type: "window", includeUncontrolled: true });
-  if (!app) {
-    await clients.openWindow(`/${page}`);
-    return;
+  if (app) {
+    // Without reloading, so nothing the app is doing gets lost. A window that is still
+    // loading, or that the phone has discarded, misses the message but asks by itself.
+    const told = kept.then(() => app.postMessage({ page_waiting: true }));
+    await Promise.all([app.focus(), told]);
+  } else {
+    await Promise.all([clients.openWindow(`/${page}`), kept]);
   }
-  // Without reloading, so nothing the app is doing gets lost.
-  app.postMessage({ open: page });
-  await app.focus();
+}
+
+async function keepPage(page) {
+  const tapped = await caches.open(TAPPED);
+  await tapped.put("/", Response.json({ page, at: Date.now() }));
+}
+
+// Gives the page away only once, and not at all if the tap was too long ago.
+async function givePage(app) {
+  const tapped = await caches.open(TAPPED);
+  const kept = await tapped.match("/");
+  if (kept && (await tapped.delete("/"))) {
+    const { page, at } = await kept.json();
+    const age = Date.now() - at;
+    if (age >= 0 && age <= TAP_LASTS_MS) {
+      app.postMessage({ open: page });
+    }
+  }
 }

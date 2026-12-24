@@ -84,7 +84,7 @@ fn checking_in_sends_nothing_and_schedules_nothing() {
 
     let outcome = mavie.owner("2026-12-24 11:00", CheckIn(Movement));
 
-    assert_eq!(outcome.nudges, []);
+    assert_eq!(outcome.pushes, []);
     assert_eq!(outcome.next_wake, None);
 }
 
@@ -95,6 +95,6 @@ fn a_stray_alarm_changes_nothing() {
 
     let outcome = mavie.event("2026-12-24 12:00", Event::AlarmFired);
 
-    assert_eq!(outcome.nudges, []);
+    assert_eq!(outcome.pushes, []);
     assert!(mavie.screen("2026-12-24 12:00").checked_in);
 }

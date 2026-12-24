@@ -1,6 +1,6 @@
 //! A week of test pushes at varied times, to learn whether pushes reach a locked phone.
 
-use crate::{Message, Nudge, Page, SILENT_UNTIL, TEST_USEFUL_FOR, is_silent};
+use crate::{Push, SILENT_UNTIL, is_silent};
 use jiff::{
     SignedDuration, Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime},
@@ -19,8 +19,9 @@ const LATEST: SignedDuration = SignedDuration::from_mins(15);
 
 /// A push that arrives within this time after its planned time arrived in time.
 const IN_TIME: SignedDuration = SignedDuration::from_mins(2);
-/// How far the phone's clock may be off. A time further out says nothing about the push.
-const CLOCK_ERROR: SignedDuration = SignedDuration::from_mins(1);
+/// How far off the phone may be about when a push arrived, because its clock was set
+/// before it reported. An arrival further before the planned time isn't about that push.
+const PHONE_ERROR: SignedDuration = SignedDuration::from_mins(1);
 
 /// Everything about test weeks: the running one and every push so far.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -59,8 +60,9 @@ struct TestPush {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Receipt {
     pub number: u32,
-    /// By the phone's clock.
-    pub received: Timestamp,
+    /// How long before this report it arrived. The phone measures that with its own clock
+    /// alone, so it doesn't matter whether that clock is right.
+    pub arrived_ms_ago: i64,
 }
 
 /// The pushes of one test week whose time has come.
@@ -134,15 +136,12 @@ impl TestWeeks {
         if self.running.is_some() {
             return;
         }
-        let started = now.timestamp();
-        let ends = now.saturating_add(7.days()).timestamp();
-        self.running = self
-            .first_push_after(now, started, ends)
-            .map(|next_push| TestWeek {
-                started,
-                ends,
-                next_push,
-            });
+        let week = TestWeek {
+            started: now.timestamp(),
+            ends: now.saturating_add(7.days()).timestamp(),
+            next_push: now.timestamp(),
+        };
+        self.running = self.with_first_push_after(now, week);
     }
 
     /// Drops what was still to come. The pushes so far stay known, also those that should
@@ -165,9 +164,7 @@ impl TestWeeks {
             .running
             .take_if(|week| week.next_push > now.timestamp())
         {
-            self.running = self
-                .first_push_after(now, week.started, week.ends)
-                .map(|next_push| TestWeek { next_push, ..week });
+            self.running = self.with_first_push_after(now, week);
         }
     }
 
@@ -176,8 +173,8 @@ impl TestWeeks {
     }
 
     /// Goes past every push whose time has come and returns the one that is due, if any.
-    /// It then counts as sent, so asking again can't send it twice.
-    pub fn take_due(&mut self, now: &Zoned) -> Option<Nudge> {
+    /// Its time is then over, so asking again can't send it twice.
+    pub fn take_due(&mut self, now: &Zoned) -> Option<Push> {
         let mut due = None;
         while let Some(week) = self
             .running
@@ -197,15 +194,14 @@ impl TestWeeks {
                 due = Some(number);
             }
             let after = planned.to_zoned(now.time_zone().clone());
-            self.running = self
-                .first_push_after(&after, week.started, week.ends)
-                .map(|next_push| TestWeek { next_push, ..week });
+            self.running = self.with_first_push_after(&after, week);
         }
-        due.map(|number| Nudge {
-            message: Message::Test,
-            opens: Page::Notifications,
-            useful_for: TEST_USEFUL_FOR,
-            test_push: Some(number),
+        due.map(|number| {
+            let push = Push {
+                test_push: Some(number),
+                ..Push::test()
+            };
+            push.only_before_silence(now)
         })
     }
 
@@ -215,16 +211,17 @@ impl TestWeeks {
         }
     }
 
-    /// Believes the phone's clock as long as the time is possible: after the planned time
-    /// and not in the future.
+    /// Believes the phone as long as its answer is possible: after the planned time and not
+    /// in the future.
     pub fn received(&mut self, receipt: Receipt, now: &Zoned) {
-        let Some(push) = self.numbered(receipt.number) else {
+        let age = SignedDuration::from_millis(receipt.arrived_ms_ago.max(0));
+        let Ok(received) = now.timestamp().checked_sub(age) else {
             return;
         };
-        let (earliest, latest) = (push.planned, now.timestamp());
-        let possible = earliest - CLOCK_ERROR..=latest + CLOCK_ERROR;
-        if earliest <= latest && possible.contains(&receipt.received) {
-            let received = receipt.received.clamp(earliest, latest);
+        if let Some(push) = self.numbered(receipt.number)
+            && received >= push.planned - PHONE_ERROR
+        {
+            let received = received.max(push.planned);
             push.received = Some(push.received.map_or(received, |first| first.min(received)));
         }
     }
@@ -257,22 +254,18 @@ impl TestWeeks {
             .collect()
     }
 
-    /// Asking twice gives the same answer, as long as no push comes in between and the
-    /// time zone stays the same.
-    fn first_push_after(
-        &self,
-        after: &Zoned,
-        started: Timestamp,
-        ends: Timestamp,
-    ) -> Option<Timestamp> {
+    /// Plans the next push of a week, or gives `None` if no more fit in it. Asking twice
+    /// gives the same answer, as long as no push comes in between and the time zone stays
+    /// the same.
+    fn with_first_push_after(&self, after: &Zoned, week: TestWeek) -> Option<TestWeek> {
         let last = self.pushes.last().map(|push| push.planned);
-        after
+        let next_push = after
             .date()
             .series(1.day())
             .take(9)
             .flat_map(|day| (0..PARTS_OF_DAY).map(move |part| (day, part)))
             .filter_map(|(day, part)| {
-                let minutes = part * MINUTES_PER_PART + varied_minutes(started, day, part);
+                let minutes = part * MINUTES_PER_PART + varied_minutes(week.started, day, part);
                 let time = day.to_datetime(SILENT_UNTIL) + minutes.minutes();
                 Some(time.to_zoned(after.time_zone().clone()).ok()?.timestamp())
             })
@@ -280,7 +273,8 @@ impl TestWeeks {
                 *time > after.timestamp()
                     && last.is_none_or(|last| time.duration_since(last) >= SHORTEST_GAP)
             })
-            .filter(|time| *time < ends)
+            .filter(|time| *time < week.ends)?;
+        Some(TestWeek { next_push, ..week })
     }
 }
 

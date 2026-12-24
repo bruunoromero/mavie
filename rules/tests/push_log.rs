@@ -51,10 +51,12 @@ impl Week {
     }
 
     fn reported(&mut self, seconds: i64, number: u32, received: i64) {
-        let received = (&self.planned + received.seconds()).timestamp();
         let at = self.at(seconds).to_string();
-        self.mavie
-            .event(&at, TestPushReceived(Receipt { number, received }));
+        let receipt = Receipt {
+            number,
+            arrived_ms_ago: 1000 * (seconds - received),
+        };
+        self.mavie.event(&at, TestPushReceived(receipt));
     }
 
     fn logs(&self, seconds: i64) -> Vec<TestLog> {
@@ -237,14 +239,34 @@ fn a_receipt_for_an_unknown_push_changes_nothing() {
 }
 
 #[test]
-fn an_impossible_time_is_no_proof_of_arrival() {
+fn the_phone_tells_how_long_ago_a_push_arrived() {
+    let receipt: Receipt = serde_json::from_str(r#"{"number":1,"arrived_ms_ago":4000}"#).unwrap();
+    let mut week = Week::started("2026-12-24 15:00");
+    week.alarm(1);
+
+    // What frontend/service-worker.js sends. The phone's clock doesn't matter that way.
+    let at = week.at(9).to_string();
+    week.mavie.event(&at, TestPushReceived(receipt));
+
+    assert_eq!(week.only_push(200).received, Some(week.at(5)));
+}
+
+#[test]
+fn an_arrival_before_the_planned_time_is_no_proof() {
     let mut week = Week::started("2026-12-24 15:00");
     week.alarm(1);
     week.sent(2, 1);
 
-    // Long before it was planned, as from an older test, and in the future.
+    // As from an older test, whose numbers were forgotten.
     week.reported(10, 1, -61);
-    week.reported(10, 1, 71);
+    for arrived_ms_ago in [i64::MAX, i64::MAX / 1_000_000] {
+        let receipt = Receipt {
+            number: 1,
+            arrived_ms_ago,
+        };
+        let at = week.at(10).to_string();
+        week.mavie.event(&at, TestPushReceived(receipt));
+    }
     assert_eq!(week.only_push(200).received, None);
 
     week.reported(11, 1, 5);
@@ -252,16 +274,21 @@ fn an_impossible_time_is_no_proof_of_arrival() {
 }
 
 #[test]
-fn a_phone_clock_that_is_a_little_off_is_believed_within_what_is_possible() {
-    let mut slow = Week::started("2026-12-24 15:00");
-    slow.alarm(1);
-    slow.reported(3, 1, -5);
-    assert_eq!(slow.only_push(200).received, Some(slow.at(0)));
+fn a_phone_whose_clock_was_set_meanwhile_is_believed_within_what_is_possible() {
+    let mut set_forward = Week::started("2026-12-24 15:00");
+    set_forward.alarm(1);
+    set_forward.reported(3, 1, -5);
+    assert_eq!(set_forward.only_push(200).received, Some(set_forward.at(0)));
 
-    let mut fast = Week::started("2026-12-24 15:00");
-    fast.alarm(1);
-    fast.reported(3, 1, 20);
-    assert_eq!(fast.only_push(200).received, Some(fast.at(3)));
+    // It did arrive, at the latest now, however far the clock went back.
+    let mut set_back = Week::started("2026-12-24 15:00");
+    set_back.alarm(1);
+    set_back.reported(300, 1, 7200);
+    let push = set_back.only_push(400);
+    assert_eq!(
+        (push.received, push.arrival),
+        (Some(set_back.at(300)), Late)
+    );
 }
 
 #[test]

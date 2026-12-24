@@ -4,22 +4,29 @@ mod common;
 
 use common::Mavie;
 use mavie_rules::{
+    Action::{CheckIn, SendTest, StartTestWeek, StopTestWeek},
     Event::{PhoneGone, PhoneSaved},
-    Permission, PushTrouble, Subscription,
+    Habit::Movement,
+    Permission, PushRepair, PushTrouble, Screen, SubscriptionFingerprint,
 };
 
-const FIRST: Subscription = Subscription(1);
-const SECOND: Subscription = Subscription(2);
+const FIRST: SubscriptionFingerprint = SubscriptionFingerprint(1);
+const SECOND: SubscriptionFingerprint = SubscriptionFingerprint(2);
+
+/// Whether a phone that is subscribed hears that nothing arrives any more.
+fn is_broken(screen: &Screen) -> bool {
+    screen.push_trouble(Permission::Subscribed, true) == Some(PushTrouble::Gone)
+}
 
 #[test]
 fn a_subscription_that_is_gone_breaks_the_pushes() {
     let mut mavie = Mavie::new();
     mavie.event("2026-12-24 11:00", PhoneSaved(FIRST));
-    assert!(!mavie.screen("2026-12-24 11:01").pushes_broken);
+    assert!(!is_broken(&mavie.screen("2026-12-24 11:01")));
 
     mavie.event("2026-12-24 12:00", PhoneGone(FIRST));
 
-    assert!(mavie.screen("2026-12-24 12:01").pushes_broken);
+    assert!(is_broken(&mavie.screen("2026-12-24 12:01")));
 }
 
 #[test]
@@ -30,7 +37,7 @@ fn opening_the_app_with_the_same_dead_subscription_repairs_nothing() {
 
     mavie.event("2026-12-24 13:00", PhoneSaved(FIRST));
 
-    assert!(mavie.screen("2026-12-24 13:00").pushes_broken);
+    assert!(is_broken(&mavie.screen("2026-12-24 13:00")));
 }
 
 #[test]
@@ -41,7 +48,7 @@ fn a_new_subscription_repairs_the_pushes() {
 
     mavie.event("2026-12-24 13:00", PhoneSaved(SECOND));
 
-    assert!(!mavie.screen("2026-12-24 13:00").pushes_broken);
+    assert!(!is_broken(&mavie.screen("2026-12-24 13:00")));
 }
 
 #[test]
@@ -52,7 +59,7 @@ fn late_news_about_an_old_subscription_does_not_break_the_new_one() {
 
     mavie.event("2026-12-24 12:01", PhoneGone(FIRST));
 
-    assert!(!mavie.screen("2026-12-24 12:02").pushes_broken);
+    assert!(!is_broken(&mavie.screen("2026-12-24 12:02")));
 }
 
 /// Phones could subscribe before the rules kept track of it.
@@ -63,7 +70,7 @@ fn a_subscription_the_rules_never_heard_of_can_be_gone_too() {
     mavie.event("2026-12-24 12:00", PhoneGone(FIRST));
     mavie.event("2026-12-24 13:00", PhoneSaved(FIRST));
 
-    assert!(mavie.screen("2026-12-24 13:00").pushes_broken);
+    assert!(is_broken(&mavie.screen("2026-12-24 13:00")));
 }
 
 #[test]
@@ -118,5 +125,48 @@ fn the_owner_hears_when_an_allowed_phone_could_not_be_subscribed() {
             screen.push_trouble(Permission::NotSubscribed, had_pushes),
             Some(PushTrouble::NotSubscribed)
         );
+    }
+}
+
+#[test]
+fn a_subscription_that_is_gone_must_be_replaced_whatever_else_is_wrong() {
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-24 11:00", PhoneSaved(FIRST));
+    assert_eq!(
+        mavie.screen("2026-12-24 11:01").push_repair(),
+        PushRepair::Subscribe
+    );
+
+    // The permission may be gone too, so this doesn't ask for it.
+    mavie.event("2026-12-24 12:00", PhoneGone(FIRST));
+    assert_eq!(
+        mavie.screen("2026-12-24 12:01").push_repair(),
+        PushRepair::SubscribeAnew
+    );
+
+    mavie.event("2026-12-24 13:00", PhoneSaved(SECOND));
+    assert_eq!(
+        mavie.screen("2026-12-24 13:01").push_repair(),
+        PushRepair::Subscribe
+    );
+}
+
+#[test]
+fn a_lost_test_is_explained_by_a_subscription_that_is_gone() {
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-24 11:00", PhoneSaved(FIRST));
+    assert!(mavie.screen("2026-12-24 11:01").cannot_tell(SendTest));
+
+    mavie.event("2026-12-24 11:01", PhoneGone(FIRST));
+
+    assert!(!mavie.screen("2026-12-24 11:02").cannot_tell(SendTest));
+}
+
+#[test]
+fn a_screen_tells_what_became_of_every_other_action() {
+    let screen = Mavie::new().screen("2026-12-24 11:00");
+
+    for action in [CheckIn(Movement), StartTestWeek, StopTestWeek] {
+        assert!(!screen.cannot_tell(action));
     }
 }

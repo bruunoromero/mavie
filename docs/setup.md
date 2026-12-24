@@ -236,8 +236,9 @@ You should see **Movimento** and the button **Comecei**.
 10. Open it again. You should still be signed in.
 11. Tap **Notificações**, then **Permitir notificações**, and allow them when the iPhone asks.
 12. Tap **Enviar um teste**. A notification should arrive within seconds.
-13. Tap the notification. Mavie should open on the **Notificações** page.
-14. Tap **Enviar um teste** again, but this time don't tap the notification. Close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Notificações** again.
+13. Leave the notification where it is. In Mavie, tap **Voltar**, so that you see **Movimento** again, then lock the iPhone.
+14. Wake the iPhone and tap the notification. Mavie should change to the **Notificações** page by itself.
+15. Tap **Enviar um teste** again, wait for the notification, but don't tap it. Tap **Voltar**, close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Notificações** again.
 
 **Done.** Mavie is on your phone. Next comes the [week-long push test](#week-long-push-test).
 
@@ -251,8 +252,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 
 1. On the iPhone, open **Mavie** from the Home Screen and tap **Notificações**.
 2. Tap **Enviar um teste** and check that it arrives. If not, fix that first.
-3. In the iPhone's **Settings**, open **General**, then **Date & Time**. **Set Automatically** should be on.
-4. Back in Mavie, tap **Começar a semana de teste**.
+3. Tap **Começar a semana de teste**.
 
 ### During the week
 
@@ -261,6 +261,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 - **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
 - **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.
 - **If Mavie says that notifications stopped arriving,** tap the button it shows and write down the day.
+- **Don't set the iPhone's clock by hand.** It may be a little wrong, but changing it can falsify an arrival that Mavie hasn't reported yet. Another time zone is fine.
 - **Don't stop and start the test.** Each start begins a new result, shown separately.
 - Tap a few of them, to see whether opening Mavie that way feels good.
 - **On day 2 or 3, check the CPU time**, as described below. Cloudflare deletes its logs after a few days.

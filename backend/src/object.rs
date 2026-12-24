@@ -1,6 +1,6 @@
 //! The single Durable Object that holds all state and the alarm (ADR-0002).
 
-use crate::push::{self, NotSent};
+use crate::push::{NotSent, public_key, save_subscription, send};
 use jiff::{Timestamp, Zoned, tz::TimeZone};
 use mavie_rules::{Action, Event, Outcome, Receipt, State, handle, screen};
 use serde::{Deserialize, Serialize};
@@ -66,13 +66,13 @@ impl DurableObject for Mavie {
             }
             // Not a `GET`, because the first request makes the key.
             (Method::Post, "/api/push/key") => {
-                return Response::ok(push::public_key(&self.object.storage()).await?);
+                return Response::ok(public_key(&self.object.storage()).await?);
             }
             (Method::Post, "/api/push/subscription") => {
                 let app = req.url()?.origin().ascii_serialization();
                 let saved = match req.json().await {
                     Ok(subscription) => {
-                        push::save(&self.object.storage(), subscription, app).await?
+                        save_subscription(&self.object.storage(), subscription, app).await?
                     }
                     Err(_) => None,
                 };
@@ -92,7 +92,7 @@ impl DurableObject for Mavie {
     async fn alarm(&self) -> Result<Response> {
         let Stored { time_zone, state } = self.load().await?;
         // A push that fails is only logged: an error would repeat the alarm, and by then
-        // the rules have already counted the push as sent.
+        // the push is no longer due.
         self.apply(state, &now_in(&time_zone)?, Event::AlarmFired)
             .await?;
         Response::empty()
@@ -114,9 +114,9 @@ impl Mavie {
         let outcome = self.record(state, now, event).await?;
 
         let mut all_sent = true;
-        for nudge in outcome.nudges {
-            let news = match push::send(&self.object.storage(), &nudge).await {
-                Ok(()) => nudge.test_push.map(Event::TestPushSent),
+        for push in outcome.pushes {
+            let news = match send(&self.object.storage(), &push).await {
+                Ok(()) => push.test_push.map(Event::TestPushSent),
                 Err(reason) => {
                     console_error!("Push not sent: {reason}");
                     all_sent = false;
@@ -139,7 +139,7 @@ impl Mavie {
     }
 
     /// Runs one event through the rules, saves the state and sets the alarm. Sending the
-    /// nudges is left to the caller.
+    /// pushes is left to the caller.
     async fn record(&self, state: State, now: &Zoned, event: Event) -> Result<Outcome> {
         let outcome = handle(state, now, event);
         let storage = self.object.storage();

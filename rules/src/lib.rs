@@ -1,8 +1,9 @@
 //! Every behaviour of Mavie, in plain Rust.
 //!
 //! [`handle`] is the only way anything changes and [`screen`] is the only way to
-//! see the result. This library knows nothing about Cloudflare, HTTP, push or
-//! screens (ADR-0002). Time and random choices are always passed in, never read here.
+//! see the result. This library decides what each push says and when, but knows nothing
+//! about sending it, Cloudflare, HTTP or how a screen is drawn (ADR-0002). Time and random
+//! choices are always passed in, never read here.
 
 mod test_week;
 
@@ -16,7 +17,7 @@ use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
-/// No push is sent from midnight until then.
+/// No push is sent from midnight until then, except one the owner asks for.
 const SILENT_UNTIL: Time = time(10, 30, 0, 0);
 /// Long enough that a late push still shows up, as late.
 const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
@@ -35,7 +36,8 @@ pub enum Action {
     CheckIn(Habit),
     /// Takes back today's check-in.
     UndoCheckIn(Habit),
-    /// Asks for one push right now, to see whether it arrives.
+    /// Asks for one push right now, to see whether it arrives. Each time sends another, on
+    /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
     /// Starts a week of test pushes. While one runs, it changes nothing.
     StartTestWeek,
@@ -44,9 +46,9 @@ pub enum Action {
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
-/// but gives nothing of it away.
+/// which stays in the backend, and gives nothing of it away.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subscription(pub u64);
+pub struct SubscriptionFingerprint(pub u64);
 
 /// Something the rules react to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,9 +58,9 @@ pub enum Event {
     AlarmFired,
     /// The phone gave its subscription, which gets the pushes from now on. This happens
     /// each time the app opens, mostly with the same one.
-    PhoneSaved(Subscription),
+    PhoneSaved(SubscriptionFingerprint),
     /// The push service said that nothing sent to this subscription can arrive any more.
-    PhoneGone(Subscription),
+    PhoneGone(SubscriptionFingerprint),
     /// The push service took the push of a test week with this number.
     TestPushSent(u32),
     /// The phone tells when a push of a test week arrived. That can be days later, more
@@ -81,7 +83,7 @@ pub struct State {
 /// The phone that gets the pushes.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Phone {
-    subscription: Subscription,
+    subscription: SubscriptionFingerprint,
     /// Whether the push service said that the subscription is gone.
     #[serde(default)]
     gone: bool,
@@ -121,7 +123,7 @@ pub enum Message {
 
 /// A push to send. As JSON, it is exactly what the phone receives.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Nudge {
+pub struct Push {
     pub message: Message,
     /// What tapping it shows.
     pub opens: Page,
@@ -133,12 +135,30 @@ pub struct Nudge {
     pub test_push: Option<u32>,
 }
 
-/// What the caller must do after an event: store the state, send the nudges and
+impl Push {
+    fn test() -> Self {
+        Self {
+            message: Message::Test,
+            opens: Page::Notifications,
+            useful_for: TEST_USEFUL_FOR,
+            test_push: None,
+        }
+    }
+
+    /// Every push the owner didn't just ask for needs this. Otherwise a phone that was out
+    /// of reach could still get it in the silent hours.
+    fn only_before_silence(mut self, now: &Zoned) -> Self {
+        self.useful_for = self.useful_for.min(until_silence(now));
+        self
+    }
+}
+
+/// What the caller must do after an event: store the state, send the pushes and
 /// replace any pending alarm with the next wake time.
 #[derive(Clone, Debug)]
 pub struct Outcome {
     pub state: State,
-    pub nudges: Vec<Nudge>,
+    pub pushes: Vec<Push>,
     pub next_wake: Option<Timestamp>,
 }
 
@@ -156,7 +176,7 @@ pub struct Screen {
     /// from its first push on, and stays after its end.
     pub test_logs: Vec<TestLog>,
     /// Whether pushes no longer reach the phone that last asked for them.
-    pub pushes_broken: bool,
+    pushes_broken: bool,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -185,6 +205,15 @@ pub enum PushTrouble {
     Blocked,
 }
 
+/// How to make pushes arrive again. The permission may have to be given again first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PushRepair {
+    /// The current subscription will do, if there is one.
+    Subscribe,
+    /// The current subscription must be dropped first, because it is gone.
+    SubscribeAnew,
+}
+
 impl Screen {
     /// What to tell the owner about pushes on this device, whatever page is open.
     /// `had_pushes` is whether it ever was subscribed.
@@ -194,6 +223,15 @@ impl Screen {
             Permission::NotSubscribed => Some(PushTrouble::NotSubscribed),
             Permission::NotAsked => had_pushes.then_some(PushTrouble::Withdrawn),
             Permission::Blocked => had_pushes.then_some(PushTrouble::Blocked),
+        }
+    }
+
+    /// What a tap on the button next to a [`PushTrouble`] must do.
+    pub fn push_repair(&self) -> PushRepair {
+        if self.pushes_broken {
+            PushRepair::SubscribeAnew
+        } else {
+            PushRepair::Subscribe
         }
     }
 
@@ -208,20 +246,28 @@ impl Screen {
         let is_missing = match action {
             Action::CheckIn(habit) => habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => habit == self.habit && self.checked_in,
-            // No screen shows test pushes, so none can tell.
+            // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         };
         self.is_for(at) && is_missing
     }
+
+    /// Whether the owner must hear that `action`, whose answer got lost, may have failed,
+    /// because this newer screen shows nothing about it. When pushes are broken, the
+    /// screen already says why a test can't have arrived.
+    pub fn cannot_tell(&self, action: Action) -> bool {
+        action == Action::SendTest && !self.pushes_broken
+    }
 }
 
 /// Applies one event. `now` carries the owner's time zone.
 ///
-/// Repeating an event is harmless: requests are retried and alarms can fire twice.
+/// Repeating an event is harmless: requests are retried and alarms can fire twice. Only
+/// [`Action::SendTest`] does the same again.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
-    let mut nudges = Vec::new();
+    let mut pushes = Vec::new();
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
@@ -233,15 +279,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             let undone = CheckIn::today(habit, now);
             state.check_ins.retain(|check_in| *check_in != undone);
         }
-        Event::Owner(Action::SendTest) => nudges.push(Nudge {
-            message: Message::Test,
-            opens: Page::Notifications,
-            useful_for: TEST_USEFUL_FOR,
-            test_push: None,
-        }),
+        Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
-        Event::AlarmFired => nudges.extend(state.test_weeks.take_due(now)),
+        Event::AlarmFired => pushes.extend(state.test_weeks.take_due(now)),
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
         Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
         Event::PhoneSaved(subscription) => {
@@ -268,7 +309,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     Outcome {
         next_wake: state.test_weeks.next_wake(),
         state,
-        nudges,
+        pushes,
     }
 }
 
@@ -287,6 +328,15 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
 
 fn is_silent(now: &Zoned) -> bool {
     now.time() < SILENT_UNTIL
+}
+
+/// The time left until midnight, when the silent hours start.
+fn until_silence(now: &Zoned) -> Duration {
+    let midnight = now.tomorrow().and_then(|tomorrow| tomorrow.start_of_day());
+    midnight
+        .ok()
+        .and_then(|midnight| midnight.duration_since(now).try_into().ok())
+        .unwrap_or_default()
 }
 
 /// The day the owner is living, which ends at 04:00 local time instead of midnight.
