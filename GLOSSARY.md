@@ -4,6 +4,10 @@ A single-person app that helps its owner start, and keep returning to, healthy h
 
 ## Language
 
+**Mavie**:
+The character who lives in the app and speaks for it, on every screen and in every push: a friend who starts together with the owner. Mavie is never sad, hurt or disappointed over anything the owner did or didn't do.
+_Avoid_: Mascot, avatar, assistant, coach
+
 **Habit**:
 One area of healthy living the app helps with. There are exactly three: **Movement**, Water and Meals.
 _Avoid_: Goal, task, routine
