@@ -236,9 +236,9 @@ You should see Mavie on a hill and the button **Comecei**.
 10. Open it again. You should still be signed in.
 11. Tap the right icon at the top (**Ajustes**), then **Permitir notificações**, and allow them when the iPhone asks.
 12. Tap **Enviar um teste**. A notification should arrive within seconds.
-13. Leave the notification where it is. In Mavie, tap **Voltar**, so that you see **Movimento** again, then lock the iPhone.
-14. Wake the iPhone and tap the notification. Mavie should change to the **Notificações** page by itself.
-15. Tap **Enviar um teste** again, wait for the notification, but don't tap it. Tap **Voltar**, close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Notificações** again.
+13. Leave the notification where it is. In Mavie, close **Ajustes** with the **X**, so that you see the hill again, then lock the iPhone.
+14. Wake the iPhone and tap the notification. Mavie should open **Ajustes** by itself.
+15. Tap **Enviar um teste** again, wait for the notification, but don't tap it. Close **Ajustes**, close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Ajustes** again.
 
 **Done.** Mavie is on your phone. Next comes the [week-long push test](#week-long-push-test).
 
@@ -269,7 +269,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 ### After the week
 
 1. Connect to the internet and open Mavie on the iPhone. Wait a few seconds: it reports any arrival it couldn't report before.
-2. Tap the right icon at the top (**Ajustes**) and look under **Resultado do teste**. The big number is the share that arrived within 2 minutes.
+2. Tap the right icon at the top (**Ajustes**) and look under **Resultado do teste**. The big number is the share that arrived within 2 minutes. **Ver cada aviso** lists every push.
 3. Take a screenshot, and write your decision in [issue #14](https://github.com/bruunoromero/mavie/issues/14).
 
 | What the list says | What it means |

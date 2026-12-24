@@ -131,7 +131,8 @@ impl CheckIn {
 #[serde(rename_all = "snake_case")]
 pub enum Page {
     Home,
-    /// Where the owner allows notifications and tests them.
+    /// The settings. Notifications were the first of them, and phones keep pushes and
+    /// service workers that know the page by that name.
     Notifications,
     /// The owner's Fuel notes.
     Fuel,

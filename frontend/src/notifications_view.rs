@@ -1,11 +1,12 @@
-//! What the owner sees about notifications: the page, and the warning when they stop.
+//! What the owner sees about notifications: their settings, and the warning when they stop.
 
 use crate::{
     app::Backend,
+    components::{
+        MainAction, SettingsAction, SettingsGroup, SettingsRow, SettingsSection, SettingsText,
+    },
     i18n::*,
     notifications::{Notifications, Status},
-    push_log::PushLog,
-    test_week::TestWeek,
 };
 use leptos::prelude::*;
 use mavie_rules::{Action, PushTrouble};
@@ -49,7 +50,8 @@ pub fn PushTroubleView(
     }
 }
 
-/// Where the owner allows notifications and tests them.
+/// Where the owner allows notifications and tests them. Why they stopped working is already
+/// said above every page, so it isn't explained here again.
 #[component]
 pub fn NotificationsView(
     notifications: Notifications,
@@ -58,52 +60,67 @@ pub fn NotificationsView(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend {
-        screen,
-        busy,
-        test_sent,
-        ..
+        busy, test_sent, ..
     } = backend;
     let setting_up = notifications.busy;
+    // It is looked up again each time the app resumes, mostly with the same result.
+    let status = Memo::new(move |_| notifications.status.get());
+    let has_trouble = Memo::new(move |_| push_trouble.get().is_some());
+
+    let standing = move || match status.get() {
+        Status::Checking => t_string!(i18n, loading),
+        Status::NotInstalled | Status::Unsupported => t_string!(i18n, notifications.unavailable),
+        Status::NotAsked => t_string!(i18n, notifications.off),
+        Status::Refused => t_string!(i18n, notifications.blocked),
+        Status::On if !has_trouble.get() => t_string!(i18n, notifications.on),
+        Status::On | Status::Failed => t_string!(i18n, notifications.failing),
+    };
+    let what_to_do = move || match status.get() {
+        _ if has_trouble.get() => ().into_any(),
+        Status::Checking | Status::Failed => ().into_any(),
+        Status::NotInstalled => {
+            view! { <SettingsText text=t_string!(i18n, notifications.not_installed) /> }.into_any()
+        }
+        Status::Unsupported => {
+            view! { <SettingsText text=t_string!(i18n, notifications.unsupported) /> }.into_any()
+        }
+        Status::Refused => {
+            view! { <SettingsText text=t_string!(i18n, notifications.refused) /> }.into_any()
+        }
+        Status::NotAsked => view! {
+            <div class="pb-3">
+                <SettingsText text=t_string!(i18n, notifications.intro) />
+                <MainAction
+                    label=t_string!(i18n, notifications.allow)
+                    disabled=setting_up
+                    on_tap=move |_| notifications.allow()
+                />
+            </div>
+        }
+        .into_any(),
+        Status::On => view! {
+            <div>
+                <SettingsAction
+                    label=t_string!(i18n, notifications.test)
+                    disabled=busy
+                    on_tap=move |_| backend.act(Action::SendTest)
+                />
+                <div role="status">
+                    <Show when=move || test_sent.get()>
+                        <p class="pb-3.5 text-small">{t!(i18n, notifications.sent)}</p>
+                    </Show>
+                </div>
+            </div>
+        }
+        .into_any(),
+    };
 
     view! {
-        {move || match notifications.status.get() {
-            // It is already above every page.
-            _ if push_trouble.get().is_some() => ().into_any(),
-            Status::Checking | Status::Failed => view! { <p>{t!(i18n, loading)}</p> }.into_any(),
-            Status::NotInstalled => {
-                view! { <p>{t!(i18n, notifications.not_installed)}</p> }.into_any()
-            }
-            Status::Unsupported => view! { <p>{t!(i18n, notifications.unsupported)}</p> }.into_any(),
-            Status::NotAsked => {
-                view! {
-                    <p>{t!(i18n, notifications.intro)}</p>
-                    <button disabled=setting_up on:click=move |_| notifications.allow()>
-                        {t!(i18n, notifications.allow)}
-                    </button>
-                }
-                    .into_any()
-            }
-            Status::Refused => view! { <p>{t!(i18n, notifications.refused)}</p> }.into_any(),
-            Status::On => {
-                view! {
-                    <p>{t!(i18n, notifications.on)}</p>
-                    <button disabled=busy on:click=move |_| backend.act(Action::SendTest)>
-                        {t!(i18n, notifications.test)}
-                    </button>
-                    <Show when=move || test_sent.get()>
-                        <p role="status">{t!(i18n, notifications.sent)}</p>
-                    </Show>
-                }
-                    .into_any()
-            }
-        }}
-        <TestWeek
-            ends=Signal::derive(move || screen.with(|s| s.as_ref()?.test_week_ends))
-            can_start=Signal::derive(move || notifications.status.get() == Status::On)
-            backend
-        />
-        <PushLog logs=Signal::derive(move || {
-            screen.with(|s| s.as_ref().map(|s| s.test_logs.clone()).unwrap_or_default())
-        }) />
+        <SettingsSection title=t_string!(i18n, notifications.title)>
+            <SettingsGroup>
+                <SettingsRow label=t_string!(i18n, notifications.this_device)>{standing}</SettingsRow>
+                {what_to_do}
+            </SettingsGroup>
+        </SettingsSection>
     }
 }

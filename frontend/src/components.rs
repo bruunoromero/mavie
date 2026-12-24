@@ -140,6 +140,59 @@ pub fn QuietAction(
     }
 }
 
+/// One subject on the page of settings: a heading, then its [`SettingsGroup`]s.
+#[component]
+pub fn SettingsSection(title: &'static str, children: Children) -> impl IntoView {
+    view! {
+        <section class="grid grid-cols-1 gap-3">
+            <h2 class="mt-2 text-lead font-semibold">{title}</h2>
+            {children()}
+        </section>
+    }
+}
+
+/// Rows that belong together, with a line between them. A row can also be a [`SettingsText`]
+/// or anything else that brings its own height.
+#[component]
+pub fn SettingsGroup(children: Children) -> impl IntoView {
+    view! { <div class="divide-y divide-line rounded-card bg-card px-4 py-1">{children()}</div> }
+}
+
+/// What is set, and to what. Nothing to tap.
+#[component]
+pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
+    view! {
+        <p class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 py-2">
+            <span>{label}</span>
+            <span class="opacity-80">{children()}</span>
+        </p>
+    }
+}
+
+/// Explains the rows around it.
+#[component]
+pub fn SettingsText(text: &'static str) -> impl IntoView {
+    view! { <p class="py-3.5 text-pretty">{text}</p> }
+}
+
+/// A row that does something when tapped.
+#[component]
+pub fn SettingsAction(
+    label: &'static str,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="min-h-14 w-full py-2 text-left font-medium transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300"
+            disabled=disabled
+            on:click=on_tap
+        >
+            {label}
+        </button>
+    }
+}
+
 /// A small drawing on a square of 24, in the colour of the text around it.
 #[derive(Clone, Copy)]
 pub enum Icon {

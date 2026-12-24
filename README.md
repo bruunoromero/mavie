@@ -71,7 +71,7 @@ If a note was changed or deleted elsewhere while it was being edited, saving cha
 
 Pushes use standard Web Push, with no account or setting to add: the backend makes its own signing key the first time a phone subscribes, and keeps it with the rest of its data. Deleting that data means a new key; the app then subscribes again the next time it is opened.
 
-The owner allows them under **Notificações** in the app, behind the right icon on the home (**Ajustes**). One device gets them: the one that last opened the app with notifications allowed.
+The owner allows them under **Ajustes** in the app, behind the right icon on the home. One device gets them: the one that last opened the app with notifications allowed.
 
 iPhones offer pushes only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 

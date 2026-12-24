@@ -1,4 +1,8 @@
-use crate::{app::Backend, i18n::*};
+use crate::{
+    app::Backend,
+    components::{SettingsAction, SettingsGroup, SettingsRow, SettingsSection, SettingsText},
+    i18n::*,
+};
 use jiff::civil::Date;
 use leptos::prelude::*;
 use mavie_rules::Action;
@@ -8,30 +12,41 @@ use mavie_rules::Action;
 #[component]
 pub fn TestWeek(
     /// The day the running test ends, if one runs.
+    #[prop(into)]
     ends: Signal<Option<Date>>,
     #[prop(into)] can_start: Signal<bool>,
     backend: Backend,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let busy = backend.busy;
-
-    move || match ends.get() {
+    let rows = move || match ends.get() {
         Some(ends) => view! {
-            <p>
-                {t!(i18n, test_week.running, day = ends.day(), month = ends.month())}
-            </p>
-            <button class="quiet" disabled=busy on:click=move |_| backend.act(Action::StopTestWeek)>
-                {t!(i18n, test_week.stop)}
-            </button>
+            <SettingsRow label=t_string!(
+                i18n, test_week.running
+            )>{t!(i18n, test_week.until, day = ends.day(), month = ends.month())}</SettingsRow>
+            <SettingsAction
+                label=t_string!(i18n, test_week.stop)
+                disabled=busy
+                on_tap=move |_| backend.act(Action::StopTestWeek)
+            />
         }
         .into_any(),
-        None if can_start.get() => view! {
-            <p>{t!(i18n, test_week.intro)}</p>
-            <button disabled=busy on:click=move |_| backend.act(Action::StartTestWeek)>
-                {t!(i18n, test_week.start)}
-            </button>
+        None => view! {
+            <SettingsText text=t_string!(i18n, test_week.intro) />
+            <SettingsAction
+                label=t_string!(i18n, test_week.start)
+                disabled=busy
+                on_tap=move |_| backend.act(Action::StartTestWeek)
+            />
         }
         .into_any(),
-        None => ().into_any(),
+    };
+
+    view! {
+        <Show when=move || ends.get().is_some() || can_start.get()>
+            <SettingsSection title=t_string!(i18n, test_week.title)>
+                <SettingsGroup>{rows}</SettingsGroup>
+            </SettingsSection>
+        </Show>
     }
 }

@@ -8,9 +8,10 @@ use crate::{
     home::Home,
     i18n::*,
     notifications::{Notifications, had_pushes},
-    notifications_view::{NotificationsView, PushTroubleView},
+    notifications_view::PushTroubleView,
     pages::Pages,
     receipts::{report, watch_for_reports},
+    settings::Settings,
     sky::watch_sky,
     updates::watch_for_updates,
 };
@@ -218,15 +219,13 @@ fn Root() -> impl IntoView {
         Page::Home | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::Notifications => view! {
-            <div class="old">
-                <NotificationsView notifications push_trouble backend />
-            </div>
+            <Settings notifications push_trouble backend />
         }
         .into_any(),
     };
     let page_title = move || match pages.current() {
         Page::Home => t_string!(i18n, app_name),
-        Page::Notifications => t_string!(i18n, notifications.title),
+        Page::Notifications => t_string!(i18n, settings.title),
         Page::Fuel => t_string!(i18n, fuel.title),
         Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),
         Page::WriteFuel => t_string!(i18n, fuel.edit_title),

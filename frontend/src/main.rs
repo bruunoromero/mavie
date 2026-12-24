@@ -21,6 +21,7 @@ mod push_log;
 mod receipts;
 mod scene;
 mod service_worker;
+mod settings;
 mod sky;
 mod storage;
 mod test_week;
