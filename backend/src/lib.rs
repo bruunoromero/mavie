@@ -1,23 +1,21 @@
 //! The Cloudflare Worker around the rules library. It makes no product decisions.
 //!
 //! Only `/api/*` reaches this code; Cloudflare serves the frontend's files itself
-//! (see `[assets]` in `wrangler.toml`).
+//! (see `[assets]` in `wrangler.toml`). Once [`auth`] has let a request through, it goes
+//! to the one Durable Object, in [`object`].
 
 mod auth;
+mod object;
 
-use worker::{Context, Env, Request, Response, Result, Router, event};
+use worker::{Context, Env, Request, Response, Result, event};
 
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
-    auth::protect(req, env, routes).await
-}
-
-/// Every route here is only reachable by the signed-in owner.
-async fn routes(req: Request, env: Env) -> Result<Response> {
-    Router::new()
-        .get("/api/screen", |_, _| {
-            Response::from_json(&mavie_rules::screen())
-        })
-        .run(req, env)
-        .await
+    auth::protect(req, env, async |req, env: Env| {
+        env.durable_object("MAVIE")?
+            .get_by_name("mavie")?
+            .fetch_with_request(req)
+            .await
+    })
+    .await
 }
