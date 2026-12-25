@@ -37,6 +37,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - Run: `npm run dev`, then http://localhost:8787
 - Fast tests: `cargo test -p mavie-rules -p mavie-push`
 - Browser checks: `npm run e2e`
+- Rules about when pushes come: `npm run simulate -- 2000 origin/main` lives through weeks with the old and the new version and shows what differs
 - Before finishing: `npm run check`, and `npm run e2e` if the app or the backend changed. CI runs both.
 
 ## Conventions

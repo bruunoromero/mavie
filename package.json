@@ -9,6 +9,7 @@
     "dev": "wrangler dev",
     "build": "scripts/build.sh",
     "check": "scripts/check.sh",
+    "simulate": "scripts/simulate.sh",
     "e2e": "playwright test"
   },
   "devDependencies": {

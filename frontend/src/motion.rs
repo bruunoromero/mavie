@@ -1,8 +1,8 @@
 //! Moves Mavie from pose to pose, and lets them breathe, blink and wave in between.
 //!
 //! Everything that moves Mavie belongs in [`Motion`], so that [`move_mavie`] can keep it
-//! cheap: nothing runs while the app is hidden, below an open page or with reduced motion, and at rest it
-//! draws only a few times a second.
+//! cheap: nothing runs while the app is hidden, below an open page or with reduced motion, and
+//! at rest it draws only a few times a second.
 
 use leptos::{ev, prelude::*};
 use mavie_rules::Celebration;

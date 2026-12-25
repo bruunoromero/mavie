@@ -84,12 +84,14 @@ The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 npm run check
 ```
 
-CI runs this on every push, and deploys nothing that fails it: formatting, linting, tests, the WebAssembly builds and the compressed Worker size, which must stay below 3 MB. For quick feedback while working on the rules, run `cargo test -p mavie-rules`. `push/` has one test, the example published in RFC 8291.
+CI runs this on every push, and deploys nothing that fails it: formatting, linting, tests, a few hundred made-up owners living with the rules for weeks, the WebAssembly builds and the compressed Worker size, which must stay below 3 MB. For quick feedback while working on the rules, run `cargo test -p mavie-rules`. `push/` has one test, the example published in RFC 8291.
 
 ```sh
 npm run e2e
 ```
 
-This opens the app in Chromium and goes through what matters most, with a time and data of its own for each check. CI runs it too, but it doesn't hold back a deployment yet. The first time, it needs `npx playwright install chromium`. It can't tell how a real iPhone behaves. [`docs/agents/browser-checks.md`](docs/agents/browser-checks.md) says how to write one.
+This opens the app in Chromium and goes through what matters most, with a time and data of its own for each check. CI runs it too, and deploys nothing that fails it. The first time, it needs `npx playwright install chromium`. It can't tell how a real iPhone behaves. [`docs/agents/browser-checks.md`](docs/agents/browser-checks.md) says how to write one.
+
+`npm run simulate` lets more of those owners live with Mavie, and `npm run simulate -- 2000 origin/main` also shows which pushes a change moved ([`scripts/simulate.sh`](scripts/simulate.sh)).
 
 `npm run build` runs only the builds and the size check.

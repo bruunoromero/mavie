@@ -20,6 +20,8 @@ In a worktree of your own:
 
 - Run the app as `docs/agents/browser-checks.md` says. A screen that is new or changed is looked at, not only asserted: in all four skies, at 375px, with text at 150%, with reduced motion, and offline where that matters.
 - Add a check to `e2e/` for what a mistake would make the owner lose. Leave the rest as scripts of your own, outside the repository.
+- To see whether a check is reliable, repeat only the new or changed ones: `npm run e2e -- meals --repeat-each 10`. All of them ten times take ten minutes.
+- If the change is about when a push comes, compare with `npm run simulate` (`AGENTS.md`) and explain each difference in your report. A new kind of push, or a new rule for all of them, gets its check in `rules/examples/simulate.rs`.
 - Real iPhones, VoiceOver and Apple's push service can't be checked here. Name what stays unverified.
 
 ## Finish
