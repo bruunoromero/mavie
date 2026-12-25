@@ -384,6 +384,11 @@ impl Player {
     /// Draws, and goes on for as long as something moves. Call it when that may have begun
     /// or ended.
     fn play(self) {
+        // An effect may still run once after its page was closed. What it began could never be
+        // stopped.
+        if self.next.is_disposed() {
+            return;
+        }
         self.stop();
         if document().hidden() || self.is_covered.get_untracked() {
             self.motion.update_value(Motion::land);
