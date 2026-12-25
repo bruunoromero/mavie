@@ -2,38 +2,34 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, set_day};
 use mavie_rules::{
-    Action::{CheckIn, SetDay, UndoCheckIn},
+    Action::{CheckIn, UndoCheckIn},
     DayKind::{Home, Office},
     Habit::Movement,
     Screen,
-    Situation::{self, Night, OfficeDay, Question, Started, Unplanned},
+    Situation::{Night, OfficeDay, Question, Started, Unplanned},
 };
-
-fn situation(mavie: &Mavie, local_time: &str) -> Situation {
-    mavie.screen(local_time).situation(&mavie.now(local_time))
-}
 
 #[test]
 fn only_a_home_day_asks_for_movement() {
     let mavie = Mavie::new();
 
     // A Thursday, and then a Friday.
-    assert_eq!(situation(&mavie, "2026-12-24 11:00"), OfficeDay);
-    assert_eq!(situation(&mavie, "2026-12-25 11:00"), Question);
+    assert_eq!(mavie.situation("2026-12-24 11:00"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-25 11:00"), Question);
 }
 
 #[test]
 fn flipping_today_changes_what_matters_at_once() {
     let mut mavie = Mavie::new();
-    let day = "2026-12-24".parse().unwrap();
+    let day = "2026-12-24";
 
-    mavie.owner("2026-12-24 11:00", SetDay { day, kind: Home });
-    assert_eq!(situation(&mavie, "2026-12-24 11:00"), Question);
+    mavie.owner("2026-12-24 11:00", set_day(day, Home));
+    assert_eq!(mavie.situation("2026-12-24 11:00"), Question);
 
-    mavie.owner("2026-12-24 11:01", SetDay { day, kind: Office });
-    assert_eq!(situation(&mavie, "2026-12-24 11:01"), OfficeDay);
+    mavie.owner("2026-12-24 11:01", set_day(day, Office));
+    assert_eq!(mavie.situation("2026-12-24 11:01"), OfficeDay);
 }
 
 #[test]
@@ -41,11 +37,11 @@ fn a_check_in_wins_on_any_day_until_it_is_undone() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", CheckIn(Movement));
 
-    assert_eq!(situation(&mavie, "2026-12-24 11:00"), Started);
-    assert_eq!(situation(&mavie, "2026-12-25 03:59"), Started);
+    assert_eq!(mavie.situation("2026-12-24 11:00"), Started);
+    assert_eq!(mavie.situation("2026-12-25 03:59"), Started);
 
     mavie.owner("2026-12-24 12:00", UndoCheckIn(Movement));
-    assert_eq!(situation(&mavie, "2026-12-24 12:00"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-24 12:00"), OfficeDay);
 }
 
 #[test]

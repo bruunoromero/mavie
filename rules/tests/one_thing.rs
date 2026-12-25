@@ -3,12 +3,12 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, SetDay, StartTestWeek, TakeBackSkip, UndoCheckIn},
-    Answer::{self, Skip, Slot},
-    DayKind::{self, Home, Office},
+    Action::{self, CheckIn, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Answer::Skip,
+    DayKind::{Home, Office},
     Habit::Movement,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     Screen,
@@ -18,23 +18,10 @@ use mavie_rules::{
     next_moment,
 };
 
-fn situation(mavie: &Mavie, local_time: &str) -> Situation {
-    mavie.screen(local_time).situation(&mavie.now(local_time))
-}
-
 /// What is shown right after the owner did something.
 fn after(mavie: &mut Mavie, local_time: &str, action: Action) -> Situation {
     mavie.owner(local_time, action);
-    situation(mavie, local_time)
-}
-
-fn answer(answer: Answer) -> Action {
-    Action::Answer(answer)
-}
-
-fn flip(day: &str, kind: DayKind) -> Action {
-    let day = day.parse().unwrap();
-    SetDay { day, kind }
+    mavie.situation(local_time)
 }
 
 fn can_change(mavie: &Mavie, local_time: &str) -> bool {
@@ -54,30 +41,30 @@ fn says_good_morning(mavie: &Mavie, local_time: &str) -> bool {
 #[test]
 fn a_day_that_goes_as_planned() {
     let mut mavie = Mavie::new();
-    assert_eq!(situation(&mavie, "2026-12-25 04:00"), Night);
-    assert_eq!(situation(&mavie, "2026-12-25 05:00"), Question);
+    assert_eq!(mavie.situation("2026-12-25 04:00"), Night);
+    assert_eq!(mavie.situation("2026-12-25 05:00"), Question);
 
-    let planned = after(&mut mavie, "2026-12-25 09:00", answer(Slot(Lunch)));
+    let planned = after(&mut mavie, "2026-12-25 09:00", pick(Lunch));
     assert_eq!(planned, Planned(Lunch));
-    assert_eq!(situation(&mavie, "2026-12-25 13:00"), SlotCame(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 13:00"), SlotCame(Lunch));
 
     let started = after(&mut mavie, "2026-12-25 13:10", CheckIn(Movement));
     assert_eq!(started, Started);
-    assert_eq!(situation(&mavie, "2026-12-25 22:00"), Started);
-    assert_eq!(situation(&mavie, "2026-12-26 03:59"), Started);
+    assert_eq!(mavie.situation("2026-12-25 22:00"), Started);
+    assert_eq!(mavie.situation("2026-12-26 03:59"), Started);
 
     // The day after starts from nothing.
-    assert_eq!(situation(&mavie, "2026-12-26 04:00"), Night);
-    assert_eq!(situation(&mavie, "2026-12-26 05:00"), Question);
+    assert_eq!(mavie.situation("2026-12-26 04:00"), Night);
+    assert_eq!(mavie.situation("2026-12-26 05:00"), Question);
 }
 
 #[test]
-fn a_day_of_silence_never_runs_out_of_a_next_thing() {
+fn an_unanswered_day_never_runs_out_of_a_next_thing() {
     let mavie = Mavie::new();
 
-    assert_eq!(situation(&mavie, "2026-12-25 18:59"), Question);
-    assert_eq!(situation(&mavie, "2026-12-25 19:00"), SlotCame(AfterWork));
-    assert_eq!(situation(&mavie, "2026-12-25 20:00"), Night);
+    assert_eq!(mavie.situation("2026-12-25 18:59"), Question);
+    assert_eq!(mavie.situation("2026-12-25 19:00"), SlotCame(AfterWork));
+    assert_eq!(mavie.situation("2026-12-25 20:00"), Night);
 }
 
 #[test]
@@ -98,12 +85,12 @@ fn a_late_start_still_counts() {
 fn a_slot_that_came_can_be_moved_skipped_started_or_left() {
     let came = || {
         let mut mavie = Mavie::new();
-        mavie.owner("2026-12-25 09:00", answer(Slot(Lunch)));
-        assert_eq!(situation(&mavie, "2026-12-25 14:00"), SlotCame(Lunch));
+        mavie.owner("2026-12-25 09:00", pick(Lunch));
+        assert_eq!(mavie.situation("2026-12-25 14:00"), SlotCame(Lunch));
         mavie
     };
     let at = "2026-12-25 14:00";
-    let later = answer(Slot(AfterWork));
+    let later = pick(AfterWork);
     assert_eq!(after(&mut came(), at, later), Planned(AfterWork));
     assert_eq!(after(&mut came(), at, CheckIn(Movement)), Started);
 
@@ -113,12 +100,12 @@ fn a_slot_that_came_can_be_moved_skipped_started_or_left() {
     assert_eq!(after(&mut mavie, at, TakeBackSkip), Question);
 
     let mut mavie = came();
-    let office = after(&mut mavie, at, flip("2026-12-25", Office));
+    let office = after(&mut mavie, at, set_day("2026-12-25", Office));
     assert_eq!(office, OfficeDay);
-    let home = after(&mut mavie, at, flip("2026-12-25", Home));
+    let home = after(&mut mavie, at, set_day("2026-12-25", Home));
     assert_eq!(home, SlotCame(Lunch));
 
-    assert_eq!(situation(&came(), "2026-12-25 20:00"), Night);
+    assert_eq!(came().situation("2026-12-25 20:00"), Night);
 }
 
 #[test]
@@ -129,20 +116,24 @@ fn a_skipped_day_stays_quiet_until_the_owner_wants_otherwise() {
         mavie
     };
     let mut mavie = skipped();
-    assert_eq!(situation(&mavie, "2026-12-25 11:00"), Skipped);
-    assert_eq!(situation(&mavie, "2026-12-25 19:59"), Skipped);
-    assert_eq!(situation(&mavie, "2026-12-25 20:00"), Night);
-    assert_eq!(situation(&mavie, "2026-12-26 05:00"), Question);
+    assert_eq!(mavie.situation("2026-12-25 11:00"), Skipped);
+    assert_eq!(mavie.situation("2026-12-25 19:59"), Skipped);
+    assert_eq!(mavie.situation("2026-12-25 20:00"), Night);
+    assert_eq!(mavie.situation("2026-12-26 05:00"), Question);
 
     let started = after(&mut mavie, "2026-12-25 15:00", CheckIn(Movement));
     assert_eq!(started, Started);
 
     let mut mavie = skipped();
-    let office = after(&mut mavie, "2026-12-25 10:00", flip("2026-12-25", Office));
+    let office = after(
+        &mut mavie,
+        "2026-12-25 10:00",
+        set_day("2026-12-25", Office),
+    );
     assert_eq!(office, OfficeDay);
-    let home = after(&mut mavie, "2026-12-25 10:01", flip("2026-12-25", Home));
+    let home = after(&mut mavie, "2026-12-25 10:01", set_day("2026-12-25", Home));
     assert_eq!(home, Skipped);
-    // Too late to ask again, so the day goes on like after silence.
+    // Too late to ask again, so the day goes on like one without an answer.
     let taken_back = after(&mut mavie, "2026-12-25 19:10", TakeBackSkip);
     assert_eq!(taken_back, SlotCame(AfterWork));
 }
@@ -150,11 +141,11 @@ fn a_skipped_day_stays_quiet_until_the_owner_wants_otherwise() {
 #[test]
 fn an_office_day_asks_for_nothing_but_takes_a_start() {
     let mut mavie = Mavie::new();
-    assert_eq!(situation(&mavie, "2026-12-24 04:59"), Night);
-    assert_eq!(situation(&mavie, "2026-12-24 05:00"), OfficeDay);
-    assert_eq!(situation(&mavie, "2026-12-24 19:59"), OfficeDay);
-    assert_eq!(situation(&mavie, "2026-12-24 20:00"), Night);
-    assert_eq!(situation(&mavie, "2026-12-25 05:00"), Question);
+    assert_eq!(mavie.situation("2026-12-24 04:59"), Night);
+    assert_eq!(mavie.situation("2026-12-24 05:00"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-24 19:59"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-24 20:00"), Night);
+    assert_eq!(mavie.situation("2026-12-25 05:00"), Question);
 
     let started = after(&mut mavie, "2026-12-24 12:00", CheckIn(Movement));
     assert_eq!(started, Started);
@@ -166,7 +157,7 @@ fn an_office_day_asks_for_nothing_but_takes_a_start() {
 fn an_office_day_that_ends_early_becomes_whatever_is_still_possible() {
     let home_at = |local_time: &str| {
         let mut mavie = Mavie::new();
-        after(&mut mavie, local_time, flip("2026-12-24", Home))
+        after(&mut mavie, local_time, set_day("2026-12-24", Home))
     };
 
     assert_eq!(home_at("2026-12-24 15:00"), Question);
@@ -178,7 +169,11 @@ fn an_office_day_that_ends_early_becomes_whatever_is_still_possible() {
 fn leaving_for_the_office_late_is_still_an_office_day() {
     let mut mavie = Mavie::new();
 
-    let office = after(&mut mavie, "2026-12-25 19:15", flip("2026-12-25", Office));
+    let office = after(
+        &mut mavie,
+        "2026-12-25 19:15",
+        set_day("2026-12-25", Office),
+    );
 
     assert_eq!(office, OfficeDay);
 }
@@ -186,7 +181,7 @@ fn leaving_for_the_office_late_is_still_an_office_day() {
 #[test]
 fn undoing_a_start_finds_what_the_time_made_of_the_plan() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", answer(Slot(Lunch)));
+    mavie.owner("2026-12-25 09:00", pick(Lunch));
     mavie.owner("2026-12-25 12:00", CheckIn(Movement));
 
     let undone = after(&mut mavie, "2026-12-25 13:05", UndoCheckIn(Movement));
@@ -220,7 +215,7 @@ fn a_picked_slot_can_change_while_another_is_left() {
     let mut mavie = Mavie::new();
     assert!(!can_change(&mavie, "2026-12-25 09:00"), "nothing picked");
 
-    mavie.owner("2026-12-25 09:00", answer(Slot(BeforeWork)));
+    mavie.owner("2026-12-25 09:00", pick(BeforeWork));
     assert!(can_change(&mavie, "2026-12-25 09:00"));
     assert!(can_change(&mavie, "2026-12-25 11:00"));
     assert!(can_change(&mavie, "2026-12-25 18:59"));
@@ -228,9 +223,9 @@ fn a_picked_slot_can_change_while_another_is_left() {
 }
 
 #[test]
-fn so_can_the_slot_that_silence_stood_for_once_it_came() {
+fn so_can_the_slot_that_stood_without_an_answer_once_it_came() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-22 09:00", answer(Slot(BeforeWork)));
+    mavie.owner("2026-12-22 09:00", pick(BeforeWork));
 
     assert!(!can_change(&mavie, "2026-12-25 10:59"), "still asking");
     assert!(can_change(&mavie, "2026-12-25 11:00"));
@@ -241,10 +236,14 @@ fn so_can_the_slot_that_silence_stood_for_once_it_came() {
 #[test]
 fn a_slot_cannot_change_while_something_else_matters_more() {
     let at = "2026-12-25 10:00";
-    let other_things = [answer(Skip), CheckIn(Movement), flip("2026-12-25", Office)];
+    let other_things = [
+        answer(Skip),
+        CheckIn(Movement),
+        set_day("2026-12-25", Office),
+    ];
     for action in other_things {
         let mut mavie = Mavie::new();
-        mavie.owner("2026-12-25 09:00", answer(Slot(AfterWork)));
+        mavie.owner("2026-12-25 09:00", pick(AfterWork));
         mavie.owner(at, action.clone());
 
         assert!(!can_change(&mavie, at), "after {action:?}");
@@ -260,7 +259,7 @@ fn only_a_question_in_the_morning_says_good_morning() {
     assert!(!says_good_morning(&mavie, "2026-12-25 12:00"));
     assert!(!says_good_morning(&mavie, "2026-12-24 09:00"));
 
-    mavie.owner("2026-12-25 09:00", answer(Slot(Lunch)));
+    mavie.owner("2026-12-25 09:00", pick(Lunch));
     assert!(!says_good_morning(&mavie, "2026-12-25 09:00"));
 }
 
@@ -278,15 +277,15 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
     };
     let mornings: [&[Action]; 7] = [
         &[],
-        &[answer(Slot(BeforeWork))],
-        &[answer(Slot(Lunch))],
-        &[answer(Slot(AfterWork))],
+        &[pick(BeforeWork)],
+        &[pick(Lunch)],
+        &[pick(AfterWork)],
         &[answer(Skip)],
-        &[flip("2026-12-25", Office)],
-        &[StartTestWeek, answer(Slot(Lunch)), CheckIn(Movement)],
+        &[set_day("2026-12-25", Office)],
+        &[StartTestWeek, pick(Lunch), CheckIn(Movement)],
     ];
-    // The usual slot is another one with the pick of an earlier day.
-    let usual = [&[][..], &[answer(Slot(BeforeWork))]];
+    // The Usual Slot is another one with the pick of an earlier day.
+    let usual = [&[][..], &[pick(BeforeWork)]];
     for (earlier, morning) in usual.iter().flat_map(|it| mornings.map(|m| (it, m))) {
         let mut mavie = Mavie::new();
         for action in *earlier {

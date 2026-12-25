@@ -27,7 +27,7 @@ Mavie speaks for the app: short, warm, "a gente".
 
 ## Type
 
-One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they are what the screen is about (on the home they only support the action, so there they are `body`), `button` for the main action, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
+One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they are what the screen is about (on the home they only support the action, so there they are `body`), `button` for the main action and the time in a `Choice`, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
 
 Sizes are in rem and boxes have a minimum height, never a fixed one, so that larger text fits. The one exception is the field of the note editor: it scrolls inside, and its height is fixed so that the buttons stay above the keyboard.
 

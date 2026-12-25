@@ -260,10 +260,11 @@ pub struct Screen {
     /// What the owner said about moving today, also while something else matters more.
     #[serde(default)]
     pub answer: Option<Answer>,
-    /// The slot that no answer stands for today. `None` if today became a Home Day after the
-    /// last one, or if the backend is older than this.
+    /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
+    /// if today became a Home Day too late for that. `None` if none was left, or if the backend
+    /// is older than this.
     #[serde(default)]
-    pub silent_slot: Option<MovementSlot>,
+    pub unanswered_slot: Option<MovementSlot>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -561,16 +562,16 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days_moved: days_moved(state, now),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
-        days: state.days.from(day_of(now)),
+        days: state.days.flippable(day_of(now)),
         answer: state.answers.on(day_of(now)),
-        silent_slot: silent_slot(state, day_of(now)),
+        unanswered_slot: unanswered_slot(state, day_of(now)),
     }
 }
 
-/// What no answer on `today` stands for.
-fn silent_slot(state: &State, today: Date) -> Option<MovementSlot> {
+/// The slot that `today` goes by without an answer.
+fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
     let home_since = state.home_since.filter(|since| day_at(*since) == today);
-    state.answers.silent_slot(today, home_since)
+    state.answers.unanswered_slot(today, home_since)
 }
 
 /// In the week the owner is living, by the days the check-ins count for.

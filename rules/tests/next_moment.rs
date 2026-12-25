@@ -1,5 +1,5 @@
-//! An app that stays open changes what it shows by itself, without a connection. It asks when
-//! to look again.
+//! An app that stays open changes what it shows by itself, without asking the backend. It asks
+//! when to look again.
 
 mod common;
 

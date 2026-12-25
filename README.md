@@ -61,9 +61,9 @@ A session lasts a year from the last use. To sign out every device, for example 
 
 Tuesday, Friday, Saturday and Sunday are Home Days, when the app asks for Movement. The others are Office Days. **Vou ao escritório** and **Hoje estou em casa** on the home flip today, and **Seus dias** under **Ajustes** flips today or one of the next six days. That never changes other weeks. A check-in is possible on any day.
 
-On a Home Day the home asks when the owner will move: at 11:00, 13:00, 19:00, or **Hoje não**. **Mudar o horário** and **Mudei de ideia** change the answer until the day is over, and only slots still ahead are offered. No nudge follows yet.
+On a Home Day the home asks when the owner will move: at 11:00, 13:00, 19:00, or **Hoje não**. **Mudar o horário** changes the slot while one is still ahead, so until 19:00. **Mudei de ideia** takes a **Hoje não** back until 20:00, when Mavie goes to sleep. No nudge follows yet.
 
-The question also comes as a push at 10:30 on Home Days that have no answer or check-in yet, at most once a day. If the backend gets to it late, it still goes out until the slot that silence stands for. No answer means the slot picked on most days, or 19:00 until there is history, and the question says which.
+The question also comes as a push at 10:30 on Home Days that have no answer or check-in yet, at most once a day. If the backend gets to it late, it still goes out until the slot that the day goes by without an answer. That is the Usual Slot: the one picked on most days, or 19:00 until there is one. If it was already past when the day became a Home Day, it is the next slot left. The question says which.
 
 ## Fuel notes
 

@@ -51,7 +51,7 @@
     "ask": "Quando a gente se mexe hoje?",
     "ask_again": "Qual horário fica melhor?",
     "lead": "Dá para mudar depois.",
-    "silence_lead": "Sem resposta, fica às {{ time }}. Dá para mudar depois.",
+    "unanswered_lead": "Sem resposta, fica às {{ time }}. Dá para mudar depois.",
     "before_work": "Antes",
     "lunch": "Almoço",
     "after_work": "Depois",

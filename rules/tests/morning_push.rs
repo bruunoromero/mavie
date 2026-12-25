@@ -2,16 +2,16 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, answer, pick, set_day};
 use jiff::{Timestamp, tz::TimeZone};
 use mavie_rules::{
-    Action::{self, CheckIn, SetDay, TakeBackSkip, UndoCheckIn},
-    Answer::{Skip, Slot},
-    DayKind::{self, Home, Office},
+    Action::{CheckIn, TakeBackSkip, UndoCheckIn},
+    Answer::Skip,
+    DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
     Habit::Movement,
     Message,
-    MovementSlot::{self, AfterWork, BeforeWork, Lunch},
+    MovementSlot::{AfterWork, BeforeWork, Lunch},
     Page, Push, SubscriptionFingerprint,
 };
 use std::time::Duration;
@@ -20,17 +20,6 @@ use std::time::Duration;
 // which isn't one, and a Tuesday, which is.
 
 const PHONE: SubscriptionFingerprint = SubscriptionFingerprint(1);
-
-fn pick(slot: MovementSlot) -> Action {
-    Action::Answer(Slot(slot))
-}
-
-fn set(day: &str, kind: DayKind) -> Action {
-    SetDay {
-        day: day.parse().unwrap(),
-        kind,
-    }
-}
 
 /// Opens the app, and tells for when the next push is planned.
 fn planned(mavie: &mut Mavie, local_time: &str) -> String {
@@ -90,7 +79,7 @@ fn it_opens_the_home_and_belongs_to_no_test_week() {
 
 #[test]
 fn a_day_with_an_answer_or_a_check_in_gets_none() {
-    for action in [pick(Lunch), Action::Answer(Skip), CheckIn(Movement)] {
+    for action in [pick(Lunch), answer(Skip), CheckIn(Movement)] {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-25 09:00", action.clone());
 
@@ -103,7 +92,7 @@ fn a_day_with_an_answer_or_a_check_in_gets_none() {
 #[test]
 fn taking_that_back_in_time_brings_it_back() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", Action::Answer(Skip));
+    mavie.owner("2026-12-25 09:00", answer(Skip));
     mavie.owner("2026-12-25 09:01", TakeBackSkip);
     mavie.owner("2026-12-25 09:02", CheckIn(Movement));
     mavie.owner("2026-12-25 09:03", UndoCheckIn(Movement));
@@ -114,13 +103,13 @@ fn taking_that_back_in_time_brings_it_back() {
 #[test]
 fn flipping_a_day_changes_what_will_be_sent() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 20:00", set("2026-12-25", Office));
+    mavie.owner("2026-12-24 20:00", set_day("2026-12-25", Office));
     assert_eq!(planned(&mut mavie, "2026-12-24 20:01"), "2026-12-26 10:30");
 
-    mavie.owner("2026-12-24 20:02", set("2026-12-25", Home));
+    mavie.owner("2026-12-24 20:02", set_day("2026-12-25", Home));
     assert_eq!(planned(&mut mavie, "2026-12-24 20:03"), "2026-12-25 10:30");
 
-    mavie.owner("2026-12-27 20:00", set("2026-12-28", Home));
+    mavie.owner("2026-12-27 20:00", set_day("2026-12-28", Home));
     assert_eq!(planned(&mut mavie, "2026-12-27 20:01"), "2026-12-28 10:30");
 }
 
@@ -129,7 +118,7 @@ fn a_week_of_nothing_but_office_days_only_puts_it_off() {
     let mut mavie = Mavie::new();
     for day in 24..=30 {
         let day = format!("2026-12-{day}");
-        mavie.owner("2026-12-24 09:00", set(&day, Office));
+        mavie.owner("2026-12-24 09:00", set_day(&day, Office));
     }
 
     assert_eq!(planned(&mut mavie, "2026-12-24 09:01"), "2027-01-01 10:30");
@@ -145,19 +134,19 @@ fn after_half_past_ten_nothing_is_sent_at_once() {
 
     // An Office Day becomes a Home Day.
     let mut mavie = Mavie::new();
-    let flipped = mavie.owner("2026-12-28 15:00", set("2026-12-28", Home));
+    let flipped = mavie.owner("2026-12-28 15:00", set_day("2026-12-28", Home));
     assert!(flipped.pushes.is_empty());
     assert_eq!(local(&mavie, flipped.next_wake), "2026-12-29 10:30");
 
     // A skip is taken back.
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", Action::Answer(Skip));
+    mavie.owner("2026-12-25 09:00", answer(Skip));
     let taken_back = mavie.owner("2026-12-25 10:30", TakeBackSkip);
     assert_eq!(local(&mavie, taken_back.next_wake), "2026-12-26 10:30");
 }
 
 #[test]
-fn it_is_useful_until_the_slot_that_silence_stands_for() {
+fn it_is_useful_until_the_slot_that_stands_without_an_answer() {
     let hours = |hours: f64| Duration::from_secs_f64(hours * 3600.0);
 
     let pushes = alarm(&mut Mavie::new(), "2026-12-25 10:30");
@@ -205,9 +194,9 @@ fn an_early_or_repeated_alarm_never_asks_twice() {
 fn what_the_owner_does_before_a_late_alarm_still_counts() {
     for action in [
         pick(AfterWork),
-        Action::Answer(Skip),
+        answer(Skip),
         CheckIn(Movement),
-        set("2026-12-25", Office),
+        set_day("2026-12-25", Office),
     ] {
         let mut mavie = Mavie::new();
         planned(&mut mavie, "2026-12-24 20:00");

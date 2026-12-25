@@ -230,7 +230,7 @@ From now on, every change merged to `main` goes online by itself.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see Mavie on a hill and the button **Comecei**.
+You should see Mavie on a hill. The words and buttons below depend on the day and the time: on some days Mavie asks when you will move, on others there is **Já comecei** or **Comecei**.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
@@ -296,14 +296,14 @@ The app updates itself, but the iPhone may keep an old icon on the Home Screen. 
 Cloudflare's free plan limits how much computing each run may use. Its documentation says 10 ms for requests and 30 seconds for the part of Mavie that sends pushes, but not clearly what holds for that part on the free plan. So look at what really happens:
 
 1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and click **mavie**.
-2. Click **Observability**. Every run is in the list, and the ones that sent a test push have a date and time as their message instead of an address.
+2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. On Home Days, the one from 10:30 your time is usually about the question and not the test, so pick another.
 3. Click one of those and find `cpuTimeMs`, under `$workers`. That is its CPU time in milliseconds. To see only those runs, add the filter `$workers.eventType` = `alarm`.
 4. Find `outcome` there too. It should say `ok`.
-5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the pushes with every other request.
+5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the test pushes with the questions and every other request.
 
 Write the usual and the highest value of `cpuTimeMs` in issue #14.
 
-If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts it as **Exceeded CPU limit** under **Errors by outcome**. In Mavie, that push is normally **não enviado**. It can also have a time under **Recebido** but none under **Enviado**, if it was stopped just after sending.
+If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts it as **Exceeded CPU limit** under **Errors by outcome**. In Mavie, a test push from that run is normally **não enviado**. It can also have a time under **Recebido** but none under **Enviado**, if it was stopped just after sending.
 
 ---
 

@@ -37,7 +37,7 @@ An anime episode watched while walking on the treadmill of the building's gym. I
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
-The owner's explicit choice not to act on a **Nudge**, always free of guilt. Ignoring a **Nudge** is not a Conscious Skip.
+The owner's explicit choice not to act on a **Nudge**, or not to move today when Mavie asks for a **Movement Slot**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
 _Avoid_: Fail, miss, dismiss
 
 **Lapse**:
@@ -55,6 +55,10 @@ _Avoid_: Workday, rest day
 **Movement Slot**:
 The rough part of a **Home Day** the owner picks that morning for **Movement**: before work, lunch or after work.
 _Avoid_: Schedule, appointment, workout time
+
+**Usual Slot**:
+The **Movement Slot** the owner picked on most days, or after work until they picked one. It stands when Mavie's question gets no answer.
+_Avoid_: Default slot, silent slot, fallback
 
 **Launch Sequence**:
 The ordered tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time.

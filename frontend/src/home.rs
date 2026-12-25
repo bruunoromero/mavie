@@ -29,35 +29,28 @@ enum Subject {
     Welcome,
     /// Still loading, if there is no problem.
     NoScreen(Option<Problem>),
-    Today {
-        habit: Habit,
-        day: Date,
-        situation: Situation,
-        /// What the owner can pick, while Mavie asks when they will move.
-        question: Option<Question>,
-        /// Whether the owner can pick another slot.
-        can_change: bool,
-        /// How the check-in was celebrated, if there is one and it is known.
-        celebration: Option<Celebration>,
-        problem: Option<Problem>,
-    },
+    Today(Today),
 }
 
-/// "When will we move today?"
+/// What the home has to say and offer today.
 #[derive(Clone, PartialEq)]
-struct Question {
+struct Today {
+    habit: Habit,
+    day: Date,
+    situation: Situation,
+    /// Whether the question is a good morning too.
+    is_good_morning: bool,
+    /// Whether the owner can pick another slot.
+    can_change: bool,
+    /// Whether they are about to. Their answer stays until they pick another.
+    is_changing: bool,
+    /// What the owner can pick, while they are asked or are changing their answer.
     slots: Vec<MovementSlot>,
-    /// What no answer stands for.
-    silent_slot: Option<MovementSlot>,
-    asked: Asked,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Asked {
-    InTheMorning,
-    Later,
-    /// The owner wants to change their answer, which stays until they pick another.
-    Again,
+    /// The slot that the day goes by if the question gets no answer.
+    unanswered_slot: Option<MovementSlot>,
+    /// How the check-in was celebrated, if there is one and it is known.
+    celebration: Option<Celebration>,
+    problem: Option<Problem>,
 }
 
 /// It stays below an open page, out of reach.
@@ -111,27 +104,25 @@ pub fn Home(
             Some((screen, situation)) => {
                 let now = now();
                 let can_change = screen.can_change_slot(&now);
-                let asked = match situation {
-                    Situation::Question if screen.says_good_morning(&now) => {
-                        Some(Asked::InTheMorning)
-                    }
-                    Situation::Question => Some(Asked::Later),
-                    _ => (can_change && is_changing.get()).then_some(Asked::Again),
+                let is_changing = can_change && is_changing.get();
+                let is_asked = situation == Situation::Question;
+                let slots = if is_asked || is_changing {
+                    screen.slots_left(&now)
+                } else {
+                    Vec::new()
                 };
-                let question = asked.map(|asked| Question {
-                    slots: screen.slots_left(&now),
-                    silent_slot: screen.silent_slot,
-                    asked,
-                });
-                Subject::Today {
+                Subject::Today(Today {
                     habit: screen.habit,
                     day: screen.day,
                     situation,
-                    question,
+                    is_good_morning: screen.says_good_morning(&now),
                     can_change,
+                    is_changing,
+                    slots,
+                    unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     celebration: screen.todays_celebration(),
                     problem,
-                }
+                })
             }
             None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::Welcome,
             None => Subject::NoScreen(problem),
@@ -147,7 +138,7 @@ pub fn Home(
         let situation = match subject.get() {
             Subject::Welcome => return Pose::Waving,
             Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
-            Subject::Today { situation, .. } => situation,
+            Subject::Today(today) => today.situation,
         };
         match situation {
             Situation::Night => Pose::Sleeping,
@@ -163,111 +154,16 @@ pub fn Home(
     let message = move || match subject.get() {
         Subject::Welcome => view! { <Welcome /> }.into_any(),
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
-        Subject::Today {
-            habit,
-            day,
-            situation,
-            question,
-            can_change,
-            celebration,
-            problem,
-        } => {
-            let trouble = problem.and_then(|problem| problem.words(i18n));
+        Subject::Today(today) => {
+            let trouble = today.problem.and_then(|problem| problem.words(i18n));
             let is_alert = trouble.is_some();
             let (title, lead) = match trouble {
                 Some((title, lead)) => (title.into_any(), lead.into_any()),
-                None => words(i18n, situation, question.as_ref(), celebration),
-            };
-            let begin = move || {
-                view! {
-                    <MainAction
-                        label=t_string!(i18n, check_in.make)
-                        disabled=busy
-                        on_tap=move |_| backend.act(Action::CheckIn(habit))
-                    />
-                }
-            };
-            let quiet = move |label, action: Action| {
-                let on_tap = move |_| backend.act(action.clone());
-                view! { <QuietAction label disabled=busy on_tap /> }
-            };
-            let start_early =
-                move || quiet(t_string!(i18n, check_in.make_early), Action::CheckIn(habit));
-            let to_office = move || {
-                let kind = DayKind::Office;
-                quiet(
-                    t_string!(i18n, days.to_office),
-                    Action::SetDay { day, kind },
-                )
-            };
-            let to_home = move || {
-                let kind = DayKind::Home;
-                quiet(t_string!(i18n, days.to_home), Action::SetDay { day, kind })
-            };
-            let not_today = move || {
-                quiet(
-                    t_string!(i18n, question.not_today),
-                    Action::Answer(Answer::Skip),
-                )
-            };
-            let change = move || {
-                let on_tap = move |_| is_changing.set(true);
-                view! {
-                    <QuietAction label=t_string!(i18n, question.change) disabled=busy on_tap />
-                }
-            };
-            let pick = move |slot| {
-                if situation == Situation::Planned(slot) {
-                    is_changing.set(false);
-                } else {
-                    backend.act(Action::Answer(Answer::Slot(slot)));
-                }
-            };
-            let actions = match (situation, question) {
-                (_, Some(Question { slots, asked, .. })) => view! {
-                    <Slots slots disabled=busy on_pick=pick />
-                    <ActionPair>{not_today()} {to_office()}</ActionPair>
-                    {(asked == Asked::Again)
-                        .then(|| {
-                            view! {
-                                <QuietAction
-                                    label=t_string!(i18n, question.keep)
-                                    on_tap=move |_| is_changing.set(false)
-                                />
-                            }
-                        })}
-                }
-                .into_any(),
-                (Situation::Started, _) => {
-                    quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
-                }
-                (Situation::Planned(_), _) => {
-                    view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
-                }
-                (Situation::Skipped, _) => view! {
-                    <ActionPair>
-                        {quiet(t_string!(i18n, question.take_back), Action::TakeBackSkip)}
-                        {start_early()}
-                    </ActionPair>
-                }
-                .into_any(),
-                (Situation::SlotCame(_), _) if can_change => view! {
-                    {begin()}
-                    <ActionPair>{change()} {not_today()}</ActionPair>
-                }
-                .into_any(),
-                (Situation::SlotCame(_), _) => view! { {begin()} {not_today()} }.into_any(),
-                (Situation::OfficeDay, _) => {
-                    view! { <ActionPair>{to_home()} {start_early()}</ActionPair> }.into_any()
-                }
-                (Situation::HomeDay | Situation::Question, _) => {
-                    view! { {begin()} {to_office()} }.into_any()
-                }
-                (Situation::Night | Situation::Unplanned, _) => begin().into_any(),
+                None => words(i18n, &today),
             };
             view! {
                 <Message title lead is_alert>
-                    {actions}
+                    {actions(i18n, today, backend, is_changing)}
                 </Message>
             }
             .into_any()
@@ -313,27 +209,24 @@ pub fn Home(
 }
 
 /// What Mavie says when nothing is wrong.
-fn words(
-    i18n: I18nContext<Locale>,
-    situation: Situation,
-    question: Option<&Question>,
-    celebration: Option<Celebration>,
-) -> (AnyView, AnyView) {
-    if let Some(question) = question {
-        let title = match question.asked {
-            Asked::InTheMorning => t_string!(i18n, question.good_morning),
-            Asked::Later => t_string!(i18n, question.ask),
-            Asked::Again => t_string!(i18n, question.ask_again),
-        };
-        let lead = match question.silent_slot {
-            Some(slot) if question.asked != Asked::Again => {
-                t!(i18n, question.silence_lead, time = start(slot)).into_any()
-            }
-            _ => t_string!(i18n, question.lead).into_any(),
-        };
-        return (title.into_any(), lead);
-    }
-    let (title, lead) = match situation {
+fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, AnyView) {
+    let (title, lead) = match today.situation {
+        _ if today.is_changing => (
+            t_string!(i18n, question.ask_again),
+            t_string!(i18n, question.lead),
+        ),
+        Situation::Question => {
+            let title = if today.is_good_morning {
+                t_string!(i18n, question.good_morning)
+            } else {
+                t_string!(i18n, question.ask)
+            };
+            let lead = match today.unanswered_slot {
+                Some(slot) => t!(i18n, question.unanswered_lead, time = start(slot)).into_any(),
+                None => t_string!(i18n, question.lead).into_any(),
+            };
+            return (title.into_any(), lead);
+        }
         Situation::Planned(slot) => {
             let title = t!(i18n, question.planned, time = start(slot));
             return (
@@ -345,10 +238,7 @@ fn words(
             t_string!(i18n, question.skipped),
             t_string!(i18n, question.skipped_lead),
         ),
-        Situation::SlotCame(_)
-        | Situation::HomeDay
-        | Situation::Question
-        | Situation::Unplanned => (
+        Situation::SlotCame(_) | Situation::HomeDay | Situation::Unplanned => (
             t_string!(i18n, check_in.invite),
             t_string!(i18n, check_in.invite_lead),
         ),
@@ -361,7 +251,7 @@ fn words(
             t_string!(i18n, check_in.night_lead),
         ),
         Situation::Started => {
-            let title = match celebration {
+            let title = match today.celebration {
                 Some(Celebration::Leaves) => t_string!(i18n, check_in.celebrated.leaves),
                 Some(Celebration::Dance) => t_string!(i18n, check_in.celebrated.dance),
                 Some(Celebration::Fireflies) => t_string!(i18n, check_in.celebrated.fireflies),
@@ -373,4 +263,93 @@ fn words(
         }
     };
     (title.into_any(), lead.into_any())
+}
+
+/// What the owner can do about it, also when something is wrong.
+fn actions(
+    i18n: I18nContext<Locale>,
+    today: Today,
+    backend: Backend,
+    is_changing: RwSignal<bool>,
+) -> AnyView {
+    let Today {
+        habit,
+        day,
+        situation,
+        slots,
+        ..
+    } = today;
+    let busy = backend.busy;
+    let begin = move || {
+        view! {
+            <MainAction
+                label=t_string!(i18n, check_in.make)
+                disabled=busy
+                on_tap=move |_| backend.act(Action::CheckIn(habit))
+            />
+        }
+    };
+    let quiet = move |label, action: Action| {
+        let on_tap = move |_| backend.act(action.clone());
+        view! { <QuietAction label disabled=busy on_tap /> }
+    };
+    let start_early = move || quiet(t_string!(i18n, check_in.make_early), Action::CheckIn(habit));
+    let set_today = move |label, kind| quiet(label, Action::SetDay { day, kind });
+    let to_office = move || set_today(t_string!(i18n, days.to_office), DayKind::Office);
+    let to_home = move || set_today(t_string!(i18n, days.to_home), DayKind::Home);
+    let not_today = move || {
+        let skip = Action::Answer(Answer::Skip);
+        quiet(t_string!(i18n, question.not_today), skip)
+    };
+    let change = move || {
+        let on_tap = move |_| is_changing.set(true);
+        view! { <QuietAction label=t_string!(i18n, question.change) disabled=busy on_tap /> }
+    };
+    let choices = move || {
+        let pick = move |slot| {
+            if situation == Situation::Planned(slot) {
+                is_changing.set(false);
+            } else {
+                backend.act(Action::Answer(Answer::Slot(slot)));
+            }
+        };
+        view! {
+            <Slots slots disabled=busy on_pick=pick />
+            <ActionPair>{not_today()} {to_office()}</ActionPair>
+        }
+    };
+    match situation {
+        _ if today.is_changing => {
+            let keep = move |_| is_changing.set(false);
+            view! {
+                {choices()}
+                <QuietAction label=t_string!(i18n, question.keep) on_tap=keep />
+            }
+            .into_any()
+        }
+        Situation::Question => choices().into_any(),
+        Situation::Started => {
+            quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
+        }
+        Situation::Planned(_) => {
+            view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
+        }
+        Situation::Skipped => view! {
+            <ActionPair>
+                {quiet(t_string!(i18n, question.take_back), Action::TakeBackSkip)} {start_early()}
+            </ActionPair>
+        }
+        .into_any(),
+        Situation::SlotCame(_) if today.can_change => view! {
+            {begin()}
+            <ActionPair>{change()} {not_today()}</ActionPair>
+        }
+        .into_any(),
+        Situation::SlotCame(_) => view! { {begin()} {not_today()} }.into_any(),
+        Situation::OfficeDay => {
+            view! { <ActionPair>{to_home()} {start_early()}</ActionPair> }.into_any()
+        }
+        Situation::HomeDay => view! { {begin()} {to_office()} }.into_any(),
+        Situation::Night | Situation::Unplanned => begin().into_any(),
+    }
 }

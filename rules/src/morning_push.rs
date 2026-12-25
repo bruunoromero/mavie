@@ -2,7 +2,7 @@
 
 use crate::{
     CheckIn, DayKind, Habit, Message, Page, Push, SILENT_UNTIL, State, day_of, is_silent,
-    silent_slot,
+    unanswered_slot,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -27,9 +27,9 @@ impl MorningPush {
     }
 }
 
-/// Plans the next push again, because anything may have changed what to ask and where. It
-/// is always in the future, so that a day can't be asked about at once when it becomes a Home
-/// Day after the time for it. A push whose time has come is left for its alarm.
+/// Plans the next push again, because anything may have changed what to ask and where. A
+/// push whose time has come is left for its alarm. Any other time is in the future, so that a
+/// day can't be asked about at once when it becomes a Home Day after the time for it.
 pub(crate) fn plan(state: &mut State, now: &Zoned) {
     let is_due = state
         .morning_push
@@ -64,14 +64,14 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     Some(push.only_before_silence(now))
 }
 
-/// How long today's question is still worth asking: until the slot starts that no answer
-/// stands for. `None` if it isn't at all.
+/// How long today's question is still worth asking: until the slot starts that the
+/// day goes by without an answer. `None` if it isn't at all.
 fn useful_for(state: &State, now: &Zoned) -> Option<Duration> {
     let today = day_of(now);
     if is_silent(now) || !is_open(state, today) {
         return None;
     }
-    let slot = today.to_datetime(silent_slot(state, today)?.starts());
+    let slot = today.to_datetime(unanswered_slot(state, today)?.starts());
     let starts = slot.to_zoned(now.time_zone().clone()).ok()?;
     let left = Duration::try_from(starts.duration_since(now)).ok()?;
     (!left.is_zero()).then_some(left)

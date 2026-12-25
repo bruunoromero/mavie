@@ -4,9 +4,25 @@
 #![allow(dead_code)]
 
 use jiff::{Timestamp, Zoned};
-use mavie_rules::{Action, Event, Outcome, Screen, State, handle, screen};
+use mavie_rules::{
+    Action, Answer, DayKind, Event, MovementSlot, Outcome, Screen, Situation, State, handle, screen,
+};
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
+
+/// Says what a day is, such as `2026-12-24`.
+pub fn set_day(day: &str, kind: DayKind) -> Action {
+    let day = day.parse().unwrap();
+    Action::SetDay { day, kind }
+}
+
+pub fn answer(answer: Answer) -> Action {
+    Action::Answer(answer)
+}
+
+pub fn pick(slot: MovementSlot) -> Action {
+    answer(Answer::Slot(slot))
+}
 
 /// Mavie as the owner lives with it. Between events the state is stored and read
 /// back, as if the backend restarted every time.
@@ -63,6 +79,11 @@ impl Mavie {
 
     pub fn screen(&self, local_time: &str) -> Screen {
         screen(&self.state(), &self.now(local_time))
+    }
+
+    /// What the app shows at that time.
+    pub fn situation(&self, local_time: &str) -> Situation {
+        self.screen(local_time).situation(&self.now(local_time))
     }
 
     fn state(&self) -> State {

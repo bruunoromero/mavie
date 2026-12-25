@@ -2,14 +2,14 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, set_day};
 use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{date, time},
     tz::TimeZone,
 };
 use mavie_rules::{
-    Action::{CheckIn, SetDay, StartTestWeek, StopTestWeek},
+    Action::{CheckIn, StartTestWeek, StopTestWeek},
     DayKind,
     Event::{AlarmFired, PhoneSaved},
     Habit::Movement,
@@ -347,9 +347,8 @@ fn a_test_week_from_before_there_were_home_days_goes_on_as_planned() {
 
     let mut next_wake = None;
     for day in ["2026-12-24", "2026-12-25", "2026-12-26"] {
-        let day = day.parse().unwrap();
         for kind in [DayKind::Home, DayKind::Office] {
-            let flipped = mavie.owner("2026-12-24 23:00", SetDay { day, kind });
+            let flipped = mavie.owner("2026-12-24 23:00", set_day(day, kind));
             assert!(flipped.pushes.is_empty());
             next_wake = flipped.next_wake;
         }

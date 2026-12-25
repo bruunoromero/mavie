@@ -58,9 +58,9 @@ impl Answers {
         self.0.get(&day).copied()
     }
 
-    /// The slot that no answer on `today` stands for. If `today` only became a Home Day at
-    /// `home_since`, it is one that was still ahead then, or `None` if none was.
-    pub(crate) fn silent_slot(
+    /// The slot that `today` goes by without an answer: the Usual Slot. If `today` only became
+    /// a Home Day at `home_since`, it is one that was still ahead then, or `None` if none was.
+    pub(crate) fn unanswered_slot(
         &self,
         today: Date,
         home_since: Option<DateTime>,
@@ -72,7 +72,8 @@ impl Answers {
         [usual].into_iter().chain(MovementSlot::ALL).find(was_ahead)
     }
 
-    /// The slot picked on most days before `today`, and of several the one picked last.
+    /// The slot picked on most days before `today`, and of several the one picked last. After
+    /// work if there was no pick yet.
     fn usual_slot(&self, today: Date) -> MovementSlot {
         let last_picked = |slot| {
             let before = self.0.range(..today);

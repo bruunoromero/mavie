@@ -66,7 +66,7 @@ impl Days {
     }
 
     /// The days the owner can flip, in order.
-    pub(crate) fn from(&self, today: Date) -> Vec<PlannedDay> {
+    pub(crate) fn flippable(&self, today: Date) -> Vec<PlannedDay> {
         days_from(today)
             .map(|day| PlannedDay {
                 day,
