@@ -420,7 +420,7 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   expect(pushService.texts.map(shownByPhone)).toMatchObject([
     { title: "“Subir a serra”", body: "Vamos de pouquinho?" },
     small,
-    { title: "“Dormir bem”", body: "Vamos de pouquinho?" },
+    { title: "“Dormir bem”", body: "Bora só dez minutos?" },
   ]);
   await tapOnPhone(mavie, pushService.texts[0]);
   await mavie.says("Que bom te ver!");
@@ -434,8 +434,8 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   await mavie.act({ delete_fuel: 2 });
   await mavie.setUp("2026-12-26 10:30");
   expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
-    title: "Bora de pouquinho?",
-    body: "Dez minutos já contam.",
+    title: "Que tal um episódio hoje?",
+    body: "Na esteira, andando e assistindo.",
   });
 });
 
@@ -471,8 +471,8 @@ test("after two weeks one message a week comes, until the app is opened", async 
   await mavie.page.close();
   await mavie.setUp("2027-01-29 10:30");
   expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
-    title: "Oi, estou por aqui.",
-    body: "Quando quiser, a gente vai de pouquinho.",
+    title: "Guardei seu lugar.",
+    body: "É só abrir quando quiser.",
   });
 });
 

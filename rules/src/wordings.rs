@@ -37,13 +37,12 @@ impl Message {
     }
 }
 
-/// The last wording that went out, of each message by itself. The words below a note take turns
-/// of their own.
+/// The last wording that went out, of each message by itself. One with words of its own below a
+/// note says nearly the same there, so it has one turn with and without.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Wordings {
-    alone: BTreeMap<Message, u8>,
-    below_note: BTreeMap<Message, u8>,
+    own: BTreeMap<Message, u8>,
     /// Of the words below a note that messages share.
     shared_below_note: u8,
 }
@@ -58,12 +57,10 @@ impl Wordings {
         if count == FIRST {
             return;
         }
-        let last = if !below_note {
-            self.alone.entry(message).or_default()
-        } else if message.has_own_below_note() {
-            self.below_note.entry(message).or_default()
-        } else {
+        let last = if below_note && !message.has_own_below_note() {
             &mut self.shared_below_note
+        } else {
+            self.own.entry(message).or_default()
         };
         // There can have been more of them in the version before.
         *last = if *last < count { *last + 1 } else { FIRST };

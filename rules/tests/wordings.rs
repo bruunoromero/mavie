@@ -54,7 +54,7 @@ fn each_message_says_all_it_can_before_it_repeats_itself() {
 }
 
 #[test]
-fn the_words_below_a_note_take_turns_of_their_own() {
+fn the_words_that_messages_share_below_a_note_take_turns_of_their_own() {
     let mut mavie = with_notes(&["Subir a serra"], &[]);
 
     let mut sent = sent(&mut mavie, &DAYS[..3]);
@@ -81,20 +81,22 @@ fn the_words_below_a_note_take_turns_of_their_own() {
 }
 
 #[test]
-fn a_message_with_words_of_its_own_below_a_note_goes_through_those() {
+fn a_message_with_words_of_its_own_below_a_note_has_one_turn_with_and_without() {
     let mut mavie = with_notes(&["Subir a serra"], &[]);
     // Nobody checks in, so every day from the 29th on is in a Lapse.
     let picked = mavie.owner("2026-12-25 09:00", pick(Lunch));
 
     let sent = mavie.alarms_until("2027-01-03 23:59", picked.next_wake);
 
-    let (with, without): (Vec<_>, Vec<_>) = sent
+    let nudges: Vec<_> = sent
         .into_iter()
         .map(|(_, push)| push)
         .filter(|push| push.message == NudgeComeback)
-        .partition(|push| push.note.is_some());
-    let said = [with, without].map(|sent| wordings(&sent, NudgeComeback));
-    assert_eq!(said, [[1, 2, 3, 4, 5, 1, 2, 3], [1, 2, 3, 4, 5, 1, 2, 3]]);
+        .collect();
+    let with_note: Vec<_> = nudges.iter().map(|push| push.note.is_some()).collect();
+    assert_eq!(with_note[..4], [false, true, false, true]);
+    let said = wordings(&nudges, NudgeComeback);
+    assert_eq!(said, [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1]);
 }
 
 #[test]
