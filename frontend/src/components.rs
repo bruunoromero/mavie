@@ -14,12 +14,12 @@ pub fn StatusBar() -> impl IntoView {
 }
 
 /// Lies over the lower edge of the scene, with what there is to say and do. Never lower than
-/// with one action, so that the picture stays in place while the screen loads. What comes into it
+/// with one action and the home's foot, so that the picture stays in place while the screen loads. What comes into it
 /// rises.
 #[component]
 pub fn Sheet(children: Children) -> impl IntoView {
     view! {
-        <div class="relative -mt-7 min-h-46.5 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))] *:animate-rise">
+        <div class="relative -mt-7 min-h-67 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))] *:animate-rise">
             {children()}
         </div>
     }

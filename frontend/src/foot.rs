@@ -60,10 +60,11 @@ pub fn Foot(
     view! {
         <div
             data-foot
-            class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5"
+            class="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-2"
         >
             <BottleButton backend node_ref=button />
-            <div class="grid items-center *:col-start-1 *:row-start-1">
+            // Below the bottle once the text is too large to fit beside it.
+            <div class="grid min-w-0 grow basis-32 items-center *:col-start-1 *:row-start-1">
                 {room.collect_view()}
                 <div class:invisible=has_response>
                     {move || note.get().map(|text| view! { <Quote text /> })}

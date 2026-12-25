@@ -76,7 +76,7 @@ fn Bottle(#[prop(into)] level: Signal<f64>) -> impl IntoView {
             </clipPath>
             <rect class="fill-bottle-cap" x="8" y="1" width="14" height="9" rx="3" />
             <g clip-path="url(#bottle)">
-                <rect class="fill-bottle" x="3" y="11" width="24" height="39" />
+                <rect class="fill-sheet" x="3" y="11" width="24" height="39" />
                 <path
                     class="fill-water stroke-ink transition-transform duration-slide ease-spring"
                     style:transform=lowered
