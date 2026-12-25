@@ -5,7 +5,7 @@ use crate::{
     flowers::Flowers,
     mavie::Mavie,
     motion::Pose,
-    places::{Gym, Place, Room},
+    places::{Gym, Mat, Place, Room},
 };
 use leptos::prelude::*;
 use mavie_rules::{Celebration, Sky};
@@ -33,6 +33,7 @@ pub fn Scene(
         .into_any(),
         Place::Room => view! { <Room sky /> }.into_any(),
         Place::Gym => view! { <Gym sky /> }.into_any(),
+        Place::Mat => view! { <Mat sky /> }.into_any(),
     };
     let has_shoes = Signal::derive(move || place.get() == Place::Gym);
     let x = Signal::derive(move || place.get().of_mavie().0);

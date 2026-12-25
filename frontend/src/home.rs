@@ -1,6 +1,7 @@
 //! The home: Mavie where the day has brought them, and a sheet with the one thing to do.
 
 use crate::{
+    anime,
     api::ApiError,
     app::Backend,
     celebrations::Celebrations,
@@ -19,6 +20,7 @@ use crate::{
     problem::Problem,
     scene::Scene,
     slots::{Slots, clock_time, start},
+    tiny_versions::{TinyVersions, episode},
 };
 use jiff::{
     Zoned,
@@ -27,8 +29,8 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, DayKind, Habit, MovementSlot, Page, PushTrouble, Screen,
-    Situation, Sky, day_of,
+    Action, Anime, Answer, Celebration, DayKind, Habit, MovementSlot, Page, PushTrouble, Screen,
+    Situation, Sky, TinyVersion, day_of,
 };
 
 /// What the sheet is about.
@@ -49,6 +51,8 @@ enum Detour {
     ChangeSlot,
     /// To say why they can't right now.
     CannotNow,
+    /// To choose something smaller.
+    Shrink,
 }
 
 /// What the sheet says and offers, now that it is known what the owner asked for.
@@ -58,6 +62,8 @@ enum Topic {
     /// From this situation.
     ChangeSlot(Situation),
     CannotNow,
+    /// From this situation, which can be a Tiny Version already.
+    Shrink(Situation),
 }
 
 /// What the home has to say and offer today.
@@ -152,6 +158,9 @@ pub fn Home(
                         Topic::ChangeSlot(situation)
                     }
                     Some(Detour::CannotNow) if situation.is_launch_sequence() => Topic::CannotNow,
+                    Some(Detour::Shrink) if situation.is_launch_sequence() => {
+                        Topic::Shrink(situation)
+                    }
                     _ => Topic::Now(situation),
                 };
                 let is_asked = situation == Situation::Question;
@@ -190,14 +199,18 @@ pub fn Home(
         Subject::Today(today) => match today.topic {
             Topic::CannotNow => Place::Room,
             Topic::ChangeSlot(from) if from.is_launch_sequence() => Place::Room,
-            Topic::Now(Situation::OnTheWay) => Place::Gym,
+            Topic::Shrink(_)
+            | Topic::Now(Situation::OnTheWay | Situation::Tiny(TinyVersion::TreadmillEpisode)) => {
+                Place::Gym
+            }
+            Topic::Now(Situation::Tiny(TinyVersion::AtHome)) => Place::Mat,
             Topic::ChangeSlot(_) | Topic::Now(_) => Place::Hill,
         },
     });
     let note = Memo::new(move |_| {
         time.track();
-        // There the owner is deciding what to do instead.
-        if place.get() == Place::Room {
+        // Anywhere else they decide what to do instead, or have one thing to do.
+        if place.get() != Place::Hill {
             return None;
         }
         screen.with(|screen| Some(screen.as_ref()?.note_of_day(&now())?.to_owned()))
@@ -211,12 +224,14 @@ pub fn Home(
             Subject::Today(today) => match today.topic {
                 Topic::Now(situation) | Topic::ChangeSlot(situation) => situation,
                 Topic::CannotNow => return Pose::Sitting,
+                Topic::Shrink(_) => return Pose::Standing,
             },
         };
         match situation {
             Situation::Night | Situation::Resting => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
             Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
+            Situation::Tiny(_) => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::OfficeDay
             | Situation::Question
@@ -225,6 +240,8 @@ pub fn Home(
             Situation::Planned(_) | Situation::HomeDay | Situation::Unplanned => Pose::Standing,
         }
     });
+    // Apart from the subject, so that the next episode only changes its own words.
+    let anime = Memo::new(move |_| anime::known(screen));
     let message = move || match subject.get() {
         Subject::Welcome => view! { <Welcome /> }.into_any(),
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
@@ -233,11 +250,11 @@ pub fn Home(
             let is_alert = trouble.is_some();
             let (title, lead) = match trouble {
                 Some((title, lead)) => (title.into_any(), Some(lead.into_any())),
-                None => words(i18n, &today),
+                None => words(i18n, &today, anime),
             };
             view! {
                 <Message title lead is_alert>
-                    {actions(i18n, today, backend, detour)}
+                    {actions(i18n, today, anime, backend, detour, pages)}
                 </Message>
             }
             .into_any()
@@ -283,7 +300,11 @@ pub fn Home(
 }
 
 /// What Mavie says when nothing is wrong.
-fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>) {
+fn words(
+    i18n: I18nContext<Locale>,
+    today: &Today,
+    anime: Memo<Option<Anime>>,
+) -> (AnyView, Option<AnyView>) {
     let situation = match today.topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
@@ -292,6 +313,10 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
         }
         Topic::CannotNow => {
             return (t_string!(i18n, launch.what_happened).into_any(), None);
+        }
+        Topic::Shrink(_) => {
+            let lead = t_string!(i18n, tiny.offer_lead).into_any();
+            return (t_string!(i18n, tiny.offer).into_any(), Some(lead));
         }
     };
     let (title, lead) = match situation {
@@ -327,6 +352,17 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
         Situation::OnTheWay => (
             t_string!(i18n, launch.on_the_way),
             t_string!(i18n, launch.on_the_way_lead),
+        ),
+        Situation::Tiny(TinyVersion::TreadmillEpisode) => {
+            // Said again when it changes, because the owner stays here.
+            let unknown = t_string!(i18n, tiny.episode_step);
+            let title = view! { <span aria-live="polite">{episode(i18n, anime, unknown)}</span> };
+            let lead = t_string!(i18n, tiny.episode_step_lead).into_any();
+            return (title.into_any(), Some(lead));
+        }
+        Situation::Tiny(TinyVersion::AtHome) => (
+            t_string!(i18n, tiny.at_home_step),
+            t_string!(i18n, tiny.at_home_step_lead),
         ),
         Situation::InMeeting => {
             let lead = match today.back_from_meeting {
@@ -374,8 +410,10 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
 fn actions(
     i18n: I18nContext<Locale>,
     today: Today,
+    anime: Memo<Option<Anime>>,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
+    pages: Pages,
 ) -> AnyView {
     let Today {
         habit,
@@ -451,6 +489,12 @@ fn actions(
                     on_tap=move |_| backend.act(Action::InMeeting)
                 />
                 <Choice
+                    label=t_string!(i18n, launch.smaller)
+                    detail=t_string!(i18n, launch.smaller_detail)
+                    disabled=busy
+                    on_tap=move |_| detour.set(Some(Detour::Shrink))
+                />
+                <Choice
                     label=t_string!(i18n, launch.rest)
                     detail=t_string!(i18n, launch.rest_detail)
                     disabled=busy
@@ -460,12 +504,56 @@ fn actions(
             {back}
         }
     };
+    let shrink = move |from| {
+        let pick = move |picked| {
+            if from == Situation::Tiny(picked) {
+                detour.set(None);
+            } else {
+                backend.act(Action::ShrinkTo(picked));
+            }
+        };
+        view! {
+            <TinyVersions anime disabled=busy on_pick=pick />
+            {go_back(t_string!(i18n, launch.back))}
+        }
+    };
+    let which_episode = move || {
+        let has_anime = Memo::new(move |_| anime.with(Option::is_some));
+        let next = move |_| {
+            if let Some(anime) = anime.get_untracked() {
+                backend.act(Action::SetAnime(anime.at_next_episode()));
+            }
+        };
+        let choose = move |label| {
+            view! { <QuietAction label on_tap=move |_| pages.open(Page::Anime) /> }
+        };
+        // The owner may tap for several. A button that is really disabled would lose the focus.
+        let is_waiting = move || busy.get().to_string();
+        move || {
+            if has_anime.get() {
+                view! {
+                    <ActionPair>
+                        <QuietAction
+                            attr:aria-disabled=is_waiting
+                            label=t_string!(i18n, anime.next)
+                            on_tap=next
+                        />
+                        {choose(t_string!(i18n, anime.change))}
+                    </ActionPair>
+                }
+                .into_any()
+            } else {
+                choose(t_string!(i18n, anime.choose)).into_any()
+            }
+        }
+    };
     let situation = match topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
             return view! { {choices()} {go_back(t_string!(i18n, question.keep))} }.into_any();
         }
         Topic::CannotNow => return ways_out().into_any(),
+        Topic::Shrink(from) => return shrink(from).into_any(),
     };
     match situation {
         Situation::Question => choices().into_any(),
@@ -483,6 +571,10 @@ fn actions(
         Situation::OnTheWay => {
             let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
             view! { {arrive} {cannot_now()} }.into_any()
+        }
+        Situation::Tiny(tiny) => {
+            let which = (tiny == TinyVersion::TreadmillEpisode).then(which_episode);
+            view! { {begin()} {which} {cannot_now()} }.into_any()
         }
         Situation::InMeeting => {
             quiet(t_string!(i18n, launch.meeting_over), Action::EndMeeting).into_any()

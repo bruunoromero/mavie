@@ -55,7 +55,13 @@ fn every_other_push_is_declarative_also_while_a_test_week_runs() {
 
 #[test]
 fn every_page_is_found_again_by_its_address() {
-    for page in [Page::Home, Page::Notifications, Page::Fuel, Page::WriteFuel] {
+    for page in [
+        Page::Home,
+        Page::Notifications,
+        Page::Fuel,
+        Page::WriteFuel,
+        Page::Anime,
+    ] {
         assert_eq!(Page::at(page.path()), page);
         // The service worker makes the address from the name, which older ones keep doing.
         let name = serde_json::to_string(&page).unwrap();

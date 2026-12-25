@@ -29,11 +29,11 @@ A prompt to act on a **Habit** now. It stays open until the owner does it, shrin
 _Avoid_: Reminder, alert, notification
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**, such as one **Treadmill Episode** or ten minutes at home. It counts as a full success.
+A deliberately small way of doing a **Habit**, such as one **Treadmill Episode** or ten minutes at home. It counts as a full success, and nothing tells afterwards which one it was.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
-An anime episode watched while walking on the treadmill of the building's gym. It is the first **Tiny Version** offered for **Movement**.
+An anime episode watched while walking on the treadmill of the building's gym. It is the first **Tiny Version** offered for **Movement**. Mavie remembers which anime it is and which episode is next.
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
@@ -65,7 +65,7 @@ The **Movement Slot** the owner picked on most days, or after work until they pi
 _Avoid_: Default slot, silent slot, fallback
 
 **Launch Sequence**:
-The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then say when they arrive.
+The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then say when they arrive. A **Tiny Version** can take the place of the second.
 _Avoid_: Checklist, routine, warm-up
 
 **Setting Off**:

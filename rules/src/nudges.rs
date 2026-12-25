@@ -3,7 +3,7 @@
 
 use crate::{
     Answer, Message, MovementSlot, Page, Push, State, answer_on, day_of, is_silent,
-    launch_sequence::{is_on_the_way, set_off_at},
+    launch_sequence::{is_on_the_way, set_off_at, tiny_version},
     meeting::{Meeting, meeting_on, slot_on},
     unanswered_slot, wants_movement,
 };
@@ -283,6 +283,9 @@ fn message(state: &State, nudge: Nudge) -> Message {
     let sent = &state.nudges.sent;
     let is_first_today = sent.iter().all(|sent| sent.day != nudge.day);
     let meeting = meeting_on(state, nudge.day, nudge.slot);
+    if tiny_version(state, nudge.day).is_some() {
+        return Message::NudgeTinyVersion;
+    }
     if is_on_the_way(state, nudge.day) {
         return Message::NudgeOnTheWay;
     }

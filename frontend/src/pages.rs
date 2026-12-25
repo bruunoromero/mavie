@@ -8,6 +8,8 @@ use mavie_rules::{FROM_PUSH, Page};
 #[derive(Clone, Copy)]
 pub struct Pages {
     current: RwSignal<Page>,
+    /// Where the owner was when they last opened a page.
+    opened_from: StoredValue<Page>,
     /// Goes off each time a tapped push opened a page, also the one that was already open.
     pub tapped: Trigger,
     /// Whether the app was loaded by a tapped push, as iPhones do it: they tell nobody but the
@@ -20,6 +22,7 @@ impl Pages {
     pub fn new() -> Self {
         let pages = Self {
             current: RwSignal::new(in_address()),
+            opened_from: StoredValue::new(Page::Home),
             tapped: Trigger::new(),
             loaded_by_push: window().location().search().as_deref() == Ok(FROM_PUSH),
         };
@@ -51,10 +54,17 @@ impl Pages {
         self.current.get()
     }
 
+    /// Where a page that can be opened from several leads back to.
+    pub fn opened_from(self) -> Page {
+        self.opened_from.get_value()
+    }
+
     pub fn open(self, page: Page) {
-        if self.current.get_untracked() == page {
+        let current = self.current.get_untracked();
+        if current == page {
             return;
         }
+        self.opened_from.set_value(current);
         let history = window().history();
         _ = history
             .and_then(|history| history.push_state_with_url(&JsValue::NULL, "", Some(page.path())));

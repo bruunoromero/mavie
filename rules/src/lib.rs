@@ -5,6 +5,7 @@
 //! about sending it, Cloudflare, HTTP or how a screen is drawn (ADR-0002). Time and random
 //! choices are always passed in, never read here.
 
+mod anime;
 mod celebration;
 mod chance;
 mod days;
@@ -19,7 +20,9 @@ mod question;
 mod situation;
 mod skip;
 mod test_week;
+mod tiny_version;
 
+pub use anime::Anime;
 pub use celebration::Celebration;
 use days::Days;
 pub use days::{DayKind, PlannedDay};
@@ -42,6 +45,7 @@ pub use situation::Situation;
 use std::time::Duration;
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
+pub use tiny_version::TinyVersion;
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
 /// No push is sent from midnight until then, except one the owner asks for.
@@ -85,6 +89,9 @@ pub enum Action {
     /// Says that the owner is on their way, which is the second step of the Launch Sequence.
     /// It also starts the sequence before its time.
     SetOff,
+    /// Says that the owner does this Tiny Version instead. It takes the place of the second
+    /// step, and stands and ends as that does.
+    ShrinkTo(TinyVersion),
     /// Says that the owner is in a meeting. It isn't a skip: the nudges that are still to come
     /// wait for half an hour, and the Launch Sequence is then at its first step.
     InMeeting,
@@ -109,6 +116,9 @@ pub enum Action {
     /// It can be brought back for at least 24 hours.
     DeleteFuel(FuelId),
     RestoreFuel(FuelId),
+    /// Says what the owner watches on the treadmill, and which episode is next. It changes
+    /// nothing if that makes no sense.
+    SetAnime(Anime),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -158,6 +168,7 @@ pub struct State {
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
+    anime: Option<Anime>,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -200,6 +211,8 @@ pub enum Page {
     Fuel,
     /// Where the owner writes one of them.
     WriteFuel,
+    /// Where the owner says what they watch on the treadmill.
+    Anime,
 }
 
 /// What follows the path of a [`Page`] in an address that a tapped push opened. Without it, the
@@ -215,12 +228,18 @@ impl Page {
             Self::Notifications => "/notifications",
             Self::Fuel => "/fuel",
             Self::WriteFuel => "/write_fuel",
+            Self::Anime => "/anime",
         }
     }
 
     /// Any other path, such as one from a newer build, is home.
     pub fn at(path: &str) -> Self {
-        let pages = [Self::Notifications, Self::Fuel, Self::WriteFuel];
+        let pages = [
+            Self::Notifications,
+            Self::Fuel,
+            Self::WriteFuel,
+            Self::Anime,
+        ];
         let page = pages
             .into_iter()
             .find(|page| page.path() == path.trim_end_matches('/'));
@@ -248,6 +267,8 @@ pub enum Message {
     NudgeLast,
     /// Any of them once the owner set off.
     NudgeOnTheWay,
+    /// Any of them once the owner chose a Tiny Version.
+    NudgeTinyVersion,
 }
 
 /// A push to send. As JSON, it is what the phone receives. The backend adds the words and the
@@ -365,9 +386,16 @@ pub struct Screen {
     /// Whether the owner set off today, also while something else matters more.
     #[serde(default)]
     set_off: bool,
+    /// The Tiny Version they chose instead of the way there. An older app takes it for that,
+    /// and its check-in is the same.
+    #[serde(default)]
+    tiny: Option<TinyVersion>,
     /// The last meeting, for as long as the Launch Sequence goes by it.
     #[serde(default)]
     meeting: Option<MeetingShown>,
+    /// What the owner watches on the treadmill, once they said so.
+    #[serde(default)]
+    pub anime: Option<Anime>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -526,8 +554,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a check-in, another day's screen proves nothing. Notes belong to no day, and
-    /// what a day is stays the same whenever it is asked.
+    /// About a check-in, another day's screen proves nothing. Notes and the anime belong to no
+    /// day, and what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
@@ -541,6 +569,7 @@ impl Screen {
                 .days
                 .iter()
                 .any(|it| it.day == *day && it.kind != *kind),
+            Action::SetAnime(anime) => self.anime != anime.tidy(),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
             _ if !self.is_for(at) => false,
@@ -549,7 +578,8 @@ impl Screen {
             Action::Answer(answer) => self.answer != Some(*answer) || self.resting,
             Action::Rest => !self.resting,
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.resting,
+            Action::SetOff => !self.set_off || self.tiny.is_some() || self.resting,
+            Action::ShrinkTo(tiny) => self.tiny != Some(*tiny) || self.resting,
             // These hide a meeting, so nothing proves that it is missing.
             Action::InMeeting if self.checked_in || self.is_office_day() => false,
             Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
@@ -611,7 +641,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             launch_sequence::answered(&mut state, answer, now);
             state.answers.set(day_of(now), answer);
         }
-        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
+        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, None, now),
+        Event::Owner(Action::ShrinkTo(tiny)) => {
+            launch_sequence::set_off(&mut state, Some(tiny), now);
+        }
         Event::Owner(Action::InMeeting) => meeting::start(&mut state, now),
         Event::Owner(Action::EndMeeting) => meeting::end(&mut state, now),
         Event::Owner(Action::Rest) => skip::rest(&mut state, now),
@@ -625,6 +658,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
+        Event::Owner(Action::SetAnime(anime)) => {
+            state.anime = anime.tidy().or(state.anime);
+        }
         Event::AlarmFired => {
             // The test push first, because the test measures how soon it arrives.
             pushes.extend(state.test_weeks.take_due(now));
@@ -690,7 +726,9 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
         set_off: launch_sequence::is_on_the_way(state, day_of(now)),
+        tiny: launch_sequence::tiny_version(state, day_of(now)),
         meeting: meeting::shown(state, gets_pushes, now),
+        anime: state.anime.clone(),
     }
 }
 

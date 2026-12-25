@@ -80,6 +80,8 @@
     "in_meeting": "Estou em reunião",
     "in_meeting_detail": "Depois a gente vai",
     "in_meeting_called_detail": "Me chama em 30 minutos",
+    "smaller": "Hoje só algo menor",
+    "smaller_detail": "Vale igualzinho",
     "meeting": "Boa reunião!",
     "meeting_back": "Volto às {{ time }}.",
     "meeting_lead": "Quando acabar, me avisa aqui.",
@@ -89,6 +91,30 @@
     "resting": "Então hoje é descanso.",
     "resting_lead": "Cuidar de você também é isso. Melhoras!",
     "resting_undo": "Desfazer"
+  },
+  "tiny": {
+    "offer": "Vamos de pouquinho?",
+    "offer_lead": "Conta igualzinho.",
+    "episode": "Um episódio na esteira",
+    "episode_detail": "É só andar e assistir",
+    "at_home": "10 minutos em casa",
+    "at_home_detail": "Sem sair, sem trocar de roupa",
+    "episode_step": "Um episódio na esteira.",
+    "episode_step_lead": "É só andar e assistir.",
+    "at_home_step": "10 minutos, aqui mesmo.",
+    "at_home_step_lead": "Do jeito que você quiser."
+  },
+  "anime": {
+    "title": "Seu anime",
+    "which": "{{ name }}, episódio {{ episode }}",
+    "episode": "episódio {{ episode }}",
+    "intro": "Para assistir na esteira, nos dias de ir de pouquinho.",
+    "choose": "Escolher o anime",
+    "change": "Trocar de anime",
+    "next": "Próximo episódio",
+    "name": "Nome",
+    "next_episode": "Próximo episódio",
+    "save": "Salvar"
   },
   "days": {
     "title": "Seus dias",
@@ -217,6 +243,10 @@
     },
     "nudge_on_the_way": {
       "title": "E aí, chegou?",
+      "body": "Me avisa com um toque."
+    },
+    "nudge_tiny_version": {
+      "title": "E aí, começou?",
       "body": "Me avisa com um toque."
     },
     "nudge_after_meeting": {

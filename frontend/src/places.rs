@@ -12,6 +12,8 @@ pub enum Place {
     Room,
     /// Where the owner is going, with shoes on.
     Gym,
+    /// At home, on a mat, where ten minutes are enough.
+    Mat,
 }
 
 impl Place {
@@ -21,6 +23,7 @@ impl Place {
             Self::Hill => (112., 150.),
             Self::Room => (112., 168.),
             Self::Gym => (98., 180.),
+            Self::Mat => (112., 174.),
         }
     }
 }
@@ -44,6 +47,14 @@ pub fn Gym(sky: Signal<Sky>) -> impl IntoView {
             <rect class="fill-treadmill-screen" x="249" y="149" width="64" height="40" rx="4" />
         </g>
         <path class="fill-treadmill" d="M274 158l18 13l-20 9z" />
+    }
+}
+
+#[component]
+pub fn Mat(sky: Signal<Sky>) -> impl IntoView {
+    view! {
+        <Indoors sky />
+        <path class="fill-water" d="M102 316h196l22 30H80z" />
     }
 }
 

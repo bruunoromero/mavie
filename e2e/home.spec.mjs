@@ -2,6 +2,9 @@
 import { FRIDAY, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
+const tiny = (tiny) => ({ ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z", tiny } });
+/** As long as a name can be, and with nowhere to break it. */
+const LONG = "Pneumoultramicroscopicossilicovulcanoconiotico".padEnd(60, "o");
 const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
@@ -11,6 +14,9 @@ const SITUATIONS = [
   ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"]],
   ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
   ["on the way", `${FRIDAY} 14:00`, { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } }, "Me avisa quando chegar.", ["Cheguei", "Não dá agora"]],
+  ["episode", `${FRIDAY} 14:00`, { ...tiny("treadmill_episode"), anime: { name: LONG, next_episode: 1234 } }, `${LONG}, episódio 1234`, ["Comecei", "Próximo episódio", "Trocar de anime", "Não dá agora"]],
+  ["episode of an unknown anime", `${FRIDAY} 14:00`, tiny("treadmill_episode"), "Um episódio na esteira.", ["Comecei", "Escolher o anime", "Não dá agora"]],
+  ["ten minutes at home", `${FRIDAY} 22:00`, tiny("at_home"), "10 minutos, aqui mesmo.", ["Comecei", "Não dá agora"]],
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],

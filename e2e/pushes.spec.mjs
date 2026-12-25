@@ -105,6 +105,7 @@ test("nudges follow up around the slot, until a check-in", async ({ mavie, pushS
     ["nudge_after", "Chegou a nossa hora!"],
     ["nudge_last", "Ainda dá tempo."],
     ["nudge_on_the_way", "E aí, chegou?"],
+    ["nudge_tiny_version", "E aí, começou?"],
   ]) {
     await deliver(mavie, { message, opens: "home" });
     await expect.poll(() => shown(mavie)).toContain(title);
