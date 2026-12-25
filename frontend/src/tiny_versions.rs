@@ -5,13 +5,11 @@ use crate::{
     i18n::*,
 };
 use leptos::prelude::*;
-use leptos_i18n::I18nContext;
-use mavie_rules::{Anime, TinyVersion};
+use mavie_rules::TinyVersion;
 
-/// Offers all of them, of equal weight. `anime` is what the owner watches, if it is known.
+/// Offers all of them, of equal weight.
 #[component]
 pub fn TinyVersions(
-    anime: Memo<Option<Anime>>,
     #[prop(into)] disabled: Signal<bool>,
     #[prop(into)] on_pick: Callback<TinyVersion>,
 ) -> impl IntoView {
@@ -20,28 +18,14 @@ pub fn TinyVersions(
         let (label, detail) = match tiny {
             TinyVersion::TreadmillEpisode => (
                 t_string!(i18n, tiny.episode),
-                episode(i18n, anime, t_string!(i18n, tiny.episode_detail)).into_any(),
+                t_string!(i18n, tiny.episode_detail),
             ),
             TinyVersion::AtHome => (
                 t_string!(i18n, tiny.at_home),
-                t_string!(i18n, tiny.at_home_detail).into_any(),
+                t_string!(i18n, tiny.at_home_detail),
             ),
         };
         view! { <Choice label detail disabled on_tap=move |_| on_pick.run(tiny) /> }
     };
     view! { <ChoiceList>{TinyVersion::ALL.map(choice)}</ChoiceList> }
-}
-
-/// Which episode is next, or `unknown` while Mavie knows no anime. It changes in place.
-pub fn episode(
-    i18n: I18nContext<Locale>,
-    anime: Memo<Option<Anime>>,
-    unknown: &'static str,
-) -> impl IntoView {
-    move || match anime.get() {
-        Some(Anime { name, next_episode }) => {
-            t!(i18n, anime.which, name, episode = next_episode).into_any()
-        }
-        None => unknown.into_any(),
-    }
 }

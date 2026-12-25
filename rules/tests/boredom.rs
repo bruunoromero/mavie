@@ -19,7 +19,9 @@ use mavie_rules::{
     Page, Proposal, Screen,
     Situation::Question,
     SubscriptionFingerprint,
-    Theme::{self, BackAndForth, NewPlaylist, OldFavorite, SavedEpisode},
+    Theme::{
+        self, BackAndForth, CharacterWorkout, DanceFloor, NewPlaylist, OldFavorite, SavedEpisode,
+    },
     TinyVersion::AtHome,
 };
 
@@ -347,10 +349,11 @@ fn any_answer_or_closing_it_ends_it_for_two_weeks() {
 fn some_answers_lead_straight_to_where_it_is_changed() {
     assert_eq!(Times.leads_to(), Some(Page::Times));
     assert_eq!(WriteNote.leads_to(), Some(Page::WriteFuel));
-    assert_eq!(Anime.leads_to(), Some(Page::Anime));
     for answer in [
         Close,
         NoteInEveryNudge(true),
+        // What only an older app still offers.
+        Anime,
         BoredomAnswer::Theme(NewPlaylist),
     ] {
         assert_eq!(answer.leads_to(), None);
@@ -424,6 +427,30 @@ fn neither_a_declined_theme_nor_the_current_one_can_be_chosen() {
         life.then(AT, say(BoredomAnswer::Theme(NewPlaylist)));
         assert_eq!(themes_to_choose(&life), []);
     }
+}
+
+#[test]
+fn a_theme_is_only_to_choose_while_mavie_offers_it() {
+    // All but the last ones had their turn.
+    let had = r#"["new_playlist", "saved_episode", "old_favorite", "back_and_forth",
+        "surprise_machine", "walk_with_story"]"#;
+    let mavie = Mavie::stored(&format!(
+        r#"{{
+            "remembers_since": "2026-12-01",
+            "themes": {{ "count_from": "2026-12-24", "had": {had} }},
+            "boredom": {{ "unanswered": ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-29"] }}
+        }}"#
+    ));
+    let mut life = Life { mavie, wake: None };
+    life.then("2026-12-30 09:00", AppOpened);
+    assert_eq!(
+        themes_to_choose(&life),
+        [DanceFloor, NewPlaylist, SavedEpisode]
+    );
+
+    // The app can still show those that an older version had to choose from.
+    life.then(AT, say(BoredomAnswer::Theme(CharacterWorkout)));
+    assert_eq!(life.mavie.screen(AT).theme, Some(CharacterWorkout));
 }
 
 #[test]

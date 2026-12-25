@@ -1,7 +1,6 @@
 //! Everything the owner can set, on one page.
 
 use crate::{
-    anime::AnimeSetting,
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
@@ -48,7 +47,6 @@ pub fn Settings(
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
             <ThemeSetting backend />
-            <AnimeSetting backend pages />
         </div>
     }
 }

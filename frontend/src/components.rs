@@ -203,17 +203,6 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Four short answers of equal weight, two and two, or one below the other once the text is too
-/// large for that.
-#[component]
-pub fn ChoiceGrid(children: Children) -> impl IntoView {
-    view! {
-        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(36)),1fr))] gap-2.5">
-            {children()}
-        </div>
-    }
-}
-
 /// Answers of equal weight that need a line each, one below the other.
 #[component]
 pub fn ChoiceList(children: Children) -> impl IntoView {
@@ -268,29 +257,6 @@ pub fn QuietAction(
 pub fn ActionPair(children: Children) -> impl IntoView {
     view! {
         <div class="-mx-2.5 flex flex-wrap items-center justify-between gap-x-3">{children()}</div>
-    }
-}
-
-/// A line for the owner to type, below its name. More attributes, such as the kind of keyboard,
-/// go to the field.
-#[component]
-pub fn TextField(
-    label: &'static str,
-    /// Only what it starts with: setting it again would disturb dictation.
-    value: String,
-    on_input: impl Fn(String) + 'static,
-) -> impl IntoView {
-    view! {
-        <label class="grid gap-1.5">
-            <span class="font-medium">{label}</span>
-            <input
-                class="min-h-14 w-full min-w-0 rounded-card border-2 border-line bg-transparent px-3.5 py-2 text-lead outline-none placeholder:text-ink/75 focus:border-action"
-                type="text"
-                autocomplete="off"
-                prop:value=value
-                on:input=move |event| on_input(event_target_value(&event))
-            />
-        </label>
     }
 }
 

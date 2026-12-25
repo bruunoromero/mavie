@@ -218,7 +218,7 @@ fn a_bottle_ends_an_absence() {
 
 #[test]
 fn older_versions_knew_no_bottles() {
-    let mut mavie = Mavie::stored(r#"{"anime":{"name":"Frieren","next_episode":5}}"#);
+    let mut mavie = Mavie::stored(r#"{"check_ins":[]}"#);
     assert_eq!(mavie.screen("2026-12-24 09:00").bottles, 0);
     tap(&mut mavie, "2026-12-24 09:00");
     let mut older = serde_json::to_value(mavie.screen("2026-12-24 09:00")).unwrap();

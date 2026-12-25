@@ -3,7 +3,7 @@ import { TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const ASK = "O que ficou chato?";
 const OFFICE = "Hoje é dia de escritório.";
-const CHOICES = ["O horário", "As mensagens", "O anime", "A atividade", "Agora não"];
+const CHOICES = ["O horário", "As mensagens", "A atividade", "Agora não"];
 const bored = {
   boredom: { unanswered: ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-22"] },
 };
@@ -39,7 +39,7 @@ test("it can be closed, and is over then", async ({ mavie }) => {
   await isOver(mavie);
 });
 
-test("the time and the anime lead straight to where they are changed", async ({ mavie }) => {
+test("the time leads straight to where it is changed", async ({ mavie }) => {
   await openAsked(mavie);
   await mavie.tap("O horário");
   await mavie.says("Horários");
@@ -47,14 +47,6 @@ test("the time and the anime lead straight to where they are changed", async ({ 
   await mavie.tap("Fechar");
   await mavie.says(OFFICE);
   await isOver(mavie);
-
-  await mavie.setUp(`${THURSDAY} 09:00`, bored);
-  await mavie.page.reload();
-  await mavie.says(ASK);
-  await mavie.tap("O anime");
-  await mavie.says("Seu anime");
-  await mavie.tap("Fechar");
-  await mavie.says(OFFICE);
 });
 
 test("the messages bring the owner's notes, or let them write one", async ({ mavie }) => {

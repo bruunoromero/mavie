@@ -128,8 +128,8 @@ fn none_comes_again_before_all_were_offered() {
         SurpriseMachine,
         WalkWithStory,
         DanceFloor,
-        CharacterWorkout,
         NewPlaylist,
+        SavedEpisode,
     ];
     assert_eq!(offered, all);
 }
@@ -288,7 +288,6 @@ fn a_tiny_version_only_takes_what_fits_it() {
         (SurpriseMachine, false, false),
         (WalkWithStory, false, false),
         (DanceFloor, false, true),
-        (CharacterWorkout, false, true),
     ];
     let mut mavie = Mavie::new();
     let first = mavie.now("2026-12-25 12:00");
@@ -401,4 +400,80 @@ fn what_an_older_version_stored_or_sent_has_none() {
     let older: Screen = serde_json::from_value(older).unwrap();
     assert_eq!(older.theme, None);
     assert_eq!(older.proposal(&mavie.now("2026-12-30 09:00")), None);
+}
+
+/// With what a version stored that still offered the eighth Theme, after it had these.
+fn who_had(themes: &str, more: &str) -> Mavie {
+    Mavie::stored(&format!(
+        r#"{{
+            "remembers_since": "2026-12-01",
+            "themes": {{ "count_from": "2026-12-24", "had": [{themes}], {more} }},
+            "proposed": {{
+                "day": "2026-12-24",
+                "proposal": {{ "theme": "character_workout" }}
+            }}
+        }}"#
+    ))
+}
+
+const SEVEN: &str = r#""new_playlist", "saved_episode", "old_favorite", "back_and_forth",
+    "surprise_machine", "walk_with_story", "dance_floor""#;
+
+#[test]
+fn one_that_is_not_offered_any_more_stays_until_its_fortnight_ends() {
+    let accepted = r#""last_turn": "2026-12-24", "accepted": ["character_workout", "2026-12-24"]"#;
+    let mut mavie = who_had(&format!(r#"{SEVEN}, "character_workout""#), accepted);
+
+    assert_eq!(
+        mavie.screen("2027-01-06 23:00").theme,
+        Some(CharacterWorkout)
+    );
+    mavie.owner("2026-12-25 12:00", ShrinkTo(AtHome));
+    assert_eq!(along(&mavie, "2026-12-25 12:00"), Some(CharacterWorkout));
+    mavie.owner("2026-12-25 12:01", CheckIn(Movement));
+
+    assert_eq!(mavie.screen("2027-01-07 09:00").theme, None);
+    assert_eq!(
+        offered_on_opening(&mut mavie, "2027-01-07 09:00"),
+        Some(NewPlaylist)
+    );
+}
+
+#[test]
+fn one_that_was_offered_before_an_update_can_still_be_answered() {
+    let last = r#""last_turn": "2026-12-24""#;
+    for (answer, goes_along) in [
+        (AcceptTheme(CharacterWorkout), Some(CharacterWorkout)),
+        (DeclineTheme(CharacterWorkout), None),
+    ] {
+        let mut mavie = who_had(r#""character_workout""#, last);
+        assert_eq!(offered(&mavie, "2026-12-24 09:00"), Some(CharacterWorkout));
+
+        mavie.owner("2026-12-24 09:01", answer);
+
+        assert_eq!(offered(&mavie, "2026-12-24 09:01"), None);
+        assert_eq!(mavie.screen("2026-12-24 09:01").theme, goes_along);
+    }
+}
+
+#[test]
+fn a_round_that_began_before_an_update_leaves_none_out() {
+    // Whoever chose it early still has the others to come.
+    let had = SEVEN.replace(r#", "dance_floor""#, r#", "character_workout""#);
+    let mut mavie = who_had(&had, r#""last_turn": "2026-12-24""#);
+    for (day, theme) in [
+        ("2027-01-07", DanceFloor),
+        ("2027-01-21", NewPlaylist),
+        ("2027-02-04", SavedEpisode),
+    ] {
+        let at = format!("{day} 09:00");
+        assert_eq!(offered_on_opening(&mut mavie, &at), Some(theme), "{day}");
+    }
+
+    // Whoever had all the others begins anew.
+    let mut mavie = who_had(SEVEN, r#""last_turn": "2026-12-24""#);
+    assert_eq!(
+        offered_on_opening(&mut mavie, "2027-01-07 09:00"),
+        Some(NewPlaylist)
+    );
 }

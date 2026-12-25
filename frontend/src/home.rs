@@ -1,7 +1,6 @@
 //! The home: Mavie where the day has brought them, and a sheet with the one thing to do.
 
 use crate::{
-    anime,
     api::ApiError,
     app::Backend,
     boredom::{self, BoredomAnswers, BoredomReply},
@@ -25,7 +24,7 @@ use crate::{
     scene::Scene,
     slots::{Slots, clock_time},
     theme,
-    tiny_versions::{TinyVersions, episode},
+    tiny_versions::TinyVersions,
 };
 use jiff::{
     Zoned,
@@ -34,9 +33,8 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page,
-    Proposal, PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals,
-    day_of,
+    Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page, Proposal,
+    PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals, day_of,
 };
 
 /// What the sheet is about.
@@ -333,8 +331,6 @@ pub fn Home(
         }) => Some(boredom::words(i18n, true).0),
         _ => None,
     });
-    // Apart from the subject, so that the next episode only changes its own words.
-    let anime = Memo::new(move |_| anime::known(screen));
     let message = move || match subject.get() {
         Subject::Welcome => view! { <Welcome /> }.into_any(),
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
@@ -343,7 +339,7 @@ pub fn Home(
             let is_alert = trouble.is_some();
             let (title, lead) = match trouble {
                 Some((title, lead)) => (title.into_any(), Some(lead.into_any())),
-                None => words(i18n, &today, anime),
+                None => words(i18n, &today),
             };
             // What went wrong takes the place of all that Mavie says.
             let theme = today.theme.filter(|_| !is_alert);
@@ -356,15 +352,7 @@ pub fn Home(
                 let said = said_to_boredom;
                 view! { <BoredomAnswers is_picking pick said backend pages /> }.into_any()
             } else {
-                actions(
-                    i18n,
-                    today,
-                    anime,
-                    backend,
-                    detour,
-                    is_changing_meals,
-                    pages,
-                )
+                actions(i18n, today, backend, detour, is_changing_meals, pages)
             };
             view! {
                 <Message title quote lead is_alert>
@@ -425,11 +413,7 @@ pub fn Home(
 }
 
 /// What Mavie says when nothing is wrong.
-fn words(
-    i18n: I18nContext<Locale>,
-    today: &Today,
-    anime: Memo<Option<Anime>>,
-) -> (AnyView, Option<AnyView>) {
+fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>) {
     let situation = match today.topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
@@ -495,13 +479,10 @@ fn words(
             t_string!(i18n, launch.on_the_way),
             t_string!(i18n, launch.on_the_way_lead),
         ),
-        Situation::Tiny(TinyVersion::TreadmillEpisode) => {
-            // Said again when it changes, because the owner stays here.
-            let unknown = t_string!(i18n, tiny.episode_step);
-            let title = view! { <span aria-live="polite">{episode(i18n, anime, unknown)}</span> };
-            let lead = t_string!(i18n, tiny.episode_step_lead).into_any();
-            return (title.into_any(), Some(lead));
-        }
+        Situation::Tiny(TinyVersion::TreadmillEpisode) => (
+            t_string!(i18n, tiny.episode_step),
+            t_string!(i18n, tiny.episode_step_lead),
+        ),
         Situation::Tiny(TinyVersion::AtHome) => (
             t_string!(i18n, tiny.at_home_step),
             t_string!(i18n, tiny.at_home_step_lead),
@@ -556,7 +537,6 @@ fn words(
 fn actions(
     i18n: I18nContext<Locale>,
     today: Today,
-    anime: Memo<Option<Anime>>,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
     is_changing_meals: RwSignal<bool>,
@@ -661,38 +641,8 @@ fn actions(
             }
         };
         view! {
-            <TinyVersions anime disabled=busy on_pick=pick />
+            <TinyVersions disabled=busy on_pick=pick />
             {go_back(t_string!(i18n, launch.back))}
-        }
-    };
-    let which_episode = move || {
-        let has_anime = Memo::new(move |_| anime.with(Option::is_some));
-        let next = move |_| {
-            if let Some(anime) = anime.get_untracked() {
-                backend.act(Action::SetAnime(anime.at_next_episode()));
-            }
-        };
-        let choose = move |label| {
-            view! { <QuietAction label on_tap=move |_| pages.open(Page::Anime) /> }
-        };
-        // The owner may tap for several. A button that is really disabled would lose the focus.
-        let is_waiting = move || busy.get().to_string();
-        move || {
-            if has_anime.get() {
-                view! {
-                    <ActionPair>
-                        <QuietAction
-                            attr:aria-disabled=is_waiting
-                            label=t_string!(i18n, anime.next)
-                            on_tap=next
-                        />
-                        {choose(t_string!(i18n, anime.change))}
-                    </ActionPair>
-                }
-                .into_any()
-            } else {
-                choose(t_string!(i18n, anime.choose)).into_any()
-            }
         }
     };
     let situation = match topic {
@@ -714,7 +664,7 @@ fn actions(
         Situation::Comeback => {
             let pick = move |picked| backend.act(Action::ShrinkTo(picked));
             view! {
-                <TinyVersions anime disabled=busy on_pick=pick />
+                <TinyVersions disabled=busy on_pick=pick />
                 <ActionPair>{not_today()} {to_office()}</ActionPair>
             }
             .into_any()
@@ -734,10 +684,7 @@ fn actions(
             let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
             view! { {arrive} {cannot_now()} }.into_any()
         }
-        Situation::Tiny(tiny) => {
-            let which = (tiny == TinyVersion::TreadmillEpisode).then(which_episode);
-            view! { {begin()} {which} {cannot_now()} }.into_any()
-        }
+        Situation::Tiny(_) => view! { {begin()} {cannot_now()} }.into_any(),
         Situation::InMeeting => {
             let is_over = quiet(t_string!(i18n, launch.meeting_over), Action::EndMeeting);
             view! { <ActionPair>{is_over} {start_early()}</ActionPair> }.into_any()

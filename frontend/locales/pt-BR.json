@@ -168,24 +168,11 @@
     "way_in": "Como foi a comida hoje?",
     "way_to_change": "Mudar a resposta da comida"
   },
-  "anime": {
-    "title": "Seu anime",
-    "which": "{{ name }}, episódio {{ episode }}",
-    "episode": "episódio {{ episode }}",
-    "intro": "Para assistir na esteira, nos dias de ir de pouquinho.",
-    "choose": "Escolher o anime",
-    "change": "Trocar de anime",
-    "next": "Próximo episódio",
-    "name": "Nome",
-    "next_episode": "Próximo episódio",
-    "save": "Salvar"
-  },
   "boredom": {
     "ask": "O que ficou chato?",
     "ask_lead": "Eu mudo na hora.",
     "time": "O horário",
     "messages": "As mensagens",
-    "anime": "O anime",
     "activity": "A atividade",
     "close": "Agora não",
     "pick": "Bora variar?",

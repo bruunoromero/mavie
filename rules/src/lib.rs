@@ -161,8 +161,8 @@ pub enum Action {
     /// It can be brought back for at least 24 hours.
     DeleteFuel(FuelId),
     RestoreFuel(FuelId),
-    /// Says what the owner watches on the treadmill, and which episode is next. It changes
-    /// nothing if that makes no sense.
+    /// What only an older app still says, about what the owner watches on the treadmill. It
+    /// changes nothing.
     SetAnime(Anime),
     /// Adds one more bottle of water. It names the day, which must still be today, and how many
     /// that makes, so that a repeated request adds no other.
@@ -254,6 +254,7 @@ pub struct State {
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
+    /// Only kept, because an older version stored it.
     anime: Option<Anime>,
     bottles: Bottles,
     water_nudges: WaterNudges,
@@ -362,9 +363,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
-        Event::Owner(Action::SetAnime(anime)) => {
-            state.anime = anime.tidy().or(state.anime);
-        }
+        Event::Owner(Action::SetAnime(_)) => {}
         Event::Owner(
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
