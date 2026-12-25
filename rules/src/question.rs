@@ -53,26 +53,28 @@ impl Answers {
         self.0.insert(day, answer);
     }
 
-    /// Leaves the day without an answer, unless that is a slot.
-    pub(crate) fn take_back_skip(&mut self, day: Date) {
-        if self.on(day) == Some(Answer::Skip) {
+    /// Leaves the day without an answer, unless that is a slot. Tells whether there was a skip.
+    pub(crate) fn take_back_skip(&mut self, day: Date) -> bool {
+        let is_skipped = self.on(day) == Some(Answer::Skip);
+        if is_skipped {
             self.0.remove(&day);
         }
+        is_skipped
     }
 
     pub(crate) fn on(&self, day: Date) -> Option<Answer> {
         self.0.get(&day).copied()
     }
 
-    /// The slot that `today` goes by without an answer: the Usual Slot. If `today` only became
-    /// a Home Day at `home_since`, it is one that was still ahead then, or `None` if none was.
+    /// The slot that `today` goes by without an answer: the Usual Slot. If `today` only wants
+    /// one since then, it is one that was still ahead, or `None` if none was.
     pub(crate) fn unanswered_slot(
         &self,
         today: Date,
-        home_since: Option<DateTime>,
+        since: Option<DateTime>,
     ) -> Option<MovementSlot> {
         let was_ahead = |slot: &MovementSlot| {
-            home_since.is_none_or(|since| today.to_datetime(slot.starts()) > since)
+            since.is_none_or(|since| today.to_datetime(slot.starts()) > since)
         };
         let usual = self.usual_slot(today);
         [usual].into_iter().chain(MovementSlot::ALL).find(was_ahead)

@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, SAO_PAULO, answer, pick, set_day};
 use jiff::civil::time;
 use mavie_rules::{
-    Action::{self, CheckIn, NotWell, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Rest, SetOff, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
@@ -132,7 +132,7 @@ fn a_response_ends_them() {
     for response in [
         CheckIn(Movement),
         answer(Skip),
-        NotWell,
+        Rest,
         set_day("2026-12-25", Office),
     ] {
         let (mut mavie, first) = lunch_alarm("12:45");
@@ -146,7 +146,7 @@ fn a_response_ends_them() {
 
 #[test]
 fn a_response_before_a_late_alarm_still_counts() {
-    for response in [CheckIn(Movement), answer(Skip), NotWell, pick(AfterWork)] {
+    for response in [CheckIn(Movement), answer(Skip), Rest, pick(AfterWork)] {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-25 09:00", pick(Lunch));
         mavie.owner("2026-12-25 12:46", response.clone());
@@ -163,7 +163,7 @@ fn taking_a_response_back_brings_only_what_is_still_ahead() {
     assert_eq!(undone, ["13:05", "13:15"]);
 
     let (mut mavie, _) = lunch_alarm("12:45");
-    assert!(times_after(&mut mavie, "12:50", NotWell).is_empty());
+    assert!(times_after(&mut mavie, "12:50", Rest).is_empty());
     let better = times_after(&mut mavie, "13:00", TakeBackSkip);
     assert_eq!(better, ["13:05", "13:15"]);
 
@@ -171,7 +171,7 @@ fn taking_a_response_back_brings_only_what_is_still_ahead() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 12:50", pick(Lunch));
     mavie.owner("2026-12-25 12:50", SetOff);
-    assert!(times_after(&mut mavie, "12:52", NotWell).is_empty());
+    assert!(times_after(&mut mavie, "12:52", Rest).is_empty());
     let better = times_after(&mut mavie, "13:05", TakeBackSkip);
     assert_eq!(better, ["13:10", "13:20"]);
 
@@ -462,17 +462,23 @@ fn promises(screen: &Screen, mavie: &Mavie, at: &str) -> bool {
 }
 
 #[test]
-fn mavie_promises_to_call_only_while_one_is_still_to_come() {
+fn mavie_promises_to_call_only_until_the_first_step() {
     let mut mavie = Mavie::new();
     mavie.event("2026-12-25 08:00", PhoneSaved(PHONE));
     mavie.owner("2026-12-25 09:00", pick(Lunch));
     // A screen that is kept knows it too.
     let kept = mavie.screen("2026-12-25 09:00");
-    for (at, expected) in [("09:00", true), ("13:14", true), ("13:15", false)] {
+    for (at, expected) in [("09:00", true), ("12:44", true), ("12:45", false)] {
         assert_eq!(promises(&kept, &mavie, at), expected, "at {at}");
         let fresh = mavie.screen(&format!("2026-12-25 {at}"));
         assert_eq!(promises(&fresh, &mavie, at), expected, "at {at}");
     }
+
+    // The question promises nothing, even if a slot stands without an answer.
+    mavie.owner("2026-12-25 09:01", answer(Skip));
+    mavie.owner("2026-12-25 09:01", TakeBackSkip);
+    let asked = mavie.screen("2026-12-25 09:01");
+    assert!(!promises(&asked, &mavie, "09:01"));
 
     mavie.owner("2026-12-25 09:01", CheckIn(Movement));
     let started = mavie.screen("2026-12-25 09:01");
@@ -502,6 +508,8 @@ fn mavie_promises_nothing_that_no_phone_would_get() {
 fn the_screen_of_an_older_backend_promises_nothing() {
     let mut mavie = Mavie::new();
     mavie.event("2026-12-25 08:00", PhoneSaved(PHONE));
+    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    assert!(promises(&mavie.screen("2026-12-25 09:00"), &mavie, "09:00"));
     let mut older = serde_json::to_value(mavie.screen("2026-12-25 09:00")).unwrap();
     older.as_object_mut().unwrap().remove("last_nudge").unwrap();
     let older: Screen = serde_json::from_value(older).unwrap();

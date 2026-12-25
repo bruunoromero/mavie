@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
-    Action::{CheckIn, TakeBackSkip},
+    Action::CheckIn,
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -100,16 +100,6 @@ fn an_answer_still_counts_after_the_usual_slot_came() {
 
     mavie.owner("2026-12-25 11:40", CheckIn(Movement));
     assert_eq!(mavie.situation("2026-12-25 11:40"), Started);
-}
-
-#[test]
-fn taking_back_a_skip_after_the_usual_slot_came_goes_straight_to_it() {
-    let mut mavie = used_to(&[BeforeWork]);
-    mavie.owner("2026-12-25 10:00", answer(Skip));
-
-    mavie.owner("2026-12-25 12:00", TakeBackSkip);
-
-    assert_eq!(mavie.situation("2026-12-25 12:00"), GetUp(BeforeWork));
 }
 
 #[test]

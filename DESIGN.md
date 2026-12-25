@@ -5,7 +5,7 @@ How Mavie looks and talks, for whoever builds a screen. The values (colours, siz
 ## Rules
 
 - At most one main action per screen, in the action colour. Choices of equal weight never use that colour. The way out is always quiet and always there.
-- Trouble is said by Mavie, in place of what the screen says otherwise or in a card, and never as the owner's fault. The hill stays.
+- Trouble is said by Mavie, in place of what the screen says otherwise or in a card, and never as the owner's fault. The picture stays where it is.
 - Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at.
 - Big movement belongs to check-ins. Everything else is short and never makes the owner wait.
 - No points, streaks, scores or charts.
@@ -40,7 +40,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Pattern | Component | For |
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
-| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go, `Gym` while they are on their way, there with shoes on. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
+| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
 | Flowers | `Flowers` in `flowers.rs` | The days the owner moved this week, as `Screen::flowers` says. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |

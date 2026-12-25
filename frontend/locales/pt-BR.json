@@ -78,13 +78,14 @@
     "what_happened": "Sem problema. O que houve?",
     "back": "Voltar",
     "in_meeting": "Estou em reunião",
-    "in_meeting_detail": "Me chama em 30 minutos",
+    "in_meeting_detail": "Depois a gente vai",
+    "in_meeting_called_detail": "Me chama em 30 minutos",
     "meeting": "Boa reunião!",
     "meeting_back": "Volto às {{ time }}.",
     "meeting_lead": "Quando acabar, me avisa aqui.",
     "meeting_over": "Já terminou",
-    "not_well": "Não estou me sentindo bem",
-    "not_well_detail": "A gente descansa",
+    "rest": "Não estou me sentindo bem",
+    "rest_detail": "A gente descansa",
     "resting": "Então hoje é descanso.",
     "resting_lead": "Cuidar de você também é isso. Melhoras!",
     "resting_undo": "Desfazer"
@@ -203,7 +204,7 @@
       "body": "Escolhe um horário e eu te chamo."
     },
     "nudge_first": {
-      "title": "Daqui a pouco, nós dois.",
+      "title": "Daqui a pouco, a gente vai.",
       "body": "Vai salvando o que está fazendo."
     },
     "nudge_before": {

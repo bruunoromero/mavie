@@ -1,7 +1,8 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, Mood, MovementSlot, PushTrouble, Screen, Sky, mood, next_moment, sky,
+    Answer, DayKind, Mood, MovementSlot, PushTrouble, Screen, Sky, meeting, meeting::MeetingShown,
+    mood, next_moment, next_of, sky,
 };
 use jiff::{Timestamp, Zoned, civil::Time};
 
@@ -18,7 +19,8 @@ pub enum Situation {
     /// The owner picked this slot, and until it comes there is nothing to do.
     Planned(MovementSlot),
     /// The first step of the Launch Sequence, for the slot that the owner picked or the one
-    /// that stands without an answer. It begins with the slot's first Nudge.
+    /// that stands without an answer. It begins with the slot's first Nudge, and also follows a
+    /// meeting.
     GetUp(MovementSlot),
     /// The second step of the Launch Sequence: the owner set off and says when they arrive.
     /// Mavie stays up for that.
@@ -75,9 +77,37 @@ impl Screen {
     /// When an open app must look again at what it shows.
     pub fn next_moment(&self, now: &Zoned) -> Timestamp {
         let of_meeting = self.meeting.map(|it| [it.back_at, it.up_until]);
-        let of_meeting = of_meeting.into_iter().flatten();
-        let ahead = of_meeting.filter(|at| *at > now.timestamp());
+        let of_offer = self.situation(now).is_launch_sequence().then(|| {
+            // What `can_call_after_meeting` goes by.
+            next_of(now, meeting::silence_begins_and_ends())
+        });
+        let moments = of_meeting.into_iter().flatten().chain(of_offer);
+        let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)
+    }
+
+    /// Whether Mavie may offer to call half an hour after the owner says that they are in a
+    /// meeting. `trouble` is what the app says about pushes on this device.
+    pub fn can_call_after_meeting(&self, trouble: Option<PushTrouble>, now: &Zoned) -> bool {
+        self.gets_pushes && trouble.is_none() && meeting::ends_before_silence(now)
+    }
+
+    /// Whether Mavie may say that they will call for the slot that the owner picked. `trouble`
+    /// is what the app says about pushes on this device, which must not contradict it.
+    pub fn promises_nudge(&self, trouble: Option<PushTrouble>, now: &Zoned) -> bool {
+        let is_ahead = self.last_nudge.is_some_and(|last| last > now.timestamp());
+        let is_waiting = matches!(self.situation(now), Situation::Planned(_));
+        is_waiting && is_ahead && trouble.is_none()
+    }
+
+    /// The words of the note to show on the home now, if there is one. On the way there is one
+    /// thing to do, and nothing to read.
+    pub fn note_of_day(&self, now: &Zoned) -> Option<&str> {
+        if self.situation(now) == Situation::OnTheWay {
+            return None;
+        }
+        let note = self.notes().find(|note| Some(note.id) == self.note_of_day);
+        note.map(|note| note.text.as_str())
     }
 
     /// The time at which Mavie calls after the meeting, if they may promise that. `trouble` is
@@ -94,21 +124,31 @@ impl Screen {
         self.meeting.is_some_and(|it| it.up_until > now.timestamp())
     }
 
+    pub(crate) fn is_office_day(&self) -> bool {
+        self.today() == Some(DayKind::Office)
+    }
+
     fn today(&self) -> Option<DayKind> {
         let today = self.days.iter().find(|it| it.day == self.day);
         today.map(|today| today.kind)
     }
 
     fn is_resting(&self) -> bool {
-        self.not_well && !self.checked_in && self.today() == Some(DayKind::Home)
+        self.resting && !self.checked_in && self.today() == Some(DayKind::Home)
     }
 
     fn is_on_the_way(&self, today: Option<DayKind>) -> bool {
         self.set_off && today == Some(DayKind::Home) && self.answer != Some(Answer::Skip)
     }
 
+    /// The meeting that the first step goes by, or that it waits for.
+    fn current_meeting(&self, now: &Zoned) -> Option<MeetingShown> {
+        let is_over = |it: &MeetingShown| it.is_early && it.up_until <= now.timestamp();
+        self.meeting.filter(|it| !is_over(it))
+    }
+
     fn home_day(&self, now: &Zoned) -> Situation {
-        if let Some(meeting) = self.meeting {
+        if let Some(meeting) = self.current_meeting(now) {
             return if meeting.is_running(now) {
                 Situation::InMeeting
             } else {
@@ -133,10 +173,20 @@ impl Screen {
         slots.filter(|slot| self.is_ahead(*slot, now)).collect()
     }
 
-    /// Whether the owner picked a slot and can still pick another. Once its Launch Sequence
-    /// began, "can't right now" is the way out.
+    /// Whether there is a plan for today, or its Launch Sequence, and still a slot to pick.
     pub fn can_change_slot(&self, now: &Zoned) -> bool {
-        matches!(self.situation(now), Situation::Planned(_)) && !self.slots_left(now).is_empty()
+        let situation = self.situation(now);
+        let has_plan = matches!(situation, Situation::Planned(_)) || situation.is_launch_sequence();
+        has_plan && !self.slots_left(now).is_empty()
+    }
+
+    /// The slot that today goes by, if any. Picking it again changes nothing.
+    pub fn slot(&self) -> Option<MovementSlot> {
+        match self.answer {
+            Some(Answer::Slot(slot)) => Some(slot),
+            Some(Answer::Skip) => None,
+            None => self.unanswered_slot,
+        }
     }
 
     /// Whether the slot of the first step has come. Until then it is almost time. If a meeting
@@ -145,7 +195,7 @@ impl Screen {
         let Situation::GetUp(slot) = self.situation(now) else {
             return false;
         };
-        let started_early = self.meeting.is_some_and(|meeting| {
+        let started_early = self.current_meeting(now).is_some_and(|meeting| {
             let back_at = meeting.back_at.to_zoned(now.time_zone().clone());
             self.is_ahead(slot, &back_at)
         });

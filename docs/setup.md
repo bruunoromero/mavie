@@ -230,13 +230,13 @@ From now on, every change merged to `main` goes online by itself.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see Mavie on a hill. The words and buttons below depend on the day and the time: on some days Mavie asks when you will move, on others there is **Já comecei**, **Tô indo** or **Comecei**.
+You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example, or be on their way with you.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
-11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
+11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If Mavie is asleep and doesn't ask, or you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
 12. Tap that icon, then **Enviar um teste**. A notification should arrive within seconds.
-13. Leave the notification where it is. In Mavie, close **Ajustes** with the **X**, so that you see the hill again, then lock the iPhone.
+13. Leave the notification where it is. In Mavie, close **Ajustes** with the **X**, so that you see Mavie again, then lock the iPhone.
 14. Wake the iPhone and tap the notification. Mavie should open **Ajustes** by itself.
 15. Tap **Enviar um teste** again, wait for the notification, but don't tap it. Close **Ajustes**, close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Ajustes** again.
 
@@ -257,7 +257,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 ### During the week
 
 - **Use the phone as usual.** Let it lock, and don't keep Mavie open. About 6 pushes come each day, between 10:30 and midnight. You don't have to tap them.
-- **On Home Days, Mavie also asks at 10:30 when you want to move, and calls you a few times around that hour.** None of these pushes are part of the test or count in its result.
+- **On Home Days, Mavie also asks at 10:30 when you want to move, and calls you a few times around the time you pick, or your usual one if you don't answer.** If you tell Mavie that you are in a meeting, a call also comes after it. None of these pushes are part of the test or count in its result.
 - **Don't open Mavie on another device where you allowed its notifications.** The pushes go to the device that opened it last, so the week would stop measuring your iPhone. If it happens, open Mavie on the iPhone again.
 - **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
 - **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.
@@ -296,7 +296,7 @@ The app updates itself, but the iPhone may keep an old icon on the Home Screen. 
 Cloudflare's free plan limits how much computing each run may use. Its documentation says 10 ms for requests and 30 seconds for the part of Mavie that sends pushes, but not clearly what holds for that part on the free plan. So look at what really happens:
 
 1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and click **mavie**.
-2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. On Home Days, those from 10:30 and from a quarter of an hour before to a quarter of an hour after your slot are usually not about the test, so pick another.
+2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. On Home Days, those from 10:30 and from a quarter of an hour before to a quarter of an hour after your slot, or after a meeting you told Mavie about, are usually not about the test, so pick another.
 3. Click one of those and find `cpuTimeMs`, under `$workers`. That is its CPU time in milliseconds. To see only those runs, add the filter `$workers.eventType` = `alarm`.
 4. Find `outcome` there too. It should say `ok`.
 5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the test pushes with Mavie's other pushes and every other request.

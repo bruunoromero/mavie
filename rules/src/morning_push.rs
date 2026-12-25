@@ -1,8 +1,8 @@
 //! The push that brings the question of a Home Day.
 
 use crate::{
-    CheckIn, DayKind, Habit, Message, Page, Push, SILENT_UNTIL, State, answer_on, day_of,
-    is_silent, unanswered_slot,
+    Message, Page, Push, SILENT_UNTIL, State, answer_on, day_of, is_silent, unanswered_slot,
+    wants_movement,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -80,12 +80,7 @@ fn useful_for(state: &State, now: &Zoned) -> Option<Duration> {
 
 /// Whether there is something to ask about `day` that no push asked yet.
 fn is_open(state: &State, day: Date) -> bool {
-    let check_in = CheckIn {
-        habit: Habit::Movement,
-        day,
-    };
-    state.days.kind(day) == DayKind::Home
+    wants_movement(state, day)
         && answer_on(state, day).is_none()
-        && !state.check_ins.contains(&check_in)
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

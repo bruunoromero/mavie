@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, SAO_PAULO, write_fuel};
 use jiff::{ToSpan, civil::date};
 use mavie_rules::{
-    Action::{self, CheckIn, DeleteFuel, MarkFuel, RestoreFuel, WriteFuel},
+    Action::{self, CheckIn, DeleteFuel, MarkFuel, RestoreFuel, SetOff, WriteFuel},
     Fuel, FuelDraft, FuelEntry, FuelId,
     Habit::Movement,
     Screen,
@@ -33,7 +33,8 @@ fn with_notes(texts: &[&str]) -> Mavie {
 
 fn shown(mavie: &Mavie, local_time: &str) -> Option<String> {
     let screen = mavie.screen(local_time);
-    screen.note_of_day().map(str::to_owned)
+    let note = screen.note_of_day(&mavie.now(local_time));
+    note.map(str::to_owned)
 }
 
 /// The id of the note with this text.
@@ -70,6 +71,18 @@ fn the_only_note_is_there_every_day() {
     for day in days(5) {
         assert_eq!(shown(&mavie, &day).as_deref(), Some("Subir a serra"));
     }
+}
+
+#[test]
+fn the_first_step_shows_it_and_the_second_does_not() {
+    let mut mavie = with_notes(&["Subir a serra"]);
+    assert!(shown(&mavie, "2026-12-25 18:50").is_some());
+
+    mavie.owner("2026-12-25 18:50", SetOff);
+    assert_eq!(shown(&mavie, "2026-12-25 18:50"), None);
+
+    mavie.owner("2026-12-25 19:00", CheckIn(Movement));
+    assert!(shown(&mavie, "2026-12-25 19:00").is_some());
 }
 
 #[test]
@@ -268,5 +281,6 @@ fn the_app_reads_the_screen_of_a_backend_from_before_there_was_a_note_of_the_day
     )
     .unwrap();
 
-    assert_eq!(screen.note_of_day(), None);
+    let now = Mavie::new().now("2026-12-24 11:00");
+    assert_eq!(screen.note_of_day(&now), None);
 }

@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, NotWell, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Rest, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -133,9 +133,9 @@ fn a_skipped_day_stays_quiet_until_the_owner_wants_otherwise() {
     assert_eq!(office, OfficeDay);
     let home = after(&mut mavie, "2026-12-25 10:01", set_day("2026-12-25", Home));
     assert_eq!(home, Skipped);
-    // Too late to ask again, so the day goes on like one without an answer.
+    // Too late to ask again, so the day goes on without a slot.
     let taken_back = after(&mut mavie, "2026-12-25 19:10", TakeBackSkip);
-    assert_eq!(taken_back, GetUp(AfterWork));
+    assert_eq!(taken_back, HomeDay);
 }
 
 #[test]
@@ -211,16 +211,40 @@ fn an_app_without_days_still_offers_to_start_and_sleeps() {
 }
 
 #[test]
-fn a_picked_slot_can_change_until_the_launch_sequence() {
+fn a_slot_can_change_while_any_is_ahead_also_from_both_steps() {
     let mut mavie = Mavie::new();
-    assert!(!can_change(&mavie, "2026-12-25 09:00"), "nothing picked");
+    assert!(!can_change(&mavie, "2026-12-25 09:00"), "still asked");
+    // The slot that stands without an answer.
+    assert!(can_change(&mavie, "2026-12-25 18:45"));
+    assert!(!can_change(&mavie, "2026-12-25 19:00"));
 
     mavie.owner("2026-12-25 09:00", pick(BeforeWork));
     assert!(can_change(&mavie, "2026-12-25 09:00"));
     assert!(can_change(&mavie, "2026-12-25 10:44"));
-    // From then on, "can't right now" is the way out.
-    assert!(!can_change(&mavie, "2026-12-25 10:45"));
-    assert!(!can_change(&mavie, "2026-12-25 11:00"));
+    assert!(can_change(&mavie, "2026-12-25 10:45"));
+    assert!(can_change(&mavie, "2026-12-25 11:00"));
+
+    mavie.owner("2026-12-25 11:00", SetOff);
+    assert!(can_change(&mavie, "2026-12-25 18:59"));
+    assert!(!can_change(&mavie, "2026-12-25 19:00"));
+}
+
+#[test]
+fn a_day_without_an_answer_can_take_another_slot_at_its_first_step() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-22 09:00", pick(BeforeWork));
+    let at = "2026-12-25 10:46";
+    assert_eq!(mavie.situation(at), GetUp(BeforeWork));
+    assert!(can_change(&mavie, at));
+    assert_eq!(mavie.screen(at).slot(), Some(BeforeWork));
+
+    let picked = mavie.owner(at, pick(Lunch));
+
+    assert_eq!(mavie.situation(at), Planned(Lunch));
+    assert_eq!(mavie.screen(at).slot(), Some(Lunch));
+    let nudges = mavie.nudges_of("2026-12-25", picked);
+    let times: Vec<_> = nudges.iter().map(|(at, _)| at.as_str()).collect();
+    assert_eq!(times, ["12:45", "12:55", "13:05", "13:15"]);
 }
 
 #[test]
@@ -275,7 +299,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[set_day("2026-12-25", Office)],
         &[StartTestWeek, pick(Lunch), CheckIn(Movement)],
         &[pick(Lunch), SetOff],
-        &[pick(Lunch), NotWell],
+        &[pick(Lunch), Rest],
     ];
     // The Usual Slot is another one with the pick of an earlier day.
     let usual = [&[][..], &[pick(BeforeWork)]];

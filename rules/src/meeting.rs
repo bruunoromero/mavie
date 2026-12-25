@@ -1,8 +1,11 @@
 //! The owner is in a meeting and can't act on a nudge now. Mavie calls again half an hour
 //! later, and then the Launch Sequence is at its first step.
 
-use crate::{MovementSlot, State, day_of, launch_sequence, nudges};
-use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
+use crate::{MovementSlot, SILENT_UNTIL, State, day_of, is_silent, nudges, skip};
+use jiff::{
+    SignedDuration, Timestamp, Zoned,
+    civil::{Date, Time},
+};
 use serde::{Deserialize, Serialize};
 
 /// How long a meeting takes, as far as Mavie knows.
@@ -17,8 +20,10 @@ pub(crate) struct Meeting {
     /// The one that the owner was called for. It has nothing to do with any other.
     pub(crate) slot: MovementSlot,
     told_at: Timestamp,
-    /// The place in the series of the nudge that was next. It comes at the end of the meeting.
-    pub(crate) first_nudge: usize,
+    /// The place in the slot's series of the nudge that was next, which comes at the end of the
+    /// meeting. `None` if it ends before the series begins, after an early start. Then a call of
+    /// its own comes at its end, and the series stays as it is.
+    pub(crate) first_nudge: Option<usize>,
     /// Whether the owner ended it, by saying so or by what they did.
     #[serde(default)]
     pub(crate) ended: bool,
@@ -42,6 +47,9 @@ pub(crate) struct MeetingShown {
     pub(crate) ended: bool,
     /// Until when Mavie doesn't sleep, or whoever taps a late nudge wouldn't find its step.
     pub(crate) up_until: Timestamp,
+    /// Whether the slot's own Launch Sequence is still to come. Then the first step only stands
+    /// until `up_until`.
+    pub(crate) is_early: bool,
 }
 
 impl MeetingShown {
@@ -57,13 +65,15 @@ pub(crate) fn shown(state: &State, gets_pushes: bool, now: &Zoned) -> Option<Mee
     let back_at = meeting.back_at();
     // Also if silent hours leave no nudge: the owner may still want to go after the meeting.
     let at_least = back_at + nudges::LAST_USEFUL_FOR;
-    let last = nudges::last_useful_until(state, now);
+    let is_early = meeting.first_nudge.is_none();
+    let last = nudges::last_useful_until(state, now).filter(|_| !is_early);
     Some(MeetingShown {
         slot: meeting.slot,
         back_at,
         calls_back: gets_pushes && nudges::is_planned_at(state, back_at, now),
         ended: meeting.ended,
         up_until: last.map_or(at_least, |last| last.max(at_least)),
+        is_early,
     })
 }
 
@@ -71,7 +81,7 @@ pub(crate) fn shown(state: &State, gets_pushes: bool, now: &Zoned) -> Option<Mee
 /// means to move today.
 pub(crate) fn start(state: &mut State, now: &Zoned) {
     let day = day_of(now);
-    launch_sequence::take_back_skip(state, day);
+    skip::take_back(state, now);
     // Whoever set off on a day that became a Home Day after its last slot has none.
     let slot = nudges::slot_of(state, day).unwrap_or(MovementSlot::AfterWork);
     let is_running = meeting_on(state, day, slot)
@@ -79,14 +89,26 @@ pub(crate) fn start(state: &mut State, now: &Zoned) {
     if is_running {
         return;
     }
+    let told_at = now.timestamp();
+    let is_early = nudges::begin(day, slot, now).is_some_and(|begin| told_at + LASTS < begin);
     state.meeting = Some(Meeting {
         day,
         slot,
-        told_at: now.timestamp(),
-        first_nudge: nudges::next_number(state, slot, now),
+        told_at,
+        first_nudge: (!is_early).then(|| nudges::next_number(state, slot, now)),
         ended: false,
     });
     state.set_off = None;
+}
+
+/// Whether Mavie could call at the end of a meeting that the owner tells about now.
+pub(crate) fn ends_before_silence(now: &Zoned) -> bool {
+    !is_silent(&now.saturating_add(LASTS))
+}
+
+/// The times of day at which the answer of [`ends_before_silence`] changes.
+pub(crate) fn silence_begins_and_ends() -> [Time; 2] {
+    [Time::midnight(), SILENT_UNTIL].map(|time| time.wrapping_sub(LASTS))
 }
 
 /// The nudges stay where the meeting moved them.
@@ -97,7 +119,7 @@ pub(crate) fn end(state: &mut State, now: &Zoned) {
     }
 }
 
-/// The meeting that moved the nudges of `slot` on `day`, if there was one.
+/// The last meeting that the owner was called for by `slot` on `day`, if there was one.
 pub(crate) fn meeting_on(state: &State, day: Date, slot: MovementSlot) -> Option<Meeting> {
     let meeting = state.meeting?;
     ((meeting.day, meeting.slot) == (day, slot)).then_some(meeting)

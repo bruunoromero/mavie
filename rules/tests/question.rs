@@ -126,6 +126,46 @@ fn not_today_is_a_conscious_skip_that_can_be_taken_back() {
 }
 
 #[test]
+fn after_a_skip_is_taken_back_the_slot_that_stands_is_still_ahead() {
+    // The Usual Slot is before work.
+    let taken_back = |at: &str| {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-22 09:00", pick(BeforeWork));
+        mavie.owner("2026-12-25 09:00", pick(AfterWork));
+        mavie.owner("2026-12-25 09:30", answer(Skip));
+        let outcome = mavie.owner(at, TakeBackSkip);
+        // Repeated later, it changes nothing.
+        mavie.owner("2026-12-25 19:30", TakeBackSkip);
+        (mavie, outcome)
+    };
+    for (at, situation, slot) in [
+        ("2026-12-25 10:00", Question, Some(BeforeWork)),
+        ("2026-12-25 12:00", Question, Some(Lunch)),
+        ("2026-12-25 15:00", Question, Some(AfterWork)),
+        ("2026-12-25 19:10", HomeDay, None),
+    ] {
+        let (mavie, _) = taken_back(at);
+        assert_eq!(mavie.situation(at), situation, "at {at}");
+        assert_eq!(mavie.screen(at).unanswered_slot, slot, "at {at}");
+    }
+
+    // The next day goes by the Usual Slot as ever.
+    let (mut mavie, outcome) = taken_back("2026-12-25 15:00");
+    let next_day = mavie.screen("2026-12-26 09:00").unanswered_slot;
+    assert_eq!(next_day, Some(BeforeWork));
+    assert_eq!(mavie.nudges_of("2026-12-25", outcome).len(), 4);
+
+    // Nor does the later of two reasons lose against the other.
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-22 09:00", pick(BeforeWork));
+    mavie.owner("2026-12-28 11:30", set_day("2026-12-28", Home));
+    mavie.owner("2026-12-28 12:00", answer(Skip));
+    mavie.owner("2026-12-28 14:00", TakeBackSkip);
+    let screen = mavie.screen("2026-12-28 14:00");
+    assert_eq!(screen.unanswered_slot, Some(AfterWork));
+}
+
+#[test]
 fn repeating_an_answer_or_taking_back_a_skip_twice_is_harmless() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 09:00", answer(Skip));

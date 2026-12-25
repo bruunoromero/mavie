@@ -17,6 +17,7 @@ mod nudge_notes;
 mod nudges;
 mod question;
 mod situation;
+mod skip;
 mod test_week;
 
 pub use celebration::Celebration;
@@ -76,9 +77,9 @@ pub enum Action {
     /// Says when the owner will move today, or that they won't. It replaces any answer
     /// from before.
     Answer(Answer),
-    /// Says that the owner isn't feeling well: a Conscious Skip. It can be taken back without
-    /// losing what they answered before, or that they set off.
-    NotWell,
+    /// Says that the owner isn't feeling well and rests today: a Conscious Skip. It can be taken
+    /// back without losing what they answered before, or that they set off.
+    Rest,
     /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,
     /// Says that the owner is on their way, which is the second step of the Launch Sequence.
@@ -144,11 +145,13 @@ pub struct State {
     days: Days,
     /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
     home_since: Option<DateTime>,
+    /// When the owner last took back "not today", by the phone's clock.
+    skip_taken_back: Option<DateTime>,
     answers: Answers,
     set_off: Option<SetOff>,
     meeting: Option<Meeting>,
-    /// The last day on which the owner wasn't feeling well.
-    not_well: Option<Date>,
+    /// The last day of Rest.
+    resting: Option<Date>,
     morning_push: MorningPush,
     nudges: Nudges,
     nudge_notes: NudgeNotes,
@@ -210,11 +213,12 @@ pub enum Message {
     NudgeFirst,
     /// Another one before the slot.
     NudgeBefore,
-    /// One after the slot started.
+    /// Another one once it is time to go, because the slot started or because of a meeting.
     NudgeAfter,
-    /// The first one after a meeting.
+    /// The first one after a meeting that the owner didn't end.
     NudgeAfterMeeting,
-    /// Nothing more comes for this slot.
+    /// The last one of the series. More come for this slot only if the owner asks, by telling
+    /// about a meeting.
     NudgeLast,
     /// Any of them once the owner set off.
     NudgeOnTheWay,
@@ -303,15 +307,18 @@ pub struct Screen {
     /// What the owner said about moving today, also while something else matters more.
     #[serde(default)]
     pub answer: Option<Answer>,
-    /// Whether `answer` is a skip because the owner isn't feeling well. An older app can't
+    /// Whether `answer` is a skip because the owner rests. An older app can't
     /// read a new `Answer`, and would have no screen at all.
     #[serde(default)]
-    not_well: bool,
+    resting: bool,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
-    /// if today became a Home Day too late for that. `None` if none was left, or if the backend
-    /// is older than this.
+    /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
+    /// was left, or if the backend is older than this.
     #[serde(default)]
     pub unanswered_slot: Option<MovementSlot>,
+    /// Whether there is a phone that gets pushes, as far as the backend knows.
+    #[serde(default)]
+    gets_pushes: bool,
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
     #[serde(default)]
@@ -405,12 +412,6 @@ impl Screen {
         }
     }
 
-    /// Whether Mavie may say that they will call today. `trouble` is what the app says about
-    /// pushes on this device, which must not contradict it.
-    pub fn promises_nudge(&self, trouble: Option<PushTrouble>, now: &Zoned) -> bool {
-        trouble.is_none() && self.last_nudge.is_some_and(|last| last > now.timestamp())
-    }
-
     /// The places for flowers on the hill, in order, and whether each is in bloom or a bud.
     ///
     /// There is always a bud for today until the owner moved, so that undoing the check-in
@@ -419,12 +420,6 @@ impl Screen {
         let today = usize::from(!self.checked_in);
         let places = FEWEST_FLOWERS.max(self.days_moved + today);
         (0..places).map(|place| place < self.days_moved).collect()
-    }
-
-    /// The words of the note to show on the home today, if there is one.
-    pub fn note_of_day(&self) -> Option<&str> {
-        let note = self.notes().find(|note| Some(note.id) == self.note_of_day);
-        note.map(|note| note.text.as_str())
     }
 
     /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was
@@ -512,11 +507,13 @@ impl Screen {
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
-            Action::Answer(answer) => self.answer != Some(*answer) || self.not_well,
-            Action::NotWell => !self.not_well,
+            Action::Answer(answer) => self.answer != Some(*answer) || self.resting,
+            Action::Rest => !self.resting,
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.not_well,
-            Action::InMeeting => self.meeting.is_none_or(|meeting| meeting.ended),
+            Action::SetOff => !self.set_off || self.resting,
+            // These hide a meeting, so nothing proves that it is missing.
+            Action::InMeeting if self.checked_in || self.is_office_day() => false,
+            Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
             Action::EndMeeting => self.meeting.is_some_and(|meeting| !meeting.ended),
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
@@ -551,7 +548,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
-            state.not_well = None;
+            state.resting = None;
             meeting::end(&mut state, now);
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
@@ -578,9 +575,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
         Event::Owner(Action::InMeeting) => meeting::start(&mut state, now),
         Event::Owner(Action::EndMeeting) => meeting::end(&mut state, now),
-        Event::Owner(Action::NotWell) => launch_sequence::not_well(&mut state, now),
+        Event::Owner(Action::Rest) => skip::rest(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => {
-            launch_sequence::take_back_skip(&mut state, day_of(now));
+            skip::take_back(&mut state, now);
         }
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
@@ -649,8 +646,9 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         last_celebration: state.last_celebration,
         days: state.days.flippable(day_of(now)),
         answer: answer_on(state, day_of(now)),
-        not_well: launch_sequence::is_not_well(state, day_of(now)),
+        resting: skip::is_resting(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
+        gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
         set_off: launch_sequence::is_on_the_way(state, day_of(now)),
         meeting: meeting::shown(state, gets_pushes, now),
@@ -659,16 +657,32 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
 
 /// What the owner's last word on moving that day comes down to.
 fn answer_on(state: &State, day: Date) -> Option<Answer> {
-    if launch_sequence::is_not_well(state, day) {
+    if skip::is_resting(state, day) {
         return Some(Answer::Skip);
     }
     state.answers.on(day)
 }
 
+/// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
+/// neither started nor skipped.
+fn wants_movement(state: &State, day: Date) -> bool {
+    let check_in = CheckIn {
+        habit: Habit::Movement,
+        day,
+    };
+    state.days.kind(day) == DayKind::Home
+        && !state.check_ins.contains(&check_in)
+        && answer_on(state, day) != Some(Answer::Skip)
+}
+
 /// The slot that `today` goes by without an answer.
 fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
-    let home_since = state.home_since.filter(|since| day_at(*since) == today);
-    state.answers.unanswered_slot(today, home_since)
+    let reasons = [state.home_since, state.skip_taken_back];
+    let of_today = reasons
+        .into_iter()
+        .flatten()
+        .filter(|at| day_at(*at) == today);
+    state.answers.unanswered_slot(today, of_today.max())
 }
 
 /// In the week the owner is living, by the days the check-ins count for.
@@ -711,7 +725,12 @@ pub fn next_moment(now: &Zoned) -> Timestamp {
     let skies = SKIES.iter().map(|(begins, _)| *begins);
     let slots = MovementSlot::ALL.into_iter();
     let slots = slots.flat_map(|slot| [slot.nudged_from(), slot.starts()]);
-    let moments = skies.chain(slots);
+    next_of(now, skies.chain(slots))
+}
+
+/// When the next of these times of day comes. There must be one at least.
+fn next_of(now: &Zoned, times: impl IntoIterator<Item = Time, IntoIter: Clone>) -> Timestamp {
+    let moments = times.into_iter();
     let later_today = moments.clone().filter(|at| *at > now.time()).min();
     let next = match later_today {
         Some(at) => now.with().time(at).build(),
@@ -728,7 +747,7 @@ pub fn next_moment(now: &Zoned) -> Timestamp {
 /// hurt or disappointed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mood {
-    /// The day is over.
+    /// The day is over, or the owner rests.
     Asleep,
     /// The owner started today, and that is worth being happy about until the day ends.
     Happy,
@@ -758,7 +777,7 @@ fn until_silence(now: &Zoned) -> Duration {
 }
 
 /// The day the owner is living, which ends at 04:00 local time instead of midnight.
-fn day_of(now: &Zoned) -> Date {
+pub fn day_of(now: &Zoned) -> Date {
     day_at(now.datetime())
 }
 
