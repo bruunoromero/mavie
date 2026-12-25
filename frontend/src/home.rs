@@ -7,10 +7,10 @@ use crate::{
     celebrations::Celebrations,
     clock::now,
     components::{
-        ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Quote,
-        Sheet,
+        ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Sheet,
     },
     flowers::FlowersInWords,
+    foot::Foot,
     i18n::*,
     meals::{self, MealAnswers},
     motion::Pose,
@@ -236,8 +236,17 @@ pub fn Home(
             Topic::ChangeSlot(_) | Topic::Now(_) | Topic::Meals(_) => Place::Hill,
         },
     });
+    // It stands in the foot whatever else the home shows, and there in place of the note until
+    // there is an answer.
+    let way_to_meals = Memo::new(move |_| {
+        let view = meals.get().filter(|_| !is_about_meals.get())?;
+        Some(view != MealView::Question)
+    });
     let note = Memo::new(move |_| {
         time.track();
+        if way_to_meals.get() == Some(false) {
+            return None;
+        }
         // Anywhere else they decide what to do instead, or have one thing to do.
         if place.get() != Place::Hill {
             return None;
@@ -269,6 +278,15 @@ pub fn Home(
             | Situation::Skipped => Pose::Sitting,
             Situation::Planned(_) | Situation::HomeDay | Situation::Unplanned => Pose::Standing,
         }
+    });
+    // The answers go away under the finger, so VoiceOver must say what comes in their place.
+    let spoken = Memo::new(move |_| match subject.get() {
+        Subject::Today(Today {
+            topic: Topic::Meals(view),
+            problem: None,
+            ..
+        }) => Some(meals::words(i18n, view).0),
+        _ => None,
     });
     // Apart from the subject, so that the next episode only changes its own words.
     let anime = Memo::new(move |_| anime::known(screen));
@@ -326,9 +344,14 @@ pub fn Home(
                     </Show>
                 </div>
             </Scene>
+            <p role="status" class="sr-only">
+                {spoken}
+            </p>
             <Sheet>
                 {message}
-                {move || note.get().map(|text| view! { <Quote text /> })}
+                <Show when=move || has_screen.get()>
+                    <Foot backend note way_to_meals is_changing_meals pages />
+                </Show>
             </Sheet>
         </main>
     }

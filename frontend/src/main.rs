@@ -11,6 +11,7 @@ mod clock;
 mod components;
 mod days;
 mod flowers;
+mod foot;
 mod fuel_drafts;
 mod fuel_editor;
 mod fuel_list;
@@ -35,6 +36,7 @@ mod storage;
 mod test_week;
 mod tiny_versions;
 mod updates;
+mod water;
 
 fn main() {
     console_error_panic_hook::set_once();

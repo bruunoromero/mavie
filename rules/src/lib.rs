@@ -28,6 +28,7 @@ mod skip;
 mod test_week;
 mod tiny_version;
 mod turns;
+mod water;
 
 pub use anime::Anime;
 pub use celebration::Celebration;
@@ -58,6 +59,8 @@ use std::{collections::BTreeSet, time::Duration};
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 pub use tiny_version::TinyVersion;
+pub use water::BottleResponse;
+use water::Bottles;
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
 /// No push is sent from midnight until then, except one the owner asks for.
@@ -137,6 +140,17 @@ pub enum Action {
     /// Says what the owner watches on the treadmill, and which episode is next. It changes
     /// nothing if that makes no sense.
     SetAnime(Anime),
+    /// Logs one more bottle of water. It names the day, which must still be today, and how many
+    /// that makes, so that a repeated request adds no other.
+    AddBottle {
+        day: Date,
+        makes: u8,
+    },
+    /// Takes the last one back, which leaves so many.
+    UndoBottle {
+        day: Date,
+        leaves: u8,
+    },
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -201,6 +215,7 @@ pub struct State {
     fuel: Notes,
     notes_of_days: NotesOfDays,
     anime: Option<Anime>,
+    bottles: Bottles,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -447,6 +462,9 @@ pub struct Screen {
     /// What the owner watches on the treadmill, once they said so.
     #[serde(default)]
     pub anime: Option<Anime>,
+    /// How many bottles of water the owner logged today.
+    #[serde(default)]
+    pub bottles: u8,
     /// How the owner ate today, if they said so.
     #[serde(default)]
     pub meal_answer: Option<MealAnswer>,
@@ -624,6 +642,9 @@ impl Screen {
                 .iter()
                 .any(|it| it.day == *day && it.kind != *kind),
             Action::SetAnime(anime) => self.anime != anime.tidy(),
+            Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
+                *day == self.day && self.bottles != water::bounded(*count)
+            }
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
             Action::AnswerMeals { day, answer } => {
@@ -725,6 +746,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::SetAnime(anime)) => {
             state.anime = anime.tidy().or(state.anime);
         }
+        Event::Owner(
+            Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
+        ) => state.bottles.set(day, count, now),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
@@ -801,6 +825,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),
         anime: state.anime.clone(),
+        bottles: state.bottles.on(day_of(now)),
         meal_answer: state.meals.on(day_of(now)),
     }
 }

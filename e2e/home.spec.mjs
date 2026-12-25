@@ -31,17 +31,20 @@ for (const [name, time, state, title, actions] of SITUATIONS) {
     const page = await mavie.open();
     await mavie.says(title);
     await mavie.offers(actions);
+    await expect(mavie.bottle("0 de 2")).toBeVisible();
 
     // On the smallest iPhone, and with the largest text it is made for.
     await page.setViewportSize({ width: 375, height: 667 });
     for (const size of ["100%", "150%"]) {
       await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-      for (const button of await mavie.actions.all()) {
+      for (const button of [...(await mavie.actions.all()), mavie.bottle("0 de 2")]) {
         // Layout size: an entrance or a press may scale it for a moment.
         const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
         expect(Math.min(width, height), await button.innerText()).toBeGreaterThanOrEqual(44);
       }
+      const [action, bottle] = await Promise.all([mavie.actions.last(), mavie.foot].map((it) => it.boundingBox()));
+      expect(bottle.y).toBeGreaterThanOrEqual(action.y + action.height);
     }
   });
 }

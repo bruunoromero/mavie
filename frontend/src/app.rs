@@ -22,7 +22,7 @@ use crate::{
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, Celebration, Page, PushRepair, PushTrouble, Screen};
+use mavie_rules::{Action, BottleResponse, Celebration, Page, PushRepair, PushTrouble, Screen};
 use std::time::Duration;
 
 /// How often an open app checks whether it needs a new screen by itself.
@@ -283,6 +283,8 @@ pub struct Backend {
     pub test_sent: RwSignal<bool>,
     /// How to celebrate what was just saved. The home takes it out.
     pub celebration: RwSignal<Option<Celebration>>,
+    /// What to say to the bottle that was just saved. The home's foot takes it out in time.
+    pub bottle_response: RwSignal<Option<BottleResponse>>,
     /// An action that may not have been saved, and when it was taken. The next screen
     /// tells.
     unsure: StoredValue<Option<(Action, Zoned)>>,
@@ -311,6 +313,7 @@ impl Backend {
             busy: RwSignal::new(false),
             test_sent: RwSignal::new(false),
             celebration: RwSignal::new(None),
+            bottle_response: RwSignal::new(None),
             unsure: StoredValue::new(None),
             was_left: StoredValue::new(false),
             opening: StoredValue::new(Opening::Told),
@@ -403,6 +406,16 @@ impl Backend {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
                 // Whoever left doesn't come back for a celebration.
                 let settled = unsure.as_ref().or(taken.as_ref());
+                match settled {
+                    Some((action @ Action::AddBottle { .. }, _)) => {
+                        self.bottle_response.set(fresh.bottle_response(action));
+                    }
+                    // One that failed can be tried again.
+                    Some((action @ Action::UndoBottle { .. }, at)) if !fresh.lacks(action, at) => {
+                        self.bottle_response.set(None);
+                    }
+                    _ => {}
+                }
                 let settled = settled.filter(|_| !self.was_left.get_value());
                 self.celebration
                     .set(settled.and_then(|(action, at)| fresh.celebration(action, at, &now())));
@@ -434,6 +447,7 @@ impl Backend {
         let is_old = |screen: &Option<Screen>| screen.as_ref().is_some_and(|s| !s.is_for(&now()));
         let is_old = self.screen.with_untracked(is_old);
         if is_old {
+            self.bottle_response.set(None);
             self.screen.set(None);
             self.problem.set(None);
         }
