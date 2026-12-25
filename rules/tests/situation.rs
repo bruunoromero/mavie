@@ -8,7 +8,7 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Habit::Movement,
     Screen,
-    Situation::{self, HomeDay, Night, OfficeDay, Started, Unplanned},
+    Situation::{self, Night, OfficeDay, Question, Started, Unplanned},
 };
 
 fn situation(mavie: &Mavie, local_time: &str) -> Situation {
@@ -21,7 +21,7 @@ fn only_a_home_day_asks_for_movement() {
 
     // A Thursday, and then a Friday.
     assert_eq!(situation(&mavie, "2026-12-24 11:00"), OfficeDay);
-    assert_eq!(situation(&mavie, "2026-12-25 11:00"), HomeDay);
+    assert_eq!(situation(&mavie, "2026-12-25 11:00"), Question);
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn flipping_today_changes_what_matters_at_once() {
     let day = "2026-12-24".parse().unwrap();
 
     mavie.owner("2026-12-24 11:00", SetDay { day, kind: Home });
-    assert_eq!(situation(&mavie, "2026-12-24 11:00"), HomeDay);
+    assert_eq!(situation(&mavie, "2026-12-24 11:00"), Question);
 
     mavie.owner("2026-12-24 11:01", SetDay { day, kind: Office });
     assert_eq!(situation(&mavie, "2026-12-24 11:01"), OfficeDay);

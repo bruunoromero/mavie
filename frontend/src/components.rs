@@ -84,7 +84,7 @@ pub fn Dock(children: Children) -> impl IntoView {
 /// What the screen says, and below it what the owner can do.
 #[component]
 pub fn Message(
-    title: &'static str,
+    title: impl IntoView + 'static,
     #[prop(optional)] lead: Option<&'static str>,
     /// Whether VoiceOver says it at once, because something went wrong.
     #[prop(optional)]
@@ -173,6 +173,35 @@ pub fn MainLink(label: &'static str, href: &'static str) -> impl IntoView {
         <a class=MAIN_ACTION href=href>
             {label}
         </a>
+    }
+}
+
+/// Answers of equal weight to what the screen asks, side by side for as long as they fit.
+/// Inside go a few [`Choice`]s.
+#[component]
+pub fn Choices(children: Children) -> impl IntoView {
+    view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
+}
+
+/// One of the answers. None of them is the loud one.
+#[component]
+pub fn Choice(
+    #[prop(into)] label: String,
+    /// What it means, in a word.
+    detail: &'static str,
+    #[prop(into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="pressable min-h-14.5 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium"
+            disabled=disabled
+            on:click=on_tap
+        >
+            <span class="block text-button">{label}</span>
+            " "
+            {detail}
+        </button>
     }
 }
 

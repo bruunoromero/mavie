@@ -10,6 +10,7 @@ mod chance;
 mod days;
 mod fuel;
 mod note_of_day;
+mod question;
 mod situation;
 mod test_week;
 
@@ -23,6 +24,8 @@ use jiff::{
     civil::{Date, Time, time},
 };
 use note_of_day::NotesOfDays;
+use question::Answers;
+pub use question::{Answer, MovementSlot};
 use serde::{Deserialize, Serialize};
 pub use situation::Situation;
 use std::time::Duration;
@@ -60,6 +63,11 @@ pub enum Action {
         day: Date,
         kind: DayKind,
     },
+    /// Says when the owner will move today, or that they won't. It replaces any answer
+    /// from before.
+    Answer(Answer),
+    /// Takes back today's "not today", so that the day has no answer again.
+    TakeBackSkip,
     /// Asks for one push right now, to see whether it arrives. Each time sends another, on
     /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
@@ -113,6 +121,7 @@ pub enum Event {
 pub struct State {
     check_ins: Vec<CheckIn>,
     days: Days,
+    answers: Answers,
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
@@ -241,6 +250,9 @@ pub struct Screen {
     /// backend is older than Home Days.
     #[serde(default)]
     pub days: Vec<PlannedDay>,
+    /// What the owner said about moving today, also while something else matters more.
+    #[serde(default)]
+    pub answer: Option<Answer>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -425,6 +437,8 @@ impl Screen {
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
+            Action::Answer(answer) => self.answer != Some(*answer),
+            Action::TakeBackSkip => self.answer == Some(Answer::Skip),
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -471,6 +485,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::SetDay { day, kind }) => {
             state.days.set(day, kind, day_of(now));
         }
+        Event::Owner(Action::Answer(answer)) => state.answers.set(day_of(now), answer),
+        Event::Owner(Action::TakeBackSkip) => state.answers.take_back_skip(day_of(now)),
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
@@ -524,6 +540,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
         days: state.days.from(day_of(now)),
+        answer: state.answers.on(day_of(now)),
     }
 }
 
@@ -560,15 +577,19 @@ pub fn sky(now: &Zoned) -> Sky {
     begun.map_or(Sky::Night, |(_, sky)| *sky)
 }
 
-/// When the sky changes next.
-pub fn next_sky(now: &Zoned) -> Timestamp {
-    let (first, _) = SKIES[0];
-    let later_today = SKIES.iter().find(|(begins, _)| *begins > now.time());
+/// When an open app must look again at what it shows, because a sky or a Movement Slot
+/// begins. Like the sky, it is asked for before anything is loaded.
+pub fn next_moment(now: &Zoned) -> Timestamp {
+    let skies = SKIES.iter().map(|(begins, _)| *begins);
+    let slots = MovementSlot::ALL.into_iter().map(MovementSlot::starts);
+    let moments = skies.chain(slots);
+    let later_today = moments.clone().filter(|at| *at > now.time()).min();
     let next = match later_today {
-        Some((begins, _)) => now.with().time(*begins).build(),
-        None => now
-            .tomorrow()
-            .and_then(|tomorrow| tomorrow.with().time(first).build()),
+        Some(at) => now.with().time(at).build(),
+        None => now.tomorrow().and_then(|tomorrow| {
+            let first = moments.min().unwrap_or(Time::midnight());
+            tomorrow.with().time(first).build()
+        }),
     };
     // Fails only at the end of the calendar.
     next.map_or(Timestamp::MAX, |next| next.timestamp())

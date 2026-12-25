@@ -34,6 +34,7 @@
     "night": "Boa noite!",
     "night_lead": "Descansar também faz parte. Se rolar algo agora, vale igual.",
     "make": "Comecei",
+    "make_early": "Já comecei",
     "done": "Você começou!",
     "celebrated": {
       "leaves": "Olha você indo!",
@@ -45,6 +46,23 @@
     "done_lead": "Começar era a parte difícil.",
     "undo": "Desfazer"
   },
+  "question": {
+    "good_morning": "Bom dia! Quando a gente se mexe hoje?",
+    "ask": "Quando a gente se mexe hoje?",
+    "ask_again": "Qual horário fica melhor?",
+    "lead": "Dá para mudar depois.",
+    "before_work": "Antes",
+    "lunch": "Almoço",
+    "after_work": "Depois",
+    "not_today": "Hoje não",
+    "planned": "Combinado: às {{ time }}",
+    "planned_lead": "Até lá, o dia é seu.",
+    "change": "Mudar o horário",
+    "keep": "Deixar como está",
+    "skipped": "Tudo bem, hoje não.",
+    "skipped_lead": "Valeu por me contar. Amanhã é outro dia.",
+    "take_back": "Mudei de ideia"
+  },
   "days": {
     "title": "Seus dias",
     "intro": "Nos dias em casa, a gente se mexe. Um toque troca só aquele dia.",
@@ -52,7 +70,6 @@
     "to_home": "Hoje estou em casa",
     "office": "Hoje é dia de escritório.",
     "office_lead": "Hoje eu não te chamo para se mexer.",
-    "already_started": "Já comecei",
     "at_home": "Em casa",
     "at_office": "No escritório",
     "date": "{{ name }}, {{ day }}/{{ month }}",

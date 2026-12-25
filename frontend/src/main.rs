@@ -27,6 +27,7 @@ mod scene;
 mod service_worker;
 mod settings;
 mod sky;
+mod slots;
 mod storage;
 mod test_week;
 mod updates;

@@ -1,6 +1,6 @@
 use crate::{
     api::{ApiError, fetch_screen, send_action},
-    clock::now,
+    clock::{now, watch_clock},
     components::{PageBody, PageFrame, StatusBar},
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
@@ -15,7 +15,7 @@ use crate::{
     receipts::{report, watch_for_reports},
     scene::Vignette,
     settings::Settings,
-    sky::watch_sky,
+    sky::follow_sky,
     updates::watch_for_updates,
 };
 use jiff::Zoned;
@@ -40,7 +40,8 @@ fn Root() -> impl IntoView {
     let i18n = use_i18n();
     document().set_title(t_string!(i18n, app_name));
 
-    let sky = watch_sky();
+    let time = watch_clock();
+    let sky = follow_sky(time);
     let backend = Backend::new();
     let Backend {
         screen,
@@ -228,7 +229,7 @@ fn Root() -> impl IntoView {
 
     view! {
         <StatusBar />
-        <Home sky backend notifications pages is_covered trouble=trouble_view retry />
+        <Home time sky backend notifications pages is_covered trouble=trouble_view retry />
         <Show when=move || is_covered.get()>
             <PageFrame
                 title=Signal::derive(page_title)

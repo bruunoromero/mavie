@@ -1,37 +1,14 @@
-//! Keeps the sky right for as long as the app is open, and colours everything by it.
+//! Shows the sky of the moment, and colours everything by it.
 
-use crate::clock::now;
-use leptos::{ev, prelude::*};
-use mavie_rules::{Sky, next_sky, sky};
-use std::time::Duration;
+use jiff::Zoned;
+use leptos::prelude::*;
+use mavie_rules::{Sky, sky};
 
-/// Call it once: it keeps watching for as long as the page lives.
-pub fn watch_sky() -> ReadSignal<Sky> {
-    let (current, set_current) = signal(sky(&now()));
-    let timer = StoredValue::new(None::<TimeoutHandle>);
-    look_up(set_current, timer);
-    // The phone slept through the timer, or is in another time zone by now.
-    _ = window_event_listener(ev::visibilitychange, move |_| {
-        if !document().hidden() {
-            look_up(set_current, timer);
-        }
-    });
+/// The sky at `time`. The page has its colours before anything is drawn in them.
+pub fn follow_sky(time: ReadSignal<Zoned>) -> Memo<Sky> {
+    let current = Memo::new(move |_| time.with(sky));
+    ImmediateEffect::new_scoped(move || paint(current.get()));
     current
-}
-
-/// Shows the sky of this moment, and looks again when the next one begins.
-fn look_up(current: WriteSignal<Sky>, timer: StoredValue<Option<TimeoutHandle>>) {
-    let now = now();
-    let sky = sky(&now);
-    paint(sky);
-    current.set(sky);
-
-    let wait = next_sky(&now).duration_since(now.timestamp());
-    let wait = Duration::try_from(wait).unwrap_or_default();
-    let next = set_timeout_with_handle(move || look_up(current, timer), wait).ok();
-    if let Some(previous) = timer.try_update_value(|timer| std::mem::replace(timer, next)) {
-        previous.inspect(TimeoutHandle::clear);
-    }
 }
 
 /// Picks the colours in style/theme.css, and gives the browser's own bars the one that the
