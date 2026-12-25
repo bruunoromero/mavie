@@ -179,5 +179,11 @@ class Mavie {
 
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();
+  /** Picks something from the menu of the only note. */
+  async pickForNote(name) {
+    await this.tap("Opções da nota");
+    await this.page.getByRole("menuitem", { name, exact: true }).tap();
+  }
+
   says = (title) => expect(this.main.locator("h1").first()).toHaveText(title);
 }

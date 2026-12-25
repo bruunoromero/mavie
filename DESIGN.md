@@ -54,6 +54,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
+| Note menu | `NoteMenu` and `NoteMenuView` in `note_menu.rs` | What can be done with a note, apart from marking it: held, or tapped on its "⋯", the card lifts and the rest dims. The menu stands below the card, which gives way so that both fit, and a tap anywhere else only closes it. What Mavie says after copying stands above the dock for a moment and moves nothing |
 | Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. A very long note is cut off, and shows more of itself where the screen is about it |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Setting fields | `TimeField`, `NumberField` and `PickField` in `setting_fields.rs` | A value to change in place, always in view, with the phone's own way to pick it. Saved at once. If it can't be, Mavie says so right below it, with one tap to take what works and one to leave it |
@@ -70,7 +71,7 @@ What stands at an edge lines up by what is seen, not by the room to tap: the dra
 ## Motion
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
-- Only a page that opens over the home slides. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text.
+- Only a page that opens over the home slides. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text. The note menu lies over the app and isn't part of a page: its card lifts and the menu rises.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves must check for itself.
 - Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden or a page covers the home.
 - Celebrations, in `celebrations.rs`, are the only big movement: about a second and a half, over in one tap, and never with reduced motion. What flies in one lies over the scene and never moves anything else.
@@ -78,6 +79,7 @@ What stands at an edge lines up by what is seen, not by the room to tap: the dra
 ## Access
 
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
-- Only what the owner writes can be selected (`frontend/style/main.css`): holding a finger on anything else does nothing.
+- What a gesture does, a button does too: holding a note opens the same menu as its "⋯".
+- Only what the owner writes can be selected (`frontend/style/main.css`): holding a finger on anything else does nothing, apart from a note, which opens its menu.
 - Drawings are hidden from VoiceOver (`aria-hidden`). The one that says something of its own, the flowers, has its name in an element over the scene.
 - What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page. iOS draws that clock, always in white, so in the morning and the afternoon its contrast is only about 2.5 to 4 to 1: a shade dark enough for 4.5 lies over those skies like a heavy bar.

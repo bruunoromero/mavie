@@ -2,12 +2,15 @@
 
 use crate::{
     app::Backend,
-    components::{Dock, MainAction, Message, QuietAction, SettingsGroup, SettingsSection},
+    components::{
+        Dock, Icon, IconButton, MainAction, Message, QuietAction, SettingsGroup, SettingsSection,
+    },
     flowers::Petals,
     fuel_drafts::Drafts,
     fuel_editor,
     i18n::*,
     motion::Pose,
+    note_menu::{self, LIFTED, NoteMenu, NoteMenuView},
     pages::Pages,
     scene::Vignette,
     setting_fields::{Changes, PickField},
@@ -24,6 +27,7 @@ pub fn FuelList(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let screen = backend.screen;
+    let menu = NoteMenu::new();
     let asks_for_first = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().is_some_and(Screen::asks_for_first_fuel))
     });
@@ -33,7 +37,7 @@ pub fn FuelList(
         entries
             .map(|entry| match entry {
                 FuelEntry::Note { fuel, strong } => {
-                    view! { <Note fuel strong backend drafts pages /> }.into_any()
+                    view! { <Note fuel strong backend menu /> }.into_any()
                 }
                 FuelEntry::Deleted(id) => view! {
                     <li class="flex items-center justify-between rounded-card bg-card py-1 pr-1.5 pl-4">
@@ -55,7 +59,12 @@ pub fn FuelList(
             when=move || asks_for_first.get()
             fallback=move || {
                 view! {
-                    <ul role="list" class="grid shrink-0 gap-3 pb-4">
+                    <ul
+                        role="list"
+                        class="grid shrink-0 gap-3 pb-4"
+                        on:touchmove=move |event| menu.keep_still(&event)
+                        on:touchend=move |event| menu.end_touch(&event)
+                    >
                         {entries}
                     </ul>
                 }
@@ -65,6 +74,7 @@ pub fn FuelList(
             <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead).into_any() />
         </Show>
         <Dock>
+            <NoteMenuView menu backend drafts pages />
             <MainAction
                 label=t_string!(i18n, fuel.write)
                 on_tap=move |_| fuel_editor::write_new(drafts, pages)
@@ -76,18 +86,12 @@ pub fn FuelList(
 /// A strong note stands out by its colour and its flower alone: a larger text would move the
 /// buttons under the finger that marks it.
 #[component]
-fn Note(fuel: Fuel, strong: bool, backend: Backend, drafts: Drafts, pages: Pages) -> impl IntoView {
+fn Note(fuel: Fuel, strong: bool, backend: Backend, menu: NoteMenu) -> impl IntoView {
     let i18n = use_i18n();
     let busy = backend.busy;
-    let id = fuel.id;
-    let edit_label = if drafts.unfinished(id).is_some() {
-        t_string!(i18n, fuel.continue_edit)
-    } else {
-        t_string!(i18n, fuel.edit)
-    };
+    let Fuel { id, text } = fuel;
     // Tells the buttons of one note from those of the next.
     let text_id = format!("fuel-{}", id.0);
-    let text = fuel.text.clone();
     let colors = if strong {
         "bg-action text-on-action"
     } else {
@@ -95,36 +99,46 @@ fn Note(fuel: Fuel, strong: bool, backend: Backend, drafts: Drafts, pages: Pages
     };
 
     view! {
-        <li class=format!("rounded-card px-4 pt-3.5 pb-1 transition {colors}")>
+        <li
+            id=note_menu::card_id(id)
+            class=move || {
+                // So late that a tap or a scroll lifts nothing.
+                let is_held = menu.is_held(id);
+                let slowly = if is_held { "delay-150 duration-slide" } else { "" };
+                let lifted = if is_held { LIFTED } else { "" };
+                // Its picture lies above the rest then.
+                let unseen = if menu.is_open(id) { "opacity-0" } else { "" };
+                format!(
+                    "rounded-card px-4 pt-3.5 pb-1 transition-[color,background-color,scale] {colors} {slowly} {lifted} {unseen}",
+                )
+            }
+            on:pointerdown=move |event| menu.press(&event, id)
+            on:contextmenu=move |event| menu.ask(&event, id)
+        >
             // As the owner wrote it, but never wider than the screen.
             <p id=text_id.clone() class="wrap-anywhere whitespace-pre-wrap">
                 {text}
             </p>
-            <div class="-mx-2.5 mt-1 flex flex-wrap justify-end gap-x-1">
-                // Apart from the others, so that it isn't tapped instead of them.
-                <div class="mr-auto">
-                    // The name stays the same: `aria-pressed` tells whether it is on. It isn't
-                    // really disabled while busy, or it would lose the focus with every change.
-                    <QuietAction
-                        attr:aria-pressed=strong.to_string()
-                        attr:aria-describedby=text_id.clone()
-                        attr:aria-disabled=move || busy.get().to_string()
-                        label=t_string!(i18n, fuel.strong)
-                        on_tap=move |_| backend.act(Action::MarkFuel { id, strong: !strong })
-                    >
-                        <StrongMark strong />
-                    </QuietAction>
-                </div>
+            <div class="mt-1 -mr-3.5 -ml-2.5 flex flex-wrap items-center justify-between">
+                // The name stays the same: `aria-pressed` tells whether it is on. It isn't
+                // really disabled while busy, or it would lose the focus with every change.
                 <QuietAction
+                    attr:aria-pressed=strong.to_string()
                     attr:aria-describedby=text_id.clone()
-                    label=edit_label
-                    on_tap=move |_| fuel_editor::edit(&fuel, drafts, pages)
-                />
-                <QuietAction
+                    attr:aria-disabled=move || busy.get().to_string()
+                    label=t_string!(i18n, fuel.strong)
+                    on_tap=move |_| backend.act(Action::MarkFuel { id, strong: !strong })
+                >
+                    <StrongMark strong />
+                </QuietAction>
+                <IconButton
+                    attr:id=note_menu::button_id(id)
                     attr:aria-describedby=text_id
-                    label=t_string!(i18n, fuel.delete)
-                    disabled=busy
-                    on_tap=move |_| backend.act(Action::DeleteFuel(id))
+                    attr:aria-haspopup="menu"
+                    attr:aria-expanded=move || menu.is_open(id).to_string()
+                    icon=Icon::More
+                    label=t_string!(i18n, fuel.menu)
+                    on_tap=move |_| menu.open(id)
                 />
             </div>
         </li>

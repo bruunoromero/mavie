@@ -201,7 +201,7 @@ test("only what the owner writes can be selected", async ({ mavie, context }) =>
   expect(await selected()).toBe("");
   expect(await selectable()).toEqual([]);
 
-  await mavie.tap("Editar");
+  await mavie.pickForNote("Editar");
   const field = page.locator("#fuel");
   await expect(field).toHaveValue(LINE);
   await field.dblclick({ position: { x: 30, y: 28 } });

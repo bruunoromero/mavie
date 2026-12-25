@@ -162,7 +162,7 @@ fn take_keyboard(input: &HtmlTextAreaElement) {
 
 /// The page may still be sliding into place, and scrolling to where the field is by now
 /// would leave the page in the wrong one.
-fn focus(field: &HtmlElement) {
+pub fn focus(field: &HtmlElement) {
     let options = FocusOptions::new();
     options.set_prevent_scroll(true);
     _ = field.focus_with_options(&options);

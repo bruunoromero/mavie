@@ -59,6 +59,8 @@
 
   /* The edge that a main action stands on, and sinks into when pressed. */
   --shadow-action: 0 5px 0 var(--color-action-edge);
+  /* What lies above the rest for a moment. */
+  --shadow-lifted: 0 8px 28px rgb(0 0 0 / 0.25);
 
   --transition-duration-press: 80ms;
   --transition-duration-quick: 180ms;
@@ -67,6 +69,7 @@
   --default-transition-duration: var(--transition-duration-quick);
   --default-transition-timing-function: ease;
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
+  --animate-lift: lift var(--transition-duration-slide) var(--ease-spring);
   --animate-slide-up: slide-up var(--transition-duration-slide) var(--ease-spring);
 
   /* What flies in a celebration, to where `--fly-x`, `--fly-y` and `--fly-turn` say. All of
@@ -99,6 +102,14 @@
   @keyframes flap {
     to {
       transform: scaleY(-0.5);
+    }
+  }
+
+  /* From where `--lift-from` and `--lift-scale` say. */
+  @keyframes lift {
+    from {
+      scale: var(--lift-scale);
+      transform: translateY(var(--lift-from));
     }
   }
 
@@ -141,6 +152,7 @@
   --color-mat: #4cb8dd;
   --color-treadmill: #22303a;
   --color-treadmill-screen: #ffd34d;
+  --color-dim: rgb(0 0 0 / 0.4);
 
   /* These follow the sky. The afternoon is here and the others are below. */
   --color-sky-top: #8fd3ee;
