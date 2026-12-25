@@ -7,10 +7,10 @@ use crate::{
     celebrations::Celebrations,
     clock::now,
     components::{
-        ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Quote,
-        Sheet,
+        ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Sheet,
     },
     flowers::FlowersInWords,
+    foot::Foot,
     i18n::*,
     motion::Pose,
     no_screen::{NoScreen, Welcome, waiting_pose},
@@ -306,7 +306,9 @@ pub fn Home(
             </Scene>
             <Sheet>
                 {message}
-                {move || note.get().map(|text| view! { <Quote text /> })}
+                <Show when=move || has_screen.get()>
+                    <Foot backend note />
+                </Show>
             </Sheet>
         </main>
     }

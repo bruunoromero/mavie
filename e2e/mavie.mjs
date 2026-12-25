@@ -105,10 +105,18 @@ class Mavie {
     return this.page.locator("main:not([inert])");
   }
 
-  /** What the home offers, without the icons over the picture. */
+  /** What the home offers now, without the icons over the picture and the foot below. */
   get actions() {
-    return this.main.locator("button:not(nav button)");
+    return this.main.locator("button:not(nav button, [data-foot] button)");
   }
+
+  /** What stays the same in every situation: the bottle, and what is beside it. */
+  get foot() {
+    return this.main.locator("[data-foot]");
+  }
+
+  /** The bottle, with today's count, such as "1 de 2". */
+  bottle = (count) => this.button(`${count} + garrafa de água`);
 
   /** Waits until the home offers just that, in this order. */
   offers = (names) =>

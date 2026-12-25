@@ -122,6 +122,17 @@
     "written": "Foi você quem escreveu isso. Vamos de pouquinho?",
     "without_note": "Vamos de pouquinho? Conta igualzinho."
   },
+  "water": {
+    "count_of": "{{ bottles }} de {{ target }}",
+    "count": "{{ bottles }} hoje",
+    "add": "+ garrafa",
+    "of_water": "de água",
+    "first": "Glub, glub. Boa!",
+    "target_met": "Meta de água feita!",
+    "more": "Mais uma, que delícia!",
+    "undo": "Desfazer",
+    "undo_bottle": "Desfazer a garrafa"
+  },
   "anime": {
     "title": "Seu anime",
     "which": "{{ name }}, episódio {{ episode }}",
