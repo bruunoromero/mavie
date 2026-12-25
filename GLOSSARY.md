@@ -45,7 +45,7 @@ A deliberately small way of doing a **Habit**, such as one **Treadmill Episode**
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
-An anime episode watched while walking on the treadmill of the building's gym. It is the first **Tiny Version** offered for **Movement**. Mavie remembers which anime it is and which episode is next.
+One episode of whatever the owner likes to watch, seen while walking on the treadmill. It is the first **Tiny Version** offered for **Movement**. Mavie never asks what they watch, or remembers it.
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
@@ -113,7 +113,7 @@ An optional small variation for a fortnight to keep **Movement** from getting bo
 _Avoid_: Challenge, quest, program
 
 **Boredom Question**:
-"What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages, the anime or the activity at once. A response is always the owner's. It is anything they say about moving, on any day and at any time: a **Check-in**, **Setting Off**, a **Tiny Version**, a **Meeting**, **Rest**, another **Conscious Skip**, or a day that becomes a **Home Day** or an **Office Day**. Once a **Nudge** went out that day, it is also anything else about **Movement**, such as another **Movement Slot**, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
+"What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages or the activity at once. A response is always the owner's. It is anything they say about moving, on any day and at any time: a **Check-in**, **Setting Off**, a **Tiny Version**, a **Meeting**, **Rest**, another **Conscious Skip**, or a day that becomes a **Home Day** or an **Office Day**. Once a **Nudge** went out that day, it is also anything else about **Movement**, such as another **Movement Slot**, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
 _Avoid_: Survey, feedback
 
 **Comeback**:
