@@ -7,11 +7,15 @@
 
 mod celebration;
 mod chance;
+mod days;
 mod fuel;
 mod note_of_day;
+mod situation;
 mod test_week;
 
 pub use celebration::Celebration;
+use days::Days;
+pub use days::{DayKind, PlannedDay};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 use jiff::{
@@ -20,6 +24,7 @@ use jiff::{
 };
 use note_of_day::NotesOfDays;
 use serde::{Deserialize, Serialize};
+pub use situation::Situation;
 use std::time::Duration;
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
@@ -49,6 +54,12 @@ pub enum Action {
     CheckIn(Habit),
     /// Takes back today's check-in.
     UndoCheckIn(Habit),
+    /// Says what one day is, and nothing about the same day of other weeks. It names the
+    /// wanted kind instead of switching it, so that a repeated request changes nothing.
+    SetDay {
+        day: Date,
+        kind: DayKind,
+    },
     /// Asks for one push right now, to see whether it arrives. Each time sends another, on
     /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
@@ -101,6 +112,7 @@ pub enum Event {
 #[serde(default)]
 pub struct State {
     check_ins: Vec<CheckIn>,
+    days: Days,
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
@@ -225,6 +237,10 @@ pub struct Screen {
     /// and [`Screen::todays_celebration`].
     #[serde(default)]
     last_celebration: Option<Celebration>,
+    /// Today and the next six days, in order, which are all the owner can flip. Empty if the
+    /// backend is older than Home Days.
+    #[serde(default)]
+    pub days: Vec<PlannedDay>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -389,7 +405,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a day, another day's screen proves nothing. Notes belong to no day.
+    /// About a check-in, another day's screen proves nothing. Notes belong to no day, and
+    /// what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
@@ -399,6 +416,10 @@ impl Screen {
             }),
             Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
             Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
+            Action::SetDay { day, kind } => self
+                .days
+                .iter()
+                .any(|it| it.day == *day && it.kind != *kind),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
             _ if !self.is_for(at) => false,
@@ -446,6 +467,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::UndoCheckIn(habit)) => {
             let undone = CheckIn::today(habit, now);
             state.check_ins.retain(|check_in| *check_in != undone);
+        }
+        Event::Owner(Action::SetDay { day, kind }) => {
+            state.days.set(day, kind, day_of(now));
         }
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
@@ -499,6 +523,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days_moved: days_moved(state, now),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
+        days: state.days.from(day_of(now)),
     }
 }
 

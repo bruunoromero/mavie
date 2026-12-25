@@ -50,9 +50,10 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
 | Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long |
-| Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does. A row to tap is of `medium` weight, one to read isn't |
+| Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
+| Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, side by side, such as on an Office Day |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
 
 ## Motion

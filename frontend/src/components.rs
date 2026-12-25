@@ -197,6 +197,14 @@ pub fn QuietAction(
     }
 }
 
+/// Two [`QuietAction`]s of equal weight, side by side for as long as they fit.
+#[component]
+pub fn ActionPair(children: Children) -> impl IntoView {
+    view! {
+        <div class="-mx-2.5 flex flex-wrap items-center justify-between gap-x-3">{children()}</div>
+    }
+}
+
 /// One subject on the page of settings: a heading, then its [`SettingsGroup`]s.
 #[component]
 pub fn SettingsSection(title: &'static str, children: Children) -> impl IntoView {
@@ -232,20 +240,25 @@ pub fn SettingsText(text: &'static str) -> impl IntoView {
     view! { <p class="py-3.5 text-pretty">{text}</p> }
 }
 
-/// A row that does something when tapped.
+/// A row that does something when tapped. What it changes can go inside, after the label.
 #[component]
 pub fn SettingsAction(
-    label: &'static str,
+    label: impl IntoView + 'static,
     #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
+    #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable min-h-14 w-full py-2 text-left font-medium"
+            class="pressable flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 py-2 text-left font-medium"
             disabled=disabled
             on:click=on_tap
         >
-            {label}
+            <span class="wrap-anywhere">{label}</span>
+            {children
+                .map(|children| {
+                    view! { " " <span class="wrap-anywhere opacity-80">{children()}</span> }
+                })}
         </button>
     }
 }

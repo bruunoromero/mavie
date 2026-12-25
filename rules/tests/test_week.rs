@@ -9,7 +9,8 @@ use jiff::{
     tz::TimeZone,
 };
 use mavie_rules::{
-    Action::{CheckIn, StartTestWeek, StopTestWeek},
+    Action::{CheckIn, SetDay, StartTestWeek, StopTestWeek},
+    DayKind,
     Event::{AlarmFired, PhoneSaved},
     Habit::Movement,
     Message, Page, SubscriptionFingerprint,
@@ -335,4 +336,41 @@ fn what_was_stored_before_there_were_test_weeks_stays_readable() {
 
     assert!(started.next_wake.is_some());
     assert!(mavie.screen("2026-12-24 15:01").checked_in);
+}
+
+/// The state and the times are those of the version before there were Home Days.
+#[test]
+fn a_test_week_from_before_there_were_home_days_goes_on_as_planned() {
+    let mut mavie = Mavie::stored(
+        r#"{"check_ins":[{"habit":"movement","day":"2026-12-24"}],"test_weeks":{"running":{"started":"2026-12-24T18:00:00Z","ends":"2026-12-31T18:00:00Z","next_push":"2026-12-25T02:06:00Z"},"pushes":[{"number":1,"planned":"2026-12-24T19:06:00Z","week":"2026-12-24T18:00:00Z","sent":"2026-12-24T19:06:00Z","received":null}]},"fuel":[],"notes_of_days":{"2026-12-23":null,"2026-12-24":null},"last_celebration":"leaves","phone":null}"#,
+    );
+    let logs = mavie.screen("2026-12-24 23:00").test_logs;
+
+    let mut next_wake = None;
+    for day in ["2026-12-24", "2026-12-25", "2026-12-26"] {
+        let day = day.parse().unwrap();
+        for kind in [DayKind::Home, DayKind::Office] {
+            let flipped = mavie.owner("2026-12-24 23:00", SetDay { day, kind });
+            assert!(flipped.pushes.is_empty());
+            next_wake = flipped.next_wake;
+        }
+    }
+    assert_eq!(mavie.screen("2026-12-24 23:00").test_logs, logs);
+
+    let sent = sent_on_time(&mut mavie, next_wake);
+    let times: Vec<_> = sent.iter().map(|at| at.datetime().to_string()).collect();
+    assert_eq!(
+        times[..7],
+        [
+            "2026-12-24T23:06:00",
+            "2026-12-25T11:05:00",
+            "2026-12-25T13:13:00",
+            "2026-12-25T15:16:00",
+            "2026-12-25T18:09:00",
+            "2026-12-25T19:43:00",
+            "2026-12-25T22:09:00",
+        ]
+    );
+    assert_eq!(times.len(), 39);
+    assert_eq!(times[38], "2026-12-31T13:35:00");
 }

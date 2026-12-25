@@ -4,7 +4,8 @@ use crate::{
     api::ApiError,
     app::Backend,
     celebrations::Celebrations,
-    components::{Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
+    clock::now,
+    components::{ActionPair, Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
     i18n::*,
     motion::Pose,
     no_screen::{NoScreen, Welcome, waiting_pose},
@@ -14,9 +15,10 @@ use crate::{
     problem::Problem,
     scene::Scene,
 };
+use jiff::civil::Date;
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{Action, Celebration, Habit, Mood, Page, Screen, Sky, mood};
+use mavie_rules::{Action, Celebration, DayKind, Habit, Page, Screen, Situation, Sky, mood};
 
 /// What the sheet is about.
 #[derive(Clone, Copy, PartialEq)]
@@ -26,7 +28,8 @@ enum Subject {
     NoScreen(Option<Problem>),
     Today {
         habit: Habit,
-        mood: Mood,
+        day: Date,
+        situation: Situation,
         /// How the check-in was celebrated, if there is one and it is known.
         celebration: Option<Celebration>,
         problem: Option<Problem>,
@@ -65,11 +68,14 @@ pub fn Home(
         Memo::new(move |_| has_screen.get() && notifications.is_invitation_due(mood.get()));
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
+        // The time that `situation` goes by. No other one changes it.
+        sky.track();
         let problem = problem.get();
         screen.with(|screen| match screen {
             Some(screen) => Subject::Today {
                 habit: screen.habit,
-                mood: mood.get(),
+                day: screen.day,
+                situation: screen.situation(&now()),
                 celebration: screen.todays_celebration(),
                 problem,
             },
@@ -84,16 +90,17 @@ pub fn Home(
         Memo::new(move |_| screen.with(|screen| screen.as_ref()?.note_of_day().map(str::to_owned)));
 
     let pose = Memo::new(move |_| {
-        let mood = match subject.get() {
+        let situation = match subject.get() {
             Subject::Welcome => return Pose::Waving,
             Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
-            Subject::Today { mood, .. } => mood,
+            Subject::Today { situation, .. } => situation,
         };
-        match mood {
-            Mood::Asleep => Pose::Sleeping,
-            Mood::Happy => Pose::ArmsUp,
-            Mood::Ready if is_inviting.get() => Pose::Waving,
-            Mood::Ready => Pose::Standing,
+        match situation {
+            Situation::Night => Pose::Sleeping,
+            Situation::Started => Pose::ArmsUp,
+            _ if is_inviting.get() => Pose::Waving,
+            Situation::OfficeDay => Pose::Sitting,
+            Situation::HomeDay | Situation::Unplanned => Pose::Standing,
         }
     });
     let message = move || match subject.get() {
@@ -101,35 +108,58 @@ pub fn Home(
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
         Subject::Today {
             habit,
-            mood,
+            day,
+            situation,
             celebration,
             problem,
         } => {
             let trouble = problem.and_then(|problem| problem.words(i18n));
             let is_alert = trouble.is_some();
-            let (title, lead) = trouble.unwrap_or_else(|| words(i18n, mood, celebration));
-            let action = if mood == Mood::Happy {
+            let (title, lead) = trouble.unwrap_or_else(|| words(i18n, situation, celebration));
+            let check_in = move |_| backend.act(Action::CheckIn(habit));
+            let start = move || {
                 view! {
+                    <MainAction
+                        label=t_string!(i18n, check_in.make)
+                        disabled=busy
+                        on_tap=check_in
+                    />
+                }
+            };
+            let flip_today = move |label, kind| {
+                let on_tap = move |_| backend.act(Action::SetDay { day, kind });
+                view! { <QuietAction label disabled=busy on_tap /> }
+            };
+            let actions = match situation {
+                Situation::Started => view! {
                     <QuietAction
                         label=t_string!(i18n, check_in.undo)
                         disabled=busy
                         on_tap=move |_| backend.act(Action::UndoCheckIn(habit))
                     />
                 }
-                .into_any()
-            } else {
-                view! {
-                    <MainAction
-                        label=t_string!(i18n, check_in.make)
-                        disabled=busy
-                        on_tap=move |_| backend.act(Action::CheckIn(habit))
-                    />
+                .into_any(),
+                Situation::HomeDay => view! {
+                    {start()}
+                    {flip_today(t_string!(i18n, days.to_office), DayKind::Office)}
                 }
-                .into_any()
+                .into_any(),
+                Situation::OfficeDay => view! {
+                    <ActionPair>
+                        {flip_today(t_string!(i18n, days.to_home), DayKind::Home)}
+                        <QuietAction
+                            label=t_string!(i18n, days.already_started)
+                            disabled=busy
+                            on_tap=check_in
+                        />
+                    </ActionPair>
+                }
+                .into_any(),
+                Situation::Night | Situation::Unplanned => start().into_any(),
             };
             view! {
                 <Message title lead is_alert>
-                    {action}
+                    {actions}
                 </Message>
             }
             .into_any()
@@ -151,7 +181,6 @@ pub fn Home(
                             label=t_string!(i18n, fuel.title)
                             on_tap=move |_| pages.open(Page::Fuel)
                         />
-                        // The notifications are the only settings so far.
                         <IconButton
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
@@ -178,19 +207,23 @@ pub fn Home(
 /// What Mavie says when nothing is wrong.
 fn words(
     i18n: I18nContext<Locale>,
-    mood: Mood,
+    situation: Situation,
     celebration: Option<Celebration>,
 ) -> (&'static str, &'static str) {
-    match mood {
-        Mood::Ready => (
+    match situation {
+        Situation::HomeDay | Situation::Unplanned => (
             t_string!(i18n, check_in.invite),
             t_string!(i18n, check_in.invite_lead),
         ),
-        Mood::Asleep => (
+        Situation::OfficeDay => (
+            t_string!(i18n, days.office),
+            t_string!(i18n, days.office_lead),
+        ),
+        Situation::Night => (
             t_string!(i18n, check_in.night),
             t_string!(i18n, check_in.night_lead),
         ),
-        Mood::Happy => {
+        Situation::Started => {
             let title = match celebration {
                 Some(Celebration::Leaves) => t_string!(i18n, check_in.celebrated.leaves),
                 Some(Celebration::Dance) => t_string!(i18n, check_in.celebrated.dance),

@@ -45,6 +45,26 @@
     "done_lead": "Começar era a parte difícil.",
     "undo": "Desfazer"
   },
+  "days": {
+    "title": "Seus dias",
+    "intro": "Nos dias em casa, a gente se mexe. Um toque troca só aquele dia.",
+    "to_office": "Vou ao escritório",
+    "to_home": "Hoje estou em casa",
+    "office": "Hoje é dia de escritório.",
+    "office_lead": "Hoje eu não te chamo para se mexer.",
+    "already_started": "Já comecei",
+    "at_home": "Em casa",
+    "at_office": "No escritório",
+    "date": "{{ name }}, {{ day }}/{{ month }}",
+    "today": "Hoje",
+    "monday": "Segunda",
+    "tuesday": "Terça",
+    "wednesday": "Quarta",
+    "thursday": "Quinta",
+    "friday": "Sexta",
+    "saturday": "Sábado",
+    "sunday": "Domingo"
+  },
   "settings": {
     "title": "Ajustes"
   },

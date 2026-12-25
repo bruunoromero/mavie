@@ -8,6 +8,7 @@ mod app;
 mod celebrations;
 mod clock;
 mod components;
+mod days;
 mod flowers;
 mod fuel_drafts;
 mod fuel_editor;

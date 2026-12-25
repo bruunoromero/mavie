@@ -57,6 +57,10 @@ The Google client needs one authorized redirect URI: `https://<worker address>/a
 
 A session lasts a year from the last use. To sign out every device, for example after losing the phone, change `SESSION_SECRET` and deploy again.
 
+## Home Days and Office Days
+
+Tuesday, Friday, Saturday and Sunday are Home Days, when the app asks for Movement. The others are Office Days. **Vou ao escritório** and **Hoje estou em casa** on the home flip today, and **Seus dias** under **Ajustes** flips today or one of the next six days. That never changes other weeks. A check-in is possible on any day.
+
 ## Fuel notes
 
 The left icon on the home opens **Suas notas**, which lists them all, and **Escrever uma nota** there opens an empty one. The home shows one of them each day; nothing sends them yet. **Forte** marks a note as one that hits hardest, or takes the mark off again.

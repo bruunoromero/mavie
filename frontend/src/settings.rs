@@ -2,6 +2,7 @@
 
 use crate::{
     app::Backend,
+    days::Days,
     notifications::{Notifications, Status},
     notifications_view::NotificationsView,
     push_log::PushLog,
@@ -34,6 +35,7 @@ pub fn Settings(
             <NotificationsView notifications push_trouble backend />
             <TestWeek ends can_start backend />
             <PushLog logs />
+            <Days backend />
         </div>
     }
 }
