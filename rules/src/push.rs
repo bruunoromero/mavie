@@ -64,7 +64,7 @@ pub struct Push {
     /// Which push of a test week it is. No two have the same number.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_push: Option<u32>,
-    /// One of the owner's Fuel notes, which the phone shows in place of the message's own title.
+    /// One of the owner's Fuel notes, which the phone shows in place of the message's own words.
     /// An older one doesn't know it, so the message must do without. It is private: never log
     /// it.
     #[serde(skip_serializing_if = "Option::is_none")]

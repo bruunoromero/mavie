@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 pub(crate) const FIRST: u8 = 1;
 
 impl Message {
-    /// How many wordings it has, also below one of the owner's notes. `push` in
+    /// How many wordings it has, also with one of the owner's notes. `push` in
     /// `frontend/locales/` has the words of each.
-    pub fn wordings(self, below_note: bool) -> u8 {
-        if below_note && !self.has_own_below_note() {
+    pub fn wordings(self, with_note: bool) -> u8 {
+        if with_note && !self.has_own_with_note() {
             return 4;
         }
         match self {
@@ -31,19 +31,19 @@ impl Message {
         }
     }
 
-    /// Whether it has words of its own below a note. The others share theirs.
-    fn has_own_below_note(self) -> bool {
+    /// Whether it has titles of its own above a note. The others share theirs.
+    fn has_own_with_note(self) -> bool {
         matches!(self, Self::Comeback | Self::Weekly | Self::NudgeComeback)
     }
 }
 
-/// The last wording that went out, of each message by itself. One with words of its own below a
+/// The last wording that went out, of each message by itself. One with titles of its own above a
 /// note says nearly the same there, so it has one turn with and without.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Wordings {
     own: BTreeMap<Message, u8>,
-    /// Of the words below a note that messages share.
+    /// Of the titles above a note that messages share. They once stood below it, hence the name.
     shared_below_note: u8,
 }
 
@@ -52,12 +52,12 @@ impl Wordings {
     /// comes again before all others did.
     pub(crate) fn take_next(&mut self, push: &mut Push) {
         let message = push.message;
-        let below_note = push.note.is_some();
-        let count = message.wordings(below_note);
+        let with_note = push.note.is_some();
+        let count = message.wordings(with_note);
         if count == FIRST {
             return;
         }
-        let last = if below_note && !message.has_own_below_note() {
+        let last = if with_note && !message.has_own_with_note() {
             &mut self.shared_below_note
         } else {
             self.own.entry(message).or_default()

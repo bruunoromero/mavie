@@ -102,7 +102,7 @@ addEventListener("push", (event) => {
 });
 
 // A declarative push brings its words, which may be newer than this worker's. Without them, some
-// pushes carry one of the owner's notes, which stands in for the message's own words. The rules
+// pushes carry one of the owner's notes, as the body below a title that goes with it. The rules
 // choose the wording, and leave the first one out.
 function wordsOf({ notification, message, wording, note }) {
   const { title, body } = notification ?? {};
@@ -114,8 +114,8 @@ function wordsOf({ notification, message, wording, note }) {
   if (typeof note === "string" && note) {
     const { title, body } = inTurn(MESSAGES.with_note);
     // A function, because a note may contain "$&", which means something in a plain text.
-    const quote = title.replace("{{ note }}", () => note);
-    return { title: quote, body: own?.body_with_note ?? body };
+    const quote = body.replace("{{ note }}", () => note);
+    return { title: own?.title_with_note ?? title, body: quote };
   }
   return own ?? inTurn(MESSAGES.unknown);
 }
