@@ -229,7 +229,7 @@ fn Root() -> impl IntoView {
 
     view! {
         <StatusBar />
-        <Home time sky backend notifications pages is_covered trouble=trouble_view retry />
+        <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
             <PageFrame
                 title=Signal::derive(page_title)

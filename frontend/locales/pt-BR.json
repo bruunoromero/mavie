@@ -58,6 +58,7 @@
     "not_today": "Hoje não",
     "planned": "Combinado: às {{ time }}",
     "planned_lead": "Até lá, o dia é seu.",
+    "planned_nudged_lead": "Eu te chamo. Até lá, o dia é seu.",
     "change": "Mudar o horário",
     "keep": "Deixar como está",
     "skipped": "Tudo bem, hoje não.",
@@ -193,7 +194,27 @@
     },
     "question": {
       "title": "Quando a gente se mexe hoje?",
-      "body": "Dá para escolher o horário com um toque."
+      "body": "Escolhe um horário e eu te chamo."
+    },
+    "nudge_first": {
+      "title": "Daqui a pouco, nós dois.",
+      "body": "Vai salvando o que está fazendo."
+    },
+    "nudge_before": {
+      "title": "Está quase na hora!",
+      "body": "Bora calçar o tênis?"
+    },
+    "nudge_after": {
+      "title": "Chegou a nossa hora!",
+      "body": "Levanta, calça o tênis e vem."
+    },
+    "nudge_on_the_way": {
+      "title": "E aí, chegou?",
+      "body": "Me avisa com um toque."
+    },
+    "nudge_last": {
+      "title": "Ainda dá tempo.",
+      "body": "Do jeito que der. Começar já vale."
     },
     "unknown": {
       "title": "Mavie",

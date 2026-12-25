@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Mavie, answer, pick, set_day};
-use jiff::{Timestamp, tz::TimeZone};
+use jiff::Timestamp;
 use mavie_rules::{
     Action::{CheckIn, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
@@ -21,45 +21,51 @@ use std::time::Duration;
 
 const PHONE: SubscriptionFingerprint = SubscriptionFingerprint(1);
 
-/// Opens the app, and tells for when the next push is planned.
+/// Opens the app, and tells for when the next question is planned.
 fn planned(mavie: &mut Mavie, local_time: &str) -> String {
     let wake = mavie.event(local_time, PhoneSaved(PHONE)).next_wake;
-    local(mavie, wake)
+    next_question(mavie, wake)
 }
 
-fn local(mavie: &Mavie, wake: Option<Timestamp>) -> String {
-    let zone: TimeZone = mavie.now("2026-12-24 12:00").time_zone().clone();
-    let at = wake.unwrap().to_zoned(zone);
-    at.strftime("%Y-%m-%d %H:%M").to_string()
+/// When the next question goes out if every alarm from `wake` on is on time and nothing else
+/// happens. Nudges can come before it.
+fn next_question(mavie: &Mavie, wake: Option<Timestamp>) -> String {
+    questions(mavie, wake).swap_remove(0)
 }
 
-/// Opens the app on the evening before the 25th, and then lets an alarm fire.
+fn questions(mavie: &Mavie, wake: Option<Timestamp>) -> Vec<String> {
+    let sent = mavie.clone().alarms_until("2027-01-04 12:00", wake);
+    let questions = sent.into_iter().filter(|(_, push)| is_question(push));
+    questions.map(|(at, _)| at).collect()
+}
+
+fn is_question(push: &Push) -> bool {
+    push.message == Message::Question
+}
+
+/// Opens the app on the evening before the 25th, and then lets an alarm fire. Tells what it
+/// asked.
 fn alarm(mavie: &mut Mavie, local_time: &str) -> Vec<Push> {
     assert_eq!(planned(mavie, "2026-12-24 20:00"), "2026-12-25 10:30");
-    mavie.event(local_time, AlarmFired).pushes
+    let pushes = mavie.event(local_time, AlarmFired).pushes;
+    pushes.into_iter().filter(is_question).collect()
 }
 
 #[test]
 fn it_goes_out_at_half_past_ten_on_home_days_only() {
     let mut mavie = Mavie::new();
-    let mut wake = planned(&mut mavie, "2026-12-24 09:00");
-    let mut asked = Vec::new();
-
-    for _ in 0..5 {
-        let outcome = mavie.event(&wake, AlarmFired);
-        assert_eq!(outcome.pushes.len(), 1, "at {wake}");
-        asked.push(wake);
-        wake = local(&mavie, outcome.next_wake);
-    }
+    let opened = mavie.event("2026-12-24 09:00", PhoneSaved(PHONE));
 
     assert_eq!(
-        asked,
+        questions(&mavie, opened.next_wake),
         [
             "2026-12-25 10:30",
             "2026-12-26 10:30",
             "2026-12-27 10:30",
             "2026-12-29 10:30",
             "2027-01-01 10:30",
+            "2027-01-02 10:30",
+            "2027-01-03 10:30",
         ]
     );
 }
@@ -130,19 +136,22 @@ fn after_half_past_ten_nothing_is_sent_at_once() {
     let mut mavie = Mavie::stored(r#"{"check_ins":[]}"#);
     let first = mavie.event("2026-12-25 15:00", AlarmFired);
     assert!(first.pushes.is_empty());
-    assert_eq!(local(&mavie, first.next_wake), "2026-12-26 10:30");
+    assert_eq!(next_question(&mavie, first.next_wake), "2026-12-26 10:30");
 
     // An Office Day becomes a Home Day.
     let mut mavie = Mavie::new();
     let flipped = mavie.owner("2026-12-28 15:00", set_day("2026-12-28", Home));
     assert!(flipped.pushes.is_empty());
-    assert_eq!(local(&mavie, flipped.next_wake), "2026-12-29 10:30");
+    assert_eq!(next_question(&mavie, flipped.next_wake), "2026-12-29 10:30");
 
     // A skip is taken back.
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 09:00", answer(Skip));
     let taken_back = mavie.owner("2026-12-25 10:30", TakeBackSkip);
-    assert_eq!(local(&mavie, taken_back.next_wake), "2026-12-26 10:30");
+    assert_eq!(
+        next_question(&mavie, taken_back.next_wake),
+        "2026-12-26 10:30"
+    );
 }
 
 #[test]
@@ -187,7 +196,7 @@ fn an_early_or_repeated_alarm_never_asks_twice() {
     let again = mavie.event("2026-12-25 10:30", AlarmFired);
 
     assert!(again.pushes.is_empty());
-    assert_eq!(local(&mavie, again.next_wake), "2026-12-26 10:30");
+    assert_eq!(next_question(&mavie, again.next_wake), "2026-12-26 10:30");
 }
 
 #[test]
@@ -205,7 +214,7 @@ fn what_the_owner_does_before_a_late_alarm_still_counts() {
         let late = mavie.event("2026-12-25 10:32", AlarmFired);
 
         assert!(late.pushes.is_empty(), "after {action:?}");
-        assert_eq!(local(&mavie, outcome.next_wake), "2026-12-26 10:30");
+        assert_eq!(next_question(&mavie, outcome.next_wake), "2026-12-26 10:30");
     }
 
     // Anything else leaves it to its alarm.

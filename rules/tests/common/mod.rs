@@ -5,7 +5,8 @@
 
 use jiff::{Timestamp, Zoned};
 use mavie_rules::{
-    Action, Answer, DayKind, Event, MovementSlot, Outcome, Screen, Situation, State, handle, screen,
+    Action, Answer, DayKind, Event, MovementSlot, Outcome, Push, Screen, Situation, State, handle,
+    screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -26,6 +27,7 @@ pub fn pick(slot: MovementSlot) -> Action {
 
 /// Mavie as the owner lives with it. Between events the state is stored and read
 /// back, as if the backend restarted every time.
+#[derive(Clone)]
 pub struct Mavie {
     stored: String,
     time_zone: &'static str,
@@ -59,7 +61,32 @@ impl Mavie {
         outcome
     }
 
-    /// Lets the alarms of the morning question fire until the next one is a test push's, and
+    /// Lets every alarm from `wake` on fire on time, for as long as they come by then, and tells
+    /// what was sent when.
+    pub fn alarms_until(
+        &mut self,
+        local_time: &str,
+        mut wake: Option<Timestamp>,
+    ) -> Vec<(String, Push)> {
+        let last = self.now(local_time).timestamp();
+        let mut sent = Vec::new();
+        while let Some(at) = wake.filter(|at| *at <= last) {
+            let at = self.local(Some(at));
+            let outcome = self.event(&at, Event::AlarmFired);
+            wake = outcome.next_wake;
+            sent.extend(outcome.pushes.into_iter().map(|push| (at.clone(), push)));
+        }
+        sent
+    }
+
+    /// A wake time by the phone's clock, such as `2026-12-24 11:00`.
+    pub fn local(&self, wake: Option<Timestamp>) -> String {
+        let zone = self.now("2026-12-24 12:00").time_zone().clone();
+        let at = wake.unwrap().to_zoned(zone);
+        at.strftime("%Y-%m-%d %H:%M").to_string()
+    }
+
+    /// Lets the alarms of other pushes fire until the next one is a test push's, and
     /// tells when that is. `None` if no test runs any more.
     pub fn next_test_push(&mut self, mut wake: Option<Timestamp>) -> Option<Zoned> {
         let time_zone = self.now("2026-12-24 12:00").time_zone().clone();

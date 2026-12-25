@@ -56,5 +56,11 @@ pub(crate) fn is_not_well(state: &State, today: Date) -> bool {
 
 /// Also while something else matters more, such as a check-in.
 pub(crate) fn is_on_the_way(state: &State, today: Date) -> bool {
-    state.set_off.is_some_and(|set_off| set_off.day == today)
+    set_off_at(state, today).is_some()
+}
+
+/// When the owner set off on `day`, if they did.
+pub(crate) fn set_off_at(state: &State, day: Date) -> Option<Timestamp> {
+    let set_off = state.set_off.filter(|set_off| set_off.day == day)?;
+    Some(set_off.at)
 }

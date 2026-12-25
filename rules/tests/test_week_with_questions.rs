@@ -1,4 +1,5 @@
-//! The questions come while a week of test pushes runs, and must leave it exactly as it was.
+//! The questions and the nudges come while a week of test pushes runs, and must leave it
+//! exactly as it was.
 
 mod common;
 
@@ -81,20 +82,24 @@ fn taken_over() -> (Mavie, Outcome) {
     (mavie, opened)
 }
 
-/// Lets every alarm fire on time until the week ends, with a phone that gets each push at
-/// once. Tells when each test push went out, with its number, and when each question did.
+/// Lets every alarm fire on time until the week ends, nudges too, with a phone that gets each
+/// push at once. Tells when each test push went out, with its number, and when each question did.
 fn whole_week() -> (Mavie, Vec<(String, u32)>, Vec<String>) {
     let (mut mavie, opened) = taken_over();
     let mut wake = opened.next_wake;
     let (mut tests, mut questions) = (Vec::new(), Vec::new());
+    let mut nudges = 0;
     while mavie.screen(&local(wake)).test_week_ends.is_some() {
         let at = local(wake);
         let outcome = mavie.event(&at, AlarmFired);
         wake = outcome.next_wake;
         for push in outcome.pushes {
             let Some(number) = push.test_push else {
-                assert_eq!(push.message, Message::Question);
-                questions.push(at.clone());
+                if push.message == Message::Question {
+                    questions.push(at.clone());
+                } else {
+                    nudges += 1;
+                }
                 continue;
             };
             tests.push((at.clone(), number));
@@ -108,6 +113,8 @@ fn whole_week() -> (Mavie, Vec<(String, u32)>, Vec<String>) {
             wake = told.next_wake;
         }
     }
+    // On each of the Home Days left, which get no answer.
+    assert_eq!(nudges, 4 * HOME_DAYS_LEFT.len());
     (mavie, tests, questions)
 }
 

@@ -1,9 +1,7 @@
 //! "Moving today? When?", which Mavie asks on every Home Day, and what the owner answered.
 
-use jiff::{
-    ToSpan,
-    civil::{Date, DateTime, Time, time},
-};
+use crate::nudges::FIRST_BEFORE_SLOT;
+use jiff::civil::{Date, DateTime, Time, time};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -31,7 +29,7 @@ impl MovementSlot {
 
     /// When the first Nudge of the slot comes, and the Launch Sequence with it.
     pub fn nudged_from(self) -> Time {
-        self.starts().saturating_sub(15.minutes())
+        self.starts() - FIRST_BEFORE_SLOT
     }
 }
 
