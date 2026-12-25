@@ -603,12 +603,16 @@ fn actions(
         } else {
             t_string!(i18n, launch.in_meeting_detail)
         };
-        let back = go_back(t_string!(i18n, launch.back));
-        let back = if can_change_slot {
-            view! { <ActionPair>{back} {change()}</ActionPair> }.into_any()
-        } else {
-            back.into_any()
-        };
+        let change_slot = can_change_slot.then(|| {
+            view! {
+                <Choice
+                    label=t_string!(i18n, question.change)
+                    detail=()
+                    disabled=busy
+                    on_tap=move |_| detour.set(Some(Detour::ChangeSlot))
+                />
+            }
+        });
         view! {
             <ChoiceList>
                 <Choice
@@ -629,8 +633,9 @@ fn actions(
                     disabled=busy
                     on_tap=move |_| backend.act(Action::Rest)
                 />
+                {change_slot}
             </ChoiceList>
-            {back}
+            {go_back(t_string!(i18n, launch.back))}
         }
     };
     let shrink = move |from| {

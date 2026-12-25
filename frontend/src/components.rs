@@ -96,7 +96,7 @@ pub fn Message(
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
-        <div class="grid gap-3.5">
+        <div class="grid gap-3">
             <div role=is_alert.then_some("alert")>
                 <h1 class="text-title text-balance wrap-anywhere hyphens-auto">{title}</h1>
                 {quote
