@@ -3,7 +3,7 @@
 // Each test file compiles its own copy and uses only part of it.
 #![allow(dead_code)]
 
-use jiff::Zoned;
+use jiff::{Timestamp, Zoned};
 use mavie_rules::{Action, Event, Outcome, Screen, State, handle, screen};
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -41,6 +41,24 @@ impl Mavie {
         let outcome = handle(self.state(), &self.now(local_time), event);
         self.stored = serde_json::to_string(&outcome.state).unwrap();
         outcome
+    }
+
+    /// Lets the alarms of the morning question fire until the next one is a test push's, and
+    /// tells when that is. `None` if no test runs any more.
+    pub fn next_test_push(&mut self, mut wake: Option<Timestamp>) -> Option<Zoned> {
+        let time_zone = self.now("2026-12-24 12:00").time_zone().clone();
+        loop {
+            let at = wake?.to_zoned(time_zone.clone());
+            let local_time = at.datetime().to_string();
+            self.screen(&local_time).test_week_ends?;
+            let before = self.stored.clone();
+            let outcome = self.event(&local_time, Event::AlarmFired);
+            if outcome.pushes.iter().any(|push| push.test_push.is_some()) {
+                self.stored = before;
+                return Some(at);
+            }
+            wake = outcome.next_wake;
+        }
     }
 
     pub fn screen(&self, local_time: &str) -> Screen {

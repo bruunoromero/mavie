@@ -43,7 +43,7 @@ pub fn NoScreen(
         view! { <MainAction label disabled=busy on_tap /> }.into_any()
     };
     view! {
-        <Message title lead is_alert=true>
+        <Message title lead=lead.into_any() is_alert=true>
             {action}
         </Message>
     }
@@ -75,7 +75,7 @@ pub fn Welcome() -> impl IntoView {
         ),
     };
     view! {
-        <Message title lead is_alert>
+        <Message title lead=lead.into_any() is_alert>
             <MainLink label=t_string!(i18n, login.button) href=LOGIN_URL />
         </Message>
     }

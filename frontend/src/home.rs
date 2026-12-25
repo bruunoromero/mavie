@@ -47,6 +47,8 @@ enum Subject {
 #[derive(Clone, PartialEq)]
 struct Question {
     slots: Vec<MovementSlot>,
+    /// What no answer stands for.
+    silent_slot: Option<MovementSlot>,
     asked: Asked,
 }
 
@@ -118,6 +120,7 @@ pub fn Home(
                 };
                 let question = asked.map(|asked| Question {
                     slots: screen.slots_left(&now),
+                    silent_slot: screen.silent_slot,
                     asked,
                 });
                 Subject::Today {
@@ -172,7 +175,7 @@ pub fn Home(
             let trouble = problem.and_then(|problem| problem.words(i18n));
             let is_alert = trouble.is_some();
             let (title, lead) = match trouble {
-                Some((title, lead)) => (title.into_any(), lead),
+                Some((title, lead)) => (title.into_any(), lead.into_any()),
                 None => words(i18n, situation, question.as_ref(), celebration),
             };
             let begin = move || {
@@ -221,7 +224,7 @@ pub fn Home(
                 }
             };
             let actions = match (situation, question) {
-                (_, Some(Question { slots, asked })) => view! {
+                (_, Some(Question { slots, asked, .. })) => view! {
                     <Slots slots disabled=busy on_pick=pick />
                     <ActionPair>{not_today()} {to_office()}</ActionPair>
                     {(asked == Asked::Again)
@@ -315,19 +318,28 @@ fn words(
     situation: Situation,
     question: Option<&Question>,
     celebration: Option<Celebration>,
-) -> (AnyView, &'static str) {
+) -> (AnyView, AnyView) {
     if let Some(question) = question {
         let title = match question.asked {
             Asked::InTheMorning => t_string!(i18n, question.good_morning),
             Asked::Later => t_string!(i18n, question.ask),
             Asked::Again => t_string!(i18n, question.ask_again),
         };
-        return (title.into_any(), t_string!(i18n, question.lead));
+        let lead = match question.silent_slot {
+            Some(slot) if question.asked != Asked::Again => {
+                t!(i18n, question.silence_lead, time = start(slot)).into_any()
+            }
+            _ => t_string!(i18n, question.lead).into_any(),
+        };
+        return (title.into_any(), lead);
     }
     let (title, lead) = match situation {
         Situation::Planned(slot) => {
             let title = t!(i18n, question.planned, time = start(slot));
-            return (title.into_any(), t_string!(i18n, question.planned_lead));
+            return (
+                title.into_any(),
+                t_string!(i18n, question.planned_lead).into_any(),
+            );
         }
         Situation::Skipped => (
             t_string!(i18n, question.skipped),
@@ -360,5 +372,5 @@ fn words(
             (title, t_string!(i18n, check_in.done_lead))
         }
     };
-    (title.into_any(), lead)
+    (title.into_any(), lead.into_any())
 }

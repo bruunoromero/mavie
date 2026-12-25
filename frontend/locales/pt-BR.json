@@ -51,6 +51,7 @@
     "ask": "Quando a gente se mexe hoje?",
     "ask_again": "Qual horário fica melhor?",
     "lead": "Dá para mudar depois.",
+    "silence_lead": "Sem resposta, fica às {{ time }}. Dá para mudar depois.",
     "before_work": "Antes",
     "lunch": "Almoço",
     "after_work": "Depois",
@@ -171,6 +172,10 @@
     "test": {
       "title": "Passei para dar um oi.",
       "body": "É só um teste. Que bom que chegou!"
+    },
+    "question": {
+      "title": "Quando a gente se mexe hoje?",
+      "body": "Dá para escolher o horário com um toque."
     },
     "unknown": {
       "title": "Mavie",

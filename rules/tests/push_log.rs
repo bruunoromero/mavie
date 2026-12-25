@@ -25,9 +25,8 @@ impl Week {
         Self::waiting_for(mavie, &outcome)
     }
 
-    fn waiting_for(mavie: Mavie, outcome: &Outcome) -> Self {
-        let zone = mavie.now("2026-12-24 12:00").time_zone().clone();
-        let planned = outcome.next_wake.unwrap().to_zoned(zone);
+    fn waiting_for(mut mavie: Mavie, outcome: &Outcome) -> Self {
+        let planned = mavie.next_test_push(outcome.next_wake).unwrap();
         Self { mavie, planned }
     }
 

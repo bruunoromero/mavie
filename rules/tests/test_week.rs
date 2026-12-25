@@ -30,14 +30,13 @@ fn later(wake: Option<Timestamp>, minutes: i64) -> String {
     at.datetime().to_string()
 }
 
-/// Lets every alarm fire on time, and tells when a push was sent.
+/// Lets every alarm fire on time, and tells when a test push was sent.
 fn sent_on_time(mavie: &mut Mavie, mut wake: Option<Timestamp>) -> Vec<Zoned> {
     let mut sent = Vec::new();
-    while let Some(at) = wake {
+    while let Some(at) = mavie.next_test_push(wake) {
         assert!(sent.len() < 100, "the test never ends");
-        let at = at.to_zoned(TimeZone::get(common::SAO_PAULO).unwrap());
         let outcome = mavie.event(&at.datetime().to_string(), AlarmFired);
-        sent.extend(outcome.pushes.iter().map(|_| at.clone()));
+        sent.push(at);
         wake = outcome.next_wake;
     }
     sent
@@ -83,9 +82,8 @@ fn a_phone_that_was_offline_never_gets_a_late_push_after_midnight() {
     let hour = Duration::from_secs(60 * 60);
     let mut cut_short = 0;
 
-    while wake.is_some() {
-        let at = mavie.now(&local(wake));
-        let outcome = mavie.event(&local(wake), AlarmFired);
+    while let Some(at) = mavie.next_test_push(wake) {
+        let outcome = mavie.event(&at.datetime().to_string(), AlarmFired);
         let useful_for = outcome.pushes[0].useful_for;
         if at.hour() < 23 {
             assert_eq!(useful_for, hour, "at {at}");
@@ -164,7 +162,8 @@ fn after_hours_without_alarms_the_missed_pushes_are_dropped_but_keep_their_numbe
 
     // The other five of that day never came.
     let morning = mavie.event("2026-12-25 09:00", AlarmFired);
-    let next = mavie.event(&local(morning.next_wake), AlarmFired);
+    let next = mavie.next_test_push(morning.next_wake).unwrap();
+    let next = mavie.event(&next.datetime().to_string(), AlarmFired);
 
     assert!(morning.pushes.is_empty());
     assert!(morning.next_wake.unwrap() >= mavie.now("2026-12-25 10:30").timestamp());
@@ -178,8 +177,8 @@ fn an_alarm_after_the_whole_week_ends_the_test_silently() {
 
     let outcome = mavie.event("2027-01-10 15:00", AlarmFired);
 
-    assert!(outcome.pushes.is_empty());
-    assert_eq!(outcome.next_wake, None);
+    assert!(outcome.pushes.iter().all(|push| push.test_push.is_none()));
+    assert_eq!(mavie.next_test_push(outcome.next_wake), None);
 }
 
 #[test]
@@ -214,9 +213,9 @@ fn stopping_sends_nothing_more() {
     let stopped = mavie.owner("2026-12-24 15:01", StopTestWeek);
     let leftover = mavie.event(&local(due), AlarmFired);
 
-    assert_eq!(stopped.next_wake, None);
+    assert_eq!(mavie.next_test_push(stopped.next_wake), None);
     assert!(leftover.pushes.is_empty());
-    assert_eq!(leftover.next_wake, None);
+    assert_eq!(mavie.next_test_push(leftover.next_wake), None);
 }
 
 #[test]

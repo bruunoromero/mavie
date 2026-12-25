@@ -81,11 +81,12 @@ fn today_follows_the_phone_when_the_owner_travels() {
 #[test]
 fn checking_in_sends_nothing_and_schedules_nothing() {
     let mut mavie = Mavie::new();
+    let before = mavie.event("2026-12-24 10:59", Event::AlarmFired);
 
     let outcome = mavie.owner("2026-12-24 11:00", CheckIn(Movement));
 
     assert_eq!(outcome.pushes, []);
-    assert_eq!(outcome.next_wake, None);
+    assert_eq!(outcome.next_wake, before.next_wake);
 }
 
 #[test]

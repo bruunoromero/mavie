@@ -15,11 +15,13 @@ pub enum Situation {
     Question,
     /// The owner picked this slot, and until it comes there is nothing to do.
     Planned(MovementSlot),
-    /// The slot that the owner picked has come, and Movement is up next.
+    /// The slot that the owner picked has come, or their usual one if they picked none.
+    /// Movement is up next.
     SlotCame(MovementSlot),
     /// The owner said "not today".
     Skipped,
-    /// Movement is up next, because no slot is left to ask for.
+    /// Movement is up next. There is no slot to go by, because today became a Home Day after
+    /// the last one.
     HomeDay,
     /// The same, but the backend is older than Home Days, so nothing can be planned.
     Unplanned,
@@ -46,8 +48,11 @@ impl Screen {
             Some(Answer::Skip) => Situation::Skipped,
             Some(Answer::Slot(slot)) if self.is_ahead(slot, now) => Situation::Planned(slot),
             Some(Answer::Slot(slot)) => Situation::SlotCame(slot),
-            None if self.slots_left(now).is_empty() => Situation::HomeDay,
-            None => Situation::Question,
+            None => match self.silent_slot {
+                Some(slot) if !self.is_ahead(slot, now) => Situation::SlotCame(slot),
+                _ if self.slots_left(now).is_empty() => Situation::HomeDay,
+                _ => Situation::Question,
+            },
         }
     }
 
@@ -57,13 +62,14 @@ impl Screen {
         slots.filter(|slot| self.is_ahead(*slot, now)).collect()
     }
 
-    /// Whether the owner picked a slot, before or after it came, and can still pick another.
+    /// Whether today goes by a slot, before or after it came, and the owner can still pick
+    /// another.
     pub fn can_change_slot(&self, now: &Zoned) -> bool {
-        let has_picked = matches!(
+        let has_slot = matches!(
             self.situation(now),
             Situation::Planned(_) | Situation::SlotCame(_)
         );
-        has_picked && !self.slots_left(now).is_empty()
+        has_slot && !self.slots_left(now).is_empty()
     }
 
     /// Whether the question is how Mavie and the owner meet in the morning.

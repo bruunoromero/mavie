@@ -63,6 +63,8 @@ Tuesday, Friday, Saturday and Sunday are Home Days, when the app asks for Moveme
 
 On a Home Day the home asks when the owner will move: at 11:00, 13:00, 19:00, or **Hoje não**. **Mudar o horário** and **Mudei de ideia** change the answer until the day is over, and only slots still ahead are offered. No nudge follows yet.
 
+The question also comes as a push at 10:30 on Home Days that have no answer or check-in yet, at most once a day. If the backend gets to it late, it still goes out until the slot that silence stands for. No answer means the slot picked on most days, or 19:00 until there is history, and the question says which.
+
 ## Fuel notes
 
 The left icon on the home opens **Suas notas**, which lists them all, and **Escrever uma nota** there opens an empty one. The home shows one of them each day; nothing sends them yet. **Forte** marks a note as one that hits hardest, or takes the mark off again.

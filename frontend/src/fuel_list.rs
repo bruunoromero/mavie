@@ -61,7 +61,7 @@ pub fn FuelList(
             }
         >
             <Vignette sky pose=Pose::Waving />
-            <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead) />
+            <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead).into_any() />
         </Show>
         <Dock>
             <MainAction

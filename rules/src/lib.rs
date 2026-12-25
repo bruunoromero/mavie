@@ -9,6 +9,7 @@ mod celebration;
 mod chance;
 mod days;
 mod fuel;
+mod morning_push;
 mod note_of_day;
 mod question;
 mod situation;
@@ -21,8 +22,9 @@ use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 use jiff::{
     SignedDuration, Timestamp, ToSpan, Zoned,
-    civil::{Date, Time, time},
+    civil::{Date, DateTime, Time, time},
 };
+use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
 use question::Answers;
 pub use question::{Answer, MovementSlot};
@@ -121,7 +123,10 @@ pub enum Event {
 pub struct State {
     check_ins: Vec<CheckIn>,
     days: Days,
+    /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
+    home_since: Option<DateTime>,
     answers: Answers,
+    morning_push: MorningPush,
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
@@ -174,6 +179,8 @@ pub enum Page {
 #[serde(rename_all = "snake_case")]
 pub enum Message {
     Test,
+    /// When the owner will move today.
+    Question,
 }
 
 /// A push to send. As JSON, it is exactly what the phone receives.
@@ -253,6 +260,10 @@ pub struct Screen {
     /// What the owner said about moving today, also while something else matters more.
     #[serde(default)]
     pub answer: Option<Answer>,
+    /// The slot that no answer stands for today. `None` if today became a Home Day after the
+    /// last one, or if the backend is older than this.
+    #[serde(default)]
+    pub silent_slot: Option<MovementSlot>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -483,7 +494,12 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             state.check_ins.retain(|check_in| *check_in != undone);
         }
         Event::Owner(Action::SetDay { day, kind }) => {
-            state.days.set(day, kind, day_of(now));
+            let today = day_of(now);
+            let was = state.days.kind(today);
+            state.days.set(day, kind, today);
+            if (was, state.days.kind(today)) == (DayKind::Office, DayKind::Home) {
+                state.home_since = Some(now.datetime());
+            }
         }
         Event::Owner(Action::Answer(answer)) => state.answers.set(day_of(now), answer),
         Event::Owner(Action::TakeBackSkip) => state.answers.take_back_skip(day_of(now)),
@@ -494,7 +510,11 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
-        Event::AlarmFired => pushes.extend(state.test_weeks.take_due(now)),
+        Event::AlarmFired => {
+            // The test push first, because the test measures how soon it arrives.
+            pushes.extend(state.test_weeks.take_due(now));
+            pushes.extend(morning_push::take_due(&mut state, now));
+        }
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
         Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
         Event::PhoneSaved(subscription) => {
@@ -518,8 +538,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         }
     }
     state.test_weeks.follow_phone(now);
+    morning_push::plan(&mut state, now);
+    let wakes = [state.test_weeks.next_wake(), state.morning_push.next_wake()];
     Outcome {
-        next_wake: state.test_weeks.next_wake(),
+        next_wake: wakes.into_iter().flatten().min(),
         state,
         pushes,
     }
@@ -541,7 +563,14 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         last_celebration: state.last_celebration,
         days: state.days.from(day_of(now)),
         answer: state.answers.on(day_of(now)),
+        silent_slot: silent_slot(state, day_of(now)),
     }
+}
+
+/// What no answer on `today` stands for.
+fn silent_slot(state: &State, today: Date) -> Option<MovementSlot> {
+    let home_since = state.home_since.filter(|since| day_at(*since) == today);
+    state.answers.silent_slot(today, home_since)
 }
 
 /// In the week the owner is living, by the days the check-ins count for.
@@ -630,7 +659,9 @@ fn until_silence(now: &Zoned) -> Duration {
 
 /// The day the owner is living, which ends at 04:00 local time instead of midnight.
 fn day_of(now: &Zoned) -> Date {
-    now.datetime()
-        .saturating_sub(DAY_ENDS_AT_HOUR.hours())
-        .date()
+    day_at(now.datetime())
+}
+
+fn day_at(local_time: DateTime) -> Date {
+    local_time.saturating_sub(DAY_ENDS_AT_HOUR.hours()).date()
 }

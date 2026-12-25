@@ -60,7 +60,7 @@ impl Days {
         }
     }
 
-    fn kind(&self, day: Date) -> DayKind {
+    pub(crate) fn kind(&self, day: Date) -> DayKind {
         let said = self.0.get(&day).copied();
         said.unwrap_or_else(|| default_kind(day))
     }

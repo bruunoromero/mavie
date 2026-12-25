@@ -85,7 +85,7 @@ pub fn Dock(children: Children) -> impl IntoView {
 #[component]
 pub fn Message(
     title: impl IntoView + 'static,
-    #[prop(optional)] lead: Option<&'static str>,
+    #[prop(optional)] lead: Option<AnyView>,
     /// Whether VoiceOver says it at once, because something went wrong.
     #[prop(optional)]
     is_alert: bool,

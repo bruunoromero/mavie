@@ -257,6 +257,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 ### During the week
 
 - **Use the phone as usual.** Let it lock, and don't keep Mavie open. About 6 pushes come each day, between 10:30 and midnight. You don't have to tap them.
+- **On Home Days, a question comes at 10:30 too.** It isn't part of the test and doesn't count in its result.
 - **Don't open Mavie on another device where you allowed its notifications.** The pushes go to the device that opened it last, so the week would stop measuring your iPhone. If it happens, open Mavie on the iPhone again.
 - **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
 - **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.

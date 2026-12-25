@@ -63,7 +63,16 @@ fn a_slot_is_past_once_its_start_has_come() {
 
 #[test]
 fn without_a_slot_left_there_is_no_question() {
-    assert_eq!(situation(&Mavie::new(), "2026-12-25 19:00"), HomeDay);
+    assert_eq!(
+        situation(&Mavie::new(), "2026-12-25 19:00"),
+        SlotCame(AfterWork)
+    );
+
+    // An Office Day until then, so not even silence stands for a slot.
+    let day = "2026-12-28".parse().unwrap();
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-28 19:00", SetDay { day, kind: Home });
+    assert_eq!(situation(&mavie, "2026-12-28 19:00"), HomeDay);
 }
 
 #[test]
@@ -127,7 +136,7 @@ fn not_today_is_a_conscious_skip_that_can_be_taken_back() {
 
     mavie.owner("2026-12-25 10:00", TakeBackSkip);
     assert_eq!(situation(&mavie, "2026-12-25 10:00"), Question);
-    assert_eq!(situation(&mavie, "2026-12-25 19:00"), HomeDay);
+    assert_eq!(situation(&mavie, "2026-12-25 19:00"), SlotCame(AfterWork));
 }
 
 #[test]

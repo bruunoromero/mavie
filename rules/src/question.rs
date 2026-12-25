@@ -1,6 +1,6 @@
 //! "Moving today? When?", which Mavie asks on every Home Day, and what the owner answered.
 
-use jiff::civil::{Date, Time, time};
+use jiff::civil::{Date, DateTime, Time, time};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -56,5 +56,34 @@ impl Answers {
 
     pub(crate) fn on(&self, day: Date) -> Option<Answer> {
         self.0.get(&day).copied()
+    }
+
+    /// The slot that no answer on `today` stands for. If `today` only became a Home Day at
+    /// `home_since`, it is one that was still ahead then, or `None` if none was.
+    pub(crate) fn silent_slot(
+        &self,
+        today: Date,
+        home_since: Option<DateTime>,
+    ) -> Option<MovementSlot> {
+        let was_ahead = |slot: &MovementSlot| {
+            home_since.is_none_or(|since| today.to_datetime(slot.starts()) > since)
+        };
+        let usual = self.usual_slot(today);
+        [usual].into_iter().chain(MovementSlot::ALL).find(was_ahead)
+    }
+
+    /// The slot picked on most days before `today`, and of several the one picked last.
+    fn usual_slot(&self, today: Date) -> MovementSlot {
+        let last_picked = |slot| {
+            let before = self.0.range(..today);
+            let picks = before.filter(|(_, answer)| **answer == Answer::Slot(slot));
+            let days: Vec<_> = picks.map(|(day, _)| *day).collect();
+            Some((days.len(), *days.last()?, slot))
+        };
+        let picked = MovementSlot::ALL.into_iter().filter_map(last_picked);
+        picked
+            .max_by_key(|(days, last, _)| (*days, *last))
+            .map(|(_, _, slot)| slot)
+            .unwrap_or(MovementSlot::AfterWork)
     }
 }
