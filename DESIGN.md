@@ -61,9 +61,11 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
 | Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, one below the other: for answers that need a line each, with a second one for what follows if there is something to say, and for three that are too long to stand side by side |
-| Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
-| Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, side by side, such as on an Office Day |
+| Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things. The only one of a sheet is plain and centred below the rest |
+| Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, such as on an Office Day or below a proposal: equal halves with a thin outline, as wide as the card or the choices above them, and one below the other once a label is too long for its half. The way out below them stays plain and centred. Not for a banner, the row below the note editor or a note card, which have rows of their own |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
+
+What stands at an edge lines up by what is seen, not by the room to tap: the drawing of an icon, a label without an outline or the circle of a weekday ends where the content does, and the room around it reaches further.
 
 ## Motion
 

@@ -37,7 +37,8 @@ pub fn PageFrame(
 ) -> impl IntoView {
     view! {
         <main class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto flex max-w-app animate-slide-up flex-col rounded-t-sheet bg-sheet">
-            <header class="flex shrink-0 items-center justify-between gap-2 pt-3.5 pr-2.5 pb-1.5 pl-5">
+            // Its padding lines up the drawing of the icon with the content, not the room to tap.
+            <header class="flex shrink-0 items-center justify-between gap-2 pt-3.5 pr-1.25 pb-1.5 pl-5">
                 <h1 id=PAGE_TITLE_ID class="min-w-0 text-title wrap-anywhere hyphens-auto">
                     {title}
                 </h1>
@@ -252,11 +253,15 @@ pub fn QuietAction(
     }
 }
 
-/// Two [`QuietAction`]s of equal weight, side by side for as long as they fit.
+/// Two [`QuietAction`]s of equal weight: outlined halves, as wide as what is above them. Once
+/// one label is too long for its half, they stand one below the other.
 #[component]
 pub fn ActionPair(children: Children) -> impl IntoView {
     view! {
-        <div class="-mx-2.5 flex flex-wrap items-center justify-between gap-x-3">{children()}</div>
+        // A hair less than half each, so that rounding never parts them.
+        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:min-w-max *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
+            {children()}
+        </div>
     }
 }
 

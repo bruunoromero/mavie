@@ -118,7 +118,8 @@ pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView 
                 <div class="pb-2.5">
                     <SettingsText text=t_string!(i18n, weekdays.intro) />
                     // As many in a row as are large enough for a finger, whatever the text size.
-                    <div class="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(--spacing(11),1fr))]">
+                    // The outer circles line up with the text.
+                    <div class="-mx-0.75 grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between">
                         {Weekday::ALL.map(day).collect_view()}
                     </div>
                 </div>

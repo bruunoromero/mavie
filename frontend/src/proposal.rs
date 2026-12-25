@@ -98,7 +98,9 @@ where
                             {ask.map(|ask| view! { <p class="text-small opacity-85">{ask}</p> })}
                             <h2 class="mt-0.5 text-lead font-semibold">{name}</h2>
                             <p class="text-pretty">{about}</p>
-                            <ActionPair>{accept} {decline}</ActionPair>
+                            <div class="mt-3 pb-2.5">
+                                <ActionPair>{accept} {decline}</ActionPair>
+                            </div>
                         </div>
                         <p role="status" class="pb-2 font-medium text-pretty">
                             {move || is_answered.get().then(|| reply.get())}

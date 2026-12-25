@@ -67,11 +67,14 @@ pub fn PushInvitationView(notifications: Notifications) -> impl IntoView {
                 disabled=busy
                 on_tap=move |_| notifications.allow()
             />
-            <QuietAction
-                label=t_string!(i18n, notifications.not_now)
-                disabled=busy
-                on_tap=move |_| notifications.put_off()
-            />
+            // In the middle of what is left, also below the other once the text is large.
+            <div class="grid grow">
+                <QuietAction
+                    label=t_string!(i18n, notifications.not_now)
+                    disabled=busy
+                    on_tap=move |_| notifications.put_off()
+                />
+            </div>
         </Banner>
     }
 }

@@ -373,7 +373,8 @@ pub fn Home(
         >
             <Scene sky pose place flowers celebration=celebrations.playing is_covered>
                 <Show when=move || has_icons.get()>
-                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
+                    // The last drawing ends where the content of the sheet does.
+                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-1.75 flex gap-1 text-on-sky">
                         <IconButton
                             icon=Icon::Notes
                             label=t_string!(i18n, fuel.title)
