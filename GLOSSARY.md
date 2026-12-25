@@ -100,8 +100,12 @@ _Avoid_: Motivation, quote, content, inspiration
 The one **Fuel** note the home shows today. It is another one tomorrow, and strong ones come up more often.
 _Avoid_: Quote of the day, daily motivation
 
+**Proposal**:
+Something small that Mavie suggests by themselves on a calm home, such as a **Theme**. There is at most one a day, never by a push, and no answer is fine too.
+_Avoid_: Suggestion, tip, offer (as its name)
+
 **Theme**:
-An optional small variation offered for a fortnight to keep **Movement** from getting boring.
+An optional small variation for a fortnight to keep **Movement** from getting boring. It is a **Proposal**: accepted, it goes along in the **Launch Sequence** until the fortnight ends or the owner ends it. Nothing asks whether they did it.
 _Avoid_: Challenge, quest, program
 
 **Comeback**:

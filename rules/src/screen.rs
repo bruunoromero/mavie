@@ -2,9 +2,10 @@
 
 use crate::{
     Action, Anime, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
-    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, PushRepair, PushTrouble, State,
-    TestLog, TinyVersion, answer_on, comeback, day_of, days_moved, fuel, launch_sequence, meeting,
-    meeting::MeetingShown, nudges, skip, unanswered_slot, water,
+    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
+    State, TestLog, Theme, TinyVersion, answer_on, comeback, day_of, days_moved, fuel,
+    launch_sequence, meeting, meeting::MeetingShown, nudges, proposal, skip, unanswered_slot,
+    water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,12 @@ pub struct Screen {
     /// How the owner ate today, if they said so.
     #[serde(default)]
     pub meal_answer: Option<MealAnswer>,
+    /// The Theme that waits for an answer today. When to show it is up to [`Screen::proposal`].
+    #[serde(default)]
+    pub(crate) offered_theme: Option<Theme>,
+    /// The Theme that the owner accepted, until its fortnight ends.
+    #[serde(default)]
+    pub theme: Option<Theme>,
 }
 
 impl Screen {
@@ -195,8 +202,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a check-in, another day's screen proves nothing. Notes and the anime belong to no
-    /// day, and what a day is stays the same whenever it is asked.
+    /// About a check-in, another day's screen proves nothing. Notes, the anime and an accepted Theme belong
+    /// to no day, and what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
@@ -214,6 +221,7 @@ impl Screen {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
+            Action::EndTheme(theme) => self.theme == Some(*theme),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
             Action::AnswerMeals { day, answer } => {
@@ -231,6 +239,10 @@ impl Screen {
             Action::InMeeting if self.checked_in || self.is_office_day() => false,
             Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
             Action::EndMeeting => self.meeting.is_some_and(|meeting| !meeting.ended),
+            // Once it is gone, either answer has been given.
+            Action::AcceptTheme(theme) | Action::DeclineTheme(theme) => {
+                self.offered_theme == Some(*theme)
+            }
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -256,6 +268,8 @@ impl Screen {
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
+    let offered_theme = proposal::standing(state, day_of(now));
+    let offered_theme = offered_theme.map(|Proposal::Theme(theme)| theme);
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
@@ -282,5 +296,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         anime: state.anime.clone(),
         bottles: state.bottles.on(day_of(now)),
         meal_answer: state.meals.on(day_of(now)),
+        offered_theme,
+        theme: state.themes.current(day_of(now)),
     }
 }

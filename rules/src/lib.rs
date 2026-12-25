@@ -25,6 +25,7 @@ mod note_of_day;
 mod nudge_notes;
 mod nudges;
 mod page;
+mod proposal;
 mod push;
 mod push_permission;
 mod question;
@@ -33,6 +34,7 @@ mod situation;
 mod skip;
 mod sky;
 mod test_week;
+mod theme;
 mod tiny_version;
 mod turns;
 mod water;
@@ -63,6 +65,8 @@ use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
 use nudges::Nudges;
 pub use page::{FROM_PUSH, Page};
+pub use proposal::Proposal;
+use proposal::Proposed;
 pub use push::{Message, Push};
 pub use push_permission::{Permission, PushInvitation, PushRepair, PushTrouble};
 use question::Answers;
@@ -74,6 +78,8 @@ pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
+pub use theme::Theme;
+use theme::Themes;
 pub use tiny_version::TinyVersion;
 pub use water::BottleResponse;
 use water::Bottles;
@@ -158,6 +164,13 @@ pub enum Action {
         day: Date,
         leaves: u8,
     },
+    /// Accepts the Theme that Mavie offers today, until its fortnight ends. It names the Theme, so
+    /// that a late request accepts no other.
+    AcceptTheme(Theme),
+    /// Declines it, which is final for the fortnight.
+    DeclineTheme(Theme),
+    /// Ends an accepted Theme before its fortnight does.
+    EndTheme(Theme),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -225,6 +238,8 @@ pub struct State {
     bottles: Bottles,
     water_nudges: WaterNudges,
     wordings: Wordings,
+    themes: Themes,
+    proposed: Option<Proposed>,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -272,7 +287,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
-    if matches!(event, Event::Owner(_) | Event::AppOpened) {
+    state.themes.begin(day_of(now));
+    let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
+    if is_use {
         absence::note_use(&mut state, now);
     }
     state.fuel.forget_deleted(now);
@@ -329,6 +346,15 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
+        Event::Owner(Action::AcceptTheme(theme)) => {
+            if proposal::take_answer(&mut state, Proposal::Theme(theme), now) {
+                state.themes.accept(theme, day_of(now));
+            }
+        }
+        Event::Owner(Action::DeclineTheme(theme)) => {
+            proposal::take_answer(&mut state, Proposal::Theme(theme), now);
+        }
+        Event::Owner(Action::EndTheme(theme)) => state.themes.end(theme),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
@@ -370,6 +396,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     nudges::plan(&mut state, now);
     meal_push::plan(&mut state, now);
     water_nudges::plan(&mut state, now);
+    if is_use {
+        proposal::make(&mut state, now);
+    }
     let wakes = [
         state.test_weeks.next_wake(),
         state.morning_push.next_wake(),

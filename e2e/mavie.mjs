@@ -108,9 +108,14 @@ class Mavie {
     return this.page.locator("main:not([inert])");
   }
 
-  /** What the home offers now, without the icons over the picture and the foot below. */
+  /** What the home offers now, without the icons over the picture, a proposal and the foot below. */
   get actions() {
-    return this.main.locator("button:not(nav button, [data-foot] button)");
+    return this.main.locator("button:not(nav button, [data-proposal] button, [data-foot] button)");
+  }
+
+  /** What Mavie proposes by themselves on a calm home, such as a Theme. */
+  get proposal() {
+    return this.main.locator("[data-proposal]");
   }
 
   /** What stays the same in every situation: the bottle, and what is beside it. */

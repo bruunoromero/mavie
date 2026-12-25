@@ -9,6 +9,7 @@ use crate::{
     pages::Pages,
     push_log::PushLog,
     test_week::TestWeek,
+    theme::ThemeSetting,
 };
 use leptos::prelude::*;
 use mavie_rules::PushTrouble;
@@ -39,6 +40,7 @@ pub fn Settings(
             <TestWeek ends can_start backend />
             <PushLog logs />
             <Days backend />
+            <ThemeSetting backend />
             <AnimeSetting backend pages />
         </div>
     }
