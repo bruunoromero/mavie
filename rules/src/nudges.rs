@@ -5,6 +5,7 @@ use crate::{
     Answer, CheckIn, DayKind, Habit, Message, MovementSlot, Page, Push, State, answer_on, day_of,
     is_silent,
     launch_sequence::{is_on_the_way, set_off_at},
+    meeting::{Meeting, meeting_on, slot_on},
     unanswered_slot,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
@@ -19,12 +20,14 @@ const WITH_NOTE: [usize; 2] = [1, 3];
 /// How long before its slot the first nudge goes out.
 pub(crate) const FIRST_BEFORE_SLOT: SignedDuration = SignedDuration::from_mins(-FROM_SLOT[0]);
 /// Each one is worth sending until the next one's time. This is for the last.
-const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30);
-/// The least time from setting off to the next nudge, and between those after it.
-const APART_ON_THE_WAY: SignedDuration = SignedDuration::from_mins(10);
+pub(crate) const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30);
+/// The least time from setting off to the next nudge, and between those after it. Those after
+/// a meeting are as far apart.
+const APART: SignedDuration = SignedDuration::from_mins(10);
 /// How far to look for the next one. The question comes first on every Home Day, and every
 /// event plans anew, so this only matters if that day's question was asked before.
 const DAYS_TO_SEARCH: usize = 14;
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Nudges {
@@ -58,6 +61,14 @@ impl Nudges {
     fn is_over(&self, nudge: Nudge) -> bool {
         self.sent.iter().any(|sent| {
             (sent.day, sent.slot) == (nudge.day, nudge.slot) && sent.number >= nudge.number
+        })
+    }
+
+    /// Whether none went out yet since the meeting that moved `nudge`.
+    fn is_first_after(&self, meeting: Meeting, nudge: Nudge) -> bool {
+        !self.is_over(Nudge {
+            number: meeting.first_nudge,
+            ..nudge
         })
     }
 }
@@ -106,11 +117,23 @@ pub(crate) fn last_today(state: &State, now: &Zoned) -> Option<Timestamp> {
     (last.at > now.timestamp()).then_some(last.at)
 }
 
+/// Whether a nudge is planned for exactly then.
+pub(crate) fn is_planned_at(state: &State, at: Timestamp, now: &Zoned) -> bool {
+    let left = left(state, day_of(now), now.time_zone());
+    left.iter().any(|it| it.at == at)
+}
+
+/// When the last nudge of today is no longer worth tapping, also if it went out.
+pub(crate) fn last_useful_until(state: &State, now: &Zoned) -> Option<Timestamp> {
+    let last = series(state, day_of(now), now.time_zone()).pop()?;
+    Some(last.at + LAST_USEFUL_FOR)
+}
+
 /// The nudge whose time has come, and how long it is still worth sending. After a late alarm
 /// that can be a later one than planned: only the newest matters.
 fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
     let planned = state.nudges.planned?;
-    // No slot is near the silent hours, but nothing may ever be sent in them.
+    // None is planned in the silent hours, but its alarm can come late.
     if planned.at > now.timestamp() || is_silent(now) {
         return None;
     }
@@ -130,14 +153,53 @@ fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
     (!useful_for.is_zero()).then_some((left[newest].nudge, useful_for))
 }
 
+/// The place in the series for `slot` of the nudge that is next today, or of one more if none
+/// is left.
+pub(crate) fn next_number(state: &State, slot: MovementSlot, now: &Zoned) -> usize {
+    let today = day_of(now);
+    let left = left(state, today, now.time_zone());
+    if let Some(next) = left.iter().find(|it| it.at > now.timestamp()) {
+        return next.nudge.number;
+    }
+    let sent = state.nudges.sent.iter();
+    let of_slot = sent.filter(|sent| (sent.day, sent.slot) == (today, slot));
+    let after_sent = of_slot.map(|sent| sent.number + 1).max();
+    after_sent.unwrap_or_default().max(FROM_SLOT.len())
+}
+
 /// The nudges of `day` that didn't go out and wouldn't come after a later one that did, in
 /// order. Their time can be over.
 fn left(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
+    let mut left = series(state, day, zone);
+    left.retain(|it| !state.nudges.is_over(it.nudge));
+    left
+}
+
+/// All nudges of `day` as they are planned now, in order. None is in the silent hours.
+fn series(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
     let Some(slot) = nudged_slot(state, day) else {
         return Vec::new();
     };
+    let mut series = match meeting_on(state, day, slot) {
+        Some(meeting) => after_meeting(day, meeting),
+        None => around_slot(day, slot, zone),
+    };
+    if let Some(set_off) = set_off_at(state, day) {
+        // Those that were still to come leave time to arrive, and then stay apart.
+        series.retain(|it| it.at > set_off);
+        let mut before = set_off;
+        for it in &mut series {
+            it.at = it.at.max(before + APART);
+            before = it.at;
+        }
+    }
+    series.retain(|it| !is_silent(&it.at.to_zoned(zone.clone())));
+    series
+}
+
+fn around_slot(day: Date, slot: MovementSlot, zone: &TimeZone) -> Vec<Planned> {
     let starts = day.to_datetime(slot.starts());
-    let mut series: Vec<_> = FROM_SLOT
+    let planned = FROM_SLOT
         .iter()
         .enumerate()
         .filter_map(|(number, minutes)| {
@@ -146,31 +208,44 @@ fn left(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
                 nudge: Nudge { day, slot, number },
                 at: at.to_zoned(zone.clone()).ok()?.timestamp(),
             })
-        })
-        .collect();
-    if let Some(set_off) = set_off_at(state, day) {
-        // Those that were still to come leave time to arrive, and then stay apart.
-        series.retain(|it| it.at > set_off);
-        let mut before = set_off;
-        for it in &mut series {
-            it.at = it.at.max(before + APART_ON_THE_WAY);
-            before = it.at;
-        }
-    }
-    series.retain(|it| !state.nudges.is_over(it.nudge));
-    series
+        });
+    planned.collect()
+}
+
+/// Those that were still to come when the owner told about the meeting, or one more if there
+/// was none.
+fn after_meeting(day: Date, meeting: Meeting) -> Vec<Planned> {
+    let first = meeting.first_nudge;
+    let mut at = meeting.back_at();
+    let planned = (first..FROM_SLOT.len().max(first + 1)).map(|number| {
+        let nudge = Nudge {
+            day,
+            slot: meeting.slot,
+            number,
+        };
+        let planned = Planned { nudge, at };
+        at += APART;
+        planned
+    });
+    planned.collect()
 }
 
 fn message(state: &State, nudge: Nudge) -> Message {
     let sent = &state.nudges.sent;
     let is_first_today = sent.iter().all(|sent| sent.day != nudge.day);
-    match FROM_SLOT[nudge.number] {
+    let meeting = meeting_on(state, nudge.day, nudge.slot);
+    match FROM_SLOT.get(nudge.number) {
         _ if is_on_the_way(state, nudge.day) => Message::NudgeOnTheWay,
-        _ if nudge.number + 1 == FROM_SLOT.len() => Message::NudgeLast,
+        _ if meeting.is_some_and(|it| state.nudges.is_first_after(it, nudge)) => {
+            Message::NudgeAfterMeeting
+        }
+        _ if nudge.number + 1 >= FROM_SLOT.len() => Message::NudgeLast,
+        // Mavie called for the slot before, whether it has come or not.
+        _ if meeting.is_some() => Message::NudgeAfter,
         // It says that the slot is still to come.
-        ..0 if is_first_today => Message::NudgeFirst,
-        ..0 => Message::NudgeBefore,
-        0.. => Message::NudgeAfter,
+        Some(..0) if is_first_today => Message::NudgeFirst,
+        Some(..0) => Message::NudgeBefore,
+        Some(0..) | None => Message::NudgeAfter,
     }
 }
 
@@ -185,17 +260,24 @@ fn carries_note(message: Message, nudge: Nudge) -> bool {
 
 /// The slot that `day` goes by, as long as it wants nudges: they end here, and nowhere else,
 /// once the owner has responded.
-fn nudged_slot(state: &State, day: Date) -> Option<MovementSlot> {
+pub(crate) fn nudged_slot(state: &State, day: Date) -> Option<MovementSlot> {
     let check_in = CheckIn {
         habit: Habit::Movement,
         day,
     };
-    if state.days.kind(day) == DayKind::Office || state.check_ins.contains(&check_in) {
+    if state.days.kind(day) == DayKind::Office
+        || state.check_ins.contains(&check_in)
+        || answer_on(state, day) == Some(Answer::Skip)
+    {
         return None;
     }
+    slot_of(state, day)
+}
+
+/// The slot that `day` goes by, whether or not it wants nudges.
+pub(crate) fn slot_of(state: &State, day: Date) -> Option<MovementSlot> {
     match answer_on(state, day) {
         Some(Answer::Slot(slot)) => Some(slot),
-        Some(Answer::Skip) => None,
-        None => unanswered_slot(state, day),
+        Some(Answer::Skip) | None => unanswered_slot(state, day).or_else(|| slot_on(state, day)),
     }
 }

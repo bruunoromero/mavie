@@ -18,9 +18,12 @@ use crate::{
     places::Place,
     problem::Problem,
     scene::Scene,
-    slots::{Slots, start},
+    slots::{Slots, clock_time, start},
 };
-use jiff::{Zoned, civil::Date};
+use jiff::{
+    Zoned,
+    civil::{Date, Time},
+};
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
@@ -55,6 +58,8 @@ struct Today {
     situation: Situation,
     /// Whether Mavie will call the owner for the slot they picked.
     promises_nudge: bool,
+    /// When Mavie calls after the meeting, if they do.
+    back_from_meeting: Option<Time>,
     /// Whether the question is a good morning too.
     is_good_morning: bool,
     /// Whether the slot of the first step has come.
@@ -140,6 +145,7 @@ pub fn Home(
                     situation,
                     promises_nudge: matches!(situation, Situation::Planned(_))
                         && screen.promises_nudge(push_trouble.get(), &now),
+                    back_from_meeting: screen.back_from_meeting(push_trouble.get(), &now),
                     is_good_morning: screen.says_good_morning(&now),
                     slot_came: screen.slot_came(&now),
                     detour,
@@ -180,7 +186,10 @@ pub fn Home(
             Situation::Started => Pose::ArmsUp,
             Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
             _ if is_inviting.get() => Pose::Waving,
-            Situation::OfficeDay | Situation::Question | Situation::Skipped => Pose::Sitting,
+            Situation::OfficeDay
+            | Situation::Question
+            | Situation::InMeeting
+            | Situation::Skipped => Pose::Sitting,
             Situation::Planned(_) | Situation::HomeDay | Situation::Unplanned => Pose::Standing,
         }
     });
@@ -284,6 +293,13 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
             t_string!(i18n, launch.on_the_way),
             t_string!(i18n, launch.on_the_way_lead),
         ),
+        Situation::InMeeting => {
+            let lead = match today.back_from_meeting {
+                Some(back) => t!(i18n, launch.meeting_back, time = clock_time(back)).into_any(),
+                None => t_string!(i18n, launch.meeting_lead).into_any(),
+            };
+            return (t_string!(i18n, launch.meeting).into_any(), Some(lead));
+        }
         Situation::Skipped => (
             t_string!(i18n, question.skipped),
             t_string!(i18n, question.skipped_lead),
@@ -382,6 +398,12 @@ fn actions(
         _ if today.detour == Some(Detour::CannotNow) => view! {
             <ChoiceList>
                 <Choice
+                    label=t_string!(i18n, launch.in_meeting)
+                    detail=t_string!(i18n, launch.in_meeting_detail)
+                    disabled=busy
+                    on_tap=move |_| backend.act(Action::InMeeting)
+                />
+                <Choice
                     label=t_string!(i18n, launch.not_well)
                     detail=t_string!(i18n, launch.not_well_detail)
                     disabled=busy
@@ -406,6 +428,9 @@ fn actions(
         Situation::OnTheWay => {
             let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
             view! { {arrive} {cannot_now()} }.into_any()
+        }
+        Situation::InMeeting => {
+            quiet(t_string!(i18n, launch.meeting_over), Action::EndMeeting).into_any()
         }
         Situation::Skipped => view! {
             <ActionPair>

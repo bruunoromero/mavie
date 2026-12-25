@@ -77,6 +77,12 @@
     "cannot_now": "Não dá agora",
     "what_happened": "Sem problema. O que houve?",
     "back": "Voltar",
+    "in_meeting": "Estou em reunião",
+    "in_meeting_detail": "Me chama em 30 minutos",
+    "meeting": "Boa reunião!",
+    "meeting_back": "Volto às {{ time }}.",
+    "meeting_lead": "Quando acabar, me avisa aqui.",
+    "meeting_over": "Já terminou",
     "not_well": "Não estou me sentindo bem",
     "not_well_detail": "A gente descansa",
     "resting": "Então hoje é descanso.",
@@ -211,6 +217,10 @@
     "nudge_on_the_way": {
       "title": "E aí, chegou?",
       "body": "Me avisa com um toque."
+    },
+    "nudge_after_meeting": {
+      "title": "Acabou a reunião?",
+      "body": "Bora? Eu já calcei o tênis."
     },
     "nudge_last": {
       "title": "Ainda dá tempo.",

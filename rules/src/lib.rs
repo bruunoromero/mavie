@@ -10,6 +10,7 @@ mod chance;
 mod days;
 mod fuel;
 mod launch_sequence;
+mod meeting;
 mod morning_push;
 mod note_of_day;
 mod nudge_notes;
@@ -28,6 +29,7 @@ use jiff::{
     civil::{Date, DateTime, Time, time},
 };
 use launch_sequence::SetOff;
+use meeting::{Meeting, MeetingShown};
 use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
@@ -82,6 +84,11 @@ pub enum Action {
     /// Says that the owner is on their way, which is the second step of the Launch Sequence.
     /// It also starts the sequence before its time.
     SetOff,
+    /// Says that the owner is in a meeting. It isn't a skip: the nudges that are still to come
+    /// wait for half an hour, and the Launch Sequence is then at its first step.
+    InMeeting,
+    /// Says that the meeting is already over. The nudges stay as they are.
+    EndMeeting,
     /// Asks for one push right now, to see whether it arrives. Each time sends another, on
     /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
@@ -139,6 +146,7 @@ pub struct State {
     home_since: Option<DateTime>,
     answers: Answers,
     set_off: Option<SetOff>,
+    meeting: Option<Meeting>,
     /// The last day on which the owner wasn't feeling well.
     not_well: Option<Date>,
     morning_push: MorningPush,
@@ -204,6 +212,8 @@ pub enum Message {
     NudgeBefore,
     /// One after the slot started.
     NudgeAfter,
+    /// The first one after a meeting.
+    NudgeAfterMeeting,
     /// Nothing more comes for this slot.
     NudgeLast,
     /// Any of them once the owner set off.
@@ -309,6 +319,9 @@ pub struct Screen {
     /// Whether the owner set off today, also while something else matters more.
     #[serde(default)]
     set_off: bool,
+    /// The last meeting, for as long as the Launch Sequence goes by it.
+    #[serde(default)]
+    meeting: Option<MeetingShown>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -503,6 +516,8 @@ impl Screen {
             Action::NotWell => !self.not_well,
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
             Action::SetOff => !self.set_off || self.not_well,
+            Action::InMeeting => self.meeting.is_none_or(|meeting| meeting.ended),
+            Action::EndMeeting => self.meeting.is_some_and(|meeting| !meeting.ended),
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -537,6 +552,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
             state.not_well = None;
+            meeting::end(&mut state, now);
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
                 let celebration = Celebration::draw(now, state.last_celebration);
@@ -560,6 +576,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             state.answers.set(day_of(now), answer);
         }
         Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
+        Event::Owner(Action::InMeeting) => meeting::start(&mut state, now),
+        Event::Owner(Action::EndMeeting) => meeting::end(&mut state, now),
         Event::Owner(Action::NotWell) => launch_sequence::not_well(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => {
             launch_sequence::take_back_skip(&mut state, day_of(now));
@@ -635,6 +653,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         unanswered_slot: unanswered_slot(state, day_of(now)),
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
         set_off: launch_sequence::is_on_the_way(state, day_of(now)),
+        meeting: meeting::shown(state, gets_pushes, now),
     }
 }
 
@@ -686,7 +705,8 @@ pub fn sky(now: &Zoned) -> Sky {
 }
 
 /// When an open app must look again at what it shows, because a sky, a Movement Slot
-/// or its Launch Sequence begins. Like the sky, it is asked for before anything is loaded.
+/// or its Launch Sequence begins. Like the sky, it is asked for before anything is loaded. Once
+/// there is a screen, [`Screen::next_moment`] knows more.
 pub fn next_moment(now: &Zoned) -> Timestamp {
     let skies = SKIES.iter().map(|(begins, _)| *begins);
     let slots = MovementSlot::ALL.into_iter();

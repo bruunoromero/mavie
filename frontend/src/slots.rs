@@ -4,6 +4,7 @@ use crate::{
     components::{Choice, Choices},
     i18n::*,
 };
+use jiff::civil::Time;
 use leptos::prelude::*;
 use mavie_rules::MovementSlot;
 
@@ -27,5 +28,9 @@ pub fn Slots(
 
 /// When a slot starts, as the owner reads it.
 pub fn start(slot: MovementSlot) -> String {
-    slot.starts().strftime("%H:%M").to_string()
+    clock_time(slot.starts())
+}
+
+pub fn clock_time(time: Time) -> String {
+    time.strftime("%H:%M").to_string()
 }

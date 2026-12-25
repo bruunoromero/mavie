@@ -101,3 +101,29 @@ test("a day of rest lasts until it is over, and a new one asks again", async ({ 
   await mavie.passUntil("2026-12-26 09:00");
   await mavie.says("Bom dia! Quando a gente se mexe hoje?");
 });
+
+test("a meeting only puts the first step off, also into the night", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 19:46`, { ...afterWork, set_off: { day: FRIDAY, at: "2026-12-25T22:40:00Z" } });
+  const page = await mavie.open();
+  await mavie.tap("Não dá agora");
+  const inMeeting = mavie.main.getByRole("button", { name: "Estou em reunião" });
+  await inMeeting.tap();
+  await mavie.says("Boa reunião!");
+  // No phone gets pushes here, so Mavie doesn't promise to come back.
+  await expect(mavie.main.getByText("Volto às")).toBeHidden();
+  await page.reload();
+  await mavie.says("Boa reunião!");
+
+  await mavie.tap("Já terminou");
+  await mavie.says("Chegou a nossa hora!");
+  await mavie.tap("Não dá agora");
+  await inMeeting.tap();
+  await mavie.says("Boa reunião!");
+  // The open app moves on by itself, at times that only its screen knows.
+  await mavie.passInApp(`${FRIDAY} 20:15`);
+  await mavie.says("Boa reunião!");
+  await mavie.passInApp(`${FRIDAY} 20:17`);
+  await mavie.says("Chegou a nossa hora!");
+  await mavie.passInApp(`${FRIDAY} 21:30`);
+  await mavie.says("Boa noite!");
+});

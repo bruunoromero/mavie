@@ -68,6 +68,10 @@ _Avoid_: Checklist, routine, warm-up
 The owner's one tap that they are on their way. It leads to the second step of the **Launch Sequence**, also before its time, and is not a **Check-in**.
 _Avoid_: Start, departure, leaving
 
+**Meeting**:
+What keeps the owner from acting on a **Nudge** for the next half hour. The nudges still to come wait until after it, and it is not a **Conscious Skip**.
+_Avoid_: Snooze, delay, postponement
+
 **Fuel**:
 One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters. The owner marks the ones that hit hardest as **strong**; the app never decides that itself.
 _Avoid_: Motivation, quote, content, inspiration

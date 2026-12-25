@@ -5,8 +5,8 @@
 
 use jiff::{Timestamp, Zoned};
 use mavie_rules::{
-    Action, Answer, DayKind, Event, FuelDraft, FuelId, MovementSlot, Outcome, Push, Screen,
-    Situation, State, handle, screen,
+    Action, Answer, DayKind, Event, FuelDraft, FuelId, Message, MovementSlot, Outcome, Push,
+    Screen, Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -84,6 +84,17 @@ impl Mavie {
             sent.extend(outcome.pushes.into_iter().map(|push| (at.clone(), push)));
         }
         sent
+    }
+
+    /// The nudges from an event until the end of its day at midnight, if every alarm is on time.
+    pub fn nudges_of(&mut self, day: &str, after: Outcome) -> Vec<(String, Message)> {
+        assert!(after.pushes.is_empty(), "nothing is sent at once");
+        let sent = self.alarms_until(&format!("{day} 23:59"), after.next_wake);
+        let nudges = sent.into_iter().filter_map(|(at, push)| {
+            let at = at.strip_prefix(day)?.trim().to_owned();
+            (push.message != Message::Question).then_some((at, push.message))
+        });
+        nudges.collect()
     }
 
     /// A wake time by the phone's clock, such as `2026-12-24 11:00`.

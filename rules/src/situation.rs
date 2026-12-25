@@ -1,7 +1,9 @@
 //! The one thing that matters now, which is what the home shows.
 
-use crate::{Answer, DayKind, Mood, MovementSlot, Screen, Sky, mood, sky};
-use jiff::Zoned;
+use crate::{
+    Answer, DayKind, Mood, MovementSlot, PushTrouble, Screen, Sky, mood, next_moment, sky,
+};
+use jiff::{Timestamp, Zoned, civil::Time};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Situation {
@@ -21,6 +23,8 @@ pub enum Situation {
     /// The second step of the Launch Sequence: the owner set off and says when they arrive.
     /// Mavie stays up for that.
     OnTheWay,
+    /// The owner is in a meeting, and Mavie waits for its end.
+    InMeeting,
     /// The owner said "not today".
     Skipped,
     /// The owner isn't feeling well. Mavie sleeps too, and nothing is asked until the day ends.
@@ -41,8 +45,8 @@ impl Situation {
 
 impl Screen {
     /// Works for as long as the screen is about today, so the app can move on to the next
-    /// situation without asking the backend. [`next_moment`](crate::next_moment) says when to
-    /// look again.
+    /// situation without asking the backend. [`Screen::next_moment`] says when to look
+    /// again.
     pub fn situation(&self, now: &Zoned) -> Situation {
         let today = self.today();
         match self.mood(now) {
@@ -60,11 +64,34 @@ impl Screen {
 
     /// How Mavie is doing, now that it is known what the owner said today.
     pub fn mood(&self, now: &Zoned) -> Mood {
-        if self.is_resting() {
-            Mood::Asleep
-        } else {
-            mood(sky(now), self.checked_in)
+        match mood(sky(now), self.checked_in) {
+            _ if self.is_resting() => Mood::Asleep,
+            // After a meeting, nudges can come late.
+            Mood::Asleep if self.is_up_late(now) => Mood::Ready,
+            mood => mood,
         }
+    }
+
+    /// When an open app must look again at what it shows.
+    pub fn next_moment(&self, now: &Zoned) -> Timestamp {
+        let of_meeting = self.meeting.map(|it| [it.back_at, it.up_until]);
+        let of_meeting = of_meeting.into_iter().flatten();
+        let ahead = of_meeting.filter(|at| *at > now.timestamp());
+        ahead.fold(next_moment(now), Timestamp::min)
+    }
+
+    /// The time at which Mavie calls after the meeting, if they may promise that. `trouble` is
+    /// what the app says about pushes on this device, which must not contradict it.
+    pub fn back_from_meeting(&self, trouble: Option<PushTrouble>, now: &Zoned) -> Option<Time> {
+        let meeting = self
+            .meeting
+            .filter(|it| it.is_running(now) && it.calls_back)?;
+        let back_at = meeting.back_at.to_zoned(now.time_zone().clone());
+        trouble.is_none().then(|| back_at.time())
+    }
+
+    fn is_up_late(&self, now: &Zoned) -> bool {
+        self.meeting.is_some_and(|it| it.up_until > now.timestamp())
     }
 
     fn today(&self) -> Option<DayKind> {
@@ -81,6 +108,13 @@ impl Screen {
     }
 
     fn home_day(&self, now: &Zoned) -> Situation {
+        if let Some(meeting) = self.meeting {
+            return if meeting.is_running(now) {
+                Situation::InMeeting
+            } else {
+                Situation::GetUp(meeting.slot)
+            };
+        }
         match self.answer {
             Some(Answer::Skip) => Situation::Skipped,
             Some(Answer::Slot(slot)) if !self.is_nudged(slot, now) => Situation::Planned(slot),
@@ -105,9 +139,17 @@ impl Screen {
         matches!(self.situation(now), Situation::Planned(_)) && !self.slots_left(now).is_empty()
     }
 
-    /// Whether the slot of the first step has come. Until then it is almost time.
+    /// Whether the slot of the first step has come. Until then it is almost time. If a meeting
+    /// interrupted an early start, the owner wants to go long before the slot.
     pub fn slot_came(&self, now: &Zoned) -> bool {
-        matches!(self.situation(now), Situation::GetUp(slot) if !self.is_ahead(slot, now))
+        let Situation::GetUp(slot) = self.situation(now) else {
+            return false;
+        };
+        let started_early = self.meeting.is_some_and(|meeting| {
+            let back_at = meeting.back_at.to_zoned(now.time_zone().clone());
+            self.is_ahead(slot, &back_at)
+        });
+        started_early || !self.is_ahead(slot, now)
     }
 
     /// Whether the question is how Mavie and the owner meet in the morning.

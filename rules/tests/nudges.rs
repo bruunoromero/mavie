@@ -26,13 +26,7 @@ type Sent = Vec<(String, Message)>;
 
 /// The nudges from an event until the end of its day, if every alarm is on time.
 fn series(mavie: &mut Mavie, after: Outcome, day: &str) -> Sent {
-    assert!(after.pushes.is_empty(), "nothing is sent at once");
-    let sent = mavie.alarms_until(&format!("{day} 23:59"), after.next_wake);
-    let nudges = sent.into_iter().filter_map(|(at, push)| {
-        let at = at.strip_prefix(day)?.trim().to_owned();
-        (push.message != Message::Question).then_some((at, push.message))
-    });
-    nudges.collect()
+    mavie.nudges_of(day, after)
 }
 
 /// The owner does something on Friday. Tells when nudges follow that day.

@@ -1,0 +1,524 @@
+//! In a meeting, the owner can't move now. Mavie calls half an hour later, and nothing is skipped.
+
+mod common;
+
+use common::{Mavie, answer, pick, set_day};
+use mavie_rules::{
+    Action::{CheckIn, EndMeeting, InMeeting, NotWell, SetOff, TakeBackSkip, UndoCheckIn},
+    Answer::Skip,
+    DayKind::{Home, Office},
+    Event::{AlarmFired, PhoneGone, PhoneSaved},
+    Habit::Movement,
+    Message::{self, NudgeAfter, NudgeAfterMeeting, NudgeLast, NudgeOnTheWay},
+    Mood,
+    MovementSlot::{AfterWork, BeforeWork, Lunch},
+    PushTrouble, Screen,
+    Situation::{
+        self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped,
+        Started,
+    },
+    SubscriptionFingerprint, next_moment,
+};
+use std::time::Duration;
+
+// The 25th is a Friday, a Home Day.
+const DAY: &str = "2026-12-25";
+const PHONE: SubscriptionFingerprint = SubscriptionFingerprint(1);
+
+fn on(time: &str) -> String {
+    format!("{DAY} {time}")
+}
+
+/// Mavie after the owner picked lunch, and every alarm until then came on time.
+fn lunch_until(time: &str) -> Mavie {
+    let mut mavie = Mavie::new();
+    mavie.event(&on("08:00"), PhoneSaved(PHONE));
+    let picked = mavie.owner(&on("09:00"), pick(Lunch));
+    mavie.alarms_until(&on(time), picked.next_wake);
+    mavie
+}
+
+/// The same, and then they are in a meeting.
+fn lunch_meeting(time: &str) -> Mavie {
+    let mut mavie = lunch_until(time);
+    mavie.owner(&on(time), InMeeting);
+    mavie
+}
+
+/// On the way since 19:30, after every nudge of the day, and then in a meeting.
+fn late_meeting(time: &str) -> Mavie {
+    let mut mavie = Mavie::new();
+    let opened = mavie.event(&on("09:00"), PhoneSaved(PHONE));
+    mavie.alarms_until(&on("19:30"), opened.next_wake);
+    mavie.owner(&on("19:30"), SetOff);
+    mavie.owner(&on(time), InMeeting);
+    mavie
+}
+
+/// The nudges that would follow until midnight if the app is opened then.
+fn rest(mavie: &Mavie, time: &str) -> Vec<(String, Message)> {
+    let mut mavie = mavie.clone();
+    let opened = mavie.event(&on(time), PhoneSaved(PHONE));
+    mavie.nudges_of(DAY, opened)
+}
+
+fn times(mavie: &Mavie, time: &str) -> Vec<String> {
+    rest(mavie, time).into_iter().map(|(at, _)| at).collect()
+}
+
+/// When the home says that Mavie comes back.
+fn back(mavie: &Mavie, time: &str) -> Option<String> {
+    let time = on(time);
+    let back = mavie
+        .screen(&time)
+        .back_from_meeting(None, &mavie.now(&time));
+    back.map(|back| back.strftime("%H:%M").to_string())
+}
+
+#[test]
+fn the_remaining_nudges_come_half_an_hour_later_and_none_is_used_up() {
+    let mut mavie = lunch_until("12:46");
+
+    let told = mavie.owner(&on("12:46"), InMeeting);
+
+    assert_eq!(
+        mavie.nudges_of(DAY, told),
+        [
+            ("13:16".to_owned(), NudgeAfterMeeting),
+            ("13:26".to_owned(), NudgeAfter),
+            ("13:36".to_owned(), NudgeLast),
+        ]
+    );
+}
+
+#[test]
+fn one_more_comes_if_none_was_left_each_time_the_owner_asks() {
+    let mut mavie = lunch_until("13:20");
+    for (told, called) in [("13:20", "13:50"), ("13:52", "14:22"), ("14:30", "15:00")] {
+        let told = mavie.owner(&on(told), InMeeting);
+        assert_eq!(
+            mavie.nudges_of(DAY, told),
+            [(called.to_owned(), NudgeAfterMeeting)]
+        );
+    }
+}
+
+#[test]
+fn another_meeting_moves_what_is_left_again() {
+    let mut mavie = lunch_meeting("12:46");
+    mavie.event(&on("13:16"), AlarmFired);
+
+    let told = mavie.owner(&on("13:20"), InMeeting);
+
+    assert_eq!(
+        mavie.nudges_of(DAY, told),
+        [
+            ("13:50".to_owned(), NudgeAfterMeeting),
+            ("14:00".to_owned(), NudgeLast)
+        ]
+    );
+}
+
+#[test]
+fn a_repeated_request_changes_nothing() {
+    let mut mavie = lunch_meeting("12:46");
+
+    mavie.owner(&on("12:50"), InMeeting);
+
+    assert_eq!(back(&mavie, "12:50").unwrap(), "13:16");
+    assert_eq!(times(&mavie, "12:51"), ["13:16", "13:26", "13:36"]);
+}
+
+#[test]
+fn a_nudge_that_waited_for_a_late_alarm_does_not_interrupt_the_meeting() {
+    let mut mavie = lunch_until("12:44");
+    mavie.owner(&on("12:46"), InMeeting);
+
+    assert!(mavie.event(&on("12:47"), AlarmFired).pushes.is_empty());
+    assert_eq!(times(&mavie, "12:48"), ["13:16", "13:26", "13:36"]);
+}
+
+#[test]
+fn a_late_alarm_sends_only_the_newest_after_the_meeting_too() {
+    let mut mavie = lunch_meeting("12:46");
+
+    let late = mavie.event(&on("13:28"), AlarmFired).pushes;
+
+    // The one before it never came, so this is the first after the meeting.
+    assert_eq!(late.len(), 1);
+    assert_eq!(late[0].message, NudgeAfterMeeting);
+    assert_eq!(late[0].useful_for, Duration::from_secs(8 * 60));
+    assert_eq!(rest(&mavie, "13:29"), [("13:36".to_owned(), NudgeLast)]);
+}
+
+#[test]
+fn the_home_waits_and_is_then_at_the_first_step() {
+    let mut mavie = lunch_until("12:46");
+    assert_eq!(mavie.situation(&on("12:46")), GetUp(Lunch));
+
+    mavie.owner(&on("12:46"), InMeeting);
+
+    let kept = mavie.screen(&on("12:46"));
+    for (at, expected) in [
+        ("12:46", Situation::InMeeting),
+        ("13:15:59", Situation::InMeeting),
+        ("13:16", GetUp(Lunch)),
+    ] {
+        assert_eq!(kept.situation(&mavie.now(&on(at))), expected, "at {at}");
+        assert_eq!(mavie.situation(&on(at)), expected, "at {at}");
+    }
+}
+
+#[test]
+fn a_meeting_that_ends_early_leaves_the_nudges_as_they_are() {
+    let mut mavie = lunch_meeting("12:46");
+
+    mavie.owner(&on("12:52"), EndMeeting);
+    mavie.owner(&on("12:52"), EndMeeting);
+
+    assert_eq!(mavie.situation(&on("12:52")), GetUp(Lunch));
+    assert_eq!(times(&mavie, "12:52"), ["13:16", "13:26", "13:36"]);
+
+    // The next meeting is a new one.
+    mavie.owner(&on("12:55"), InMeeting);
+    assert_eq!(mavie.situation(&on("12:55")), Situation::InMeeting);
+    assert_eq!(times(&mavie, "12:55"), ["13:25", "13:35", "13:45"]);
+}
+
+#[test]
+fn a_meeting_on_the_way_leads_back_to_the_first_step() {
+    // Called at 12:45, and at 12:58 while on the way.
+    let mut mavie = lunch_until("12:46");
+    mavie.owner(&on("12:48"), SetOff);
+    assert_eq!(mavie.event(&on("12:58"), AlarmFired).pushes.len(), 1);
+
+    let told = mavie.owner(&on("13:00"), InMeeting);
+
+    assert_eq!(mavie.situation(&on("13:00")), Situation::InMeeting);
+    assert_eq!(mavie.situation(&on("13:30")), GetUp(Lunch));
+    // Neither setting off nor the meeting used one up.
+    assert_eq!(
+        mavie.nudges_of(DAY, told),
+        [
+            ("13:30".to_owned(), NudgeAfterMeeting),
+            ("13:40".to_owned(), NudgeLast)
+        ]
+    );
+}
+
+#[test]
+fn setting_off_after_a_meeting_asks_about_arriving() {
+    let mut mavie = lunch_meeting("12:46");
+    mavie.event(&on("13:16"), AlarmFired);
+
+    let left = mavie.owner(&on("13:18"), SetOff);
+
+    assert_eq!(mavie.situation(&on("13:18")), OnTheWay);
+    assert_eq!(
+        mavie.nudges_of(DAY, left),
+        [
+            ("13:28".to_owned(), NudgeOnTheWay),
+            ("13:38".to_owned(), NudgeOnTheWay)
+        ]
+    );
+}
+
+#[test]
+fn an_early_start_that_a_meeting_interrupts_goes_on_after_it() {
+    let mut mavie = Mavie::new();
+    mavie.owner(&on("09:00"), pick(AfterWork));
+    mavie.owner(&on("15:00"), SetOff);
+
+    let told = mavie.owner(&on("15:05"), InMeeting);
+
+    assert_eq!(mavie.situation(&on("15:35")), GetUp(AfterWork));
+    // "Almost time" would be about the slot, hours later.
+    let screen = mavie.screen(&on("15:35"));
+    assert!(screen.slot_came(&mavie.now(&on("15:35"))));
+    assert_eq!(
+        mavie.nudges_of(DAY, told),
+        [
+            ("15:35".to_owned(), NudgeAfterMeeting),
+            ("15:45".to_owned(), NudgeAfter),
+            ("15:55".to_owned(), NudgeAfter),
+            ("16:05".to_owned(), NudgeLast),
+        ]
+    );
+
+    // One that ends early leaves the slot where it was.
+    let mavie = {
+        let mut mavie = lunch_meeting("12:46");
+        mavie.owner(&on("12:50"), EndMeeting);
+        mavie
+    };
+    let screen = mavie.screen(&on("12:50"));
+    assert!(!screen.slot_came(&mavie.now(&on("12:50"))));
+    assert!(screen.slot_came(&mavie.now(&on("13:00"))));
+}
+
+#[test]
+fn another_slot_ends_the_meeting_and_what_it_moved() {
+    let mut mavie = lunch_meeting("12:46");
+
+    // The slot that the day already goes by is no other one.
+    mavie.owner(&on("12:47"), pick(Lunch));
+    assert_eq!(mavie.situation(&on("12:47")), Situation::InMeeting);
+
+    mavie.owner(&on("12:48"), pick(AfterWork));
+    assert_eq!(mavie.situation(&on("12:48")), Planned(AfterWork));
+    assert_eq!(times(&mavie, "12:48"), ["18:45", "18:55", "19:05", "19:15"]);
+
+    mavie.owner(&on("12:49"), pick(Lunch));
+    assert_eq!(mavie.situation(&on("12:49")), GetUp(Lunch));
+    assert_eq!(times(&mavie, "12:49"), ["12:55", "13:05", "13:15"]);
+}
+
+#[test]
+fn a_skip_or_a_check_in_ends_the_meeting_and_its_nudges() {
+    let mut mavie = lunch_meeting("12:46");
+    mavie.owner(&on("12:50"), answer(Skip));
+    assert_eq!(mavie.situation(&on("12:50")), Skipped);
+    assert!(rest(&mavie, "12:50").is_empty());
+    mavie.owner(&on("12:51"), TakeBackSkip);
+    assert_eq!(mavie.situation(&on("12:51")), Question);
+
+    let mut mavie = lunch_meeting("12:46");
+    mavie.owner(&on("12:50"), CheckIn(Movement));
+    assert_eq!(mavie.situation(&on("12:50")), Started);
+    assert!(rest(&mavie, "12:50").is_empty());
+    // Undoing it brings back what is still ahead, but no meeting.
+    mavie.owner(&on("13:20"), UndoCheckIn(Movement));
+    assert_eq!(mavie.situation(&on("13:20")), GetUp(Lunch));
+    assert_eq!(times(&mavie, "13:20"), ["13:26", "13:36"]);
+
+    let mut mavie = lunch_meeting("12:46");
+    mavie.owner(&on("12:50"), CheckIn(Movement));
+    mavie.owner(&on("12:51"), UndoCheckIn(Movement));
+    assert_eq!(mavie.situation(&on("12:51")), GetUp(Lunch));
+}
+
+#[test]
+fn not_feeling_well_covers_the_meeting() {
+    let mut mavie = lunch_meeting("12:46");
+
+    mavie.owner(&on("12:50"), NotWell);
+
+    assert_eq!(mavie.situation(&on("12:50")), Resting);
+    assert_eq!(mavie.situation(&on("13:16")), Resting);
+    assert!(rest(&mavie, "12:50").is_empty());
+    assert_eq!(back(&mavie, "12:50"), None);
+
+    mavie.owner(&on("12:52"), TakeBackSkip);
+    assert_eq!(mavie.situation(&on("12:52")), Situation::InMeeting);
+    assert_eq!(times(&mavie, "12:52"), ["13:16", "13:26", "13:36"]);
+
+    // Who then says that they are in a meeting means to move after all.
+    mavie.owner(&on("13:40"), NotWell);
+    mavie.owner(&on("13:41"), InMeeting);
+    assert_eq!(mavie.situation(&on("13:41")), Situation::InMeeting);
+}
+
+#[test]
+fn an_office_day_only_matters_more_than_the_meeting() {
+    let mut mavie = lunch_meeting("12:46");
+    mavie.owner(&on("12:50"), set_day(DAY, Office));
+    assert_eq!(mavie.situation(&on("12:50")), OfficeDay);
+
+    mavie.owner(&on("12:51"), set_day(DAY, Home));
+
+    assert_eq!(mavie.situation(&on("12:51")), Situation::InMeeting);
+}
+
+#[test]
+fn a_day_without_a_slot_can_have_a_meeting_too() {
+    // On the way for the last slot, the day became an Office Day by mistake.
+    let mut mavie = Mavie::new();
+    mavie.owner(&on("18:50"), SetOff);
+    mavie.owner(&on("19:20"), set_day(DAY, Office));
+    mavie.owner(&on("19:21"), set_day(DAY, Home));
+    assert_eq!(mavie.situation(&on("19:21")), OnTheWay);
+
+    let told = mavie.owner(&on("19:22"), InMeeting);
+
+    assert_eq!(mavie.situation(&on("19:22")), Situation::InMeeting);
+    assert_eq!(mavie.nudges_of(DAY, told)[0].0, "19:52");
+    assert_eq!(mavie.situation(&on("19:52")), GetUp(AfterWork));
+
+    // Without one, there is still no slot.
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-28 19:30", set_day("2026-12-28", Home));
+    assert_eq!(mavie.situation("2026-12-28 19:31"), HomeDay);
+}
+
+#[test]
+fn mavie_stays_up_for_the_nudges_and_half_an_hour_more() {
+    let mut mavie = lunch_until("13:20");
+    mavie.owner(&on("13:30"), pick(AfterWork));
+    let picked = mavie.event(&on("13:31"), PhoneSaved(PHONE));
+    mavie.alarms_until(&on("19:06"), picked.next_wake);
+    // One is left after this one, and one more could be asked for.
+    mavie.owner(&on("19:14"), InMeeting);
+    mavie.event(&on("19:44"), AlarmFired);
+    mavie.owner(&on("19:50"), InMeeting);
+
+    let kept = mavie.screen(&on("19:50"));
+    for (at, expected, mood) in [
+        ("20:00", Situation::InMeeting, Mood::Ready),
+        ("20:20", GetUp(AfterWork), Mood::Ready),
+        ("20:49:59", GetUp(AfterWork), Mood::Ready),
+        ("20:50", Night, Mood::Asleep),
+    ] {
+        let now = mavie.now(&on(at));
+        assert_eq!(kept.situation(&now), expected, "at {at}");
+        assert_eq!(kept.mood(&now), mood, "at {at}");
+    }
+    assert_eq!(times(&mavie, "19:51"), ["20:20"]);
+    // It stays the same once that one went out.
+    assert_eq!(mavie.situation(&on("20:49")), GetUp(AfterWork));
+    assert_eq!(mavie.situation(&on("20:50")), Night);
+}
+
+#[test]
+fn mavie_stays_up_until_after_the_last_of_several_nudges() {
+    let mut mavie = Mavie::new();
+    mavie.owner(&on("09:00"), pick(AfterWork));
+    // Two are still to come, and then wait once more.
+    mavie.owner(&on("19:01"), InMeeting);
+    mavie.owner(&on("19:20"), EndMeeting);
+    mavie.owner(&on("19:30"), InMeeting);
+
+    assert_eq!(times(&mavie, "19:31"), ["20:00", "20:10"]);
+    assert_eq!(mavie.situation(&on("20:39")), GetUp(AfterWork));
+    assert_eq!(mavie.situation(&on("20:40")), Night);
+}
+
+#[test]
+fn an_open_app_looks_again_at_each_of_these_moments() {
+    let mavie = late_meeting("21:10");
+    let screen = mavie.screen(&on("21:10"));
+    let next = |time: &str| {
+        let next = screen.next_moment(&mavie.now(&on(time)));
+        mavie.local(Some(next))
+    };
+
+    assert_eq!(next("21:10"), on("21:40"));
+    assert_eq!(next("21:40"), on("22:10"));
+    // Then as without a screen.
+    let after = mavie.now(&on("22:10"));
+    assert_eq!(screen.next_moment(&after), next_moment(&after));
+    // One that comes sooner still counts.
+    let mavie = lunch_meeting("12:46");
+    let now = mavie.now(&on("12:46"));
+    let next = mavie.screen(&on("12:46")).next_moment(&now);
+    assert_eq!(mavie.local(Some(next)), on("13:00"));
+}
+
+#[test]
+fn nothing_is_moved_into_the_silent_hours() {
+    let mut mavie = late_meeting("23:40");
+    let told = mavie.event(&on("23:41"), PhoneSaved(PHONE));
+
+    // The next push is the next day's question.
+    assert_eq!(mavie.local(told.next_wake), "2026-12-26 10:30");
+    assert_eq!(back(&mavie, "23:41"), None);
+    // The owner can still go when it is over.
+    assert_eq!(mavie.situation(&on("23:41")), Situation::InMeeting);
+    mavie.owner(&on("23:50"), EndMeeting);
+    assert_eq!(mavie.situation(&on("23:50")), GetUp(AfterWork));
+    assert_eq!(mavie.situation("2026-12-26 00:39"), GetUp(AfterWork));
+    assert_eq!(mavie.situation("2026-12-26 00:40"), Night);
+
+    // In the morning, only those that would come too early are dropped.
+    let mut mavie = Mavie::new();
+    mavie.event(&on("08:00"), PhoneSaved(PHONE));
+    mavie.owner(&on("09:00"), pick(BeforeWork));
+    mavie.owner(&on("09:40"), SetOff);
+    let told = mavie.owner(&on("09:45"), InMeeting);
+    assert_eq!(back(&mavie, "09:45"), None);
+    assert_eq!(
+        mavie.nudges_of(DAY, told),
+        [
+            ("10:35".to_owned(), NudgeAfterMeeting),
+            ("10:45".to_owned(), NudgeLast)
+        ]
+    );
+}
+
+#[test]
+fn a_late_alarm_sends_nothing_in_the_silent_hours() {
+    let mut mavie = late_meeting("23:25");
+    let on_time = mavie.clone().event(&on("23:55"), AlarmFired).pushes;
+    assert_eq!(on_time.len(), 1);
+    // No phone may get it after midnight either.
+    assert_eq!(on_time[0].useful_for, Duration::from_secs(5 * 60));
+
+    let late = mavie.event("2026-12-26 00:02", AlarmFired);
+
+    assert!(late.pushes.is_empty());
+    assert_eq!(mavie.local(late.next_wake), "2026-12-26 10:30");
+}
+
+#[test]
+fn mavie_says_when_they_come_back_only_if_they_do() {
+    let mut mavie = lunch_until("12:46");
+    assert_eq!(back(&mavie, "12:46"), None);
+    mavie.owner(&on("12:46"), InMeeting);
+    assert_eq!(back(&mavie, "12:46").unwrap(), "13:16");
+    assert_eq!(back(&mavie, "13:15").unwrap(), "13:16");
+    assert_eq!(back(&mavie, "13:16"), None);
+
+    // The app warns that this device no longer allows pushes.
+    let now = mavie.now(&on("12:50"));
+    let screen = mavie.screen(&on("12:50"));
+    let withdrawn = Some(PushTrouble::Withdrawn);
+    assert_eq!(screen.back_from_meeting(withdrawn, &now), None);
+
+    mavie.event(&on("12:51"), PhoneGone(PHONE));
+    assert_eq!(back(&mavie, "12:51"), None);
+
+    let mut without_phone = Mavie::new();
+    without_phone.owner(&on("09:00"), pick(Lunch));
+    without_phone.owner(&on("12:46"), InMeeting);
+    assert_eq!(back(&without_phone, "12:46"), None);
+    assert_eq!(without_phone.situation(&on("12:46")), Situation::InMeeting);
+}
+
+#[test]
+fn it_belongs_to_its_moment_and_its_day_wherever_the_phone_is() {
+    let mut mavie = lunch_meeting("12:46");
+
+    // An hour further west.
+    mavie.travel_to("America/Manaus");
+    assert_eq!(back(&mavie, "11:50").unwrap(), "12:16");
+    assert_eq!(times(&mavie, "11:50"), ["12:16", "12:26", "12:36"]);
+
+    // Already the next day there.
+    mavie.travel_to("Asia/Tokyo");
+    assert_eq!(mavie.situation("2026-12-26 09:00"), Question);
+}
+
+#[test]
+fn a_fresh_screen_tells_whether_it_was_saved() {
+    let mut mavie = lunch_until("12:46");
+    let tapped = mavie.now(&on("12:46"));
+    assert!(mavie.screen(&on("12:46")).lacks(&InMeeting, &tapped));
+    assert!(!mavie.screen(&on("12:46")).lacks(&EndMeeting, &tapped));
+
+    mavie.owner(&on("12:46"), InMeeting);
+    assert!(!mavie.screen(&on("12:47")).lacks(&InMeeting, &tapped));
+    assert!(mavie.screen(&on("12:47")).lacks(&EndMeeting, &tapped));
+
+    mavie.owner(&on("12:47"), EndMeeting);
+    assert!(mavie.screen(&on("12:47")).lacks(&InMeeting, &tapped));
+    assert!(!mavie.screen(&on("12:47")).lacks(&EndMeeting, &tapped));
+}
+
+#[test]
+fn the_screen_of_an_older_backend_knows_no_meeting() {
+    let mavie = lunch_meeting("12:46");
+    let mut older = serde_json::to_value(mavie.screen(&on("12:50"))).unwrap();
+    older.as_object_mut().unwrap().remove("meeting").unwrap();
+    let older: Screen = serde_json::from_value(older).unwrap();
+
+    assert_eq!(older.situation(&mavie.now(&on("12:50"))), GetUp(Lunch));
+}

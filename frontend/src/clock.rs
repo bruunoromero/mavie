@@ -3,7 +3,7 @@ use jiff::{
     tz::{Offset, TimeZone},
 };
 use leptos::{ev, prelude::*};
-use mavie_rules::next_moment;
+use mavie_rules::{Screen, next_moment};
 use std::time::Duration;
 
 /// The phone's time. The zone is only today's offset, which is enough to know the day
@@ -17,29 +17,42 @@ pub fn now() -> Zoned {
         .to_zoned(TimeZone::fixed(offset))
 }
 
-/// The time, which changes only when what the app shows may have to change with it. Call it
-/// once: it keeps watching for as long as the page lives.
-pub fn watch_clock() -> ReadSignal<Zoned> {
+/// The time, which changes only when what the app shows may have to change with it. That also
+/// depends on the `screen`, if there is one. Call it once: it keeps watching for as long as the
+/// page lives.
+pub fn watch_clock(screen: RwSignal<Option<Screen>>) -> ReadSignal<Zoned> {
     let (time, set_time) = signal(now());
     let timer = StoredValue::new(None::<TimeoutHandle>);
-    look(set_time, timer);
+    let look = move || look(set_time, timer, screen);
+    Effect::new(move |_| {
+        screen.track();
+        look();
+    });
     // The phone slept through the timer, or is in another time zone by now.
     _ = window_event_listener(ev::visibilitychange, move |_| {
         if !document().hidden() {
-            look(set_time, timer);
+            look();
         }
     });
     time
 }
 
 /// Takes the time of this moment, and looks again at the next one that matters.
-fn look(time: WriteSignal<Zoned>, timer: StoredValue<Option<TimeoutHandle>>) {
+fn look(
+    time: WriteSignal<Zoned>,
+    timer: StoredValue<Option<TimeoutHandle>>,
+    screen: RwSignal<Option<Screen>>,
+) {
     let now = now();
-    let wait = next_moment(&now).duration_since(now.timestamp());
+    let next = screen.with_untracked(|screen| match screen {
+        Some(screen) => screen.next_moment(&now),
+        None => next_moment(&now),
+    });
+    let wait = next.duration_since(now.timestamp());
     let wait = Duration::try_from(wait).unwrap_or_default();
     time.set(now);
 
-    let next = set_timeout_with_handle(move || look(time, timer), wait).ok();
+    let next = set_timeout_with_handle(move || look(time, timer, screen), wait).ok();
     if let Some(previous) = timer.try_update_value(|timer| std::mem::replace(timer, next)) {
         previous.inspect(TimeoutHandle::clear);
     }

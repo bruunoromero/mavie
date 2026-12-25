@@ -40,9 +40,9 @@ fn Root() -> impl IntoView {
     let i18n = use_i18n();
     document().set_title(t_string!(i18n, app_name));
 
-    let time = watch_clock();
-    let sky = follow_sky(time);
     let backend = Backend::new();
+    let time = watch_clock(backend.screen);
+    let sky = follow_sky(time);
     let Backend {
         screen,
         problem,

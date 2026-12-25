@@ -2,7 +2,7 @@
 //! is up to [`Screen::situation`](crate::Screen::situation). Also the way out of both for whoever
 //! isn't feeling well.
 
-use crate::{Answer, State, day_of, unanswered_slot};
+use crate::{Answer, State, day_of, meeting, unanswered_slot};
 use jiff::{Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
@@ -25,15 +25,17 @@ pub(crate) fn set_off(state: &mut State, now: &Zoned) {
             at: now.timestamp(),
         });
     }
+    meeting::end(state, now);
 }
 
 /// Call it before `answer` is saved. A skip or another slot ends the way there, but not the
-/// slot that the day already goes by.
+/// slot that the day already goes by. Both end a meeting too.
 pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
     let today = day_of(now);
     let standing = || unanswered_slot(state, today).map(Answer::Slot);
     if state.answers.on(today).or_else(standing) != Some(answer) || answer == Answer::Skip {
         state.set_off = None;
+        state.meeting = None;
     }
     state.not_well = None;
 }
