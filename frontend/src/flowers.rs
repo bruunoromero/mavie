@@ -1,6 +1,8 @@
 //! The flowers of the week, on the hill around Mavie.
 
+use crate::i18n::*;
 use leptos::prelude::*;
+use mavie_rules::InBloom;
 
 /// Where each flower stands, on the scene's square of 400, in the order in which they bloom.
 /// A phone shows only the middle of the square, and the sheet covers the lowest part.
@@ -28,6 +30,23 @@ pub fn Flowers(flowers: Signal<Vec<bool>>) -> impl IntoView {
         }
     };
     PLACES.into_iter().enumerate().map(place).collect_view()
+}
+
+/// The same for VoiceOver, which finds it where they stand. It lies over the scene, because
+/// nothing in a hidden drawing can have a name.
+#[component]
+pub fn FlowersInWords(in_bloom: InBloom) -> impl IntoView {
+    let i18n = use_i18n();
+    let name = match in_bloom {
+        InBloom::None => t_string!(i18n, week.none),
+        InBloom::First => t_string!(i18n, week.first),
+        InBloom::Second => t_string!(i18n, week.second),
+        InBloom::Third => t_string!(i18n, week.third),
+        InBloom::More => t_string!(i18n, week.more),
+    };
+    view! {
+        <div class="pointer-events-none absolute inset-x-0 bottom-7 h-20" role="img" aria-label=name />
+    }
 }
 
 /// The five petals around the middle of a flower, which has a radius of 6.

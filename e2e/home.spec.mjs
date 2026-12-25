@@ -5,8 +5,8 @@ const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
 const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
-  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório"]],
-  ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório"]],
+  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório", "Já comecei"]],
+  ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório", "Já comecei"]],
   ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já quero ir"]],
   ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"]],
   ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
@@ -14,6 +14,7 @@ const SITUATIONS = [
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
+  ["in a meeting", `${FRIDAY} 14:00`, { ...slot("lunch"), meeting: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Boa reunião!", ["Já terminou", "Já comecei"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],
   ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
 ];
@@ -71,6 +72,27 @@ test("a day is planned, changed, skipped and started", async ({ mavie }) => {
   await mavie.says("Tudo bem, hoje não.");
   await mavie.tap("Mudei de ideia");
   await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+});
+
+test("a start counts before the question has an answer, and opens a flower of the week", async ({ mavie }) => {
+  // On Monday and Wednesday.
+  const before = ["2026-12-21", "2026-12-23"].map((day) => ({ habit: "movement", day }));
+  await mavie.setUp(`${FRIDAY} 09:00`, { check_ins: before });
+  const page = await mavie.open();
+  const flowers = (name) => expect(mavie.main.getByRole("img", { name, exact: true })).toBeVisible();
+  await flowers("Duas flores abertas nesta semana");
+  await mavie.tap("Já comecei");
+  await expect(mavie.main.getByText("A terceira flor abriu. Semana feita!")).toBeVisible();
+  await flowers("Três flores abertas nesta semana. Semana feita!");
+  expect((await mavie.screen()).checked_in).toBe(true);
+  // Neither the question nor a nudge comes any more that day.
+  const { morning_push, nudges } = await mavie.state();
+  expect(new Date(morning_push.planned).getTime()).toBeGreaterThan(Date.parse("2026-12-26T03:00:00Z"));
+  expect(JSON.stringify(nudges)).not.toContain("2026-12-25T");
+  await page.reload();
+  await mavie.tap("Desfazer");
+  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await flowers("Duas flores abertas nesta semana");
 });
 
 test("a day is flipped in the settings", async ({ mavie }) => {

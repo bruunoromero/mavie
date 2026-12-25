@@ -9,6 +9,7 @@ use crate::{
         ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Quote,
         Sheet,
     },
+    flowers::FlowersInWords,
     i18n::*,
     motion::Pose,
     no_screen::{NoScreen, Welcome, waiting_pose},
@@ -27,7 +28,7 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, DayKind, Habit, MovementSlot, Page, PushTrouble, Screen,
+    Action, Answer, Celebration, DayKind, Habit, InBloom, MovementSlot, Page, PushTrouble, Screen,
     Situation, Sky, day_of,
 };
 
@@ -85,6 +86,8 @@ struct Today {
     unanswered_slot: Option<MovementSlot>,
     /// How the check-in was celebrated, if there is one and it is known.
     celebration: Option<Celebration>,
+    /// The flower that it opened, if that is known.
+    opened: Option<InBloom>,
     problem: Option<Problem>,
 }
 
@@ -169,6 +172,7 @@ pub fn Home(
                     slots: screen.slots_left(&now),
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     celebration: screen.todays_celebration(),
+                    opened: screen.opened_today(),
                     problem,
                 })
             }
@@ -179,6 +183,7 @@ pub fn Home(
     let flowers = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
     });
+    let in_bloom = Memo::new(move |_| screen.with(|screen| Some(screen.as_ref()?.in_bloom())));
     let place = Memo::new(move |shown: Option<&Place>| match subject.get() {
         Subject::Welcome => Place::Hill,
         // Mavie stays where they are while the screen is loaded again, but not into another day.
@@ -265,6 +270,9 @@ pub fn Home(
                             on_tap=move |_| pages.open(Page::Notifications)
                         />
                     </nav>
+                </Show>
+                <Show when=move || place.get() == Place::Hill>
+                    {move || in_bloom.get().map(|in_bloom| view! { <FlowersInWords in_bloom /> })}
                 </Show>
                 // Below the icons, and leaves room for Mavie.
                 <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-52 *:animate-rise">
@@ -364,7 +372,14 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
                 Some(Celebration::Somersault) => t_string!(i18n, check_in.celebrated.somersault),
                 None => t_string!(i18n, check_in.done),
             };
-            (title, t_string!(i18n, check_in.done_lead))
+            let lead = match today.opened {
+                Some(InBloom::First) => t_string!(i18n, check_in.opened.first),
+                Some(InBloom::Second) => t_string!(i18n, check_in.opened.second),
+                Some(InBloom::Third) => t_string!(i18n, check_in.opened.third),
+                Some(InBloom::More) => t_string!(i18n, check_in.opened.more),
+                Some(InBloom::None) | None => t_string!(i18n, check_in.done_lead),
+            };
+            (title, lead)
         }
     };
     (title.into_any(), Some(lead.into_any()))
@@ -468,7 +483,7 @@ fn actions(
         Topic::CannotNow => return ways_out().into_any(),
     };
     match situation {
-        Situation::Question => choices().into_any(),
+        Situation::Question => view! { {choices()} {start_early()} }.into_any(),
         Situation::Started => {
             quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
         }
@@ -485,7 +500,8 @@ fn actions(
             view! { {arrive} {cannot_now()} }.into_any()
         }
         Situation::InMeeting => {
-            quiet(t_string!(i18n, launch.meeting_over), Action::EndMeeting).into_any()
+            let is_over = quiet(t_string!(i18n, launch.meeting_over), Action::EndMeeting);
+            view! { <ActionPair>{is_over} {start_early()}</ActionPair> }.into_any()
         }
         Situation::Skipped => view! {
             <ActionPair>

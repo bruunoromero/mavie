@@ -6,6 +6,7 @@ use common::{Mavie, SAO_PAULO};
 use mavie_rules::{
     Action::{CheckIn, UndoCheckIn},
     Habit::Movement,
+    InBloom::{self, First, More, Second, Third},
     Screen,
 };
 
@@ -134,4 +135,47 @@ fn the_app_reads_the_screen_of_a_backend_from_before_there_were_flowers() {
     .unwrap();
 
     assert_eq!(hill(&screen), "...");
+}
+
+#[test]
+fn each_flower_that_opens_has_words_of_its_own() {
+    let mut mavie = Mavie::new();
+    let mut opened = Vec::new();
+    for day in 21..=25 {
+        let noon = format!("2026-12-{day} 12:00");
+        mavie.owner(&noon, CheckIn(Movement));
+        // Another one that day opens no other flower.
+        mavie.owner(&noon, CheckIn(Movement));
+        opened.push(mavie.screen(&noon).opened_today().unwrap());
+    }
+
+    assert_eq!(opened, [First, Second, Third, More, More]);
+}
+
+#[test]
+fn the_words_for_the_day_go_with_its_check_in_but_the_flowers_before_stay() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-21 12:00", CheckIn(Movement));
+    mavie.owner("2026-12-24 12:00", CheckIn(Movement));
+    mavie.owner("2026-12-24 12:01", UndoCheckIn(Movement));
+
+    let undone = mavie.screen("2026-12-24 12:01");
+    assert_eq!(undone.opened_today(), None);
+    assert_eq!(undone.in_bloom(), First);
+
+    // The first flower of a new week is the first one again.
+    assert_eq!(mavie.screen("2026-12-28 12:00").in_bloom(), InBloom::None);
+    mavie.owner("2026-12-28 12:00", CheckIn(Movement));
+    assert_eq!(mavie.screen("2026-12-28 12:00").opened_today(), Some(First));
+}
+
+#[test]
+fn a_start_whose_flower_is_not_known_has_no_words_for_it() {
+    // From a backend from before there were flowers.
+    let screen: Screen = serde_json::from_str(
+        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[]}"#,
+    )
+    .unwrap();
+
+    assert_eq!(screen.opened_today(), None);
 }

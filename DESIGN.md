@@ -41,7 +41,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
 | Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
-| Flowers | `Flowers` in `flowers.rs` | The days the owner moved this week, as `Screen::flowers` says. None while there is no screen, because fewer than before would look like a loss |
+| Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with three places as the target. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else |
@@ -70,5 +70,5 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 ## Access
 
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
-- Drawings are hidden from VoiceOver (`aria-hidden`).
+- Drawings are hidden from VoiceOver (`aria-hidden`). The one that says something of its own, the flowers, has its name in an element over the scene.
 - What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page. iOS draws that clock, always in white, so in the morning and the afternoon its contrast is only about 2.5 to 4 to 1: a shade dark enough for 4.5 lies over those skies like a heavy bar.

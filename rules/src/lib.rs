@@ -9,6 +9,7 @@ mod celebration;
 mod chance;
 mod days;
 mod fuel;
+mod in_bloom;
 mod launch_sequence;
 mod meeting;
 mod morning_push;
@@ -25,6 +26,7 @@ use days::Days;
 pub use days::{DayKind, PlannedDay};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
+pub use in_bloom::InBloom;
 use jiff::{
     SignedDuration, Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime, Time, time},

@@ -44,7 +44,20 @@
       "somersault": "A gente foi!"
     },
     "done_lead": "Começar era a parte difícil.",
+    "opened": {
+      "first": "Primeira flor da semana.",
+      "second": "A segunda flor da semana abriu.",
+      "third": "A terceira flor abriu. Semana feita!",
+      "more": "Mais uma flor. A colina está linda!"
+    },
     "undo": "Desfazer"
+  },
+  "week": {
+    "none": "Lugar para três flores nesta semana",
+    "first": "Uma flor aberta nesta semana",
+    "second": "Duas flores abertas nesta semana",
+    "third": "Três flores abertas nesta semana. Semana feita!",
+    "more": "Mais de três flores abertas nesta semana"
   },
   "question": {
     "good_morning": "Bom dia! Quando a gente se mexe hoje?",
