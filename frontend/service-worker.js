@@ -102,19 +102,22 @@ addEventListener("push", (event) => {
 });
 
 // A declarative push brings its words, which may be newer than this worker's. Without them, some
-// pushes carry one of the owner's notes, which stands in for the message's own words.
-function wordsOf({ notification, message, note }) {
+// pushes carry one of the owner's notes, which stands in for the message's own words. The rules
+// choose the wording, and leave the first one out.
+function wordsOf({ notification, message, wording, note }) {
   const { title, body } = notification ?? {};
   if (typeof title === "string" && title) {
     return { title, body: typeof body === "string" ? body : "" };
   }
+  const inTurn = (words) => words?.[`wording_${wording}`] ?? words?.wording_1;
+  const own = inTurn(MESSAGES[message]);
   if (typeof note === "string" && note) {
-    const { title, body } = MESSAGES.with_note;
+    const { title, body } = inTurn(MESSAGES.with_note);
     // A function, because a note may contain "$&", which means something in a plain text.
     const quote = title.replace("{{ note }}", () => note);
-    return { title: quote, body: MESSAGES[message]?.body_with_note ?? body };
+    return { title: quote, body: own?.body_with_note ?? body };
   }
-  return MESSAGES[message] ?? MESSAGES.unknown;
+  return own ?? inTurn(MESSAGES.unknown);
 }
 
 // Only the pushes of a test week have a number. Each receipt is an entry of its own, so

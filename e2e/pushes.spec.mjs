@@ -142,6 +142,37 @@ test("some nudges carry a note, a long one shortened", async ({ mavie, pushServi
   await expect.poll(() => shown(mavie)).toContain("Está quase na hora!");
 });
 
+test("each push has other words than the last, also where the service worker chooses them", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.act({ write_fuel: { id: 1, text: "Subir a serra" } });
+  await openSubscribed(mavie, pushService);
+  for (const day of [FRIDAY, "2026-12-26"]) {
+    await mavie.setUp(`${day} 09:00`);
+    await mavie.act({ answer: { slot: "lunch" } });
+    for (const time of ["12:45", "12:55"]) await mavie.setUp(`${day} ${time}`);
+    await mavie.act({ check_in: "movement" });
+  }
+  const words = ({ title, body }) => `${title} ${body}`;
+  const chosen = pushService.texts.map((text) => words(shownByPhone(text)));
+  expect(chosen).toEqual([
+    "Daqui a pouco, a gente vai. Vai salvando o que está fazendo.",
+    "“Subir a serra” Bora? Eu já calcei o tênis.",
+    "Já, já é a nossa vez. Termina essa parte com calma.",
+    "“Subir a serra” Vem comigo?",
+  ]);
+
+  const all = () =>
+    worker(mavie).evaluate(async () =>
+      (await registration.getNotifications()).map(({ title, body }) => `${title} ${body}`).sort(),
+    );
+  for (const { message, wording, note } of pushService.pushes) await deliver(mavie, { message, wording, note });
+  await expect.poll(all).toEqual([...chosen].sort());
+  // One that only a newer version knows.
+  await deliver(mavie, { message: "nudge_last", wording: 99 });
+  const first = "Ainda dá tempo. Do jeito que der. Começar já vale.";
+  await expect.poll(all).toEqual([...chosen, first].sort());
+});
+
 test("not feeling well stops the nudges, unless it is taken back", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);
@@ -185,7 +216,7 @@ test("a meeting moves the nudges, and a late one still leads to its step", async
   await mavie.passUntil(`${FRIDAY} 20:16`);
   expect(sent()).toHaveLength(3);
   await deliver(mavie, pushService.pushes[2]);
-  await expect.poll(() => shown(mavie)).toEqual(["Acabou a reunião?"]);
+  await expect.poll(() => shown(mavie)).toEqual(["Reunião encerrada?"]);
   await tapNotification(mavie);
   await mavie.says("Chegou a nossa hora!");
   await mavie.tap("Tô indo");
@@ -421,7 +452,7 @@ test("after two weeks one message a week comes, until the app is opened", async 
   for (const time of quiet) await mavie.setUp(`2027-${time}`);
   const shownThen = pushService.texts.map(shownByPhone);
   const body = "Estou por aqui. Quando quiser, a gente vai de pouquinho.";
-  expect(shownThen).toMatchObject([{ body }, { body }]);
+  expect(shownThen).toMatchObject([{ body }, { body: "Quando der vontade, estou por aqui." }]);
   expect(shownThen.map(({ title }) => title).sort()).toEqual(["“Serra 1”", "“Serra 2”"]);
 
   await mavie.setUp("2027-01-15 12:00");

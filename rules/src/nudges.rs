@@ -5,7 +5,7 @@ use crate::{
     Answer, Message, MovementSlot, Page, Push, State, answer_on, comeback, day_of, is_silent,
     launch_sequence::{is_at_second_step, set_off_at, tiny_version},
     meeting::{Meeting, meeting_on, slot_on},
-    unanswered_slot, wants_movement,
+    unanswered_slot, wants_movement, wordings,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
@@ -129,6 +129,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     nudges.last_sent_at = Some(now.timestamp());
     let push = Push {
         message,
+        wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
         test_push: None,

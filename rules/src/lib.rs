@@ -37,6 +37,7 @@ mod tiny_version;
 mod turns;
 mod water;
 mod water_nudges;
+mod wordings;
 
 pub use anime::Anime;
 pub use celebration::Celebration;
@@ -77,6 +78,7 @@ pub use tiny_version::TinyVersion;
 pub use water::BottleResponse;
 use water::Bottles;
 use water_nudges::WaterNudges;
+use wordings::Wordings;
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,6 +224,7 @@ pub struct State {
     anime: Option<Anime>,
     bottles: Bottles,
     water_nudges: WaterNudges,
+    wordings: Wordings,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -336,6 +339,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             // After those for Movement, which both stay away from.
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
+            for push in &mut pushes {
+                state.wordings.take_next(push);
+            }
         }
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
         Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),

@@ -267,79 +267,341 @@
   },
   "push": {
     "test": {
-      "title": "Passei para dar um oi.",
-      "body": "É só um teste. Que bom que chegou!"
+      "wording_1": {
+        "title": "Passei para dar um oi.",
+        "body": "É só um teste. Que bom que chegou!"
+      }
     },
     "question": {
-      "title": "Quando a gente se mexe hoje?",
-      "body": "Escolhe um horário e eu te chamo."
+      "wording_1": {
+        "title": "Quando a gente se mexe hoje?",
+        "body": "Escolhe um horário e eu te chamo."
+      },
+      "wording_2": {
+        "title": "Que horas fica bom hoje?",
+        "body": "Um toque e eu cuido de lembrar."
+      },
+      "wording_3": {
+        "title": "Qual é a nossa hora hoje?",
+        "body": "Você escolhe, eu te chamo."
+      },
+      "wording_4": {
+        "title": "Bora combinar o dia?",
+        "body": "Só falta escolher o horário."
+      },
+      "wording_5": {
+        "title": "Hoje tem a gente!",
+        "body": "Qual horário combina com o seu dia?"
+      }
     },
     "nudge_first": {
-      "title": "Daqui a pouco, a gente vai.",
-      "body": "Vai salvando o que está fazendo."
+      "wording_1": {
+        "title": "Daqui a pouco, a gente vai.",
+        "body": "Vai salvando o que está fazendo."
+      },
+      "wording_2": {
+        "title": "Já, já é a nossa vez.",
+        "body": "Termina essa parte com calma."
+      },
+      "wording_3": {
+        "title": "Vai fechando as abas?",
+        "body": "Daqui a pouco, a gente se mexe."
+      },
+      "wording_4": {
+        "title": "Nosso horário está chegando.",
+        "body": "Deixa um bilhetinho de onde você parou."
+      },
+      "wording_5": {
+        "title": "Pausa à vista!",
+        "body": "Já vou separando o tênis."
+      }
     },
     "nudge_before": {
-      "title": "Está quase na hora!",
-      "body": "Bora calçar o tênis?"
+      "wording_1": {
+        "title": "Está quase na hora!",
+        "body": "Bora calçar o tênis?"
+      },
+      "wording_2": {
+        "title": "É quase agora!",
+        "body": "Tênis no pé e garrafa na mão?"
+      },
+      "wording_3": {
+        "title": "Já estou na porta.",
+        "body": "Vem calçar o tênis comigo?"
+      },
+      "wording_4": {
+        "title": "Falta pouquinho!",
+        "body": "Levanta e dá uma esticada?"
+      },
+      "wording_5": {
+        "title": "Dá para pausar por aqui?",
+        "body": "O resto te espera. Bora se arrumar?"
+      },
+      "wording_6": {
+        "title": "O tênis está te chamando.",
+        "body": "Já é quase a nossa hora."
+      }
     },
     "nudge_after": {
-      "title": "Chegou a nossa hora!",
-      "body": "Levanta, calça o tênis e vem."
+      "wording_1": {
+        "title": "Chegou a nossa hora!",
+        "body": "Levanta, calça o tênis e vem."
+      },
+      "wording_2": {
+        "title": "Bora?",
+        "body": "Só precisa levantar. O resto a gente vê."
+      },
+      "wording_3": {
+        "title": "É agora!",
+        "body": "Tênis primeiro, depois a gente pensa."
+      },
+      "wording_4": {
+        "title": "Vem comigo?",
+        "body": "A academia é logo ali."
+      },
+      "wording_5": {
+        "title": "Só o primeiro passo.",
+        "body": "Levantar da cadeira já é começar."
+      },
+      "wording_6": {
+        "title": "Eu já estou de tênis!",
+        "body": "Calça o seu e a gente vai."
+      },
+      "wording_7": {
+        "title": "Vamos nessa?",
+        "body": "Põe uma música e vem."
+      }
     },
     "nudge_on_the_way": {
-      "title": "E aí, chegou?",
-      "body": "Me avisa com um toque."
+      "wording_1": {
+        "title": "E aí, chegou?",
+        "body": "Me avisa com um toque."
+      },
+      "wording_2": {
+        "title": "Já está na academia?",
+        "body": "Toca aqui quando chegar."
+      },
+      "wording_3": {
+        "title": "Tudo certo no caminho?",
+        "body": "Me conta quando chegar."
+      },
+      "wording_4": {
+        "title": "Já está por lá?",
+        "body": "Um toque e a gente comemora."
+      }
     },
     "nudge_tiny_version": {
-      "title": "E aí, começou?",
-      "body": "Me avisa com um toque."
+      "wording_1": {
+        "title": "E aí, começou?",
+        "body": "Me avisa com um toque."
+      },
+      "wording_2": {
+        "title": "Já deu o primeiro passo?",
+        "body": "Toca aqui e já conta."
+      },
+      "wording_3": {
+        "title": "Como está indo?",
+        "body": "Me conta quando começar."
+      },
+      "wording_4": {
+        "title": "Bora começar pequeno?",
+        "body": "Um toque e a gente comemora."
+      }
     },
     "comeback": {
-      "title": "Bora de pouquinho?",
-      "body": "Dez minutos já contam.",
-      "body_with_note": "Vamos de pouquinho?"
+      "wording_1": {
+        "title": "Bora de pouquinho?",
+        "body": "Dez minutos já contam.",
+        "body_with_note": "Vamos de pouquinho?"
+      },
+      "wording_2": {
+        "title": "Que tal um episódio hoje?",
+        "body": "Na esteira, andando e assistindo.",
+        "body_with_note": "Que tal um episódio hoje?"
+      },
+      "wording_3": {
+        "title": "Hoje pode ser pequeno.",
+        "body": "Dez minutos em casa contam igual.",
+        "body_with_note": "Hoje pode ser pequeno."
+      },
+      "wording_4": {
+        "title": "Oi! Vamos no seu ritmo?",
+        "body": "Tem um jeitinho fácil te esperando.",
+        "body_with_note": "Vamos no seu ritmo?"
+      }
     },
     "weekly": {
-      "title": "Oi, estou por aqui.",
-      "body": "Quando quiser, a gente vai de pouquinho.",
-      "body_with_note": "Estou por aqui. Quando quiser, a gente vai de pouquinho."
+      "wording_1": {
+        "title": "Oi, estou por aqui.",
+        "body": "Quando quiser, a gente vai de pouquinho.",
+        "body_with_note": "Estou por aqui. Quando quiser, a gente vai de pouquinho."
+      },
+      "wording_2": {
+        "title": "Um oi rapidinho.",
+        "body": "Quando der vontade, estou por aqui.",
+        "body_with_note": "Quando der vontade, estou por aqui."
+      },
+      "wording_3": {
+        "title": "Guardei seu lugar.",
+        "body": "É só abrir quando quiser.",
+        "body_with_note": "Guardei seu lugar. É só abrir quando quiser."
+      },
+      "wording_4": {
+        "title": "Pensei em você.",
+        "body": "Quando quiser, dez minutinhos já contam.",
+        "body_with_note": "Pensei em você. Quando quiser, dez minutinhos já contam."
+      }
     },
     "nudge_comeback": {
-      "title": "Vamos de pouquinho?",
-      "body": "Um episódio ou 10 minutos. Vale igual.",
-      "body_with_note": "Vamos de pouquinho?"
+      "wording_1": {
+        "title": "Vamos de pouquinho?",
+        "body": "Um episódio ou 10 minutos. Vale igual.",
+        "body_with_note": "Vamos de pouquinho?"
+      },
+      "wording_2": {
+        "title": "Bora só dez minutos?",
+        "body": "Aqui mesmo, sem trocar de roupa.",
+        "body_with_note": "Bora só dez minutos?"
+      },
+      "wording_3": {
+        "title": "Um episódio e pronto?",
+        "body": "Só andar e assistir. Conta igualzinho.",
+        "body_with_note": "Um episódio e pronto?"
+      },
+      "wording_4": {
+        "title": "Do tamanho que couber hoje.",
+        "body": "Pouquinho também conta.",
+        "body_with_note": "Do tamanho que couber hoje."
+      },
+      "wording_5": {
+        "title": "Que tal algo bem fácil?",
+        "body": "Escolhe um jeitinho e eu vou junto.",
+        "body_with_note": "Que tal algo bem fácil?"
+      }
     },
     "nudge_after_meeting": {
-      "title": "Acabou a reunião?",
-      "body": "Bora? Eu já calcei o tênis."
+      "wording_1": {
+        "title": "Acabou a reunião?",
+        "body": "Bora? Eu já calcei o tênis."
+      },
+      "wording_2": {
+        "title": "Reunião encerrada?",
+        "body": "Estica as pernas e vem."
+      },
+      "wording_3": {
+        "title": "E essa reunião, já foi?",
+        "body": "Agora é a nossa vez."
+      }
     },
     "nudge_last": {
-      "title": "Ainda dá tempo.",
-      "body": "Do jeito que der. Começar já vale."
+      "wording_1": {
+        "title": "Ainda dá tempo.",
+        "body": "Do jeito que der. Começar já vale."
+      },
+      "wording_2": {
+        "title": "Que tal só dez minutos?",
+        "body": "Dez minutos contam igual."
+      },
+      "wording_3": {
+        "title": "Bora só um pouquinho?",
+        "body": "Um episódio na esteira já conta."
+      },
+      "wording_4": {
+        "title": "Dá para ir pequeno hoje.",
+        "body": "Escolhe o mais fácil e vem."
+      },
+      "wording_5": {
+        "title": "Ainda estou por aqui.",
+        "body": "Se der vontade, a gente vai agora."
+      },
+      "wording_6": {
+        "title": "Não precisa ser perfeito.",
+        "body": "É só começar. O resto vem depois."
+      }
     },
     "meals": {
-      "title": "Você comeu de um jeito que te fez bem hoje?",
-      "body": "Me conta com um toque."
+      "wording_1": {
+        "title": "Você comeu de um jeito que te fez bem hoje?",
+        "body": "Me conta com um toque."
+      },
+      "wording_2": {
+        "title": "Como foi a comida hoje?",
+        "body": "Sim, mais ou menos ou não. Um toque só."
+      },
+      "wording_3": {
+        "title": "E a comida de hoje, te fez bem?",
+        "body": "Me conta antes de dormir."
+      },
+      "wording_4": {
+        "title": "Rapidinho: a comida te fez bem hoje?",
+        "body": "É só um toque."
+      }
     },
     "water_midday": {
-      "title": "Bora encher a garrafa?",
-      "body": "Um golinho agora, outro daqui a pouco."
+      "wording_1": {
+        "title": "Bora encher a garrafa?",
+        "body": "Um golinho agora, outro daqui a pouco."
+      },
+      "wording_2": {
+        "title": "Água com a gente?",
+        "body": "Deixa a garrafa do lado."
+      },
+      "wording_3": {
+        "title": "Hora de um golinho!",
+        "body": "A garrafa vai adorar um passeio."
+      }
     },
     "water_afternoon": {
-      "title": "Pausa para uma água?",
-      "body": "Eu pego a minha e você pega a sua."
+      "wording_1": {
+        "title": "Pausa para uma água?",
+        "body": "Eu pego a minha e você pega a sua."
+      },
+      "wording_2": {
+        "title": "Que tal um golinho?",
+        "body": "Aproveita e estica as pernas."
+      },
+      "wording_3": {
+        "title": "Bora passear até a água?",
+        "body": "Uma voltinha e uma garrafa cheia."
+      }
     },
     "water_evening": {
-      "title": "Um brinde com água?",
-      "body": "Tim-tim! A minha garrafa está aqui."
+      "wording_1": {
+        "title": "Um brinde com água?",
+        "body": "Tim-tim! A minha garrafa está aqui."
+      },
+      "wording_2": {
+        "title": "Saúde!",
+        "body": "Levanta a garrafa comigo."
+      },
+      "wording_3": {
+        "title": "Um golinho para fechar o dia?",
+        "body": "Com calma, sem pressa."
+      }
     },
     "with_note": {
-      "title": "“{{ note }}”",
-      "body": "Bora? Eu já calcei o tênis."
+      "wording_1": {
+        "title": "“{{ note }}”",
+        "body": "Bora? Eu já calcei o tênis."
+      },
+      "wording_2": {
+        "title": "“{{ note }}”",
+        "body": "Vem comigo?"
+      },
+      "wording_3": {
+        "title": "“{{ note }}”",
+        "body": "Palavras suas. Bora?"
+      },
+      "wording_4": {
+        "title": "“{{ note }}”",
+        "body": "Um passo de cada vez. Vamos?"
+      }
     },
     "unknown": {
-      "title": "Mavie",
-      "body": "Tem algo para você no app."
+      "wording_1": {
+        "title": "Mavie",
+        "body": "Tem algo para você no app."
+      }
     }
   }
 }

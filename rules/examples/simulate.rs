@@ -58,6 +58,8 @@ const HALF_AN_HOUR: SignedDuration = SignedDuration::from_mins(30);
 const ABSENT_AFTER_DAYS: i32 = 14;
 /// How many alarms in a row may fire at the same moment. More would never end.
 const MOST_AT_ONCE: usize = 5;
+/// An older one can have only one wording for each message.
+const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
 /// How many examples of each problem are shown.
 const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
@@ -329,6 +331,39 @@ impl Totals {
     }
 }
 
+/// How many wordings each message has below one of the owner's notes and without, and which of
+/// those had their turn.
+struct Wordings {
+    push: Value,
+    /// By the name in the locale file, and whether it is about the words below a note.
+    had: BTreeMap<(String, bool), BTreeSet<u64>>,
+}
+
+impl Wordings {
+    fn new() -> Self {
+        let mut locale: Value = serde_json::from_str(LOCALE).unwrap();
+        Self {
+            push: locale["push"].take(),
+            had: BTreeMap::new(),
+        }
+    }
+
+    /// Whether there are such words, and whether all others had their turn if these had theirs.
+    fn take(&mut self, message: &str, wording: u64, has_note: bool) -> bool {
+        let own = &self.push[message];
+        let shares = has_note && !own.to_string().contains("body_with_note");
+        let name = if shares { "with_note" } else { message };
+        let wordings = self.push[name].as_object().unwrap();
+        let numbered = wordings.keys().filter(|key| key.starts_with("wording_"));
+        let count = numbered.count().max(1);
+        let had = self.had.entry((name.to_owned(), has_note)).or_default();
+        if had.len() == count {
+            had.clear();
+        }
+        (1..=count as u64).contains(&wording) && had.insert(wording)
+    }
+}
+
 /// One owner's time with one version.
 struct Life<'a> {
     owner: &'a Owner,
@@ -346,6 +381,7 @@ struct Life<'a> {
     /// The bottles and the answer about meals, as the owner knows them.
     bottles: BTreeMap<Date, u64>,
     ate: BTreeSet<Date>,
+    wordings: Wordings,
     record: Record,
     history: Vec<String>,
     totals: &'a mut Totals,
@@ -377,6 +413,7 @@ impl<'a> Life<'a> {
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
+            wordings: Wordings::new(),
             record: Vec::new(),
             history: Vec::new(),
             totals,
@@ -504,7 +541,17 @@ impl<'a> Life<'a> {
             };
             self.totals.count(&kind);
             self.note(&format!("  sent {kind}"));
-            let json = serde_json::to_string(push).unwrap();
+            let mut json = serde_json::to_string(push).unwrap();
+            if push.test_push.is_none() {
+                // Versions may word a push differently, but never one of a test week.
+                let mut without_wording = serde_json::to_value(push).unwrap();
+                let wording = without_wording.as_object_mut().unwrap().remove("wording");
+                json = without_wording.to_string();
+                let wording = wording.map_or(1, |it| it.as_u64().unwrap());
+                if !self.wordings.take(&kind, wording, push.note.is_some()) {
+                    self.problem("a wording that comes again before the others");
+                }
+            }
             let line = format!("{} {json} {:?}", self.now, push.useful_for);
             self.record.push((kind, line));
         }

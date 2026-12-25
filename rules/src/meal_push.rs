@@ -2,7 +2,7 @@
 
 use crate::{
     Message, Page, Push, State, day_of, giving_way, is_silent, meals::PUSH_ASKS_AT, timestamp,
-    until_silence,
+    until_silence, wordings,
 };
 use jiff::{
     Timestamp, ToSpan, Zoned,
@@ -61,6 +61,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     state.meal_push.last_sent = Some(day_of(now));
     Some(Push {
         message: Message::Meals,
+        wording: wordings::FIRST,
         opens: Page::Meals,
         useful_for: until_silence(now),
         test_push: None,

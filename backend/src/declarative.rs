@@ -15,8 +15,8 @@ const MAGIC: u32 = 8030;
 
 #[derive(Deserialize)]
 struct Locale {
-    /// By message, as it is named in JSON.
-    push: BTreeMap<String, Words>,
+    /// By message, as it is named in JSON, and then by wording.
+    push: BTreeMap<String, BTreeMap<String, Words>>,
 }
 
 #[derive(Deserialize)]
@@ -66,13 +66,19 @@ pub fn declarative(push: &Push, app: &str) -> Option<Vec<u8>> {
 fn words(push: &Push) -> Option<(String, String)> {
     let mut all = serde_json::from_str::<Locale>(LOCALE).ok()?.push;
     let message = serde_json::to_value(push.message).ok()?;
-    let own = all.remove(message.as_str()?);
+    let mut take = |name: &str| {
+        let mut wordings = all.remove(name)?;
+        wordings
+            .remove(&format!("wording_{}", push.wording))
+            .or_else(|| wordings.remove("wording_1"))
+    };
+    let own = take(message.as_str()?);
     if let Some(note) = &push.note {
-        let with_note = all.remove("with_note")?;
+        let with_note = take("with_note")?;
         let title = with_note.title.replace("{{ note }}", note);
         let body = own.and_then(|own| own.body_with_note);
         return Some((title, body.unwrap_or(with_note.body)));
     }
-    let own = own.or_else(|| all.remove("unknown"))?;
+    let own = own.or_else(|| take("unknown"))?;
     Some((own.title, own.body))
 }

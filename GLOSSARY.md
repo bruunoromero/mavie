@@ -36,6 +36,10 @@ _Avoid_: Reward, confetti, animation
 A prompt to act on a **Habit** now. It stays open until the owner does it, shrinks it to a **Tiny Version**, or makes a **Conscious Skip**. One for Water is different: it comes only while the owner is **Behind**, and nothing follows it up.
 _Avoid_: Reminder, alert, notification
 
+**Wording**:
+One of the ways to say the same thing in a push. All of a message take turns, so that none becomes wallpaper, and every one means the same.
+_Avoid_: Variation, variant, template
+
 **Tiny Version**:
 A deliberately small way of doing a **Habit**, such as one **Treadmill Episode** or ten minutes at home. It counts as a full success, and nothing tells afterwards which one it was.
 _Avoid_: Partial, fallback, minimum
