@@ -171,7 +171,8 @@ impl Mavie {
     }
 
     /// Opening the app happens often and mostly changes nothing. Then nothing is written, and
-    /// the alarm is still the right one, because it follows from the state.
+    /// the alarm is still the right one, because it follows from the state. An opening never
+    /// brings pushes, so there are none to send.
     async fn opened(&self, now: &Zoned) -> Result<State> {
         let before = self.load().await?;
         let json = serde_json::to_string(&before)?;

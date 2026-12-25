@@ -2,9 +2,9 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, mark};
 use mavie_rules::{
-    Action::{self, DeleteFuel, MarkFuel, RestoreFuel, WriteFuel},
+    Action::{self, DeleteFuel, RestoreFuel, WriteFuel},
     Event, Fuel, FuelDraft, FuelEntry, FuelId,
     FuelRefusal::{Blank, Changed, Deleted, Full, TooLong},
     Screen,
@@ -34,10 +34,6 @@ fn write(id: FuelId, text: &str) -> Action {
 
 fn edit(id: FuelId, from: &str, to: &str) -> Action {
     WriteFuel(change(id, from, to))
-}
-
-fn mark(id: FuelId, strong: bool) -> Action {
-    MarkFuel { id, strong }
 }
 
 /// The text of the notes marked as strong, in the order of the list.

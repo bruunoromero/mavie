@@ -8,22 +8,25 @@ pub fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
 }
 
-/// Loads the app again without the owner asking for it.
-pub fn reload_by_itself() {
+/// What [`RELOADING`] then says if the backend doesn't know yet that the owner opened the app.
+const NOT_TOLD: &str = "not_told";
+
+/// Loads the app again without the owner asking for it. `is_told` is whether the backend knows
+/// that they opened it.
+pub fn reload_by_itself(is_told: bool) {
     if let Some(storage) = until_closed() {
-        _ = storage.set_item(RELOADING, "yes");
+        _ = storage.set_item(RELOADING, if is_told { "told" } else { NOT_TOLD });
     }
     _ = window().location().reload();
 }
 
-/// Whether that is why the app started. Call it once, at the start: it forgets it.
-pub fn take_reloaded_by_itself() -> bool {
-    let Some(storage) = until_closed() else {
-        return false;
-    };
-    let reloaded = matches!(storage.get_item(RELOADING), Ok(Some(_)));
+/// If that is why the app started, whether the backend knew then that the owner had opened it.
+/// Call it once, at the start: it forgets it.
+pub fn take_reloaded_by_itself() -> Option<bool> {
+    let storage = until_closed()?;
+    let reloading = storage.get_item(RELOADING).ok().flatten()?;
     _ = storage.remove_item(RELOADING);
-    reloaded
+    Some(reloading != NOT_TOLD)
 }
 
 /// Kept only for as long as this window is open.

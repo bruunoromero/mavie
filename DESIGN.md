@@ -40,7 +40,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Pattern | Component | For |
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
-| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on, and for a Tiny Version on the treadmill; `Mat` for ten minutes at home. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
+| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on, for a Tiny Version on the treadmill, and already while they choose something smaller; `Mat` for ten minutes at home. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
 | Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with three places as the target. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
@@ -50,7 +50,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
-| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long |
+| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long. It may be longer where the screen is about them |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |

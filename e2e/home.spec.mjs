@@ -30,15 +30,14 @@ for (const [name, time, state, title, actions] of SITUATIONS) {
     await mavie.setUp(time, state);
     const page = await mavie.open();
     await mavie.says(title);
-    const buttons = mavie.main.locator("button:not(nav button)");
-    await expect.poll(async () => (await buttons.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim())).toEqual(actions);
+    await mavie.offers(actions);
 
     // On the smallest iPhone, and with the largest text it is made for.
     await page.setViewportSize({ width: 375, height: 667 });
     for (const size of ["100%", "150%"]) {
       await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-      for (const button of await buttons.all()) {
+      for (const button of await mavie.actions.all()) {
         // Layout size: an entrance or a press may scale it for a moment.
         const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
         expect(Math.min(width, height), await button.innerText()).toBeGreaterThanOrEqual(44);

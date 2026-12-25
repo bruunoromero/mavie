@@ -105,6 +105,17 @@ class Mavie {
     return this.page.locator("main:not([inert])");
   }
 
+  /** What the home offers, without the icons over the picture. */
+  get actions() {
+    return this.main.locator("button:not(nav button)");
+  }
+
+  /** Waits until the home offers just that, in this order. */
+  offers = (names) =>
+    expect
+      .poll(async () => (await this.actions.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim()))
+      .toEqual(names);
+
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();
   says = (title) => expect(this.main.locator("h1").first()).toHaveText(title);

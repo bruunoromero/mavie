@@ -3,13 +3,12 @@
 
 mod common;
 
-use common::{Mavie, answer, set_day, write_fuel};
+use common::{Mavie, answer, set_day, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{self, CheckIn, MarkFuel, SendTest, StartTestWeek, StopTestWeek},
+    Action::{self, CheckIn, SendTest, StartTestWeek, StopTestWeek},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened, Owner, PhoneGone, PhoneSaved, TestPushReceived},
-    FuelId,
     Habit::Movement,
     Message::{self, Weekly},
     Outcome, Page, Receipt,
@@ -223,21 +222,10 @@ fn opening_the_app_again_the_same_day_changes_nothing_stored() {
     }
 }
 
-/// These notes, all strong but the last.
-fn with_notes(texts: &[&str]) -> (Mavie, Outcome) {
-    let (mut mavie, mut last) = opened("2026-12-24 09:00");
-    for (id, text) in (1..).zip(texts) {
-        mavie.owner("2026-12-24 09:00", write_fuel(id, text));
-        let strong = (id as usize) < texts.len();
-        let id = FuelId(id);
-        last = mavie.owner("2026-12-24 09:00", MarkFuel { id, strong });
-    }
-    (mavie, last)
-}
-
 #[test]
 fn it_carries_another_strong_note_each_week_the_one_that_the_home_shows() {
-    let (mut mavie, open) = with_notes(&["Serra", "Praia", "Rir alto", "Dormir bem"]);
+    let mut mavie = with_notes(&["Serra", "Praia", "Rir alto", "Dormir bem"], &[1, 2, 3]);
+    let open = mavie.event("2026-12-24 09:00", AppOpened);
     let mut wake = open.next_wake;
     let mut carried = Vec::new();
     for at in WEEKLY {

@@ -127,7 +127,11 @@ pub fn Quote(
 ) -> impl IntoView {
     let i18n = use_i18n();
     view! {
-        <p class="mt-3.5 line-clamp-4 wrap-anywhere text-pretty" class:text-fuel=is_lead>
+        <p class=if is_lead {
+            "mt-3.5 line-clamp-8 wrap-anywhere text-fuel text-pretty"
+        } else {
+            "mt-3.5 line-clamp-4 wrap-anywhere text-pretty"
+        }>
             {t!(i18n, fuel.quote, text)}
         </p>
     }

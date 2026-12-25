@@ -12,13 +12,20 @@ use crate::{
 use leptos::prelude::*;
 use mavie_rules::{Action, Anime, Page, Screen};
 
-/// What is in the two fields. It is no draft, because it is quickly typed again, but it stays
+/// What is in the two fields.
+#[derive(Clone, Default)]
+struct Typed {
+    name: String,
+    episode: String,
+}
+
+/// What the owner is typing. It is no draft, because it is quickly typed again, but it stays
 /// while the page is open: a failed save takes the screen away for a moment, and the page with
 /// it.
 #[derive(Clone, Copy)]
 pub struct AnimeForm {
-    /// The name and the number, once the owner typed anything.
-    typed: RwSignal<Option<(String, String)>>,
+    /// Once the owner typed anything.
+    typed: RwSignal<Option<Typed>>,
     /// What was last sent to be saved.
     sent: StoredValue<Option<Anime>>,
 }
@@ -48,17 +55,20 @@ impl AnimeForm {
 pub fn AnimeEditor(form: AnimeForm, backend: Backend, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
     let Backend { screen, busy, .. } = backend;
-    let (name, episode) = untrack(|| form.typed.get()).unwrap_or_else(|| {
+    let first = untrack(|| form.typed.get()).unwrap_or_else(|| {
         let anime = untrack(|| known(screen));
-        let saved = anime.map(|anime| (anime.name, anime.next_episode.to_string()));
+        let saved = anime.map(|anime| Typed {
+            name: anime.name,
+            episode: anime.next_episode.to_string(),
+        });
         saved.unwrap_or_default()
     });
-    let fields = RwSignal::new((name.clone(), episode.clone()));
-    let typed = move |change: &dyn Fn(&mut (String, String))| {
+    let fields = RwSignal::new(first.clone());
+    let typed = move |change: &dyn Fn(&mut Typed)| {
         fields.update(change);
         form.typed.set(Some(fields.get_untracked()));
     };
-    let anime = Memo::new(move |_| fields.with(|(name, episode)| Anime::typed(name, episode)));
+    let anime = Memo::new(move |_| fields.with(|it| Anime::typed(&it.name, &it.episode)));
     let save = move |_| {
         if let Some(anime) = anime.get_untracked() {
             form.sent.set_value(Some(anime.clone()));
@@ -79,15 +89,15 @@ pub fn AnimeEditor(form: AnimeForm, backend: Backend, pages: Pages) -> impl Into
             <p class="text-pretty">{t_string!(i18n, anime.intro)}</p>
             <TextField
                 label=t_string!(i18n, anime.name)
-                value=name
-                on_input=move |name| typed(&|fields| fields.0.clone_from(&name))
+                value=first.name
+                on_input=move |name| typed(&|fields| fields.name.clone_from(&name))
                 attr:maxlength=Anime::LONGEST_NAME
                 attr:autocapitalize="words"
             />
             <TextField
                 label=t_string!(i18n, anime.next_episode)
-                value=episode
-                on_input=move |episode| typed(&|fields| fields.1.clone_from(&episode))
+                value=first.episode
+                on_input=move |episode| typed(&|fields| fields.episode.clone_from(&episode))
                 attr:inputmode="numeric"
                 attr:placeholder="1"
             />

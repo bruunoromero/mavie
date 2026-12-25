@@ -3,7 +3,8 @@
 
 use crate::{
     DayKind, Message, Page, Push, SILENT_UNTIL, State, absence, answer_on, comeback, day_of,
-    is_silent, unanswered_slot, until_silence, wants_movement,
+    is_silent, launch_sequence::is_at_second_step, meeting, unanswered_slot, until_silence,
+    wants_movement,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -36,11 +37,7 @@ impl MorningPush {
 /// push whose time has come is left for its alarm. Any other time is in the future, so that a
 /// day can't be asked about at once when it becomes a Home Day after the time for it.
 pub(crate) fn plan(state: &mut State, now: &Zoned) {
-    let is_due = state
-        .morning_push
-        .planned
-        .is_some_and(|at| at <= now.timestamp());
-    if is_due && useful_for(state, now).is_some() {
+    if due(state, now).is_some() {
         return;
     }
     state.morning_push.planned = day_of(now)
@@ -54,13 +51,10 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
         .find(|time| *time > now.timestamp());
 }
 
-/// Returns the push if it is due. Its time is then over, so asking again can't send it twice.
+/// Returns the push if it is due. Its day then has one, so asking again can't send it twice.
 pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
-    let planned = &mut state.morning_push.planned;
-    planned.take_if(|at| *at <= now.timestamp())?;
-    let useful_for = useful_for(state, now)?;
+    let (message, useful_for) = due(state, now)?;
     let today = day_of(now);
-    let message = message(state, today)?;
     state.morning_push.last_sent = Some(today);
     if message == Message::Weekly {
         state.morning_push.last_weekly = Some(today);
@@ -80,21 +74,23 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     Some(push.only_before_silence(now))
 }
 
-/// How long today's push is still worth sending. The question is until the Launch Sequence begins
-/// that the day goes by without an answer, and the Weekly Message all day. `None` if there is
-/// none to send.
-fn useful_for(state: &State, now: &Zoned) -> Option<Duration> {
-    let today = day_of(now);
-    if is_silent(now) {
+/// The push whose time has come, and how long it is still worth sending. The question is until
+/// the Launch Sequence begins that the day goes by without an answer, and the Weekly Message all
+/// day.
+fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
+    let planned = state.morning_push.planned?;
+    if planned > now.timestamp() || is_silent(now) {
         return None;
     }
-    if message(state, today)? == Message::Weekly {
-        return Some(until_silence(now));
+    let today = day_of(now);
+    let message = message(state, today)?;
+    if message == Message::Weekly {
+        return Some((message, until_silence(now)));
     }
     let sequence = today.to_datetime(unanswered_slot(state, today)?.nudged_from());
     let begins = sequence.to_zoned(now.time_zone().clone()).ok()?;
     let left = Duration::try_from(begins.duration_since(now)).ok()?;
-    (!left.is_zero()).then_some(left)
+    (!left.is_zero()).then_some((message, left))
 }
 
 /// What the push of `day` says, if one is still to come.
@@ -118,9 +114,12 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 
-/// Whether there is something to ask about `day` that no push asked yet.
+/// Whether there is something to ask about `day` that no push asked yet. Whoever is at the
+/// second step, or told about a meeting, already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
         && answer_on(state, day).is_none()
+        && !is_at_second_step(state, day)
+        && meeting::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

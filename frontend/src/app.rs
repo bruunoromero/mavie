@@ -74,8 +74,8 @@ fn Root() -> impl IntoView {
     };
 
     // A page can also start unseen. Then it counts once it is shown.
-    if !take_reloaded_by_itself() && !document().hidden() {
-        backend.is_opened.set_value(true);
+    if !take_reloaded_by_itself().unwrap_or(document().hidden()) {
+        backend.opening.set_value(Opening::New);
     }
     load();
     // Says so as soon as the connection is lost, then keeps trying until it is back.
@@ -94,7 +94,7 @@ fn Root() -> impl IntoView {
             backend.was_left.set_value(true);
         } else {
             backend.forget_another_day();
-            backend.is_opened.set_value(true);
+            backend.opening.set_value(Opening::New);
             load();
         }
     });
@@ -184,7 +184,7 @@ fn Root() -> impl IntoView {
         // Never in the middle of a check-in, of allowing notifications or of typing.
         let is_typing = is_writing.get() || anime_form.is_typed();
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
-            reload_by_itself();
+            reload_by_itself(backend.opening.get_value() == Opening::Told);
         }
     });
 
@@ -286,9 +286,19 @@ pub struct Backend {
     unsure: StoredValue<Option<(Action, Zoned)>>,
     /// Whether the owner left the app since their last action.
     was_left: StoredValue<bool>,
-    /// Whether the owner opened the app, or came back to it, and the backend doesn't know yet.
-    /// What the app loads by itself must not count as using it.
-    is_opened: StoredValue<bool>,
+    /// Set it before loading, whenever the owner opened the app or came back to it.
+    opening: StoredValue<Opening>,
+}
+
+/// Whether the backend knows that the owner opened the app. What the app loads by itself must
+/// not count as using it.
+#[derive(Clone, Copy, PartialEq)]
+enum Opening {
+    /// No request has told it yet, not even one that is still running.
+    New,
+    /// The backend may not have taken it, so the next request tells it again.
+    Untold,
+    Told,
 }
 
 impl Backend {
@@ -301,7 +311,7 @@ impl Backend {
             celebration: RwSignal::new(None),
             unsure: StoredValue::new(None),
             was_left: StoredValue::new(false),
-            is_opened: StoredValue::new(false),
+            opening: StoredValue::new(Opening::Told),
         }
     }
 
@@ -327,11 +337,15 @@ impl Backend {
                 Some(action) => self.save(action, &asked).await,
                 None => self.load().await,
             };
-            let answer = match answer {
+            let mut answer = match answer {
                 // The phone slept until another day before the answer got here.
                 Ok(old) if old.is_for(&asked) && !old.is_for(&now()) => self.load().await,
                 answer => answer,
             };
+            // The owner came back meanwhile, and that load was dropped.
+            while self.opening.get_value() == Opening::New {
+                answer = self.load().await.or(answer);
+            }
             self.show(answer, action.map(|action| (action, asked)));
             let is_fine = self.problem.get_untracked().is_none();
             self.test_sent.set(is_fine && is_test);
@@ -340,14 +354,22 @@ impl Backend {
     }
 
     async fn load(self) -> Result<Screen, ApiError> {
-        if !self.is_opened.get_value() {
+        if self.opening.get_value() == Opening::Told {
             return fetch_screen().await;
         }
-        let answer = open_screen().await;
-        if answer.is_ok() {
-            self.is_opened.set_value(false);
+        self.opening.set_value(Opening::Untold);
+        let (answer, is_told) = open_screen().await;
+        if is_told {
+            self.opening_was_told();
         }
         answer
+    }
+
+    /// One that came since then is still new.
+    fn opening_was_told(self) {
+        if self.opening.get_value() == Opening::Untold {
+            self.opening.set_value(Opening::Told);
+        }
     }
 
     /// When saving fails, only the answer may have got lost. So the old screen goes, and
@@ -361,6 +383,8 @@ impl Backend {
                 self.load().await
             }
             Ok(screen) => {
+                // Whoever does something uses the app too.
+                self.opening_was_told();
                 if screen.is_too_late(&action) {
                     self.unsure.set_value(Some((action, asked.clone())));
                 }

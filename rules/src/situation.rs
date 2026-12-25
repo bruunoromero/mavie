@@ -60,7 +60,7 @@ impl Screen {
         match self.mood(now) {
             Mood::Happy => Situation::Started,
             Mood::Asleep if self.is_resting() => Situation::Resting,
-            Mood::Asleep | Mood::Ready if self.is_on_the_way(today) => {
+            Mood::Asleep | Mood::Ready if self.is_at_second_step(today) => {
                 self.tiny.map_or(Situation::OnTheWay, Situation::Tiny)
             }
             Mood::Asleep => Situation::Night,
@@ -158,7 +158,8 @@ impl Screen {
         self.resting && !self.checked_in && self.today() == Some(DayKind::Home)
     }
 
-    fn is_on_the_way(&self, today: Option<DayKind>) -> bool {
+    /// Whether the owner is on their way, or chose a Tiny Version instead.
+    fn is_at_second_step(&self, today: Option<DayKind>) -> bool {
         self.set_off && today == Some(DayKind::Home) && self.answer != Some(Answer::Skip)
     }
 
@@ -173,19 +174,21 @@ impl Screen {
         if meeting.is_some_and(|it| it.is_running(now)) {
             return Situation::InMeeting;
         }
-        if self.answer == Some(Answer::Skip) {
-            return Situation::Skipped;
-        }
+        let picked = match self.answer {
+            Some(Answer::Skip) => return Situation::Skipped,
+            Some(Answer::Slot(slot)) => Some(slot),
+            None => None,
+        };
         if self.comeback {
             return Situation::Comeback;
         }
         if let Some(meeting) = meeting {
             return Situation::GetUp(meeting.slot);
         }
-        match self.answer {
-            Some(Answer::Slot(slot)) if !self.is_nudged(slot, now) => Situation::Planned(slot),
-            Some(Answer::Slot(slot)) => Situation::GetUp(slot),
-            Some(Answer::Skip) | None => match self.unanswered_slot {
+        match picked {
+            Some(slot) if !self.is_nudged(slot, now) => Situation::Planned(slot),
+            Some(slot) => Situation::GetUp(slot),
+            None => match self.unanswered_slot {
                 Some(slot) if self.is_nudged(slot, now) => Situation::GetUp(slot),
                 _ if self.slots_left(now).is_empty() => Situation::HomeDay,
                 _ => Situation::Question,

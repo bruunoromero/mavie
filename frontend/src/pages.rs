@@ -8,8 +8,6 @@ use mavie_rules::{FROM_PUSH, Page};
 #[derive(Clone, Copy)]
 pub struct Pages {
     current: RwSignal<Page>,
-    /// Where the owner was when they last opened a page.
-    opened_from: StoredValue<Page>,
     /// Goes off each time a tapped push opened a page, also the one that was already open.
     pub tapped: Trigger,
     /// Whether the app was loaded by a tapped push, as iPhones do it: they tell nobody but the
@@ -22,7 +20,6 @@ impl Pages {
     pub fn new() -> Self {
         let pages = Self {
             current: RwSignal::new(in_address()),
-            opened_from: StoredValue::new(Page::Home),
             tapped: Trigger::new(),
             loaded_by_push: window().location().search().as_deref() == Ok(FROM_PUSH),
         };
@@ -54,9 +51,12 @@ impl Pages {
         self.current.get()
     }
 
-    /// Where a page that can be opened from several leads back to.
+    /// Where a page that can be opened from several leads back to. The browser keeps it with
+    /// the page, so it is right also after going back to one, or a reload.
     pub fn opened_from(self) -> Page {
-        self.opened_from.get_value()
+        let path = window().history().and_then(|history| history.state());
+        let path = path.ok().and_then(|path| path.as_string());
+        path.map_or(Page::Home, |path| Page::at(&path))
     }
 
     pub fn open(self, page: Page) {
@@ -64,10 +64,10 @@ impl Pages {
         if current == page {
             return;
         }
-        self.opened_from.set_value(current);
+        let opened_from = current.path().into();
         let history = window().history();
         _ = history
-            .and_then(|history| history.push_state_with_url(&JsValue::NULL, "", Some(page.path())));
+            .and_then(|history| history.push_state_with_url(&opened_from, "", Some(page.path())));
         self.current.set(page);
     }
 

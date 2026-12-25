@@ -3,7 +3,7 @@
 
 use crate::{
     Answer, Message, MovementSlot, Page, Push, State, answer_on, comeback, day_of, is_silent,
-    launch_sequence::{is_on_the_way, set_off_at, tiny_version},
+    launch_sequence::{is_at_second_step, set_off_at, tiny_version},
     meeting::{Meeting, meeting_on, slot_on},
     unanswered_slot, wants_movement,
 };
@@ -24,7 +24,7 @@ pub(crate) const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30)
 /// a meeting are as far apart.
 const APART: SignedDuration = SignedDuration::from_mins(10);
 /// How far to look for the next one. The question comes first on every Home Day, and every
-/// event plans anew, so this only matters if that day's question was asked before.
+/// event plans anew, so this only matters if that day has none left.
 const DAYS_TO_SEARCH: usize = 14;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -286,7 +286,7 @@ fn message(state: &State, nudge: Nudge) -> Message {
     if tiny_version(state, nudge.day).is_some() {
         return Message::NudgeTinyVersion;
     }
-    if is_on_the_way(state, nudge.day) {
+    if is_at_second_step(state, nudge.day) {
         return Message::NudgeOnTheWay;
     }
     if comeback::is_due(state, nudge.day) {

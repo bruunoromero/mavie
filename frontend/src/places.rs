@@ -54,7 +54,7 @@ pub fn Gym(sky: Signal<Sky>) -> impl IntoView {
 pub fn Mat(sky: Signal<Sky>) -> impl IntoView {
     view! {
         <Indoors sky />
-        <path class="fill-water" d="M102 316h196l22 30H80z" />
+        <path class="fill-mat" d="M102 316h196l22 30H80z" />
     }
 }
 

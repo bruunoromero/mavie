@@ -32,6 +32,23 @@ pub fn write_fuel(id: u64, text: &str) -> Action {
     Action::WriteFuel(draft)
 }
 
+pub fn mark(id: FuelId, strong: bool) -> Action {
+    Action::MarkFuel { id, strong }
+}
+
+/// Mavie with these notes since the morning of 2026-12-24, of which the ids in `strong` are
+/// strong. The first note has the id 1.
+pub fn with_notes(texts: &[&str], strong: &[u64]) -> Mavie {
+    let mut mavie = Mavie::new();
+    for (id, text) in (1..).zip(texts) {
+        mavie.owner("2026-12-24 08:00", write_fuel(id, text));
+    }
+    for id in strong {
+        mavie.owner("2026-12-24 08:00", mark(FuelId(*id), true));
+    }
+    mavie
+}
+
 /// Mavie as the owner lives with it. Between events the state is stored and read
 /// back, as if the backend restarted every time.
 #[derive(Clone)]

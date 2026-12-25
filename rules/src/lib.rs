@@ -763,7 +763,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
-        set_off: launch_sequence::is_on_the_way(state, day_of(now)),
+        set_off: launch_sequence::is_at_second_step(state, day_of(now)),
         tiny: launch_sequence::tiny_version(state, day_of(now)),
         meeting: meeting::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
@@ -780,15 +780,17 @@ fn answer_on(state: &State, day: Date) -> Option<Answer> {
     state.answers.on(day)
 }
 
+/// Whether that day has a check-in for Movement.
+fn has_moved(state: &State, day: Date) -> bool {
+    let habit = Habit::Movement;
+    state.check_ins.contains(&CheckIn { habit, day })
+}
+
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
 /// neither started nor skipped, and not in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
-    let check_in = CheckIn {
-        habit: Habit::Movement,
-        day,
-    };
     state.days.kind(day) == DayKind::Home
-        && !state.check_ins.contains(&check_in)
+        && !has_moved(state, day)
         && answer_on(state, day) != Some(Answer::Skip)
         && !absence::is_absent(state, day)
 }

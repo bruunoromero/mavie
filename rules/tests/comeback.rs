@@ -3,11 +3,11 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day, write_fuel};
+use common::{Mavie, answer, mark, pick, set_day, with_notes, write_fuel};
 use mavie_rules::{
     Action::{
-        self, CheckIn, DeleteFuel, EndMeeting, InMeeting, MarkFuel, Rest, SetOff, ShrinkTo,
-        TakeBackSkip, UndoCheckIn,
+        CheckIn, DeleteFuel, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip,
+        UndoCheckIn,
     },
     Answer::Skip,
     DayKind::{Home, Office},
@@ -201,23 +201,6 @@ fn an_app_with_an_older_backend_goes_on_as_on_any_day() {
     assert_eq!(older.situation(&mavie.now("2026-12-29 09:00")), Question);
 }
 
-/// These notes, of which the ids in `strong` are strong. The first note has the id 1.
-fn with_notes(texts: &[&str], strong: &[u64]) -> Mavie {
-    let mut mavie = new();
-    for (id, text) in (1..).zip(texts) {
-        mavie.owner("2026-12-24 21:00", write_fuel(id, text));
-    }
-    for id in strong {
-        mavie.owner("2026-12-24 21:01", mark(*id));
-    }
-    mavie
-}
-
-fn mark(id: u64) -> Action {
-    let id = FuelId(id);
-    MarkFuel { id, strong: true }
-}
-
 /// The note that the Comeback leads with, if it is one that has a note.
 fn note(mavie: &Mavie, local_time: &str) -> Option<String> {
     let screen = mavie.screen(local_time);
@@ -233,7 +216,7 @@ fn it_leads_with_a_strong_note_or_any_if_none_is_strong() {
         let led = note(&mavie, "2026-12-29 09:00");
         assert_eq!(led.as_deref(), Some(expected), "{strong:?} are strong");
     }
-    assert_eq!(note(&with_notes(&[], &[]), "2026-12-29 09:00"), None);
+    assert_eq!(note(&new(), "2026-12-29 09:00"), None);
 }
 
 #[test]
@@ -273,18 +256,18 @@ fn each_time_it_is_another_strong_note_and_the_same_all_day() {
 fn todays_note_stays_whatever_the_owner_does_with_others() {
     let mut mavie = with_notes(&["Serra", "Praia"], &[]);
 
-    mavie.owner("2026-12-29 09:00", mark(2));
+    mavie.owner("2026-12-29 09:00", mark(FuelId(2), true));
     assert_eq!(note(&mavie, "2026-12-29 09:01").as_deref(), Some("Serra"));
 
     // If it is deleted, another one takes its place, and stays too.
     mavie.owner("2026-12-29 09:02", DeleteFuel(FuelId(1)));
     assert_eq!(note(&mavie, "2026-12-29 09:02").as_deref(), Some("Praia"));
     mavie.owner("2026-12-29 09:03", write_fuel(3, "Rir alto"));
-    mavie.owner("2026-12-29 09:03", mark(3));
+    mavie.owner("2026-12-29 09:03", mark(FuelId(3), true));
     assert_eq!(note(&mavie, "2026-12-29 09:04").as_deref(), Some("Praia"));
 
     // The first note ever comes at once.
-    let mut mavie = with_notes(&[], &[]);
+    let mut mavie = new();
     mavie.owner("2026-12-29 09:00", write_fuel(1, "Serra"));
     assert_eq!(note(&mavie, "2026-12-29 09:00").as_deref(), Some("Serra"));
 }

@@ -1,5 +1,5 @@
 /* Every value of the design. DESIGN.md says how to use them. The approved one that no screen
-   uses yet waits for a later milestone: the type size fuel. */
+   uses yet waits for a later milestone: water. */
 
 /* From @fontsource-variable/fredoka in package.json, copied by index.html. */
 @font-face {
@@ -138,6 +138,7 @@
   --color-rug: #ff7f50;
   --color-shoe: #ff5a3c;
   --color-sole: #fff;
+  --color-mat: #4cb8dd;
   --color-treadmill: #22303a;
   --color-treadmill-screen: #ffd34d;
 

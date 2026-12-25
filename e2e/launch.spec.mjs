@@ -92,7 +92,7 @@ test("Mavie stays where they are while an answer that got lost is looked up", as
     answer = undefined;
     await act();
     await expect.poll(() => answer).toBeDefined();
-    await expect(mavie.main.locator("button:not(nav button)")).toHaveCount(0);
+    await expect(mavie.actions).toHaveCount(0);
     await expect(place).toBeVisible();
     answer();
     await mavie.says("Não consegui salvar.");

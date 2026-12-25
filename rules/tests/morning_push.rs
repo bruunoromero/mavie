@@ -5,7 +5,9 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{CheckIn, TakeBackSkip, UndoCheckIn},
+    Action::{
+        self, CheckIn, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn,
+    },
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -13,6 +15,7 @@ use mavie_rules::{
     Message,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     Page, Push, SubscriptionFingerprint,
+    TinyVersion::AtHome,
 };
 use std::time::Duration;
 
@@ -41,7 +44,11 @@ fn questions(mavie: &Mavie, wake: Option<Timestamp>) -> Vec<String> {
 
 /// Also when a Comeback takes its place, because it goes by the same rules.
 fn is_question(push: &Push) -> bool {
-    matches!(push.message, Message::Question | Message::Comeback)
+    is_morning(push.message)
+}
+
+fn is_morning(message: Message) -> bool {
+    matches!(message, Message::Question | Message::Comeback)
 }
 
 /// Opens the app on the evening before the 25th, and then lets an alarm fire. Tells what it
@@ -247,4 +254,73 @@ fn a_day_that_starts_again_by_travelling_has_no_second_question() {
     mavie.travel_to(common::SAO_PAULO);
 
     assert_eq!(planned(&mut mavie, "2026-12-24 23:00"), "2026-12-26 10:30");
+}
+
+/// What still goes out on the 25th after these actions at 09:00.
+fn left_on_the_25th(mavie: &mut Mavie, actions: &[Action]) -> Vec<(String, Message)> {
+    let mut wake = None;
+    for action in actions {
+        let outcome = mavie.owner("2026-12-25 09:00", action.clone());
+        assert!(outcome.pushes.is_empty());
+        wake = outcome.next_wake;
+    }
+    let sent = mavie.alarms_until("2026-12-25 23:59", wake).into_iter();
+    sent.map(|(at, push)| (at[11..].to_owned(), push.message))
+        .collect()
+}
+
+#[test]
+fn whoever_already_goes_or_told_about_a_meeting_is_not_asked() {
+    for actions in [
+        &[SetOff][..],
+        &[ShrinkTo(AtHome)],
+        &[InMeeting],
+        &[InMeeting, EndMeeting],
+        &[SetOff, InMeeting],
+        // Back at their step, as before.
+        &[SetOff, Rest, TakeBackSkip],
+        &[SetOff, CheckIn(Movement), UndoCheckIn(Movement)],
+    ] {
+        for in_lapse in [false, true] {
+            let mut mavie = Mavie::new();
+            if in_lapse {
+                mavie.event("2026-12-18 09:00", AlarmFired);
+            }
+
+            let sent = left_on_the_25th(&mut mavie, actions);
+
+            assert!(!sent.iter().any(|(_, it)| is_morning(*it)), "{actions:?}");
+            // Those around the slot stay.
+            let nudges = sent.iter().filter(|(at, _)| at.as_str() >= "18:45");
+            assert_eq!(nudges.count(), 4, "after {actions:?}: {sent:?}");
+        }
+    }
+}
+
+#[test]
+fn taking_that_back_brings_only_what_is_still_ahead() {
+    let mut mavie = Mavie::new();
+    let actions = [SetOff, answer(Skip), TakeBackSkip];
+    let early = left_on_the_25th(&mut mavie.clone(), &actions);
+    assert_eq!(early[0], ("10:30".to_owned(), Message::Question));
+
+    mavie.owner("2026-12-25 10:29", SetOff);
+    mavie.owner("2026-12-25 10:31", answer(Skip));
+    let late = mavie.owner("2026-12-25 10:32", TakeBackSkip);
+
+    assert!(late.pushes.is_empty());
+    assert_eq!(next_question(&mavie, late.next_wake), "2026-12-26 10:30");
+}
+
+#[test]
+fn a_late_alarm_does_not_ask_whoever_went_meanwhile() {
+    for action in [SetOff, ShrinkTo(AtHome), InMeeting] {
+        let mut mavie = Mavie::new();
+        planned(&mut mavie, "2026-12-24 20:00");
+        mavie.owner("2026-12-25 10:31", action.clone());
+
+        let late = mavie.event("2026-12-25 10:32", AlarmFired);
+
+        assert!(late.pushes.is_empty(), "after {action:?}");
+    }
 }

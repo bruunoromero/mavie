@@ -8,7 +8,6 @@ const lapse = {
   fuel: [note(1, "Dormir bem", false), note(2, "Subir a serra com eles", true)],
 };
 const HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
-const buttons = (mavie) => mavie.main.locator("button:not(nav button)").allInnerTexts();
 
 test("it leads with a strong note, only offers something tiny, and ends with a check-in", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`, lapse);
@@ -19,18 +18,18 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   // Not beside it.
   await expect(mavie.main.getByText("Dormir bem")).toHaveCount(0);
   const offered = [
-    "Um episódio na esteira\nÉ só andar e assistir",
-    "10 minutos em casa\nSem sair, sem trocar de roupa",
+    "Um episódio na esteira É só andar e assistir",
+    HOME,
     "Hoje não",
     "Vou ao escritório",
   ];
-  expect(await buttons(mavie)).toEqual(offered);
+  await mavie.offers(offered);
 
   // A choice that isn't saved is not shown as made, and nothing is lost.
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap(HOME);
   await mavie.says("Não consegui salvar.");
-  expect(await buttons(mavie)).toEqual(offered);
+  await mavie.offers(offered);
   await page.unroute("**/api/actions");
 
   await mavie.tap(HOME);

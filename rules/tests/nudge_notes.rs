@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Mavie, pick, write_fuel};
+use common::{Mavie, pick, with_notes, write_fuel};
 use mavie_rules::{
     Action::{self, DeleteFuel, RestoreFuel, SetOff},
     Event::AlarmFired,
@@ -13,11 +13,8 @@ use mavie_rules::{
 
 /// Mavie with these notes since the morning of 2026-12-24, and lunch picked on the 25th. The
 /// first note has the id 1.
-fn with_notes(texts: &[&str]) -> Mavie {
-    let mut mavie = Mavie::new();
-    for (id, text) in (1..).zip(texts) {
-        mavie.owner("2026-12-24 08:00", write_fuel(id, text));
-    }
+fn lunch_with_notes(texts: &[&str]) -> Mavie {
+    let mut mavie = with_notes(texts, &[]);
     mavie.owner("2026-12-25 09:00", pick(Lunch));
     mavie
 }
@@ -32,7 +29,7 @@ fn nudge(mavie: &mut Mavie, local_time: &str) -> (Message, Option<String>) {
 
 #[test]
 fn the_one_just_before_the_slot_and_the_last_carry_a_note() {
-    let mut mavie = with_notes(&["Subir a serra"]);
+    let mut mavie = lunch_with_notes(&["Subir a serra"]);
     let note = || Some("Subir a serra".to_owned());
     for (at, expected) in [
         ("12:45", (NudgeFirst, None)),
@@ -47,7 +44,7 @@ fn the_one_just_before_the_slot_and_the_last_carry_a_note() {
 #[test]
 fn those_with_something_else_to_say_carry_none() {
     // The first of the day comes only 5 minutes before the slot.
-    let mut mavie = with_notes(&["Subir a serra"]);
+    let mut mavie = lunch_with_notes(&["Subir a serra"]);
     mavie.owner("2026-12-26 12:50", pick(Lunch));
     assert_eq!(nudge(&mut mavie, "2026-12-26 12:55"), (NudgeFirst, None));
 
@@ -63,7 +60,7 @@ fn those_with_something_else_to_say_carry_none() {
 
 #[test]
 fn without_notes_they_say_what_they_always_say() {
-    let mut mavie = with_notes(&[]);
+    let mut mavie = lunch_with_notes(&[]);
     for (at, message) in [
         ("12:45", NudgeFirst),
         ("12:55", NudgeBefore),
@@ -101,7 +98,7 @@ const DAYS: [&str; 6] = [
 
 #[test]
 fn every_note_comes_once_before_any_comes_again() {
-    let mut mavie = with_notes(&FOUR);
+    let mut mavie = lunch_with_notes(&FOUR);
 
     let carried = carried(&mut mavie, &FOUR, &DAYS);
 
@@ -120,13 +117,16 @@ fn every_note_comes_once_before_any_comes_again() {
 #[test]
 fn the_only_note_comes_each_time() {
     let one = ["Subir a serra"];
-    assert_eq!(carried(&mut with_notes(&one), &one, &DAYS[..2]), [1; 4]);
+    assert_eq!(
+        carried(&mut lunch_with_notes(&one), &one, &DAYS[..2]),
+        [1; 4]
+    );
 }
 
 #[test]
 fn a_new_note_comes_before_those_that_came_already() {
     let texts = ["Subir a serra", "Brincar no chão", "Dormir bem"];
-    let mut mavie = with_notes(&texts[..2]);
+    let mut mavie = lunch_with_notes(&texts[..2]);
     carried(&mut mavie, &texts, &DAYS[..1]);
 
     mavie.owner("2026-12-25 20:00", write_fuel(3, texts[2]));
@@ -140,7 +140,7 @@ fn delete(id: u64) -> Action {
 
 #[test]
 fn a_deleted_note_never_comes_and_one_brought_back_keeps_its_turn() {
-    let mut mavie = with_notes(&FOUR);
+    let mut mavie = lunch_with_notes(&FOUR);
     let first = carried(&mut mavie, &FOUR, &DAYS[..1]);
     let (gone, next): (Vec<_>, Vec<_>) = (1..=4).partition(|id| first.contains(id));
 
@@ -162,7 +162,7 @@ fn a_deleted_note_never_comes_and_one_brought_back_keeps_its_turn() {
 
 /// How the last nudge of the 25th carries a note with this text.
 fn as_carried(text: &str) -> String {
-    let mut mavie = with_notes(&[text]);
+    let mut mavie = lunch_with_notes(&[text]);
     nudge(&mut mavie, "2026-12-25 13:15").1.unwrap()
 }
 
@@ -195,7 +195,7 @@ fn a_long_note_ends_after_a_whole_word() {
 fn a_push_with_any_note_stays_within_what_push_services_take() {
     // They take 4096 bytes, and the encryption needs 103 of them.
     for longest in ["👩‍👩‍👧‍👦", "\u{1}", "\"", "\\ "] {
-        let mut mavie = with_notes(&[&longest.repeat(4_000 / longest.len())]);
+        let mut mavie = lunch_with_notes(&[&longest.repeat(4_000 / longest.len())]);
         let push = mavie.event("2026-12-25 13:15", AlarmFired).pushes.remove(0);
         assert!(serde_json::to_vec(&push).unwrap().len() <= 4096 - 103);
     }
@@ -203,7 +203,7 @@ fn a_push_with_any_note_stays_within_what_push_services_take() {
 
 #[test]
 fn the_phone_gets_the_note_next_to_a_message_that_can_do_without() {
-    let mut mavie = with_notes(&["Subir a serra"]);
+    let mut mavie = lunch_with_notes(&["Subir a serra"]);
 
     let pushes = mavie.event("2026-12-25 13:15", AlarmFired).pushes;
 

@@ -2,8 +2,9 @@
 //! it leads with.
 
 use crate::{
-    CheckIn, DayKind, Habit, State, absence, day_of,
+    DayKind, State, absence, day_of,
     fuel::{FuelId, Notes},
+    has_moved,
     nudge_notes::shorten,
     skip,
     turns::Turns,
@@ -75,16 +76,10 @@ fn is_in_lapse(state: &State, today: Date) -> bool {
     let Some(first) = state.remembers_since else {
         return false;
     };
-    let moved = |day| {
-        state.check_ins.contains(&CheckIn {
-            habit: Habit::Movement,
-            day,
-        })
-    };
     today
         .series(-1.day())
         .skip(1)
-        .take_while(|day| *day >= first && !moved(*day))
+        .take_while(|day| *day >= first && !has_moved(state, *day))
         .filter(|day| state.days.kind(*day) == DayKind::Home && !skip::is_resting(state, *day))
         .nth(LAPSE - 1)
         .is_some()

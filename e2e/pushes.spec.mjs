@@ -57,6 +57,8 @@ const tapOnPhone = (mavie, text) => mavie.page.goto(shownByPhone(text).navigate)
 const worker = ({ context }) => context.serviceWorkers()[0];
 const shown = (mavie) =>
   worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ title }) => title));
+const shownBodies = (mavie) =>
+  worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ body }) => body));
 
 test("the question comes at 10:30, once, and only without an answer", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
@@ -283,17 +285,15 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   await mavie.says("Que bom te ver!");
   await expect(mavie.main.getByText("“Subir a serra”")).toBeVisible();
   // Where only the service worker can choose the words, it chooses the same.
-  const shownBody = () =>
-    worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ body }) => body));
   await deliver(mavie, { message: "comeback", opens: "home", note: "Subir a serra" });
-  await expect.poll(shownBody).toEqual(["Vamos de pouquinho?"]);
+  await expect.poll(() => shownBodies(mavie)).toEqual(["Vamos de pouquinho?"]);
 
   // Without a note it has words of its own.
   await mavie.act({ delete_fuel: 1 });
   await mavie.act({ delete_fuel: 2 });
   await mavie.setUp("2026-12-26 10:30");
   expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
-    title: "Bora recomeçar de pouquinho?",
+    title: "Bora de pouquinho?",
     body: "Dez minutos já contam.",
   });
 });
@@ -322,9 +322,7 @@ test("after two weeks one message a week comes, until the app is opened", async 
   expect(pushService.pushes.slice(2)).toMatchObject([{ message: "nudge_comeback" }]);
   // Where only the service worker can choose the words, it chooses the same.
   await deliver(mavie, { message: "weekly", opens: "home", note: "Serra" });
-  const shownBody = () =>
-    worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ body }) => body));
-  await expect.poll(shownBody).toEqual([body]);
+  await expect.poll(() => shownBodies(mavie)).toEqual([body]);
 
   // Without a note it has words of its own.
   await mavie.act({ delete_fuel: 1 });

@@ -43,9 +43,10 @@ pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
     skip::end_rest(state, today);
 }
 
-/// Also while something else matters more, such as a check-in.
-pub(crate) fn is_on_the_way(state: &State, today: Date) -> bool {
-    set_off_on(state, today).is_some()
+/// Whether the owner is on their way, or chose a Tiny Version instead. Also while something else
+/// matters more, such as a check-in.
+pub(crate) fn is_at_second_step(state: &State, day: Date) -> bool {
+    set_off_on(state, day).is_some()
 }
 
 /// The Tiny Version chosen for `today`, also while something else matters more.

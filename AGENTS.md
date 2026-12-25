@@ -53,4 +53,4 @@ These hold for every change. A new one goes into the document of its area above,
 - Stored state outlives the code. Give every new field of `State`, or of anything inside it, a serde default, and never rename or remove a stored name.
 - Phones can run an older build of the app than the backend, or a newer one. So a new field of a `Screen` needs a serde default and must be one that an older app can ignore.
 - Handling an event twice must be harmless: requests are retried and alarms repeat. Only `SendTest` sends again each time, on purpose.
-- `handle` must return the next wake time for every event, not only for alarms: the backend replaces the alarm each time.
+- `handle` must return the next wake time for every event, not only for alarms: the backend replaces the alarm each time. Only opening the app leaves it alone if the state stays the same (`opened` in `object.rs`), so the wake time must follow from the stored state alone, never from the event.
