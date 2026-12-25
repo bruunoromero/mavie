@@ -635,7 +635,7 @@ impl Totals {
 }
 
 /// The words of each message, and which of its wordings had their turn. Those that messages share
-/// below one of the owner's notes take turns of their own.
+/// with one of the owner's notes take turns of their own.
 struct Wordings {
     push: Value,
     /// By the name in the locale file.
@@ -654,7 +654,7 @@ impl Wordings {
     /// Whether there are such words, and whether all others had their turn if these had theirs.
     fn take(&mut self, message: &str, wording: u64, has_note: bool) -> bool {
         let own = &self.push[message];
-        let shares = has_note && !own.to_string().contains("body_with_note");
+        let shares = has_note && !own.to_string().contains("_with_note");
         let name = if shares { "with_note" } else { message };
         let wordings = self.push[name].as_object().unwrap();
         let numbered = wordings.keys().filter(|key| key.starts_with("wording_"));

@@ -330,7 +330,7 @@ fn a_long_note_is_shortened_only_in_the_push() {
     let sent = pushes_of(&mut mavie, "2026-12-29");
 
     let carried = sent[0].2.as_ref().unwrap();
-    assert!(carried.chars().count() <= 80 && carried.ends_with('…'));
+    assert!(carried.chars().count() <= 160 && carried.ends_with('…'));
     assert_eq!(note(&mavie, "2026-12-29 09:00").unwrap(), long.trim());
 }
 

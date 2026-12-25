@@ -197,18 +197,21 @@ fn a_note_that_fits_comes_whole_and_on_one_line() {
 fn a_long_note_ends_after_a_whole_word() {
     for (text, expected) in [
         (
-            "Quero subir a escada da casa da minha avó brincando com meus sobrinhos, descansando só lá em cima.",
-            "Quero subir a escada da casa da minha avó brincando com meus sobrinhos…",
+            "Quero subir a escada da casa da minha avó brincando com meus sobrinhos, sem parar no meio para descansar, e ainda ter fôlego para rir juntos até o fim do dia, lá em cima.",
+            "Quero subir a escada da casa da minha avó brincando com meus sobrinhos, sem parar no meio para descansar, e ainda ter fôlego para rir juntos até o fim do dia…",
         ),
         (
-            "Meu coração agradece cada subida, cada caminhada e cada noite bem dormida desde já hoje.",
-            "Meu coração agradece cada subida, cada caminhada e cada noite bem dormida desde…",
+            "Meu coração agradece cada subida, cada caminhada e cada noite bem dormida desde hoje, e o corpo inteiro também: as costas, os joelhos e a cabeça, que dorme bem agora sim.",
+            "Meu coração agradece cada subida, cada caminhada e cada noite bem dormida desde hoje, e o corpo inteiro também: as costas, os joelhos e a cabeça, que dorme bem…",
         ),
     ] {
         assert_eq!(as_carried(text), expected);
     }
     // Without a gap to end at.
-    assert_eq!(as_carried(&"a".repeat(500)), format!("{}…", "a".repeat(79)));
+    assert_eq!(
+        as_carried(&"a".repeat(500)),
+        format!("{}…", "a".repeat(159))
+    );
 }
 
 #[test]
@@ -217,7 +220,10 @@ fn a_push_with_any_note_stays_within_what_push_services_take() {
     for longest in ["👩‍👩‍👧‍👦", "\u{1}", "\"", "\\ "] {
         let mut mavie = lunch_with_notes(&[&longest.repeat(4_000 / longest.len())]);
         let push = mavie.event("2026-12-25 13:15", AlarmFired).pushes.remove(0);
-        assert!(serde_json::to_vec(&push).unwrap().len() <= 4096 - 103);
+        let note = serde_json::to_vec(&push.note).unwrap().len();
+        // A declarative push has the note once more, next to a title and an address.
+        let others = 500;
+        assert!(serde_json::to_vec(&push).unwrap().len() + note + others <= 4096 - 103);
     }
 }
 
