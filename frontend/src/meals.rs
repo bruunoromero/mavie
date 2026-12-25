@@ -3,7 +3,7 @@
 
 use crate::{
     app::Backend,
-    components::{ActionPair, Choice, Choices, QuietAction},
+    components::{Choice, Choices, QuietAction},
     i18n::*,
     motion::Pose,
     pages::Pages,
@@ -111,10 +111,8 @@ pub fn MealAnswers(
     }
     let change = move |_| is_changing.set(true);
     view! {
-        <ActionPair>
-            <QuietAction label=t_string!(i18n, meals.change) disabled=busy on_tap=change />
-            {back()}
-        </ActionPair>
+        <QuietAction label=t_string!(i18n, meals.change) disabled=busy on_tap=change />
+        {back()}
     }
     .into_any()
 }

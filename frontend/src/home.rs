@@ -373,7 +373,8 @@ pub fn Home(
         >
             <Scene sky pose place flowers celebration=celebrations.playing is_covered>
                 <Show when=move || has_icons.get()>
-                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
+                    // The last drawing ends where the content of the sheet does.
+                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-1.75 flex gap-1 text-on-sky">
                         <IconButton
                             icon=Icon::Notes
                             label=t_string!(i18n, fuel.title)
@@ -602,12 +603,16 @@ fn actions(
         } else {
             t_string!(i18n, launch.in_meeting_detail)
         };
-        let back = go_back(t_string!(i18n, launch.back));
-        let back = if can_change_slot {
-            view! { <ActionPair>{back} {change()}</ActionPair> }.into_any()
-        } else {
-            back.into_any()
-        };
+        let change_slot = can_change_slot.then(|| {
+            view! {
+                <Choice
+                    label=t_string!(i18n, question.change)
+                    detail=()
+                    disabled=busy
+                    on_tap=move |_| detour.set(Some(Detour::ChangeSlot))
+                />
+            }
+        });
         view! {
             <ChoiceList>
                 <Choice
@@ -628,8 +633,9 @@ fn actions(
                     disabled=busy
                     on_tap=move |_| backend.act(Action::Rest)
                 />
+                {change_slot}
             </ChoiceList>
-            {back}
+            {go_back(t_string!(i18n, launch.back))}
         }
     };
     let shrink = move |from| {

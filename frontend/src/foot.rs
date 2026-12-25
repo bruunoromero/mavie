@@ -61,7 +61,7 @@ pub fn Foot(
     view! {
         <div
             data-foot
-            class="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-2"
+            class="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2"
         >
             <BottleButton backend node_ref=button />
             // Below the bottle once the text is too large to fit beside it.

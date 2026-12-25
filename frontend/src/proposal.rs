@@ -15,7 +15,7 @@ use mavie_rules::{Action, Proposal, Setting};
 #[component]
 pub fn QuietCard(children: Children) -> impl IntoView {
     view! {
-        <section data-proposal class="mt-4 rounded-card border border-line px-4 pt-3">
+        <section data-proposal class="mt-3 rounded-card border border-line px-4 pt-2.5">
             {children()}
         </section>
     }
@@ -98,7 +98,9 @@ where
                             {ask.map(|ask| view! { <p class="text-small opacity-85">{ask}</p> })}
                             <h2 class="mt-0.5 text-lead font-semibold">{name}</h2>
                             <p class="text-pretty">{about}</p>
-                            <ActionPair>{accept} {decline}</ActionPair>
+                            <div class="mt-2 pb-1.5">
+                                <ActionPair>{accept} {decline}</ActionPair>
+                            </div>
                         </div>
                         <p role="status" class="pb-2 font-medium text-pretty">
                             {move || is_answered.get().then(|| reply.get())}

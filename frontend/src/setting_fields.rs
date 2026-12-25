@@ -144,19 +144,25 @@ fn Field(
             answered();
             changes.leave();
         };
-        let take = instead.map(|instead| {
-            let take = move |_| {
-                answered();
-                changes.want(instead);
-            };
-            view! { <QuietAction label=t_string!(i18n, conflict.take) on_tap=take /> }
-        });
+        let leave = view! { <QuietAction label=t_string!(i18n, conflict.leave) on_tap=leave /> };
+        let answers = match instead {
+            Some(instead) => {
+                let take = move |_| {
+                    answered();
+                    changes.want(instead);
+                };
+                view! {
+                    <ActionPair>
+                        {leave} <QuietAction label=t_string!(i18n, conflict.take) on_tap=take />
+                    </ActionPair>
+                }
+                .into_any()
+            }
+            None => leave.into_any(),
+        };
         Some(view! {
             <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {instead_of_it}</p>
-            <ActionPair>
-                <QuietAction label=t_string!(i18n, conflict.leave) on_tap=leave />
-                {take}
-            </ActionPair>
+            <div class="mt-2 grid pb-1.5">{answers}</div>
         })
     };
     view! {

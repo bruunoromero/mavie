@@ -72,7 +72,7 @@ pub fn ProblemCard(
             }
         });
         Some(view! {
-            <div class="mb-2 flex items-center justify-between gap-2 rounded-card bg-card px-4 py-2">
+            <div class="mb-2 flex items-center justify-between gap-2 rounded-card bg-card py-2 pr-1.5 pl-4">
                 <p class="text-small text-pretty">
                     <strong class="font-semibold">{title}</strong>
                     " "
