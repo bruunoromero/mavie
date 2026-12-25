@@ -1,13 +1,19 @@
 //! What Mavie proposes by themselves, quietly on the home: at most one a day, and only while the
 //! home is calm. Never by a push.
 
-use crate::{Screen, Situation, Sky, State, Theme, day_of, screen, sky};
+use crate::{Screen, Situation, Sky, State, Theme, day_of, screen, sky, target_review};
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Proposal {
+    /// To move on two days a week from now on. The answers are [`Setting::TWO_DAYS`] and
+    /// [`Setting::THREE_DAYS`].
+    ///
+    /// [`Setting::TWO_DAYS`]: crate::Setting::TWO_DAYS
+    /// [`Setting::THREE_DAYS`]: crate::Setting::THREE_DAYS
+    TwoDays,
     /// To go by this Theme until the fortnight ends.
     Theme(Theme),
 }
@@ -37,6 +43,7 @@ pub(crate) fn make(state: &mut State, now: &Zoned) {
         return;
     }
     match proposal {
+        Proposal::TwoDays => state.days_proposing_two += 1,
         Proposal::Theme(theme) => state.themes.take_turn(theme, today),
     }
     state.proposed = Some(Proposed {
@@ -48,13 +55,19 @@ pub(crate) fn make(state: &mut State, now: &Zoned) {
 
 /// The one that matters most, if there are several.
 fn due(state: &State, today: Date) -> Option<Proposal> {
-    state.themes.due(today).map(Proposal::Theme)
+    let theme = || state.themes.due(today).map(Proposal::Theme);
+    target_review::due(state, today).or_else(theme)
 }
 
 /// The one that waits for an answer today, also while something else matters more.
 pub(crate) fn standing(state: &State, today: Date) -> Option<Proposal> {
     let last = state.proposed?;
-    (last.day == today && !last.answered).then_some(last.proposal)
+    let is_answered = match last.proposal {
+        // Any target that the owner sets says it, also in the settings.
+        Proposal::TwoDays => state.settings.has_own_movement_target(),
+        Proposal::Theme(_) => last.answered,
+    };
+    (last.day == today && !is_answered).then_some(last.proposal)
 }
 
 /// Tells whether `proposal` was standing, which it isn't any more. If not, the answer is late or
@@ -70,8 +83,9 @@ pub(crate) fn take_answer(state: &mut State, proposal: Proposal, now: &Zoned) ->
 impl Screen {
     /// What to propose now, if anything. Only one can stand at a time.
     pub fn proposal(&self, now: &Zoned) -> Option<Proposal> {
+        let two_days = self.proposes_two_days.then_some(Proposal::TwoDays);
         let theme = self.offered_theme.map(Proposal::Theme);
-        theme.filter(|_| self.is_calm(now))
+        two_days.or(theme).filter(|_| self.is_calm(now))
     }
 
     /// Whether nothing on the home needs the owner now, so that there is room for a proposal.

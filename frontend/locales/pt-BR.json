@@ -180,6 +180,14 @@
     "next_episode": "Próximo episódio",
     "save": "Salvar"
   },
+  "two_days": {
+    "title": "Que tal dois dias por semana?",
+    "about": "Dois já fazem diferença, e o resto é bônus.",
+    "accept": "Bora de dois",
+    "decline": "Fico com três",
+    "accepted": "Combinado! Dois dias por semana.",
+    "declined": "Combinado! Seguimos com três."
+  },
   "theme": {
     "title": "Seu tema",
     "offer": "Quer variar um pouco?",

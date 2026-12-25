@@ -102,6 +102,10 @@ pub struct Screen {
     /// older app lets them sleep all the same.
     #[serde(default)]
     pub(crate) up_until: Option<Timestamp>,
+    /// Whether two days a week wait for an answer today, instead of three. When to show it is up
+    /// to [`Screen::proposal`].
+    #[serde(default)]
+    pub(crate) proposes_two_days: bool,
     /// The Theme that waits for an answer today. When to show it is up to [`Screen::proposal`].
     #[serde(default)]
     pub(crate) offered_theme: Option<Theme>,
@@ -279,8 +283,7 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
-    let offered_theme = proposal::standing(state, day_of(now));
-    let offered_theme = offered_theme.map(|Proposal::Theme(theme)| theme);
+    let proposal = proposal::standing(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
@@ -290,7 +293,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         test_logs: state.test_weeks.logs(now),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.entries(now),
-        days_moved: days_moved(state, now),
+        days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
         days: days::flippable(state, day_of(now)),
@@ -309,7 +312,11 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         meal_answer: state.meals.on(day_of(now)),
         settings: state.settings.clone(),
         up_until: up_until(state, now),
-        offered_theme,
+        proposes_two_days: proposal == Some(Proposal::TwoDays),
+        offered_theme: match proposal {
+            Some(Proposal::Theme(theme)) => Some(theme),
+            _ => None,
+        },
         theme: state.themes.current(day_of(now)),
     }
 }

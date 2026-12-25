@@ -61,6 +61,10 @@ const OFFERED_THEME: &str = "offered_theme";
 const THEME: &str = "theme";
 const THEMES: usize = 8;
 const FORTNIGHT_DAYS: i32 = 14;
+/// Where a screen says that two days a week wait for an answer.
+const PROPOSES_TWO: &str = "proposes_two_days";
+const REVIEWED_WEEKS: usize = 4;
+const MOST_DAYS_PROPOSING: usize = 3;
 /// How many examples of each problem are shown.
 const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
@@ -122,6 +126,9 @@ enum Doing {
         action: &'static str,
         field: &'static str,
     },
+    /// A target of so many days a week, if two wait for an answer. Otherwise it is only a use of
+    /// the app.
+    AnswerTwoDays(u64),
 }
 
 struct Step {
@@ -148,17 +155,34 @@ impl Owner {
         let alarms = alarms[[0, 0, 1, 2][dice.below(4) as usize]];
         let travels = dice.percent(30);
         let sets = dice.percent(40);
-        let a_day = [3, 8, 20][dice.below(3) as usize];
+        // Some stay for months, for what needs that. They rest and do less, or few of their weeks
+        // would count for the Target Review.
+        let stays = dice.percent(20);
+        let a_day = if stays {
+            [3, 6][dice.below(2) as usize]
+        } else {
+            [3, 8, 20][dice.below(3) as usize]
+        };
         let mut zone = zone(ZONES[0]);
         let first = Date::constant(2026, 1 + dice.below(12) as i8, 1 + dice.below(28) as i8);
         let mut now = at(first, time(8, 0, 0, 0), &zone);
-        let end = now.timestamp() + SignedDuration::from_hours(24 * (20 + dice.below(25) as i64));
+        let days = if stays {
+            60 + dice.below(60)
+        } else {
+            20 + dice.below(25)
+        };
+        let end = now.timestamp() + SignedDuration::from_hours(24 * days as i64);
         let mut steps = Vec::new();
         while now.timestamp() < end {
             let doing = if sets && dice.percent(15) {
                 Doing::Action(json!({ "set": setting(&mut dice) }))
+            } else if stays && dice.percent(15) {
+                Doing::AnswerTwoDays(2 + dice.below(2))
             } else {
-                Doing::draw(&mut dice, day_of(&now), steps.len() as u64)
+                match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
+                    Doing::Action(it) if stays && it == "rest" && dice.percent(80) => Doing::Opened,
+                    doing => doing,
+                }
             };
             steps.push(Step {
                 at: now.clone(),
@@ -409,6 +433,10 @@ impl Doing {
         match self {
             Self::Action(action) => event(action.clone()),
             Self::Theme { action, field } => event(json!({ *action: screen[field] })),
+            Self::AnswerTwoDays(days) if screen[PROPOSES_TWO] == true => {
+                event(json!({ "set": { "movement_target": days } }))
+            }
+            Self::AnswerTwoDays(_) => Event::AppOpened,
             Self::Opened => Event::AppOpened,
             Self::Phone(it) => Event::PhoneSaved(SubscriptionFingerprint(*it)),
             Self::PhoneGone(it) => Event::PhoneGone(SubscriptionFingerprint(*it)),
@@ -416,7 +444,7 @@ impl Doing {
     }
 
     fn is_use(&self) -> bool {
-        matches!(self, Self::Action(_) | Self::Opened | Self::Theme { .. })
+        !matches!(self, Self::Phone(_) | Self::PhoneGone(_))
     }
 
     fn sets(&self) -> bool {
@@ -556,6 +584,105 @@ impl Themes {
     }
 }
 
+/// What the owner knows that the Target Review goes by, since their first day.
+struct Review {
+    first_day: Date,
+    moved: BTreeSet<Date>,
+    rested: BTreeSet<Date>,
+    /// On which they used the app. The first day counts as one.
+    used: BTreeSet<Date>,
+    /// On which two days a week were proposed.
+    proposed: BTreeSet<Date>,
+}
+
+impl Review {
+    fn new(first_day: Date) -> Self {
+        Self {
+            first_day,
+            moved: BTreeSet::new(),
+            rested: BTreeSet::new(),
+            used: BTreeSet::from([first_day]),
+            proposed: BTreeSet::new(),
+        }
+    }
+
+    fn learn(&mut self, screen: &Value, today: Date, is_use: bool) {
+        let days = [
+            (&mut self.moved, screen["checked_in"] == true),
+            (&mut self.rested, screen["resting"] == true),
+        ];
+        for (days, is_one) in days {
+            if is_one {
+                days.insert(today);
+            } else {
+                days.remove(&today);
+            }
+        }
+        if is_use {
+            self.used.insert(today);
+        }
+    }
+
+    /// Whether three days a week were too many. `None` until enough weeks went by.
+    fn finds_too_much(&self, today: Date) -> Option<bool> {
+        let used: Vec<_> = self.used.iter().collect();
+        let absent: BTreeSet<Date> = used
+            .windows(2)
+            .filter(|uses| (*uses[1] - *uses[0]).get_days() >= ABSENT_AFTER_DAYS)
+            .flat_map(|uses| {
+                let after = uses[0].series(1.day()).skip(1);
+                after.take_while(|day| day < uses[1])
+            })
+            .collect();
+        let days: Vec<_> = self.first_day.series(1.day()).take(500).collect();
+        let is_monday = |day: &&Date| day.weekday() == jiff::civil::Weekday::Monday;
+        let from = days.iter().position(|day| is_monday(&day)).unwrap();
+        let weeks = days[from..].chunks_exact(7).filter(|week| week[6] < today);
+        let met: Vec<bool> = weeks
+            .filter(|week| {
+                !week
+                    .iter()
+                    .any(|day| self.rested.contains(day) || absent.contains(day))
+            })
+            .map(|week| week.iter().filter(|day| self.moved.contains(day)).count() >= 3)
+            .take(REVIEWED_WEEKS)
+            .collect();
+        let count = met.iter().filter(|it| **it).count();
+        (met.len() == REVIEWED_WEEKS).then_some(count < REVIEWED_WEEKS / 2)
+    }
+
+    /// What must not be on this `screen`, which follows the owner's own doing if `is_use`.
+    fn problem_on(&mut self, screen: &Value, today: Date, is_use: bool) -> Option<&'static str> {
+        self.learn(screen, today, is_use);
+        let is_known = self.proposed.contains(&today);
+        // Travelling can bring back the day before, which gets none.
+        let is_latest = self.proposed.last().is_none_or(|last| *last <= today);
+        let has_own_target = !screen["settings"]["movement_target"].is_null();
+        let has_theme = !screen[OFFERED_THEME].is_null();
+        let is_due = |it: &Self| {
+            !has_own_target
+                && (is_known || it.proposed.len() < MOST_DAYS_PROPOSING)
+                && it.finds_too_much(today) == Some(true)
+        };
+        if screen[PROPOSES_TWO] != true {
+            // It was offered before if no use of the app came in between.
+            let is_first = is_use && has_theme && is_latest && !is_known;
+            return (is_first && is_due(self)).then_some("a Theme before the target");
+        }
+        if has_theme {
+            return Some("two Proposals at a time");
+        }
+        if !is_known && !is_use {
+            return Some("two days a week that no use of the app brought");
+        }
+        if !is_due(self) {
+            return Some("two days a week without a reason, after an answer or too often");
+        }
+        self.proposed.insert(today);
+        None
+    }
+}
+
 /// One owner's time with one version.
 struct Life<'a> {
     owner: &'a Owner,
@@ -578,6 +705,8 @@ struct Life<'a> {
     wordings: Wordings,
     /// `None` if another version may have begun with them.
     themes: Option<Themes>,
+    /// The same.
+    review: Option<Review>,
     record: Record,
     history: Vec<String>,
     totals: &'a mut Totals,
@@ -603,6 +732,7 @@ impl<'a> Life<'a> {
             offered: BTreeMap::new(),
             answered: BTreeMap::new(),
         });
+        let review = from.is_none().then(|| Review::new(day_of(start)));
         let mut life = Self {
             owner,
             state,
@@ -617,6 +747,7 @@ impl<'a> Life<'a> {
             ate: BTreeSet::new(),
             wordings: Wordings::new(),
             themes,
+            review,
             record: Vec::new(),
             history: Vec::new(),
             totals,
@@ -630,6 +761,7 @@ impl<'a> Life<'a> {
             life.take(step);
         }
         life.look_back(&owner.steps[first].at);
+        life.count_review();
         (life.record, handover)
     }
 
@@ -673,6 +805,7 @@ impl<'a> Life<'a> {
         self.note("alarm");
         let pushes = self.handle(Event::AlarmFired);
         self.look_at_themes(false);
+        self.look_at_review(false);
         let mut others = 0;
         for push in &pushes {
             if push.test_push.is_none() {
@@ -717,6 +850,7 @@ impl<'a> Life<'a> {
         }
         let pushes = self.handle(step.doing.event(&before));
         self.look_at_themes(step.doing.is_use());
+        self.look_at_review(step.doing.is_use());
         if let Some(before) = before_setting {
             self.check_setting(&before);
         }
@@ -773,6 +907,31 @@ impl<'a> Life<'a> {
         if let Some(problem) = problem {
             self.problem(problem);
         }
+    }
+
+    fn look_at_review(&mut self, is_use: bool) {
+        let screen = screen_json(&self.state, &self.now);
+        let today = day_of(&self.now);
+        let review = self.review.as_mut();
+        if let Some(problem) = review.and_then(|it| it.problem_on(&screen, today, is_use)) {
+            self.problem(problem);
+        }
+    }
+
+    fn count_review(&mut self) {
+        let today = day_of(&self.now);
+        let Some(review) = &self.review else {
+            return;
+        };
+        let what = match review.finds_too_much(today) {
+            Some(false) => "Target Reviews that found nothing to say",
+            Some(true) if review.proposed.is_empty() => {
+                "Target Reviews after a target of their own, or still waiting"
+            }
+            Some(true) => "Target Reviews that proposed two days",
+            None => return,
+        };
+        self.totals.count(what);
     }
 
     fn learn(&mut self, action: &Value, today: Date) {

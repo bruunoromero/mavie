@@ -7,7 +7,7 @@ use crate::{
     theme,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Proposal};
+use mavie_rules::{Action, Proposal, Setting};
 
 /// There is at most one. Once it has an answer, its room stays for as long as the home says the
 /// same as before, or everything above it would move under the finger.
@@ -22,17 +22,21 @@ where
     T: Clone + PartialEq + Send + Sync + 'static,
 {
     let i18n = use_i18n();
+    // What Mavie says to the last answer.
+    let response = RwSignal::new("");
     let room = Memo::new(move |before: Option<&Option<(T, Proposal)>>| {
         let message = message.get();
         match proposal.get() {
             Some(proposal) => Some((message, proposal)),
-            None => before.cloned().flatten().filter(|(it, _)| *it == message),
+            // Without words there was no answer here, but in the settings.
+            None => before
+                .cloned()
+                .flatten()
+                .filter(|(it, _)| *it == message && !response.get_untracked().is_empty()),
         }
     });
     let shown = Memo::new(move |_| room.with(|room| room.as_ref().map(|(_, proposal)| *proposal)));
     let is_answered = Memo::new(move |_| proposal.with(Option::is_none));
-    // What Mavie says to the last answer.
-    let response = RwSignal::new("");
     let answer = move |label, action: Action, words| {
         let on_tap = move |_| {
             response.set(words);
@@ -43,6 +47,20 @@ where
     move || {
         shown.get().map(|proposal| {
             let (ask, name, about, accept, decline) = match proposal {
+                Proposal::TwoDays => {
+                    let accept = answer(
+                        t_string!(i18n, two_days.accept),
+                        Action::Set(Setting::TWO_DAYS),
+                        t_string!(i18n, two_days.accepted),
+                    );
+                    let decline = answer(
+                        t_string!(i18n, two_days.decline),
+                        Action::Set(Setting::THREE_DAYS),
+                        t_string!(i18n, two_days.declined),
+                    );
+                    let name = t_string!(i18n, two_days.title);
+                    (None, name, t_string!(i18n, two_days.about), accept, decline)
+                }
                 Proposal::Theme(theme) => {
                     let words = theme::words(i18n, theme);
                     let accept = answer(
@@ -56,7 +74,7 @@ where
                         t_string!(i18n, theme.declined),
                     );
                     let ask = t_string!(i18n, theme.offer);
-                    (ask, words.name, words.about, accept, decline)
+                    (Some(ask), words.name, words.about, accept, decline)
                 }
             };
             view! {
@@ -65,7 +83,7 @@ where
                     class="mt-4 grid items-center rounded-card border border-line px-4 pt-3 pb-1 *:col-start-1 *:row-start-1"
                 >
                     <div class:invisible=is_answered>
-                        <p class="text-small opacity-85">{ask}</p>
+                        {ask.map(|ask| view! { <p class="text-small opacity-85">{ask}</p> })}
                         <h2 class="mt-0.5 text-lead font-semibold">{name}</h2>
                         <p class="text-pretty">{about}</p>
                         <ActionPair>{accept} {decline}</ActionPair>

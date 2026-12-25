@@ -104,6 +104,10 @@ _Avoid_: Quote of the day, daily motivation
 Something small that Mavie suggests by themselves on a calm home, such as a **Theme**. There is at most one a day, never by a push, and no answer is fine too.
 _Avoid_: Suggestion, tip, offer (as its name)
 
+**Target Review**:
+The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without **Rest** or an **Absence**. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
+_Avoid_: Assessment, evaluation, progress
+
 **Theme**:
 An optional small variation for a fortnight to keep **Movement** from getting boring. It is a **Proposal**: accepted, it goes along in the **Launch Sequence** until the fortnight ends or the owner ends it. Nothing asks whether they did it.
 _Avoid_: Challenge, quest, program
