@@ -189,6 +189,8 @@ fn past_midnight_it_doesnt_come() {
     mavie.owner("2026-12-25 22:40", InMeeting);
     mavie.event("2026-12-25 23:10", AlarmFired);
     let told = mavie.owner("2026-12-25 23:15", InMeeting);
+    let called = mavie.clone().event("2026-12-25 23:45", AlarmFired);
+    assert_eq!(mavie.local(called.next_wake), "2026-12-26 10:30");
     assert_eq!(time_on_friday(&mut mavie, told), None);
 }
 
@@ -209,7 +211,11 @@ fn a_late_alarm_still_brings_it_until_midnight_and_only_once() {
         let too_late = mavie.event(at, AlarmFired);
         assert!(too_late.pushes.is_empty(), "at {at}");
     }
-    let next = mavie.event("2026-12-25 11:00", AppOpened);
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-24 21:00", AppOpened);
+    let next = mavie.event("2026-12-25 12:00", AlarmFired);
+    assert!(next.pushes.iter().all(|it| it.message != Message::Meals));
+    let next = mavie.event("2026-12-25 12:01", AppOpened);
     assert_eq!(time_on_friday(&mut mavie, next).as_deref(), Some("22:00"));
 }
 
