@@ -11,7 +11,7 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
-    Situation::{HomeDay, Night, OfficeDay, Planned, Question, Skipped, SlotCame, Started},
+    Situation::{GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started},
 };
 
 // The 25th is a Friday, a Home Day.
@@ -26,7 +26,7 @@ fn a_home_day_asks_from_the_morning_on() {
 
     assert_eq!(mavie.situation("2026-12-25 04:59"), Night);
     assert_eq!(mavie.situation("2026-12-25 05:00"), Question);
-    assert_eq!(mavie.situation("2026-12-25 18:59"), Question);
+    assert_eq!(mavie.situation("2026-12-25 18:44"), Question);
 }
 
 #[test]
@@ -55,10 +55,7 @@ fn a_slot_is_past_once_its_start_has_come() {
 
 #[test]
 fn without_a_slot_left_there_is_no_question() {
-    assert_eq!(
-        Mavie::new().situation("2026-12-25 19:00"),
-        SlotCame(AfterWork)
-    );
+    assert_eq!(Mavie::new().situation("2026-12-25 19:00"), GetUp(AfterWork));
 
     // An Office Day until then, so no slot stands without an answer either.
     let day = "2026-12-28";
@@ -83,14 +80,14 @@ fn an_office_day_never_asks() {
 }
 
 #[test]
-fn a_chosen_slot_leaves_nothing_to_do_until_it_comes() {
+fn a_chosen_slot_leaves_nothing_to_do_until_its_first_nudge() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 09:00", pick(Lunch));
 
     assert_eq!(mavie.situation("2026-12-25 09:00"), Planned(Lunch));
-    assert_eq!(mavie.situation("2026-12-25 12:59:59"), Planned(Lunch));
-    assert_eq!(mavie.situation("2026-12-25 13:00"), SlotCame(Lunch));
-    assert_eq!(mavie.situation("2026-12-25 19:59"), SlotCame(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 12:44:59"), Planned(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 12:45"), GetUp(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 19:59"), GetUp(Lunch));
     assert_eq!(mavie.situation("2026-12-25 20:00"), Night);
 }
 
@@ -111,7 +108,7 @@ fn a_slot_tapped_just_before_it_came_still_counts() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 11:00:01", pick(BeforeWork));
 
-    assert_eq!(mavie.situation("2026-12-25 11:00:01"), SlotCame(BeforeWork));
+    assert_eq!(mavie.situation("2026-12-25 11:00:01"), GetUp(BeforeWork));
 }
 
 #[test]
@@ -125,7 +122,7 @@ fn not_today_is_a_conscious_skip_that_can_be_taken_back() {
 
     mavie.owner("2026-12-25 10:00", TakeBackSkip);
     assert_eq!(mavie.situation("2026-12-25 10:00"), Question);
-    assert_eq!(mavie.situation("2026-12-25 19:00"), SlotCame(AfterWork));
+    assert_eq!(mavie.situation("2026-12-25 19:00"), GetUp(AfterWork));
 }
 
 #[test]
@@ -194,7 +191,7 @@ fn slots_follow_the_phone_when_the_owner_travels() {
     // The same moment.
     mavie.travel_to("Europe/Lisbon");
 
-    assert_eq!(mavie.situation("2026-12-25 15:00"), SlotCame(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 15:00"), GetUp(Lunch));
 }
 
 #[test]

@@ -23,7 +23,7 @@ test("the last slot comes", async ({ mavie }) => {
   await mavie.open();
   await mavie.says("Combinado: às 19:00");
   await mavie.passUntil("2026-12-25 19:00");
-  await mavie.says("Bora se mexer hoje?");
+  await mavie.says("Chegou a nossa hora!");
 });
 ```
 

@@ -5,7 +5,7 @@
 Before you change something, read what covers it. Each says what the code can't tell you, such as what must never happen.
 
 - What the owner sees or reads: `DESIGN.md`
-- What the home shows, days, the question, check-ins, celebrations, flowers, the note of the day: `docs/home.md`
+- What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day: `docs/home.md`
 - Pushes, notifications, the test week, receipts, alarms, the phone's subscription: `docs/pushes.md`
 - Fuel notes, their editor, drafts: `docs/fuel.md`
 - The build, tools, service worker, updates, login, a new endpoint or setting, secrets, CI, deployment: `docs/building.md`

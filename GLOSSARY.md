@@ -61,8 +61,12 @@ The **Movement Slot** the owner picked on most days, or after work until they pi
 _Avoid_: Default slot, silent slot, fallback
 
 **Launch Sequence**:
-The ordered tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time.
+The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then say when they arrive.
 _Avoid_: Checklist, routine, warm-up
+
+**Setting Off**:
+The owner's one tap that they are on their way. It leads to the second step of the **Launch Sequence**, also before its time, and is not a **Check-in**.
+_Avoid_: Start, departure, leaving
 
 **Fuel**:
 One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters. The owner marks the ones that hit hardest as **strong**; the app never decides that itself.

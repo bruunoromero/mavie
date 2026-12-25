@@ -1,6 +1,12 @@
-//! The picture: the sky of the moment over the hill where Mavie lives.
+//! The picture: the sky of the moment over the hill where Mavie lives, or another place.
 
-use crate::{celebrations::Shower, flowers::Flowers, mavie::Mavie, motion::Pose};
+use crate::{
+    celebrations::Shower,
+    flowers::Flowers,
+    mavie::Mavie,
+    motion::Pose,
+    places::{Gym, Place, Room},
+};
 use leptos::prelude::*;
 use mavie_rules::{Celebration, Sky};
 
@@ -12,19 +18,35 @@ use mavie_rules::{Celebration, Sky};
 pub fn Scene(
     #[prop(into)] sky: Signal<Sky>,
     #[prop(into)] pose: Signal<Pose>,
+    #[prop(optional, into)] place: Signal<Place>,
     #[prop(optional, into)] flowers: Signal<Vec<bool>>,
     #[prop(optional, into)] celebration: Signal<Option<Celebration>>,
     #[prop(optional, into)] is_covered: Signal<bool>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
+    let place = Memo::new(move |_| place.get());
+    let surroundings = move || match place.get() {
+        Place::Hill => view! {
+            <Hill />
+            <Flowers flowers />
+        }
+        .into_any(),
+        Place::Room => view! { <Room sky /> }.into_any(),
+        Place::Gym => view! { <Gym sky /> }.into_any(),
+    };
+    let has_shoes = Signal::derive(move || place.get() == Place::Gym);
+    let x = Signal::derive(move || place.get().of_mavie().0);
+    let y = Signal::derive(move || place.get().of_mavie().1);
     view! {
         <div class="relative shrink-0 grow basis-52.5 bg-linear-to-b/srgb from-sky-top to-sky-low">
             <svg class="absolute inset-0 size-full" aria-hidden="true">
-                {move || view! { <Heavens sky=sky.get() /> }}
+                <Show when=move || place.get() == Place::Hill>
+                    {move || view! { <Heavens sky=sky.get() /> }}
+                </Show>
                 <Layer>
-                    <Hill />
-                    <Flowers flowers />
-                    <Mavie pose celebration is_covered x=112. y=150. size=176. />
+                    {surroundings}
+                    // The same Mavie in every place, so that they only move.
+                    <Mavie pose celebration is_covered has_shoes x y size=176. />
                 </Layer>
             </svg>
             {children.map(|children| children())}

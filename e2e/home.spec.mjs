@@ -7,9 +7,11 @@ const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 const SITUATIONS = [
   ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório"]],
   ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório"]],
-  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já comecei"]],
-  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Bora se mexer hoje?", ["Comecei", "Mudar o horário", "Hoje não"]],
-  ["last slot come", `${FRIDAY} 19:20`, slot("after_work"), "Bora se mexer hoje?", ["Comecei", "Hoje não"]],
+  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já quero ir"]],
+  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"]],
+  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
+  ["on the way", `${FRIDAY} 14:00`, { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } }, "Me avisa quando chegar.", ["Cheguei", "Não dá agora"]],
+  ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],
@@ -92,7 +94,7 @@ test("an open app moves on by itself, also with the backend out of reach", async
   await expect(mavie.button("11:00 Antes")).toBeHidden();
   await expect(mavie.button("13:00 Almoço")).toBeVisible();
   await mavie.passInApp(`${FRIDAY} 19:01`);
-  await mavie.says("Bora se mexer hoje?");
+  await mavie.says("Chegou a nossa hora!");
   await mavie.passInApp(`${FRIDAY} 20:01`);
   await mavie.says("Boa noite!");
 });

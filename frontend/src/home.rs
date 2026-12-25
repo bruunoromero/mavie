@@ -5,13 +5,16 @@ use crate::{
     app::Backend,
     celebrations::Celebrations,
     clock::now,
-    components::{ActionPair, Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet},
+    components::{
+        ActionPair, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet,
+    },
     i18n::*,
     motion::Pose,
     no_screen::{NoScreen, Welcome, waiting_pose},
     notifications::Notifications,
     notifications_view::PushInvitationView,
     pages::Pages,
+    places::Place,
     problem::Problem,
     scene::Scene,
     slots::{Slots, start},
@@ -32,6 +35,16 @@ enum Subject {
     Today(Today),
 }
 
+/// What the owner asked the sheet for, in place of what the situation says. Any other
+/// situation ends it, be it by their answer or by the time, and so does a tapped push.
+#[derive(Clone, Copy, PartialEq)]
+enum Detour {
+    /// To pick another slot. Their answer stays until they do.
+    ChangeSlot,
+    /// To say why they can't right now.
+    CannotNow,
+}
+
 /// What the home has to say and offer today.
 #[derive(Clone, PartialEq)]
 struct Today {
@@ -40,10 +53,9 @@ struct Today {
     situation: Situation,
     /// Whether the question is a good morning too.
     is_good_morning: bool,
-    /// Whether the owner can pick another slot.
-    can_change: bool,
-    /// Whether they are about to. Their answer stays until they pick another.
-    is_changing: bool,
+    /// Whether the slot of the first step has come.
+    slot_came: bool,
+    detour: Option<Detour>,
     /// What the owner can pick, while they are asked or are changing their answer.
     slots: Vec<MovementSlot>,
     /// The slot that the day goes by if the question gets no answer.
@@ -89,11 +101,11 @@ pub fn Home(
         time.track();
         screen.with(|screen| Some(screen.as_ref()?.situation(&now())))
     });
-    let is_changing = RwSignal::new(false);
-    // Whatever comes next, be it another answer or the slot itself, ends it.
+    let detour = RwSignal::new(None);
     Effect::new(move |_| {
         situation.track();
-        is_changing.set(false);
+        pages.tapped.track();
+        detour.set(None);
     });
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
@@ -103,10 +115,13 @@ pub fn Home(
         screen.with(|screen| match screen.as_ref().zip(situation) {
             Some((screen, situation)) => {
                 let now = now();
-                let can_change = screen.can_change_slot(&now);
-                let is_changing = can_change && is_changing.get();
+                let is_possible = |detour: &Detour| match detour {
+                    Detour::ChangeSlot => screen.can_change_slot(&now),
+                    Detour::CannotNow => situation.is_launch_sequence(),
+                };
+                let detour = detour.get().filter(is_possible);
                 let is_asked = situation == Situation::Question;
-                let slots = if is_asked || is_changing {
+                let slots = if is_asked || detour == Some(Detour::ChangeSlot) {
                     screen.slots_left(&now)
                 } else {
                     Vec::new()
@@ -116,8 +131,8 @@ pub fn Home(
                     day: screen.day,
                     situation,
                     is_good_morning: screen.says_good_morning(&now),
-                    can_change,
-                    is_changing,
+                    slot_came: screen.slot_came(&now),
+                    detour,
                     slots,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     celebration: screen.todays_celebration(),
@@ -131,24 +146,32 @@ pub fn Home(
     let flowers = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
     });
-    let note =
-        Memo::new(move |_| screen.with(|screen| screen.as_ref()?.note_of_day().map(str::to_owned)));
+    let place = Memo::new(move |_| match subject.get() {
+        Subject::Today(today) if today.detour == Some(Detour::CannotNow) => Place::Room,
+        Subject::Today(today) if today.situation == Situation::OnTheWay => Place::Gym,
+        _ => Place::Hill,
+    });
+    // Only on the hill: elsewhere there is one thing to do and nothing to read.
+    let note = Memo::new(move |_| {
+        let note = |screen: &Screen| screen.note_of_day().map(str::to_owned);
+        let is_on_hill = place.get() == Place::Hill;
+        screen.with(|screen| screen.as_ref().filter(|_| is_on_hill).and_then(note))
+    });
 
     let pose = Memo::new(move |_| {
-        let situation = match subject.get() {
+        let today = match subject.get() {
             Subject::Welcome => return Pose::Waving,
             Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
-            Subject::Today(today) => today.situation,
+            Subject::Today(today) => today,
         };
-        match situation {
+        match today.situation {
+            _ if today.detour == Some(Detour::CannotNow) => Pose::Sitting,
             Situation::Night => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
+            Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
             _ if is_inviting.get() => Pose::Waving,
             Situation::OfficeDay | Situation::Question | Situation::Skipped => Pose::Sitting,
-            Situation::Planned(_)
-            | Situation::SlotCame(_)
-            | Situation::HomeDay
-            | Situation::Unplanned => Pose::Standing,
+            Situation::Planned(_) | Situation::HomeDay | Situation::Unplanned => Pose::Standing,
         }
     });
     let message = move || match subject.get() {
@@ -158,12 +181,12 @@ pub fn Home(
             let trouble = today.problem.and_then(|problem| problem.words(i18n));
             let is_alert = trouble.is_some();
             let (title, lead) = match trouble {
-                Some((title, lead)) => (title.into_any(), lead.into_any()),
+                Some((title, lead)) => (title.into_any(), Some(lead.into_any())),
                 None => words(i18n, &today),
             };
             view! {
                 <Message title lead is_alert>
-                    {actions(i18n, today, backend, is_changing)}
+                    {actions(i18n, today, backend, detour)}
                 </Message>
             }
             .into_any()
@@ -177,7 +200,7 @@ pub fn Home(
             on:pointerdown:capture=move |_| celebrations.touched()
             on:click:capture=move |tap| celebrations.tapped(&tap)
         >
-            <Scene sky pose flowers celebration=celebrations.playing is_covered>
+            <Scene sky pose place flowers celebration=celebrations.playing is_covered>
                 <Show when=move || has_icons.get()>
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1 text-on-sky">
                         <IconButton
@@ -209,12 +232,15 @@ pub fn Home(
 }
 
 /// What Mavie says when nothing is wrong.
-fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, AnyView) {
+fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>) {
     let (title, lead) = match today.situation {
-        _ if today.is_changing => (
+        _ if today.detour == Some(Detour::ChangeSlot) => (
             t_string!(i18n, question.ask_again),
             t_string!(i18n, question.lead),
         ),
+        _ if today.detour == Some(Detour::CannotNow) => {
+            return (t_string!(i18n, launch.what_happened).into_any(), None);
+        }
         Situation::Question => {
             let title = if today.is_good_morning {
                 t_string!(i18n, question.good_morning)
@@ -225,20 +251,32 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, AnyView) {
                 Some(slot) => t!(i18n, question.unanswered_lead, time = start(slot)).into_any(),
                 None => t_string!(i18n, question.lead).into_any(),
             };
-            return (title.into_any(), lead);
+            return (title.into_any(), Some(lead));
         }
         Situation::Planned(slot) => {
             let title = t!(i18n, question.planned, time = start(slot));
             return (
                 title.into_any(),
-                t_string!(i18n, question.planned_lead).into_any(),
+                Some(t_string!(i18n, question.planned_lead).into_any()),
             );
         }
+        Situation::GetUp(_) => {
+            let title = if today.slot_came {
+                t_string!(i18n, launch.time)
+            } else {
+                t_string!(i18n, launch.almost_time)
+            };
+            (title, t_string!(i18n, launch.get_up))
+        }
+        Situation::OnTheWay => (
+            t_string!(i18n, launch.on_the_way),
+            t_string!(i18n, launch.on_the_way_lead),
+        ),
         Situation::Skipped => (
             t_string!(i18n, question.skipped),
             t_string!(i18n, question.skipped_lead),
         ),
-        Situation::SlotCame(_) | Situation::HomeDay | Situation::Unplanned => (
+        Situation::HomeDay | Situation::Unplanned => (
             t_string!(i18n, check_in.invite),
             t_string!(i18n, check_in.invite_lead),
         ),
@@ -262,7 +300,7 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, AnyView) {
             (title, t_string!(i18n, check_in.done_lead))
         }
     };
-    (title.into_any(), lead.into_any())
+    (title.into_any(), Some(lead.into_any()))
 }
 
 /// What the owner can do about it, also when something is wrong.
@@ -270,7 +308,7 @@ fn actions(
     i18n: I18nContext<Locale>,
     today: Today,
     backend: Backend,
-    is_changing: RwSignal<bool>,
+    detour: RwSignal<Option<Detour>>,
 ) -> AnyView {
     let Today {
         habit,
@@ -280,15 +318,11 @@ fn actions(
         ..
     } = today;
     let busy = backend.busy;
-    let begin = move || {
-        view! {
-            <MainAction
-                label=t_string!(i18n, check_in.make)
-                disabled=busy
-                on_tap=move |_| backend.act(Action::CheckIn(habit))
-            />
-        }
+    let main = move |label: &'static str, action: Action| {
+        let on_tap = move |_| backend.act(action.clone());
+        view! { <MainAction label disabled=busy on_tap /> }
     };
+    let begin = move || main(t_string!(i18n, check_in.make), Action::CheckIn(habit));
     let quiet = move |label, action: Action| {
         let on_tap = move |_| backend.act(action.clone());
         view! { <QuietAction label disabled=busy on_tap /> }
@@ -302,13 +336,20 @@ fn actions(
         quiet(t_string!(i18n, question.not_today), skip)
     };
     let change = move || {
-        let on_tap = move |_| is_changing.set(true);
+        let on_tap = move |_| detour.set(Some(Detour::ChangeSlot));
         view! { <QuietAction label=t_string!(i18n, question.change) disabled=busy on_tap /> }
+    };
+    let cannot_now = move || {
+        let on_tap = move |_| detour.set(Some(Detour::CannotNow));
+        view! { <QuietAction label=t_string!(i18n, launch.cannot_now) disabled=busy on_tap /> }
+    };
+    let go_back = move |label| {
+        view! { <QuietAction label on_tap=move |_| detour.set(None) /> }
     };
     let choices = move || {
         let pick = move |slot| {
             if situation == Situation::Planned(slot) {
-                is_changing.set(false);
+                detour.set(None);
             } else {
                 backend.act(Action::Answer(Answer::Slot(slot)));
             }
@@ -319,20 +360,29 @@ fn actions(
         }
     };
     match situation {
-        _ if today.is_changing => {
-            let keep = move |_| is_changing.set(false);
-            view! {
-                {choices()}
-                <QuietAction label=t_string!(i18n, question.keep) on_tap=keep />
-            }
-            .into_any()
+        _ if today.detour == Some(Detour::ChangeSlot) => {
+            view! { {choices()} {go_back(t_string!(i18n, question.keep))} }.into_any()
         }
+        _ if today.detour == Some(Detour::CannotNow) => view! {
+            <ChoiceList />
+            {go_back(t_string!(i18n, launch.back))}
+        }
+        .into_any(),
         Situation::Question => choices().into_any(),
         Situation::Started => {
             quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
         }
         Situation::Planned(_) => {
-            view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
+            let set_off = quiet(t_string!(i18n, launch.set_off_early), Action::SetOff);
+            view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
+        }
+        Situation::GetUp(_) => {
+            view! { {main(t_string!(i18n, launch.set_off), Action::SetOff)} {cannot_now()} }
+                .into_any()
+        }
+        Situation::OnTheWay => {
+            let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
+            view! { {arrive} {cannot_now()} }.into_any()
         }
         Situation::Skipped => view! {
             <ActionPair>
@@ -340,12 +390,6 @@ fn actions(
             </ActionPair>
         }
         .into_any(),
-        Situation::SlotCame(_) if today.can_change => view! {
-            {begin()}
-            <ActionPair>{change()} {not_today()}</ActionPair>
-        }
-        .into_any(),
-        Situation::SlotCame(_) => view! { {begin()} {not_today()} }.into_any(),
         Situation::OfficeDay => {
             view! { <ActionPair>{to_home()} {start_early()}</ActionPair> }.into_any()
         }

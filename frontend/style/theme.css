@@ -1,5 +1,5 @@
 /* Every value of the design. DESIGN.md says how to use them. The approved ones that no screen
-   uses yet wait for the later milestones: water, wall, floor, wood and the type size fuel. */
+   uses yet wait for the later milestones: water and the type size fuel. */
 
 /* From @fontsource-variable/fredoka in package.json, copied by index.html. */
 @font-face {
@@ -135,6 +135,11 @@
   --color-leaf-pale: #fff4e0;
   --color-leaf-green: #5bb084;
   --color-firefly: #ffe88a;
+  --color-rug: #ff7f50;
+  --color-shoe: #ff5a3c;
+  --color-sole: #fff;
+  --color-treadmill: #22303a;
+  --color-treadmill-screen: #ffd34d;
 
   /* These follow the sky. The afternoon is here and the others are below. */
   --color-sky-top: #8fd3ee;

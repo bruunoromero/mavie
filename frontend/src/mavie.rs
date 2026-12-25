@@ -10,8 +10,9 @@ pub fn Mavie(
     #[prop(into)] pose: Signal<Pose>,
     celebration: Signal<Option<Celebration>>,
     is_covered: Signal<bool>,
-    x: f64,
-    y: f64,
+    has_shoes: Signal<bool>,
+    #[prop(into)] x: Signal<f64>,
+    #[prop(into)] y: Signal<f64>,
     size: f64,
 ) -> impl IntoView {
     let figure = move_mavie(pose, celebration, is_covered);
@@ -26,6 +27,10 @@ pub fn Mavie(
         let body = figure.get().shape.body;
         let [first, rest @ ..] = body.map(|[x, y]| format!("{x:.1} {y:.1}"));
         format!("M{first}L{}", rest.join("L"))
+    };
+    let feet = move || {
+        let [left, _, _, _, right] = figure.get().shape.body;
+        [left, right]
     };
     let head = move || {
         let shape = figure.get().shape;
@@ -58,6 +63,10 @@ pub fn Mavie(
                     stroke-linejoin="round"
                     d=body
                 />
+                <Show when=move || has_shoes.get()>
+                    <Shoe foot=Signal::derive(move || feet()[0]) />
+                    <Shoe foot=Signal::derive(move || feet()[1]) />
+                </Show>
                 <g transform=head>
                     <circle class="fill-mavie-head" r="50" />
                     <g class="fill-none stroke-mavie-face" stroke-linecap="round">
@@ -67,5 +76,20 @@ pub fn Mavie(
                 </g>
             </g>
         </svg>
+    }
+}
+
+/// On the ground, around the end of a leg.
+#[component]
+fn Shoe(foot: Signal<[f64; 2]>) -> impl IntoView {
+    let place = move || {
+        let [x, y] = foot.get();
+        format!("translate({x:.1} {:.1})", y + 30.)
+    };
+    view! {
+        <g transform=place>
+            <path class="fill-shoe" d="M-36 0v-34h52q6 16 34 18q14 4 12 16z" />
+            <path class="stroke-sole" d="M-38 0h102" stroke-width="10" stroke-linecap="round" />
+        </g>
     }
 }

@@ -6,18 +6,26 @@ use leptos::{ev, prelude::*, wasm_bindgen::JsValue};
 use mavie_rules::Page;
 
 #[derive(Clone, Copy)]
-pub struct Pages(RwSignal<Page>);
+pub struct Pages {
+    current: RwSignal<Page>,
+    /// Goes off each time a tapped push opened a page, also the one that was already open.
+    pub tapped: Trigger,
+}
 
 impl Pages {
     /// Call it once: it keeps listening for as long as the page lives.
     pub fn new() -> Self {
-        let pages = Self(RwSignal::new(in_address()));
-        _ = window_event_listener(ev::popstate, move |_| pages.0.set(in_address()));
+        let pages = Self {
+            current: RwSignal::new(in_address()),
+            tapped: Trigger::new(),
+        };
+        _ = window_event_listener(ev::popstate, move |_| pages.current.set(in_address()));
         // A tapped push asks for a page (`openPage` in service-worker.js). It is kept there
         // until this app takes it, because a message only reaches a running app.
         listen("open", move |page| {
             if let Some(page) = page.as_string() {
                 pages.open(named(&page));
+                pages.tapped.notify();
             }
         });
         let take = || tell("take-page");
@@ -32,17 +40,17 @@ impl Pages {
     }
 
     pub fn current(self) -> Page {
-        self.0.get()
+        self.current.get()
     }
 
     pub fn open(self, page: Page) {
-        if self.0.get_untracked() == page {
+        if self.current.get_untracked() == page {
             return;
         }
         let history = window().history();
         _ = history
             .and_then(|history| history.push_state_with_url(&JsValue::NULL, "", Some(path(page))));
-        self.0.set(page);
+        self.current.set(page);
     }
 
     /// Opens a page in place of the current one, which going back then skips.
@@ -51,7 +59,7 @@ impl Pages {
         _ = history.and_then(|history| {
             history.replace_state_with_url(&JsValue::NULL, "", Some(path(page)))
         });
-        self.0.set(page);
+        self.current.set(page);
     }
 }
 

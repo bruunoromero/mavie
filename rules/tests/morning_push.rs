@@ -150,24 +150,24 @@ fn it_is_useful_until_the_slot_that_stands_without_an_answer() {
     let hours = |hours: f64| Duration::from_secs_f64(hours * 3600.0);
 
     let pushes = alarm(&mut Mavie::new(), "2026-12-25 10:30");
-    assert_eq!(pushes[0].useful_for, hours(8.5));
+    assert_eq!(pushes[0].useful_for, hours(8.25));
 
     let mut early = Mavie::new();
     early.owner("2026-12-22 09:00", pick(BeforeWork));
     let pushes = alarm(&mut early, "2026-12-25 10:30");
-    assert_eq!(pushes[0].useful_for, hours(0.5));
+    assert_eq!(pushes[0].useful_for, hours(0.25));
 }
 
 #[test]
-fn a_late_alarm_still_sends_it_until_that_slot_starts() {
-    let pushes = alarm(&mut Mavie::new(), "2026-12-25 18:59");
+fn a_late_alarm_still_sends_it_until_that_launch_sequence_begins() {
+    let pushes = alarm(&mut Mavie::new(), "2026-12-25 18:44");
     assert_eq!(pushes[0].useful_for, Duration::from_secs(60));
 
-    assert!(alarm(&mut Mavie::new(), "2026-12-25 19:00").is_empty());
+    assert!(alarm(&mut Mavie::new(), "2026-12-25 18:45").is_empty());
 
     let mut early = Mavie::new();
     early.owner("2026-12-22 09:00", pick(BeforeWork));
-    assert!(alarm(&mut early, "2026-12-25 11:00").is_empty());
+    assert!(alarm(&mut early, "2026-12-25 10:45").is_empty());
 }
 
 #[test]
