@@ -202,8 +202,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a check-in, another day's screen proves nothing. Notes, the anime and an accepted Theme belong
-    /// to no day, and what a day is stays the same whenever it is asked.
+    /// About a check-in, another day's screen proves nothing. Notes, the anime and an accepted
+    /// Theme belong to no day, and what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
