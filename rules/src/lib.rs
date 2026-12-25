@@ -12,8 +12,11 @@ mod chance;
 mod comeback;
 mod days;
 mod fuel;
+mod giving_way;
 mod in_bloom;
 mod launch_sequence;
+mod meal_push;
+mod meals;
 mod meeting;
 mod morning_push;
 mod note_of_day;
@@ -39,6 +42,9 @@ use jiff::{
     civil::{Date, DateTime, Time, time},
 };
 use launch_sequence::SetOff;
+use meal_push::MealPush;
+use meals::Meals;
+pub use meals::{MealAnswer, MealView};
 use meeting::{Meeting, MeetingShown};
 use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
@@ -103,6 +109,12 @@ pub enum Action {
     InMeeting,
     /// Says that the meeting is already over. The nudges stay as they are.
     EndMeeting,
+    /// Says how the owner ate today. It does nothing if `day` is over, and it is no check-in for
+    /// Movement.
+    AnswerMeals {
+        day: Date,
+        answer: MealAnswer,
+    },
     /// Asks for one push right now, to see whether it arrives. Each time sends another, on
     /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
@@ -180,6 +192,8 @@ pub struct State {
     /// Those before it, because a Lapse passes over them.
     rested: BTreeSet<Date>,
     morning_push: MorningPush,
+    meals: Meals,
+    meal_push: MealPush,
     nudges: Nudges,
     nudge_notes: NudgeNotes,
     comeback_notes: ComebackNotes,
@@ -231,6 +245,9 @@ pub enum Page {
     WriteFuel,
     /// Where the owner says what they watch on the treadmill.
     Anime,
+    /// The home, where Mavie asks how the owner ate today. [`Screen::meals`] says whether it can
+    /// be shown.
+    Meals,
 }
 
 /// What follows the path of a [`Page`] in an address that a tapped push opened. Without it, the
@@ -247,6 +264,7 @@ impl Page {
             Self::Fuel => "/fuel",
             Self::WriteFuel => "/write_fuel",
             Self::Anime => "/anime",
+            Self::Meals => "/meals",
         }
     }
 
@@ -257,6 +275,7 @@ impl Page {
             Self::Fuel,
             Self::WriteFuel,
             Self::Anime,
+            Self::Meals,
         ];
         let page = pages
             .into_iter()
@@ -293,6 +312,8 @@ pub enum Message {
     NudgeTinyVersion,
     /// Any of them in a Lapse, until the owner chose something.
     NudgeComeback,
+    /// Whether the owner ate in a way that did them good.
+    Meals,
 }
 
 /// A push to send. As JSON, it is what the phone receives. The backend adds the words and the
@@ -426,6 +447,9 @@ pub struct Screen {
     /// What the owner watches on the treadmill, once they said so.
     #[serde(default)]
     pub anime: Option<Anime>,
+    /// How the owner ate today, if they said so.
+    #[serde(default)]
+    pub meal_answer: Option<MealAnswer>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -602,6 +626,9 @@ impl Screen {
             Action::SetAnime(anime) => self.anime != anime.tidy(),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
+            Action::AnswerMeals { day, answer } => {
+                self.day == *day && self.meal_answer != Some(*answer)
+            }
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
@@ -687,6 +714,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::TakeBackSkip) => {
             skip::take_back(&mut state, now);
         }
+        Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
@@ -704,6 +732,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             pushes.extend(state.test_weeks.take_due(now));
             pushes.extend(morning_push::take_due(&mut state, now));
             pushes.extend(nudges::take_due(&mut state, now));
+            // After those for Movement, which it stays away from.
+            pushes.extend(meal_push::take_due(&mut state, now));
         }
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
         Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
@@ -730,10 +760,12 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     state.test_weeks.follow_phone(now);
     morning_push::plan(&mut state, now);
     nudges::plan(&mut state, now);
+    meal_push::plan(&mut state, now);
     let wakes = [
         state.test_weeks.next_wake(),
         state.morning_push.next_wake(),
         state.nudges.next_wake(),
+        state.meal_push.next_wake(),
     ];
     Outcome {
         next_wake: wakes.into_iter().flatten().min(),
@@ -769,6 +801,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),
         anime: state.anime.clone(),
+        meal_answer: state.meals.on(day_of(now)),
     }
 }
 
@@ -881,6 +914,12 @@ pub fn mood(sky: Sky, checked_in: bool) -> Mood {
         Sky::Night => Mood::Asleep,
         Sky::Morning | Sky::Afternoon | Sky::Sunset => Mood::Ready,
     }
+}
+
+/// That time of a day by the phone's clock. `None` only at the end of the calendar.
+fn timestamp(day: Date, at: Time, now: &Zoned) -> Option<Timestamp> {
+    let at = day.to_datetime(at).to_zoned(now.time_zone().clone());
+    Some(at.ok()?.timestamp())
 }
 
 fn is_silent(now: &Zoned) -> bool {

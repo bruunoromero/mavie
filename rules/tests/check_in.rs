@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Mavie, SAO_PAULO, answer, pick, set_day};
+use common::{Mavie, SAO_PAULO, answer, is_apart_from_movement, pick, set_day};
 use mavie_rules::{
     Action::{self, CheckIn, InMeeting, Rest, SetOff, ShrinkTo, UndoCheckIn},
     Answer::Skip,
@@ -133,7 +133,10 @@ fn start_from(
 
     let times = |mavie: &mut Mavie, wake| {
         let sent = mavie.alarms_until(&on("23:59"), wake).into_iter();
-        sent.map(|(at, _)| at.replace(&on(""), "")).collect()
+        let about_movement = sent.filter(|(_, push)| !is_apart_from_movement(push));
+        about_movement
+            .map(|(at, _)| at.replace(&on(""), ""))
+            .collect()
     };
     let if_it_stands = times(&mut mavie.clone(), after_start);
     let after_undo = mavie.owner(&on(undone), UndoCheckIn(Movement));

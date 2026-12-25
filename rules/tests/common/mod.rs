@@ -36,6 +36,11 @@ pub fn mark(id: FuelId, strong: bool) -> Action {
     Action::MarkFuel { id, strong }
 }
 
+/// Whether it is about another habit than Movement. Tests about Movement leave those out.
+pub fn is_apart_from_movement(push: &Push) -> bool {
+    matches!(push.message, Message::Meals)
+}
+
 /// Mavie with these notes since the morning of 2026-12-24, of which the ids in `strong` are
 /// strong. The first note has the id 1.
 pub fn with_notes(texts: &[&str], strong: &[u64]) -> Mavie {
@@ -112,7 +117,7 @@ impl Mavie {
             let is_nudge = !matches!(
                 push.message,
                 Message::Question | Message::Comeback | Message::Weekly
-            );
+            ) && !is_apart_from_movement(&push);
             is_nudge.then_some((at, push.message))
         });
         nudges.collect()

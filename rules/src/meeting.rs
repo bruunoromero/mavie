@@ -119,6 +119,13 @@ pub(crate) fn end(state: &mut State, now: &Zoned) {
     }
 }
 
+/// When the meeting ends that the owner is in at that time, unless they said that it is over.
+/// Unlike [`meeting_on`], it doesn't matter which slot the day goes by, or whether by any.
+pub(crate) fn end_at(state: &State, at: Timestamp) -> Option<Timestamp> {
+    let meeting = state.meeting.filter(|meeting| !meeting.ended)?;
+    (meeting.told_at <= at && at < meeting.back_at()).then_some(meeting.back_at())
+}
+
 /// The last meeting that the owner was called for by `slot` on `day`, if there was one.
 pub(crate) fn meeting_on(state: &State, day: Date, slot: MovementSlot) -> Option<Meeting> {
     let meeting = state.meeting?;

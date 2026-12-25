@@ -51,6 +51,11 @@ impl Pages {
         self.current.get()
     }
 
+    /// Whether the home is in view, which also asks about meals, and no page lies over it.
+    pub fn shows_home(self) -> bool {
+        matches!(self.current(), Page::Home | Page::Meals)
+    }
+
     /// Where a page that can be opened from several leads back to. The browser keeps it with
     /// the page, so it is right also after going back to one, or a reload.
     pub fn opened_from(self) -> Page {

@@ -76,6 +76,10 @@ _Avoid_: Start, departure, leaving
 What keeps the owner from acting on a **Nudge** for the next half hour. The nudges still to come wait until after it, and it is not a **Conscious Skip**.
 _Avoid_: Snooze, delay, postponement
 
+**Meal Question**:
+What Mavie asks each evening, on every kind of day: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is neither a **Nudge** nor a **Check-in**, and never about what or how much they ate.
+_Avoid_: Meal log, diet, food tracking
+
 **Fuel**:
 One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters. The owner marks the ones that hit hardest as **strong**; the app never decides that itself.
 _Avoid_: Motivation, quote, content, inspiration

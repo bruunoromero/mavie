@@ -300,7 +300,7 @@ fn travelling_west_does_not_bring_back_or_miss_pushes() {
     mavie.travel_to("Asia/Tokyo");
     mavie.owner("2026-12-24 04:00", StartTestWeek);
     let night = mavie.event("2026-12-24 23:59", AlarmFired);
-    assert!(night.pushes.is_empty());
+    assert!(night.pushes.iter().all(|push| push.test_push.is_none()));
 
     // The same night in Tokyo is the afternoon in São Paulo.
     mavie.travel_to(common::SAO_PAULO);

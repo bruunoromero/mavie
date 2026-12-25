@@ -90,6 +90,7 @@ impl Screen {
             next_of(now, meeting::silence_begins_and_ends())
         });
         let moments = of_meeting.into_iter().flatten().chain(of_offer);
+        let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)
     }

@@ -12,6 +12,7 @@ use crate::{
     },
     flowers::FlowersInWords,
     i18n::*,
+    meals::{self, MealAnswers},
     motion::Pose,
     no_screen::{NoScreen, Welcome, waiting_pose},
     notifications::Notifications,
@@ -30,8 +31,8 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MovementSlot, Page, PushTrouble,
-    Screen, Situation, Sky, TinyVersion, day_of,
+    Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page,
+    PushTrouble, Screen, Situation, Sky, TinyVersion, day_of,
 };
 
 /// What the sheet is about.
@@ -65,6 +66,8 @@ enum Topic {
     CannotNow,
     /// From this situation, which can be a Tiny Version already.
     Shrink(Situation),
+    /// On the page of its own, whatever the situation is.
+    Meals(MealView),
 }
 
 /// What the home has to say and offer today.
@@ -123,7 +126,9 @@ pub fn Home(
         busy,
         ..
     } = backend;
-    let celebrations = Celebrations::new(backend.celebration, is_covered);
+    let is_about_meals = Memo::new(move |_| pages.current() == Page::Meals);
+    let is_elsewhere = Memo::new(move |_| is_covered.get() || is_about_meals.get());
+    let celebrations = Celebrations::new(backend.celebration, is_elsewhere);
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
     let has_icons = Memo::new(move |_| has_screen.get() && !is_covered.get());
     let mood = Memo::new(move |_| {
@@ -150,6 +155,16 @@ pub fn Home(
         pages.tapped.track();
         detour.set(None);
     });
+    let meals = Memo::new(move |_| {
+        time.track();
+        screen.with(|screen| screen.as_ref()?.meals(&now()))
+    });
+    Effect::new(move |_| {
+        if is_about_meals.get() && has_screen.get() && meals.get().is_none() {
+            pages.replace(Page::Home);
+        }
+    });
+    let is_changing_meals = meals::changing(backend, pages);
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
         time.track();
@@ -158,6 +173,7 @@ pub fn Home(
         screen.with(|screen| match screen.as_ref().zip(situation) {
             Some((screen, situation)) => {
                 let now = now();
+                let about_meals = meals.get().filter(|_| is_about_meals.get());
                 let topic = match detour.get() {
                     Some(Detour::ChangeSlot) if screen.can_change_slot(&now) => {
                         Topic::ChangeSlot(situation)
@@ -167,6 +183,11 @@ pub fn Home(
                         Topic::Shrink(situation)
                     }
                     _ => Topic::Now(situation),
+                };
+                let topic = match about_meals {
+                    Some(_) if is_changing_meals.get() => Topic::Meals(MealView::Question),
+                    Some(view) => Topic::Meals(view),
+                    None => topic,
                 };
                 let is_asked = situation == Situation::Question;
                 Subject::Today(Today {
@@ -212,7 +233,7 @@ pub fn Home(
                 Place::Gym
             }
             Topic::Now(Situation::Tiny(TinyVersion::AtHome)) => Place::Mat,
-            Topic::ChangeSlot(_) | Topic::Now(_) => Place::Hill,
+            Topic::ChangeSlot(_) | Topic::Now(_) | Topic::Meals(_) => Place::Hill,
         },
     });
     let note = Memo::new(move |_| {
@@ -233,6 +254,7 @@ pub fn Home(
                 Topic::Now(situation) | Topic::ChangeSlot(situation) => situation,
                 Topic::CannotNow => return Pose::Sitting,
                 Topic::Shrink(_) => return Pose::Standing,
+                Topic::Meals(view) => return meals::pose(view),
             },
         };
         match situation {
@@ -264,7 +286,7 @@ pub fn Home(
             let quote = today.comeback_note.clone().filter(|_| !is_alert);
             view! {
                 <Message title quote lead is_alert>
-                    {actions(i18n, today, anime, backend, detour, pages)}
+                    {actions(i18n, today, anime, backend, detour, is_changing_meals, pages)}
                 </Message>
             }
             .into_any()
@@ -326,6 +348,10 @@ fn words(
         }
         Topic::CannotNow => {
             return (t_string!(i18n, launch.what_happened).into_any(), None);
+        }
+        Topic::Meals(view) => {
+            let (title, lead) = meals::words(i18n, view);
+            return (title.into_any(), lead.map(IntoAny::into_any));
         }
         Topic::Shrink(_) => {
             let lead = t_string!(i18n, tiny.offer_lead).into_any();
@@ -441,6 +467,7 @@ fn actions(
     anime: Memo<Option<Anime>>,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
+    is_changing_meals: RwSignal<bool>,
     pages: Pages,
 ) -> AnyView {
     let Today {
@@ -582,6 +609,10 @@ fn actions(
         }
         Topic::CannotNow => return ways_out().into_any(),
         Topic::Shrink(from) => return shrink(from).into_any(),
+        Topic::Meals(view) => {
+            let is_changing = is_changing_meals;
+            return view! { <MealAnswers view backend is_changing pages /> }.into_any();
+        }
     };
     match situation {
         Situation::Question => view! { {choices()} {start_early()} }.into_any(),

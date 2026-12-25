@@ -16,6 +16,7 @@ mod fuel_editor;
 mod fuel_list;
 mod home;
 mod mavie;
+mod meals;
 mod motion;
 mod no_screen;
 mod notifications;

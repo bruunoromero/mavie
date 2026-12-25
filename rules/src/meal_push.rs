@@ -1,0 +1,97 @@
+//! The push that asks about the owner's meals, once a day.
+
+use crate::{
+    Message, Page, Push, State, day_of, giving_way, is_silent, meals::PUSH_ASKS_AT, timestamp,
+    until_silence,
+};
+use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
+use serde::{Deserialize, Serialize};
+
+/// How far to look for the next day that gets one. Only an answer, a day of Rest or travelling
+/// keeps a day from it, and all of them only today or on a day next to it.
+const DAYS_TO_SEARCH: usize = 4;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct MealPush {
+    /// The next one.
+    planned: Option<Planned>,
+    /// The last day that got one.
+    last_sent: Option<Date>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+struct Planned {
+    /// The day it asks about.
+    day: Date,
+    at: Timestamp,
+}
+
+impl MealPush {
+    pub(crate) fn next_wake(&self) -> Option<Timestamp> {
+        self.planned.map(|planned| planned.at)
+    }
+}
+
+/// Plans the next one again, because anything may have changed whether and when to ask. One whose
+/// time has come is left for its alarm. Any other time is in the future.
+pub(crate) fn plan(state: &mut State, now: &Zoned) {
+    if is_due(state, now) {
+        return;
+    }
+    state.meal_push.planned = day_of(now)
+        .series(1.day())
+        .take(DAYS_TO_SEARCH)
+        .filter(|day| is_open(state, *day))
+        .find_map(|day| {
+            let at = time_on(state, day, now)?;
+            Some(Planned { day, at })
+        });
+}
+
+/// Returns the push if it is due. Its day then had one, so asking again can't send it twice.
+pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
+    if !is_due(state, now) {
+        return None;
+    }
+    state.meal_push.last_sent = Some(day_of(now));
+    Some(Push {
+        message: Message::Meals,
+        opens: Page::Meals,
+        useful_for: until_silence(now),
+        test_push: None,
+        note: None,
+    })
+}
+
+/// Whether its time has come and nothing keeps it. After a late alarm something else can than at
+/// the time it was planned for.
+fn is_due(state: &State, now: &Zoned) -> bool {
+    let today = day_of(now);
+    let has_come = |it: Planned| it.day == today && it.at <= now.timestamp();
+    state.meal_push.planned.is_some_and(has_come)
+        && !is_silent(now)
+        && is_open(state, today)
+        && giving_way::first_free(state, today, now.timestamp(), now) == now.timestamp()
+}
+
+/// Whether `day` still wants the question.
+fn is_open(state: &State, day: Date) -> bool {
+    let is_sent = state.meal_push.last_sent.is_some_and(|last| day <= last);
+    !is_sent && state.meals.on(day).is_none() && !giving_way::is_quiet(state, day)
+}
+
+/// When `day` is asked about, if that is still ahead and before midnight.
+fn time_on(state: &State, day: Date, now: &Zoned) -> Option<Timestamp> {
+    let is_ahead = |at: &Timestamp| *at > now.timestamp();
+    let free = |at| giving_way::first_free(state, day, at, now);
+    let usual = timestamp(day, PUSH_ASKS_AT, now).map(free).filter(is_ahead);
+    // What it waited for can be gone once its usual time is over. It still comes then.
+    let waited = || {
+        let planned = state.meal_push.planned.filter(|it| it.day == day)?;
+        Some(free(planned.at.max(now.timestamp()))).filter(is_ahead)
+    };
+    let midnight = day.tomorrow().ok()?.to_zoned(now.time_zone().clone());
+    let midnight = midnight.ok()?.timestamp();
+    usual.or_else(waited).filter(|at| *at < midnight)
+}

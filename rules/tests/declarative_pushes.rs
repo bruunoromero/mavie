@@ -16,7 +16,9 @@ fn a_push_of_a_test_week_is_not_declarative_because_the_phone_must_report_it() {
     let mut mavie = Mavie::new();
     let started = mavie.owner("2026-12-24 09:00", StartTestWeek);
 
-    let sent = mavie.alarms_until("2026-12-24 23:59", started.next_wake);
+    let mut sent = mavie.alarms_until("2026-12-24 23:59", started.next_wake);
+    // The question about meals comes on every day, and isn't part of the week.
+    sent.retain(|(_, push)| push.message != Message::Meals);
 
     assert!(sent.len() >= 5);
     for (at, push) in sent {

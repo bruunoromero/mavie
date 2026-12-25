@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day};
+use common::{Mavie, answer, is_apart_from_movement, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
     Action::{
@@ -265,7 +265,9 @@ fn left_on_the_25th(mavie: &mut Mavie, actions: &[Action]) -> Vec<(String, Messa
         wake = outcome.next_wake;
     }
     let sent = mavie.alarms_until("2026-12-25 23:59", wake).into_iter();
-    sent.map(|(at, push)| (at[11..].to_owned(), push.message))
+    let about_movement = sent.filter(|(_, push)| !is_apart_from_movement(push));
+    about_movement
+        .map(|(at, push)| (at[11..].to_owned(), push.message))
         .collect()
 }
 

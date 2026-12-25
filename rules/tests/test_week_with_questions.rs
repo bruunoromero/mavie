@@ -1,9 +1,9 @@
-//! The questions and the nudges come while a week of test pushes runs, and must leave it
+//! The questions, the nudges and what is about other habits come while a week of test pushes runs, and must leave it
 //! exactly as it was.
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, is_apart_from_movement};
 use jiff::{Timestamp, tz::TimeZone};
 use mavie_rules::{
     Action::{self, CheckIn},
@@ -95,6 +95,9 @@ fn whole_week() -> (Mavie, Vec<(String, u32)>, Vec<String>) {
         wake = outcome.next_wake;
         for push in outcome.pushes {
             let Some(number) = push.test_push else {
+                if is_apart_from_movement(&push) {
+                    continue;
+                }
                 // Nobody checks in, so the last one is a Comeback.
                 if matches!(push.message, Message::Question | Message::Comeback) {
                     questions.push(at.clone());

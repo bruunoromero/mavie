@@ -267,6 +267,64 @@ test("iPhones can show every push by themselves, except those of a test week", a
   expect(pushService.pushes[4]).toMatchObject({ message: "nudge_before", opens: "home", note });
 });
 
+test("the question about meals comes at 22:00, once, and leads straight to it", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`, { answers: { [FRIDAY]: "skip" } });
+  await openSubscribed(mavie, pushService);
+  await mavie.setUp(`${FRIDAY} 21:59`);
+  expect(pushService.pushes).toEqual([]);
+  await mavie.passUntil(`${FRIDAY} 22:00`);
+  await mavie.passUntil(`${FRIDAY} 22:01`);
+  expect(pushService.pushes).toMatchObject([{ message: "meals", opens: "meals" }]);
+  const [push] = pushService.texts;
+  const question = "Você comeu de um jeito que te fez bem hoje?";
+  const { navigate } = shownByPhone(push);
+  expect(shownByPhone(push)).toMatchObject({ title: question, body: "Me conta com um toque." });
+  expect(navigate).toBe(`${mavie.url}/meals?tapped`);
+
+  // From the home, on which Mavie sleeps, and from any page. An unfinished note stays.
+  await mavie.page.reload();
+  await mavie.says("Boa noite!");
+  await tapOnPhone(mavie, push);
+  await mavie.says(question);
+  await expect(mavie.page).toHaveURL(`${mavie.url}/meals`);
+  await mavie.tap("Voltar");
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await mavie.page.locator("#fuel").fill("Quero subir a serra");
+  await tapOnPhone(mavie, push);
+  await mavie.says(question);
+
+  // Where the service worker shows it.
+  await mavie.tap("Voltar");
+  await mavie.tap("Ajustes");
+  await deliver(mavie, JSON.parse(push));
+  await expect.poll(() => shown(mavie)).toEqual([question]);
+  await tapNotification(mavie);
+  await mavie.says(question);
+
+  // With the app closed, and without a connection.
+  await mavie.page.evaluate(() => navigator.serviceWorker.ready);
+  await mavie.page.close();
+  await mavie.context.setOffline(true);
+  await mavie.open(navigate);
+  await mavie.says("Você está sem internet.");
+  await mavie.context.setOffline(false);
+  await mavie.page.clock.fastForward(5_100);
+  await mavie.says(question);
+  await mavie.tap("Sim");
+  await mavie.says("Boa! Conta para hoje.");
+
+  // An old one leads to the home, and a day that has its answer gets none.
+  await mavie.passUntil("2026-12-26 09:00");
+  await tapOnPhone(mavie, push);
+  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.act({ answer: "skip" });
+  await mavie.setUp("2026-12-26 21:00");
+  await mavie.act({ answer_meals: { day: "2026-12-26", answer: "no" } });
+  await mavie.setUp("2026-12-26 22:30");
+  expect(pushService.pushes).toHaveLength(1);
+});
+
 test("a Comeback's push has the note of the home, and its nudges offer something small", async ({ mavie, pushService }) => {
   const fuel = [
     { id: 1, text: "Dormir bem", strong: false },

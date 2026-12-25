@@ -122,6 +122,22 @@
     "written": "Foi você quem escreveu isso. Vamos de pouquinho?",
     "without_note": "Vamos de pouquinho? Conta igualzinho."
   },
+  "meals": {
+    "ask": "Você comeu de um jeito que te fez bem hoje?",
+    "yes": "Sim",
+    "kind_of": "Mais ou menos",
+    "no": "Não",
+    "counts": "Boa! Conta para hoje.",
+    "counts_lead": "Aproveita a noite.",
+    "good_night_lead": "Dorme bem.",
+    "thanks": "Valeu por me contar.",
+    "thanks_lead": "Amanhã tem café da manhã de novo.",
+    "change": "Mudar a resposta",
+    "keep": "Deixar como está",
+    "back": "Voltar",
+    "way_in": "Como foi a comida hoje?",
+    "way_to_change": "Mudar a resposta da comida"
+  },
   "anime": {
     "title": "Seu anime",
     "which": "{{ name }}, episódio {{ episode }}",
@@ -140,7 +156,7 @@
     "to_office": "Vou ao escritório",
     "to_home": "Hoje estou em casa",
     "office": "Hoje é dia de escritório.",
-    "office_lead": "Hoje eu não te chamo para se mexer.",
+    "office_lead": "Hoje a gente só cuida da água e da comida.",
     "at_home": "Em casa",
     "at_office": "No escritório",
     "date": "{{ name }}, {{ day }}/{{ month }}",
@@ -289,6 +305,10 @@
     "nudge_last": {
       "title": "Ainda dá tempo.",
       "body": "Do jeito que der. Começar já vale."
+    },
+    "meals": {
+      "title": "Você comeu de um jeito que te fez bem hoje?",
+      "body": "Me conta com um toque."
     },
     "with_note": {
       "title": "“{{ note }}”",

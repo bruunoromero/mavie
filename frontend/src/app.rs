@@ -147,16 +147,17 @@ fn Root() -> impl IntoView {
     // The welcome of whoever isn't signed in is on the hill, whatever page they came for.
     let is_covered = Memo::new(move |_| {
         let is_signed_out = problem.get() == Some(Problem::NoScreen(ApiError::SignedOut));
-        pages.current() != Page::Home && !is_signed_out
+        !pages.shows_home() && !is_signed_out
     });
     let is_writing = Memo::new(move |_| pages.current() == Page::WriteFuel && is_covered.get());
-    // What a page had to say was read there, and isn't about what the home offers.
-    Effect::new(move |was_home: Option<bool>| {
-        let is_home = pages.current() == Page::Home;
-        if was_home == Some(false) && is_home {
+    // What a page had to say was read there, and isn't about what the home offers. The question
+    // about meals is a page of its own here.
+    Effect::new(move |was: Option<Page>| {
+        let page = pages.current();
+        if was.is_some_and(|was| was != page) && pages.shows_home() {
             backend.forget_failed_action();
         }
-        is_home
+        page
     });
     // Only when it was open before: after a login that failed, the draft must still open
     // once one works.
@@ -214,7 +215,7 @@ fn Root() -> impl IntoView {
     };
     let page_view = move || match pages.current() {
         _ if !has_screen.get() => no_screen_view().into_any(),
-        Page::Home | Page::WriteFuel => ().into_any(),
+        Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::Notifications => view! {
             <Settings notifications push_trouble backend pages />
@@ -232,7 +233,8 @@ fn Root() -> impl IntoView {
         trouble.then(|| view! { <div class="mb-3 shrink-0">{trouble_view}</div> })
     };
     let page_title = move || match pages.current() {
-        Page::Home => t_string!(i18n, app_name),
+        // No page lies over the home then.
+        Page::Home | Page::Meals => t_string!(i18n, app_name),
         Page::Notifications => t_string!(i18n, settings.title),
         Page::Fuel => t_string!(i18n, fuel.title),
         Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),

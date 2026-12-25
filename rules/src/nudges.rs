@@ -35,6 +35,8 @@ pub(crate) struct Nudges {
     /// Those that went out, of the newest day and the one before, which travelling can bring
     /// back.
     sent: Vec<Nudge>,
+    /// When the last of them did. Only what must stay away from it goes by that.
+    last_sent_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +126,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     let day_before = nudge.day.saturating_sub(1.day());
     nudges.sent.retain(|sent| sent.day >= day_before);
     nudges.sent.push(nudge);
+    nudges.last_sent_at = Some(now.timestamp());
     let push = Push {
         message,
         opens: Page::Home,
@@ -138,6 +141,14 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 pub(crate) fn last_today(state: &State, now: &Zoned) -> Option<Timestamp> {
     let last = left(state, day_of(now), now.time_zone()).pop()?;
     (last.at > now.timestamp()).then_some(last.at)
+}
+
+/// When the last one that went out did, on any day, and those that are still to come on `day`.
+pub(crate) fn times_around(state: &State, day: Date, now: &Zoned) -> Vec<Timestamp> {
+    let to_come = left(state, day, now.time_zone()).into_iter();
+    let to_come = to_come.map(|it| it.at).filter(|at| *at > now.timestamp());
+    let sent = state.nudges.last_sent_at;
+    sent.into_iter().chain(to_come).collect()
 }
 
 /// Whether a nudge is planned for exactly then.
