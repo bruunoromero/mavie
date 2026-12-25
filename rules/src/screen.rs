@@ -108,6 +108,13 @@ pub struct Screen {
     /// The Theme that the owner accepted, until its fortnight ends.
     #[serde(default)]
     pub theme: Option<Theme>,
+    /// Whether the Boredom Question waits for an answer today. When to show it is up to
+    /// [`Screen::proposal`].
+    #[serde(default)]
+    pub(crate) asks_what_got_boring: bool,
+    /// The Themes that the owner can choose from if that is the activity.
+    #[serde(default)]
+    pub themes_to_choose: Vec<Theme>,
 }
 
 impl Screen {
@@ -248,6 +255,7 @@ impl Screen {
             Action::AcceptTheme(theme) | Action::DeclineTheme(theme) => {
                 self.offered_theme == Some(*theme)
             }
+            Action::AnswerBoredom(_) => self.asks_what_got_boring,
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -279,9 +287,19 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
-    let offered_theme = proposal::standing(state, day_of(now));
-    let offered_theme = offered_theme.map(|Proposal::Theme(theme)| theme);
+    let standing = proposal::standing(state, day_of(now));
+    let offered_theme = match standing {
+        Some(Proposal::Theme(theme)) => Some(theme),
+        Some(Proposal::BoredomQuestion) | None => None,
+    };
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
+    let asks_what_got_boring =
+        standing == Some(Proposal::BoredomQuestion) && state.boredom.is_shown();
+    let themes_to_choose = if asks_what_got_boring {
+        state.themes.choices(day_of(now))
+    } else {
+        Vec::new()
+    };
     Screen {
         day: day_of(now),
         habit,
@@ -311,5 +329,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         up_until: up_until(state, now),
         offered_theme,
         theme: state.themes.current(day_of(now)),
+        asks_what_got_boring,
+        themes_to_choose,
     }
 }

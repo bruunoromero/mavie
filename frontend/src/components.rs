@@ -203,6 +203,17 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
+/// Four short answers of equal weight, two and two, or one below the other once the text is too
+/// large for that.
+#[component]
+pub fn ChoiceGrid(children: Children) -> impl IntoView {
+    view! {
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(36)),1fr))] gap-2.5">
+            {children()}
+        </div>
+    }
+}
+
 /// Answers of equal weight that need a line each, one below the other.
 #[component]
 pub fn ChoiceList(children: Children) -> impl IntoView {

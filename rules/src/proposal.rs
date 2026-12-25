@@ -1,4 +1,4 @@
-//! What Mavie proposes by themselves, quietly on the home: at most one a day, and only while the
+//! What Mavie proposes by themselves on the home: at most one a day, and only while the
 //! home is calm. Never by a push.
 
 use crate::{Screen, Situation, Sky, State, Theme, day_of, screen, sky};
@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Proposal {
+    /// To say what got boring, so that Mavie changes it. It takes the place of what the home says.
+    BoredomQuestion,
     /// To go by this Theme until the fortnight ends.
     Theme(Theme),
 }
@@ -23,8 +25,8 @@ pub(crate) struct Proposed {
 
 /// Call it once the owner did something or opened the app, after that changed everything else.
 /// A day that had one gets no other, also if that was answered, so that no new one comes up under
-/// the finger that answered.
-pub(crate) fn make(state: &mut State, now: &Zoned) {
+/// the finger that answered. `is_opening` is whether they just opened the app.
+pub(crate) fn make(state: &mut State, is_opening: bool, now: &Zoned) {
     let today = day_of(now);
     // Travelling can bring back the day before.
     if state.proposed.is_some_and(|last| last.day >= today) {
@@ -33,10 +35,15 @@ pub(crate) fn make(state: &mut State, now: &Zoned) {
     let Some(proposal) = due(state, today) else {
         return;
     };
+    // It takes the place of what the home says, so it never comes up as the answer to a tap.
+    if proposal == Proposal::BoredomQuestion && !is_opening {
+        return;
+    }
     if !screen(state, now).is_calm(now) {
         return;
     }
     match proposal {
+        Proposal::BoredomQuestion => state.boredom.asked(today),
         Proposal::Theme(theme) => state.themes.take_turn(theme, today),
     }
     state.proposed = Some(Proposed {
@@ -48,7 +55,11 @@ pub(crate) fn make(state: &mut State, now: &Zoned) {
 
 /// The one that matters most, if there are several.
 fn due(state: &State, today: Date) -> Option<Proposal> {
-    state.themes.due(today).map(Proposal::Theme)
+    let boredom = state
+        .boredom
+        .is_due(today)
+        .then_some(Proposal::BoredomQuestion);
+    boredom.or_else(|| state.themes.due(today).map(Proposal::Theme))
 }
 
 /// The one that waits for an answer today, also while something else matters more.
@@ -70,8 +81,11 @@ pub(crate) fn take_answer(state: &mut State, proposal: Proposal, now: &Zoned) ->
 impl Screen {
     /// What to propose now, if anything. Only one can stand at a time.
     pub fn proposal(&self, now: &Zoned) -> Option<Proposal> {
+        let boredom = self
+            .asks_what_got_boring
+            .then_some(Proposal::BoredomQuestion);
         let theme = self.offered_theme.map(Proposal::Theme);
-        theme.filter(|_| self.is_calm(now))
+        boredom.or(theme).filter(|_| self.is_calm(now))
     }
 
     /// Whether nothing on the home needs the owner now, so that there is room for a proposal.

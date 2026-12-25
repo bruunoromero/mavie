@@ -4,11 +4,12 @@ mod common;
 
 use common::{Mavie, pick, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{self, DeleteFuel, RestoreFuel, SetOff},
+    Action::{self, DeleteFuel, RestoreFuel, Set, SetOff},
     Event::AlarmFired,
     FuelId,
     Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeOnTheWay},
     MovementSlot::{AfterWork, Lunch},
+    Setting,
 };
 
 /// Mavie with these notes since the morning of 2026-12-24, and lunch picked on the 25th. The
@@ -39,6 +40,25 @@ fn the_one_just_before_the_slot_and_the_last_carry_a_note() {
     ] {
         assert_eq!(nudge(&mut mavie, &format!("2026-12-25 {at}")), expected);
     }
+}
+
+#[test]
+fn every_one_that_can_carries_a_note_if_the_owner_wants_that() {
+    let mut mavie = lunch_with_notes(&["Subir a serra"]);
+    let messages = [NudgeFirst, NudgeBefore, NudgeAfter, NudgeLast];
+    let mut with_note = |day: &str, in_every: bool| {
+        mavie.owner(
+            &format!("{day} 09:00"),
+            Set(Setting::NoteInEveryNudge(in_every)),
+        );
+        mavie.owner(&format!("{day} 09:00"), pick(Lunch));
+        let times = ["12:45", "12:55", "13:05", "13:15"];
+        let sent = times.map(|at| nudge(&mut mavie, &format!("{day} {at}")));
+        assert_eq!(sent.clone().map(|(message, _)| message), messages);
+        sent.map(|(_, note)| note.is_some())
+    };
+    assert_eq!(with_note("2026-12-25", true), [false, true, true, true]);
+    assert_eq!(with_note("2026-12-26", false), [false, true, false, true]);
 }
 
 #[test]

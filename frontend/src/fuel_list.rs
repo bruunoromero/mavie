@@ -2,7 +2,7 @@
 
 use crate::{
     app::Backend,
-    components::{Dock, MainAction, Message, QuietAction},
+    components::{Dock, MainAction, Message, QuietAction, SettingsGroup, SettingsSection},
     flowers::Petals,
     fuel_drafts::Drafts,
     fuel_editor,
@@ -10,9 +10,10 @@ use crate::{
     motion::Pose,
     pages::Pages,
     scene::Vignette,
+    setting_fields::{Changes, PickField},
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Fuel, FuelEntry, Screen, Sky};
+use mavie_rules::{Action, Fuel, FuelEntry, Screen, Setting, Sky};
 
 #[component]
 pub fn FuelList(
@@ -145,5 +146,28 @@ fn StrongMark(strong: bool) -> impl IntoView {
             </g>
             <circle class=middle r="6" />
         </svg>
+    }
+}
+
+/// How often the Nudges for Movement carry one.
+#[component]
+pub fn NotesInNudgesSetting(changes: Changes) -> impl IntoView {
+    let i18n = use_i18n();
+    let choices = [
+        (0, t_string!(i18n, fuel.every_second_nudge).to_owned()),
+        (1, t_string!(i18n, fuel.every_nudge).to_owned()),
+    ];
+    view! {
+        <SettingsSection title=t_string!(i18n, fuel.title)>
+            <SettingsGroup>
+                <PickField
+                    label=t_string!(i18n, fuel.in_nudges)
+                    changes
+                    saved=changes.saved(|settings| u8::from(settings.note_in_every_nudge))
+                    choices=choices.into()
+                    setting=|choice| Setting::NoteInEveryNudge(choice == 1)
+                />
+            </SettingsGroup>
+        </SettingsSection>
     }
 }

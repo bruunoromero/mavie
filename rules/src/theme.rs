@@ -6,6 +6,8 @@ use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
 const FORTNIGHT: i32 = 14;
+/// How many the owner can choose from at once, if the activity got boring.
+const CHOICES: usize = 3;
 
 /// None needs anything to be bought. An app that doesn't know a name can't read the screen it is
 /// in, so a new one can't simply be sent to every app.
@@ -84,6 +86,18 @@ impl Themes {
         }
         let is_new = |theme: &Theme| !self.had.contains(theme);
         Theme::ALL.into_iter().find(is_new).or(Some(Theme::ALL[0]))
+    }
+
+    /// The ones to choose from, those that had no turn yet first. The one that the fortnight had is
+    /// not among them: the owner didn't want it, or already goes by it.
+    pub(crate) fn choices(&self, today: Date) -> Vec<Theme> {
+        let is_over = !self.is_same_fortnight(self.last_turn, today);
+        let of_fortnight = self.had.last().filter(|_| !is_over);
+        let mut themes = Theme::ALL.to_vec();
+        themes.retain(|theme| Some(theme) != of_fortnight);
+        themes.sort_by_key(|theme| self.had.iter().position(|had| had == theme));
+        themes.truncate(CHOICES);
+        themes
     }
 
     /// The fortnight of `today` gets no other, whatever the owner says to this one.

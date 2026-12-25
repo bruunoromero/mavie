@@ -1,4 +1,5 @@
-//! What Mavie proposes on a calm home, in a quiet card between what matters now and the foot.
+//! What Mavie proposes on a calm home, in a quiet card between what matters now and the foot. Only
+//! the Boredom Question isn't there (`boredom.rs`).
 
 use crate::{
     app::Backend,
@@ -41,8 +42,10 @@ where
         view! { <QuietAction label disabled=backend.busy on_tap /> }
     };
     move || {
-        shown.get().map(|proposal| {
+        shown.get().and_then(|proposal| {
             let (ask, name, about, accept, decline) = match proposal {
+                // It takes the place of what the home says.
+                Proposal::BoredomQuestion => return None,
                 Proposal::Theme(theme) => {
                     let words = theme::words(i18n, theme);
                     let accept = answer(
@@ -59,7 +62,7 @@ where
                     (ask, words.name, words.about, accept, decline)
                 }
             };
-            view! {
+            Some(view! {
                 <section
                     data-proposal
                     class="mt-4 grid items-center rounded-card border border-line px-4 pt-3 pb-1 *:col-start-1 *:row-start-1"
@@ -74,7 +77,7 @@ where
                         {move || is_answered.get().then(|| response.get())}
                     </p>
                 </section>
-            }
+            })
         })
     }
 }

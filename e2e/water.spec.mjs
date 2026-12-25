@@ -65,9 +65,10 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
       await expect(response(mavie)).not.toHaveText(last);
       expect([await top(title), await top(main)]).toEqual(before);
     }
+    // Before the jump: the clock runs on meanwhile, and only a second is left after it.
+    await mavie.fits();
     await page.clock.fastForward(9_000);
     await expect(mavie.button("Desfazer a garrafa")).toBeVisible();
-    await mavie.fits();
     await page.clock.fastForward(1_100);
     await expect(mavie.button("Desfazer a garrafa")).toBeHidden();
     expect([await top(title), await top(main)]).toEqual(before);

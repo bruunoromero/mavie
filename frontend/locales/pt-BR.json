@@ -180,6 +180,20 @@
     "next_episode": "Próximo episódio",
     "save": "Salvar"
   },
+  "boredom": {
+    "ask": "O que ficou chato?",
+    "ask_lead": "Eu mudo na hora.",
+    "time": "O horário",
+    "messages": "As mensagens",
+    "anime": "O anime",
+    "activity": "A atividade",
+    "close": "Agora não",
+    "pick": "Bora variar?",
+    "pick_lead": "Escolhe um tema, e ele vai com a gente.",
+    "back": "Voltar",
+    "more_notes": "Combinado! Agora suas notas vão em mais avisos.",
+    "fewer_notes": "Combinado! Agora suas notas vão em um aviso sim, outro não."
+  },
   "theme": {
     "title": "Seu tema",
     "offer": "Quer variar um pouco?",
@@ -326,6 +340,9 @@
     "quote": "“{{ text }}”",
     "first": "Por que você quer se cuidar?",
     "first_lead": "Vale uma cena boa que você imagina ou um motivo sincero. Uma linha já basta.",
+    "in_nudges": "Nos avisos",
+    "every_second_nudge": "Um sim, outro não",
+    "every_nudge": "Sempre que der",
     "write": "Escrever uma nota",
     "new_title": "Uma nota para você",
     "strong": "Forte",

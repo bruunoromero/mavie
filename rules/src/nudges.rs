@@ -13,7 +13,8 @@ use std::time::Duration;
 
 /// How many there are for a slot.
 const SERIES: usize = 4;
-/// The places in that series of those that can carry one of the owner's notes.
+/// The places in that series of those that can carry one of the owner's notes, unless the owner
+/// wants one in every nudge.
 const WITH_NOTE: [usize; 2] = [1, 3];
 /// Each one is worth sending until the next one's time, but no longer than this.
 pub(crate) const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30);
@@ -74,6 +75,11 @@ impl Nudges {
         self.planned.map(|planned| planned.at)
     }
 
+    /// When the last one that went out did, on any day.
+    pub(crate) fn last_sent_at(&self) -> Option<Timestamp> {
+        self.last_sent_at
+    }
+
     /// Whether `nudge` or a later one of its series went out.
     fn is_over(&self, nudge: Nudge) -> bool {
         self.sent.iter().any(|sent| {
@@ -131,7 +137,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
 pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     let (nudge, useful_for) = due(state, now)?;
     let message = message(state, nudge);
-    let note = if carries_note(message, nudge) {
+    let note = if carries_note(&state.settings, message, nudge) {
         state.nudge_notes.take_next(&state.fuel)
     } else {
         None
@@ -356,12 +362,13 @@ fn message(state: &State, nudge: Nudge) -> Message {
 }
 
 /// Not one with something of its own to say, whatever its place in the series.
-fn carries_note(message: Message, nudge: Nudge) -> bool {
+fn carries_note(settings: &Settings, message: Message, nudge: Nudge) -> bool {
     let is_about_slot = matches!(
         message,
         Message::NudgeBefore | Message::NudgeAfter | Message::NudgeLast | Message::NudgeComeback
     );
-    is_about_slot && WITH_NOTE.map(Place::InSeries).contains(&nudge.place)
+    let is_its_turn = WITH_NOTE.map(Place::InSeries).contains(&nudge.place);
+    is_about_slot && (is_its_turn || settings.note_in_every_nudge)
 }
 
 /// The slot that `day` goes by, as long as it wants nudges: they end here, and nowhere else,

@@ -1,0 +1,400 @@
+//! "What got boring?", which Mavie asks on a calm home after four days in a row on which the Nudges
+//! for Movement got no response.
+
+mod common;
+
+use common::{Mavie, answer, move_slot, pick, set_day, write_fuel};
+use jiff::Timestamp;
+use mavie_rules::{
+    Action::{
+        self, AddBottle, AnswerBoredom, CheckIn, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo,
+        TakeBackSkip,
+    },
+    Answer::Skip,
+    BoredomAnswer::{self, Anime, Close, NoteInEveryNudge, Times, WriteNote},
+    DayKind::{Home, Office},
+    Event::{self, AppOpened, Owner, PhoneGone, PhoneSaved},
+    Habit::Movement,
+    MovementSlot::AfterWork,
+    Page, Proposal, Screen, SubscriptionFingerprint,
+    Theme::{self, BackAndForth, NewPlaylist, OldFavorite, SavedEpisode},
+    TinyVersion::AtHome,
+};
+
+// The 24th of December is a Thursday. The next Home Days are Friday to Sunday, the 25th to the
+// 27th, and Tuesday, the 29th, with Nudges from 18:45 to 19:15. The 30th is an Office Day.
+
+/// An owner whose alarms are all on time.
+struct Life {
+    mavie: Mavie,
+    wake: Option<Timestamp>,
+}
+
+impl Life {
+    /// With a phone that gets pushes, since the evening of the 24th.
+    fn new() -> Self {
+        let mut life = Self {
+            mavie: Mavie::new(),
+            wake: None,
+        };
+        life.then("2026-12-24 20:30", PhoneSaved(SubscriptionFingerprint(1)));
+        life
+    }
+
+    fn then(&mut self, at: &str, event: Event) {
+        self.mavie.alarms_until(at, self.wake);
+        self.wake = self.mavie.event(at, event).next_wake;
+    }
+
+    fn asks(&self, at: &str) -> bool {
+        let proposal = self.mavie.screen(at).proposal(&self.mavie.now(at));
+        proposal == Some(Proposal::BoredomQuestion)
+    }
+
+    /// Whether Mavie asks when the owner opens the app then.
+    fn asks_on_opening(&mut self, at: &str) -> bool {
+        self.then(at, AppOpened);
+        self.asks(at)
+    }
+}
+
+#[test]
+fn mavie_asks_after_four_days_without_a_response() {
+    let mut life = Life::new();
+    assert!(life.asks_on_opening("2026-12-30 09:00"));
+
+    // On the 28th, there were only three.
+    let mut life = Life::new();
+    assert!(!life.asks_on_opening("2026-12-28 09:00"));
+}
+
+/// Whether Mavie asks on the 30th if these happened before.
+fn asks_after(steps: &[(&str, Event)]) -> bool {
+    let mut life = Life::new();
+    for (at, event) in steps {
+        life.then(at, event.clone());
+    }
+    life.asks_on_opening("2026-12-30 09:00")
+}
+
+#[test]
+fn any_word_about_movement_after_the_first_nudge_is_a_response() {
+    let responses: [&[Action]; 9] = [
+        &[CheckIn(Movement)],
+        &[pick(AfterWork)],
+        &[answer(Skip)],
+        &[answer(Skip), TakeBackSkip],
+        &[SetOff],
+        &[ShrinkTo(AtHome)],
+        &[InMeeting, EndMeeting],
+        &[Rest],
+        &[set_day("2026-12-29", Office)],
+    ];
+    for actions in responses {
+        // Long after the last Nudge, so that opening the app says nothing.
+        let owner = |action: &Action| ("2026-12-29 21:00", Owner(action.clone()));
+        let steps: Vec<_> = actions.iter().map(owner).collect();
+        assert!(!asks_after(&steps), "{actions:?}");
+    }
+}
+
+#[test]
+fn moving_the_slots_is_a_response_too() {
+    let moved = move_slot(AfterWork, "18:30");
+    assert!(!asks_after(&[("2026-12-29 21:00", Owner(moved))]));
+}
+
+#[test]
+fn what_is_said_before_the_first_nudge_or_about_something_else_is_none() {
+    let day = "2026-12-27".parse().unwrap();
+    assert!(asks_after(&[
+        ("2026-12-25 12:00", AppOpened),
+        ("2026-12-26 12:00", Owner(pick(AfterWork))),
+        ("2026-12-27 21:00", AppOpened),
+        ("2026-12-27 21:00", Owner(AddBottle { day, makes: 1 })),
+        ("2026-12-29 21:00", Owner(write_fuel(1, "Subir a serra"))),
+    ]));
+}
+
+#[test]
+fn opening_the_app_within_an_hour_after_a_nudge_stands_for_a_tap() {
+    for (at, asks) in [("18:46", false), ("20:15", false), ("20:16", true)] {
+        let opened = asks_after(&[(&format!("2026-12-29 {at}"), AppOpened)]);
+        assert_eq!(opened, asks, "{at}");
+    }
+}
+
+#[test]
+fn a_response_covers_the_nudges_after_it() {
+    // The rest of the series comes all the same.
+    assert!(!asks_after(&[("2026-12-29 18:46", Owner(SetOff))]));
+}
+
+#[test]
+fn a_response_begins_the_count_anew() {
+    let mut life = Life::new();
+    life.then("2026-12-27 19:00", AppOpened);
+    // Tuesday, then Friday to Sunday.
+    assert!(!life.asks_on_opening("2026-12-30 09:00"));
+    assert!(life.asks_on_opening("2027-01-04 09:00"));
+}
+
+#[test]
+fn days_without_nudges_neither_count_nor_break_it() {
+    let sunday = set_day("2026-12-27", Office);
+    let mut life = Life::new();
+    life.then("2026-12-27 09:00", Owner(sunday));
+    assert!(!life.asks_on_opening("2026-12-30 09:00"));
+    assert!(life.asks_on_opening("2027-01-04 09:00"));
+}
+
+#[test]
+fn days_whose_pushes_did_not_arrive_do_not_count() {
+    let phone = SubscriptionFingerprint(1);
+    let lost = [
+        ("2026-12-27 18:46", PhoneGone(phone)),
+        ("2026-12-28 09:00", PhoneSaved(SubscriptionFingerprint(2))),
+    ];
+    assert!(!asks_after(&lost));
+
+    // Nor those of a day with no phone at all from the start.
+    let mut mavie = Mavie::new();
+    let wake = mavie.event("2026-12-24 20:30", AppOpened).next_wake;
+    let mut life = Life { mavie, wake };
+    assert!(!life.asks_on_opening("2026-12-30 09:00"));
+}
+
+/// An owner whom Mavie asks as soon as they open the app on a calm home, from the 30th on.
+fn bored() -> Life {
+    let mut life = Life::new();
+    life.then("2026-12-30 04:00", Event::AlarmFired);
+    life
+}
+
+#[test]
+fn it_waits_for_a_calm_home_that_is_no_comeback() {
+    let mut life = Life::new();
+    // They only come back on a Home Day, which has a Comeback.
+    assert!(!life.asks_on_opening("2027-01-01 12:00"));
+    life.then("2027-01-01 12:01", Owner(CheckIn(Movement)));
+    // The check-in is for celebrating.
+    assert!(!life.asks("2027-01-01 12:01"));
+    assert!(life.asks_on_opening("2027-01-01 14:00"));
+
+    let mut life = bored();
+    assert!(!life.asks_on_opening("2026-12-30 20:00"), "Mavie sleeps");
+    assert!(life.asks_on_opening("2026-12-31 09:00"));
+}
+
+#[test]
+fn only_opening_the_app_brings_it() {
+    let mut life = bored();
+    let day = "2026-12-30".parse().unwrap();
+    life.then("2026-12-30 09:00", Owner(AddBottle { day, makes: 1 }));
+    assert!(!life.asks("2026-12-30 09:00"));
+    // Nor anything else in its place.
+    let proposal = life.mavie.screen("2026-12-30 09:00");
+    let proposal = proposal.proposal(&life.mavie.now("2026-12-30 09:00"));
+    assert_eq!(proposal, None);
+    assert!(life.asks_on_opening("2026-12-30 09:01"));
+}
+
+#[test]
+fn it_stands_for_its_day_and_then_rests_for_two_weeks() {
+    let mut life = bored();
+    assert!(life.asks_on_opening("2026-12-30 09:00"));
+    assert!(life.asks_on_opening("2026-12-30 19:59"));
+    assert!(!life.asks("2026-12-31 09:00"));
+    assert!(!life.asks_on_opening("2026-12-31 09:00"));
+
+    // The four Home Days from the 1st to the 5th got no response either, nor any after them.
+    assert!(!life.asks_on_opening("2027-01-07 09:00"));
+    assert!(!life.asks_on_opening("2027-01-12 23:00"));
+    assert!(life.asks_on_opening("2027-01-13 09:00"));
+}
+
+#[test]
+fn a_response_while_it_rests_begins_the_count_anew() {
+    let mut life = bored();
+    assert!(life.asks_on_opening("2026-12-30 09:00"));
+    life.then("2027-01-10 19:00", AppOpened);
+    // Only the 12th since then.
+    assert!(!life.asks_on_opening("2027-01-13 09:00"));
+}
+
+#[test]
+fn it_leaves_the_home_alone_once_the_owner_does_something_there() {
+    let mut life = bored();
+    let to_home = set_day("2026-12-31", Home);
+    // Such as on another phone, whose app doesn't know the question.
+    life.then("2026-12-31 09:00", Owner(to_home.clone()));
+    life.then("2026-12-31 09:00", Owner(CheckIn(Movement)));
+    assert!(life.asks_on_opening("2026-12-31 09:10"));
+    life.then("2026-12-31 09:11", Owner(Action::UndoCheckIn(Movement)));
+    life.then("2026-12-31 09:12", Owner(CheckIn(Movement)));
+    assert!(!life.asks("2026-12-31 09:12"));
+    assert!(life.asks_on_opening("2026-12-31 09:30"));
+}
+
+#[test]
+fn a_theme_waits_for_another_day() {
+    let mut life = bored();
+    assert!(life.asks_on_opening("2026-12-30 09:00"));
+    let screen = life.mavie.screen("2026-12-31 09:00");
+    assert_eq!(screen.proposal(&life.mavie.now("2026-12-31 09:00")), None);
+    life.then("2026-12-31 09:00", AppOpened);
+    let screen = life.mavie.screen("2026-12-31 09:00");
+    let proposal = screen.proposal(&life.mavie.now("2026-12-31 09:00"));
+    assert_eq!(proposal, Some(Proposal::Theme(NewPlaylist)));
+}
+
+const AT: &str = "2026-12-30 09:01";
+
+/// One whom Mavie asks at [`AT`], after these on the evening before.
+fn asked_after(actions: &[Action]) -> Life {
+    let mut life = Life::new();
+    for action in actions {
+        life.then("2026-12-29 21:00", Owner(action.clone()));
+    }
+    assert!(life.asks_on_opening("2026-12-30 09:00"));
+    life
+}
+
+fn say(answer: BoredomAnswer) -> Event {
+    Owner(AnswerBoredom(answer))
+}
+
+#[test]
+fn any_answer_or_closing_it_ends_it_for_two_weeks() {
+    for answer in [Close, Times, WriteNote, Anime, NoteInEveryNudge(true)] {
+        let mut life = asked_after(&[]);
+        life.then(AT, say(answer));
+        assert!(!life.asks(AT), "{answer:?}");
+        assert!(!life.asks_on_opening("2026-12-30 09:02"), "{answer:?}");
+        assert!(!life.asks_on_opening("2027-01-11 09:00"), "{answer:?}");
+        assert!(life.asks_on_opening("2027-01-13 09:00"), "{answer:?}");
+    }
+}
+
+#[test]
+fn some_answers_lead_straight_to_where_it_is_changed() {
+    assert_eq!(Times.leads_to(), Some(Page::Times));
+    assert_eq!(WriteNote.leads_to(), Some(Page::WriteFuel));
+    assert_eq!(Anime.leads_to(), Some(Page::Anime));
+    for answer in [
+        Close,
+        NoteInEveryNudge(true),
+        BoredomAnswer::Theme(NewPlaylist),
+    ] {
+        assert_eq!(answer.leads_to(), None);
+    }
+}
+
+#[test]
+fn boring_messages_bring_the_notes_into_every_nudge_that_can_carry_one() {
+    let about_messages = |life: &Life| life.mavie.screen(AT).answer_about_messages();
+    // Without a note, there is one to write first.
+    assert_eq!(about_messages(&asked_after(&[])), WriteNote);
+
+    let mut life = asked_after(&[write_fuel(1, "Subir a serra")]);
+    let in_every = |life: &Life| life.mavie.screen(AT).settings.note_in_every_nudge;
+    assert!(!in_every(&life));
+    assert_eq!(about_messages(&life), NoteInEveryNudge(true));
+    life.then(AT, say(NoteInEveryNudge(true)));
+    assert!(in_every(&life));
+
+    // The next time, they come as they did before.
+    assert_eq!(about_messages(&life), NoteInEveryNudge(false));
+    assert!(life.asks_on_opening("2027-01-13 09:00"));
+    life.then("2027-01-13 09:01", say(NoteInEveryNudge(false)));
+    assert!(!in_every(&life));
+}
+
+fn themes_to_choose(life: &Life) -> Vec<Theme> {
+    life.mavie.screen(AT).themes_to_choose
+}
+
+#[test]
+fn a_boring_activity_brings_a_theme_of_the_owners_choice() {
+    let mut life = asked_after(&[]);
+    assert_eq!(
+        themes_to_choose(&life),
+        [NewPlaylist, SavedEpisode, OldFavorite]
+    );
+
+    life.then(AT, say(BoredomAnswer::Theme(OldFavorite)));
+
+    // The fortnight began on the 24th.
+    let theme = |at: &str| life.mavie.screen(at).theme;
+    assert_eq!(theme(AT), Some(OldFavorite));
+    assert_eq!(theme("2027-01-06 23:00"), Some(OldFavorite));
+    assert_eq!(theme("2027-01-07 09:00"), None);
+    // The fortnight gets no other, and the next one the first that had no turn yet.
+    assert_eq!(offered(&mut life, "2026-12-31 09:00"), None);
+    assert_eq!(offered(&mut life, "2027-01-07 09:00"), Some(NewPlaylist));
+}
+
+fn offered(life: &mut Life, at: &str) -> Option<Theme> {
+    life.then(at, AppOpened);
+    match life.mavie.screen(at).proposal(&life.mavie.now(at)) {
+        Some(Proposal::Theme(theme)) => Some(theme),
+        _ => None,
+    }
+}
+
+#[test]
+fn neither_a_declined_theme_nor_the_current_one_can_be_chosen() {
+    for answer in [Action::DeclineTheme, Action::AcceptTheme] {
+        let mut life = Life::new();
+        assert_eq!(offered(&mut life, "2026-12-25 09:00"), Some(NewPlaylist));
+        life.then("2026-12-25 09:01", Owner(answer(NewPlaylist)));
+        assert!(life.asks_on_opening("2026-12-30 09:00"));
+        assert_eq!(
+            themes_to_choose(&life),
+            [SavedEpisode, OldFavorite, BackAndForth]
+        );
+        // Such as from an old screen.
+        life.then(AT, say(BoredomAnswer::Theme(NewPlaylist)));
+        assert_eq!(themes_to_choose(&life), []);
+    }
+}
+
+#[test]
+fn a_late_or_repeated_answer_changes_nothing() {
+    let mut life = asked_after(&[write_fuel(1, "Subir a serra")]);
+    life.then(AT, say(Close));
+    life.then(AT, say(NoteInEveryNudge(true)));
+    life.then(AT, say(BoredomAnswer::Theme(OldFavorite)));
+    let screen = life.mavie.screen(AT);
+    assert!(!screen.settings.note_in_every_nudge);
+    assert_eq!(screen.theme, None);
+
+    let mut life = asked_after(&[]);
+    life.then("2026-12-31 09:00", say(BoredomAnswer::Theme(OldFavorite)));
+    assert_eq!(life.mavie.screen("2026-12-31 09:00").theme, None);
+}
+
+#[test]
+fn a_fresh_screen_tells_whether_an_answer_was_saved() {
+    let mut life = asked_after(&[]);
+    let lacks = |life: &Life, at: &str| {
+        let action = AnswerBoredom(Close);
+        life.mavie.screen(at).lacks(&action, &life.mavie.now(AT))
+    };
+    assert!(lacks(&life, AT));
+    // The next day's proves nothing.
+    assert!(!lacks(&life, "2026-12-31 09:00"));
+    life.then(AT, say(Close));
+    assert!(!lacks(&life, AT));
+}
+
+#[test]
+fn an_older_backend_never_asks() {
+    let life = asked_after(&[]);
+    let mut older = serde_json::to_value(life.mavie.screen(AT)).unwrap();
+    for field in ["asks_what_got_boring", "themes_to_choose"] {
+        older.as_object_mut().unwrap().remove(field).unwrap();
+    }
+    let older: Screen = serde_json::from_value(older).unwrap();
+    assert_eq!(older.proposal(&life.mavie.now(AT)), None);
+}

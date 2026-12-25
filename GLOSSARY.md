@@ -101,12 +101,16 @@ The one **Fuel** note the home shows today. It is another one tomorrow, and stro
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
-Something small that Mavie suggests by themselves on a calm home, such as a **Theme**. There is at most one a day, never by a push, and no answer is fine too.
+Something small that Mavie suggests by themselves on a calm home, such as a **Theme** or the **Boredom Question**. There is at most one a day, never by a push, and no answer is fine too.
 _Avoid_: Suggestion, tip, offer (as its name)
 
 **Theme**:
 An optional small variation for a fortnight to keep **Movement** from getting boring. It is a **Proposal**: accepted, it goes along in the **Launch Sequence** until the fortnight ends or the owner ends it. Nothing asks whether they did it.
 _Avoid_: Challenge, quest, program
+
+**Boredom Question**:
+"What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages, the anime or the activity at once. A response is anything the owner says about **Movement** after the first **Nudge** of the day, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
+_Avoid_: Survey, feedback
 
 **Comeback**:
 The app's response to a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.

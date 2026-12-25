@@ -117,6 +117,9 @@ pub struct Settings {
     /// When the push with the Meal Question comes.
     pub meals_at: Time,
     pub silence: Silence,
+    /// Whether every Nudge for Movement that can carry one of the owner's notes does, and not only
+    /// every second.
+    pub note_in_every_nudge: bool,
 }
 
 impl Default for Settings {
@@ -131,6 +134,7 @@ impl Default for Settings {
             water_times: WaterTimes::default(),
             meals_at: time(22, 0, 0, 0),
             silence: Silence::default(),
+            note_in_every_nudge: false,
         }
     }
 }
@@ -164,6 +168,8 @@ pub enum Setting {
     MealsAt(Time),
     SilentFrom(Time),
     SilentUntil(Time),
+    /// See [`Settings::note_in_every_nudge`].
+    NoteInEveryNudge(bool),
 }
 
 impl Setting {
@@ -281,6 +287,7 @@ impl Settings {
             Setting::MealsAt(at) => new.meals_at = minute(at),
             Setting::SilentFrom(at) => new.silence.from = minute(at),
             Setting::SilentUntil(at) => new.silence.until = minute(at),
+            Setting::NoteInEveryNudge(in_every) => new.note_in_every_nudge = in_every,
         }
         new
     }
@@ -362,7 +369,7 @@ fn nearest(wanted: Setting) -> Box<dyn Iterator<Item = Setting>> {
         Setting::MovementTarget(it) => numbers(MOVEMENT_TARGETS, it, Setting::MovementTarget),
         Setting::WaterTarget(it) => numbers(WATER_TARGETS, it, Setting::WaterTarget),
         Setting::BottleMl(it) => numbers(BOTTLE_SIZES, it, Setting::BottleMl),
-        Setting::Weekday { .. } => Box::new(std::iter::empty()),
+        Setting::Weekday { .. } | Setting::NoteInEveryNudge(_) => Box::new(std::iter::empty()),
     }
 }
 

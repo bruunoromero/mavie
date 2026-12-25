@@ -4,6 +4,7 @@ use crate::{
     anime::AnimeSetting,
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
+    fuel_list::NotesInNudgesSetting,
     notifications::{Notifications, Status},
     notifications_view::NotificationsView,
     pages::Pages,
@@ -45,6 +46,7 @@ pub fn Settings(
             <HomeWeekdaysSetting backend changes />
             <Days backend />
             <TimesAndTargets changes pages />
+            <NotesInNudgesSetting changes />
             <ThemeSetting backend />
             <AnimeSetting backend pages />
         </div>

@@ -4,6 +4,7 @@ use crate::{
     anime,
     api::ApiError,
     app::Backend,
+    boredom::{self, BoredomAnswers, BoredomResponse},
     celebrations::Celebrations,
     clock::now,
     components::{
@@ -34,7 +35,8 @@ use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page,
-    PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals, day_of,
+    Proposal, PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals,
+    day_of,
 };
 
 /// What the sheet is about.
@@ -57,6 +59,8 @@ enum Detour {
     CannotNow,
     /// To choose something smaller.
     Shrink,
+    /// To choose a Theme, because the activity got boring.
+    PickTheme,
 }
 
 /// What the sheet says and offers, now that it is known what the owner asked for.
@@ -68,6 +72,9 @@ enum Topic {
     CannotNow,
     /// From this situation, which can be a Tiny Version already.
     Shrink(Situation),
+    /// What got boring, whatever the situation is.
+    Boredom,
+    PickTheme,
     /// On the page of its own, whatever the situation is.
     Meals(MealView),
 }
@@ -170,6 +177,7 @@ pub fn Home(
         }
     });
     let is_changing_meals = meals::changing(backend, pages);
+    let said_to_boredom = RwSignal::new(None);
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
         time.track();
@@ -179,6 +187,7 @@ pub fn Home(
             Some((screen, situation)) => {
                 let now = now();
                 let about_meals = meals.get().filter(|_| is_about_meals.get());
+                let is_boring = screen.proposal(&now) == Some(Proposal::BoredomQuestion);
                 let topic = match detour.get() {
                     Some(Detour::ChangeSlot) if screen.can_change_slot(&now) => {
                         Topic::ChangeSlot(situation)
@@ -187,6 +196,8 @@ pub fn Home(
                     Some(Detour::Shrink) if situation.is_launch_sequence() => {
                         Topic::Shrink(situation)
                     }
+                    Some(Detour::PickTheme) if is_boring => Topic::PickTheme,
+                    _ if is_boring => Topic::Boredom,
                     _ => Topic::Now(situation),
                 };
                 let topic = match about_meals {
@@ -233,6 +244,10 @@ pub fn Home(
         }
         screen.with(|screen| screen.as_ref()?.proposal(&now()))
     });
+    let said_now = Memo::new(move |_| {
+        let topic = topic.get();
+        topic.filter(|topic| !matches!(topic, Topic::Boredom | Topic::PickTheme))
+    });
     let flowers = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
     });
@@ -253,7 +268,11 @@ pub fn Home(
                 Place::Gym
             }
             Topic::Now(Situation::Tiny(TinyVersion::AtHome)) => Place::Mat,
-            Topic::ChangeSlot(_) | Topic::Now(_) | Topic::Meals(_) => Place::Hill,
+            Topic::ChangeSlot(_)
+            | Topic::Now(_)
+            | Topic::Boredom
+            | Topic::PickTheme
+            | Topic::Meals(_) => Place::Hill,
         },
     });
     let way_to_meals = Memo::new(move |_| {
@@ -282,7 +301,7 @@ pub fn Home(
             Subject::Today(_) if place.get() == Place::Room => return Pose::Sitting,
             Subject::Today(today) => match today.topic {
                 Topic::Now(situation) | Topic::ChangeSlot(situation) => situation,
-                Topic::CannotNow => return Pose::Sitting,
+                Topic::CannotNow | Topic::Boredom | Topic::PickTheme => return Pose::Sitting,
                 Topic::Shrink(_) => return Pose::Standing,
                 Topic::Meals(view) => return meals::pose(view),
             },
@@ -307,6 +326,11 @@ pub fn Home(
             problem: None,
             ..
         }) => Some(meals::words(i18n, view).0),
+        Subject::Today(Today {
+            topic: Topic::PickTheme,
+            problem: None,
+            ..
+        }) => Some(boredom::words(i18n, true).0),
         _ => None,
     });
     // Apart from the subject, so that the next episode only changes its own words.
@@ -325,10 +349,27 @@ pub fn Home(
             let theme = today.theme.filter(|_| !is_alert);
             let theme = theme.map(|theme| theme::words(i18n, theme).on_the_way);
             let quote = today.comeback_note.clone().filter(|_| !is_alert);
+            let is_picking = today.topic == Topic::PickTheme;
+            let actions = if is_picking || today.topic == Topic::Boredom {
+                let pick = move |picks: bool| detour.set(picks.then_some(Detour::PickTheme));
+                let pick = Callback::new(pick);
+                let said = said_to_boredom;
+                view! { <BoredomAnswers is_picking pick said backend pages /> }.into_any()
+            } else {
+                actions(
+                    i18n,
+                    today,
+                    anime,
+                    backend,
+                    detour,
+                    is_changing_meals,
+                    pages,
+                )
+            };
             view! {
                 <Message title quote lead is_alert>
                     {theme.map(|words| view! { <p class="font-medium text-pretty">{words}</p> })}
-                    {actions(i18n, today, anime, backend, detour, is_changing_meals, pages)}
+                    {actions}
                 </Message>
             }
             .into_any()
@@ -374,6 +415,7 @@ pub fn Home(
             <Sheet>
                 {message}
                 <Show when=move || has_screen.get()>
+                    <BoredomResponse said=said_to_boredom message=said_now />
                     <ProposalCard proposal message=topic backend />
                     <Foot backend note way_to_meals is_changing_meals pages />
                 </Show>
@@ -400,6 +442,10 @@ fn words(
         Topic::Meals(view) => {
             let (title, lead) = meals::words(i18n, view);
             return (title.into_any(), lead.map(IntoAny::into_any));
+        }
+        Topic::Boredom | Topic::PickTheme => {
+            let (title, lead) = boredom::words(i18n, today.topic == Topic::PickTheme);
+            return (title.into_any(), Some(lead.into_any()));
         }
         Topic::Shrink(_) => {
             let lead = t_string!(i18n, tiny.offer_lead).into_any();
@@ -656,6 +702,8 @@ fn actions(
         }
         Topic::CannotNow => return ways_out().into_any(),
         Topic::Shrink(from) => return shrink(from).into_any(),
+        // They have answers of their own.
+        Topic::Boredom | Topic::PickTheme => return ().into_any(),
         Topic::Meals(view) => {
             let is_changing = is_changing_meals;
             return view! { <MealAnswers view backend is_changing pages /> }.into_any();

@@ -197,9 +197,10 @@ fn proposal(i18n: I18nContext<Locale>, instead: Setting) -> String {
         Setting::FirstNudge(minutes) => t_string!(i18n, conflict.how_about_minutes, minutes),
         Setting::BottleMl(ml) => t_string!(i18n, conflict.how_about_ml, ml),
         // The others offer only what works.
-        Setting::Weekday { .. } | Setting::MovementTarget(_) | Setting::WaterTarget(_) => {
-            String::new()
-        }
+        Setting::Weekday { .. }
+        | Setting::MovementTarget(_)
+        | Setting::WaterTarget(_)
+        | Setting::NoteInEveryNudge(_) => String::new(),
     }
 }
 

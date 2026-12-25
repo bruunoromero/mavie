@@ -6,6 +6,7 @@ include!(concat!(env!("OUT_DIR"), "/i18n/mod.rs"));
 mod anime;
 mod api;
 mod app;
+mod boredom;
 mod celebrations;
 mod clock;
 mod components;

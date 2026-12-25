@@ -7,6 +7,7 @@
 
 mod absence;
 mod anime;
+mod boredom;
 mod by_day;
 mod celebration;
 mod chance;
@@ -43,6 +44,8 @@ mod water_nudges;
 mod wordings;
 
 pub use anime::Anime;
+use boredom::Boredom;
+pub use boredom::BoredomAnswer;
 pub use celebration::Celebration;
 pub use clock::Silence;
 pub use clock::day_of;
@@ -178,6 +181,8 @@ pub enum Action {
     DeclineTheme(Theme),
     /// Ends an accepted Theme before its fortnight does.
     EndTheme(Theme),
+    /// Answers the Boredom Question, or closes it. It does nothing if that doesn't stand today.
+    AnswerBoredom(BoredomAnswer),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -249,6 +254,7 @@ pub struct State {
     wordings: Wordings,
     themes: Themes,
     proposed: Option<Proposed>,
+    boredom: Boredom,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -298,8 +304,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     state.last_used.get_or_insert(day_of(now));
     state.themes.begin(day_of(now));
     let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
+    let is_opening = event == Event::AppOpened;
     if is_use {
         absence::note_use(&mut state, now);
+        boredom::note_use(&mut state, &event, now);
     }
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
@@ -360,13 +368,18 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             proposal::take_answer(&mut state, Proposal::Theme(theme), now);
         }
         Event::Owner(Action::EndTheme(theme)) => state.themes.end(theme),
+        Event::Owner(Action::AnswerBoredom(answer)) => boredom::answer(&mut state, answer, now),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
             // The test push first, because the test measures how soon it arrives.
             pushes.extend(state.test_weeks.take_due(now));
             pushes.extend(morning_push::take_due(&mut state, now));
-            pushes.extend(nudges::take_due(&mut state, now));
+            let nudge = nudges::take_due(&mut state, now);
+            if nudge.is_some() {
+                boredom::nudged(&mut state, now);
+            }
+            pushes.extend(nudge);
             // After those for Movement, which both stay away from.
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
@@ -393,6 +406,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             });
             if current.subscription == subscription {
                 current.gone = true;
+                boredom::pushes_got_lost(&mut state, now);
             }
         }
     }
@@ -402,7 +416,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     meal_push::plan(&mut state, now);
     water_nudges::plan(&mut state, now);
     if is_use {
-        proposal::make(&mut state, now);
+        proposal::make(&mut state, is_opening, now);
     }
     let wakes = [
         state.test_weeks.next_wake(),

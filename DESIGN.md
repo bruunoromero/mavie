@@ -47,6 +47,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else. A Comeback has the owner's words before the lead |
 | Foot | `Foot` in `foot.rs` | Below what matters now, the same in every situation: the bottle on the left, and beside it a place for something quiet, which is the note of the day where there is one, and in the evening the way to the question about meals (`meals.rs`), with the note back above it once that has an answer. What else needs a way in on every home goes into that place. Mavie's words about a bottle cover it for ten seconds, and it always has room for them, so that nothing above moves |
 | Proposal | `ProposalCard` in `proposal.rs` | What Mavie suggests on a calm home, such as a Theme: outlined only, between what matters now and the foot, with two answers of equal weight. After one, Mavie says a few words in the same room, so that nothing moves |
+| Boredom Question | `BoredomAnswers` and `BoredomResponse` in `boredom.rs` | The one proposal in place of what the home says, with the way out below its answers. What Mavie says to an answer stands where a proposal does, until the home says something else |
 | Bottle | `BottleButton` in `water.rs` | One tap for one bottle, with today's count. It always adds, and the undo is beside it, so that a second tap by accident takes nothing back. Its fill is the only answer that moves. Its outline and the water's surface are `ink`, because the water alone is too pale on the light sheets |
 | Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
@@ -59,6 +60,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Weekdays | `HomeWeekdaysSetting` in `days.rs` | Seven switches in a row, wrapping when the text is large. What is on is filled with `ink`, never the action colour |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
+| Choice grid | `ChoiceGrid` in `components.rs`, with a `Choice` for each | The same for four short answers, two and two, or one below the other where the text is large |
 | Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, where each answer needs a line, and a second one for what follows |
 | Text field | `TextField` in `components.rs` | A short line to type, with its name above it |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
