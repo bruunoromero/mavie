@@ -47,7 +47,8 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
   await mavie.says("Me avisa quando chegar.");
   for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
-    await page.clock.fastForward(1_000);
+    // From here on only the check moves the clock: a slow computer mustn't use up the ten seconds.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
     const parts = [mavie.main.locator("h1").first(), mavie.button("Cheguei")];
     const before = await mavie.places(parts);
     await mark(mavie);
@@ -57,15 +58,15 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
       await expect(response(mavie)).not.toHaveText(last);
       expect(await mavie.places(parts)).toEqual(before);
     }
-    // Before the jump: the clock runs on meanwhile, and only a second is left after it.
     await mavie.fits();
-    await page.clock.fastForward(9_000);
+    await page.clock.fastForward(9_900);
     await expect(mavie.button("Desfazer a garrafa")).toBeVisible();
-    await page.clock.fastForward(1_100);
+    await page.clock.fastForward(200);
     await expect(mavie.button("Desfazer a garrafa")).toBeHidden();
     expect(await mavie.places(parts)).toEqual(before);
     await isMarked(mavie);
     if (size === "100%") await mavie.act({ undo_bottle: { day: FRIDAY, leaves: 0 } });
+    await page.clock.resume();
     await page.reload();
   }
   expect((await mavie.screen()).checked_in).toBe(false);
