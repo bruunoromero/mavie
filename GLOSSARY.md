@@ -17,7 +17,7 @@ The **Habit** of moving the body regularly. The gym is one way to do it, not the
 _Avoid_: Gym, workout, exercise (as the name of the habit)
 
 **Check-in**:
-The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing, and for Water it is a **Bottle**. Where nothing else is said, a Check-in is one for **Movement**.
+The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing, for Water it is a **Bottle**, and for Meals the answer to the **Meal Question**. Where nothing else is said, a Check-in is one for **Movement**.
 _Avoid_: Log, entry, tracking
 
 **Bottle**:
@@ -81,7 +81,7 @@ What keeps the owner from acting on a **Nudge** for the next half hour. The nudg
 _Avoid_: Snooze, delay, postponement
 
 **Meal Question**:
-What Mavie asks each evening, on every kind of day: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is neither a **Nudge** nor a **Check-in**, and never about what or how much they ate.
+What Mavie asks each evening, on every kind of day: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
 _Avoid_: Meal log, diet, food tracking
 
 **Fuel**:
