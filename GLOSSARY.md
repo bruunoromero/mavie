@@ -17,11 +17,15 @@ The **Habit** of moving the body regularly. The gym is one way to do it, not the
 _Avoid_: Gym, workout, exercise (as the name of the habit)
 
 **Check-in**:
-The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing.
+The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing, and for Water it is a **Bottle**. Where nothing else is said, a Check-in is one for **Movement**.
 _Avoid_: Log, entry, tracking
 
+**Bottle**:
+890 ml of water, logged with one tap. Two a day are the target, and more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
+_Avoid_: Glass, serving, intake
+
 **Celebration**:
-The short, happy moment that follows a **Check-in**, in another way each time. Undoing one stays quiet.
+The short, happy moment that follows a **Check-in** for **Movement**, in another way each time. Undoing one stays quiet.
 _Avoid_: Reward, confetti, animation
 
 **Nudge**:

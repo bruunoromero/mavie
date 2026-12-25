@@ -45,12 +45,14 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else. A Comeback has the owner's words before the lead |
+| Foot | `Foot` in `foot.rs` | Below what matters now, the same in every situation: the bottle on the left, and beside it a place for something quiet, which is the note of the day where there is one. What else needs a way in on every home goes into that place. Mavie's words about a bottle cover it for ten seconds, and it always has room for them, so that nothing above moves |
+| Bottle | `BottleButton` in `water.rs` | One tap for one bottle, with today's count. It always adds, and the undo is beside it, so that a second tap by accident takes nothing back. Its fill is the only answer that moves. Its outline and the water's surface are `ink`, because the water alone is too pale on the light sheets |
 | Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
-| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long. It may be longer where the screen is about them |
+| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long, later where the screen is about them |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
