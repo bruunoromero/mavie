@@ -1,6 +1,6 @@
 //! The Nudges for Water. Each time of the day has at most one, and nothing follows it up.
 
-use crate::{Message, Page, Push, State, day_of, giving_way, timestamp};
+use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, wordings};
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, time::Duration};
@@ -103,6 +103,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     state.water_nudges.last_sent = Some(nudge);
     let push = Push {
         message: nudge.part.message(),
+        wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
         test_push: None,

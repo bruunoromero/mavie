@@ -1,15 +1,15 @@
 //! What Mavie sends to the phone.
 
-use crate::{FROM_PUSH, Page, Silence};
+use crate::{FROM_PUSH, Page, Silence, wordings::FIRST};
 use jiff::Zoned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 /// Long enough that a late push still shows up, as late.
 const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// What a push says. The words are in `push` in `frontend/locales/`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Message {
     Test,
@@ -52,6 +52,10 @@ pub enum Message {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Push {
     pub message: Message,
+    /// Which of the ways to say it, counted from 1. Whoever doesn't know that one says the first,
+    /// as an older phone does, which knows no others.
+    #[serde(skip_serializing_if = "is_first")]
+    pub wording: u8,
     /// What tapping it shows.
     pub opens: Page,
     /// How long it is still worth delivering to a phone that was out of reach.
@@ -67,10 +71,16 @@ pub struct Push {
     pub note: Option<String>,
 }
 
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes it so")]
+fn is_first(wording: &u8) -> bool {
+    *wording == FIRST
+}
+
 impl Push {
     pub(crate) fn test() -> Self {
         Self {
             message: Message::Test,
+            wording: FIRST,
             opens: Page::Notifications,
             useful_for: TEST_USEFUL_FOR,
             test_push: None,

@@ -4,6 +4,7 @@
 use crate::{
     DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days,
     launch_sequence::is_at_second_step, meeting, timestamp, unanswered_slot, wants_movement,
+    wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -62,6 +63,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     };
     let push = Push {
         message,
+        wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
         test_push: None,

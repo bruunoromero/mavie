@@ -1,6 +1,6 @@
 //! The push that asks about the owner's meals, once a day.
 
-use crate::{Message, Page, Push, State, day_of, giving_way, timestamp};
+use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, wordings};
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +55,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     state.meal_push.last_sent = Some(day_of(now));
     Some(Push {
         message: Message::Meals,
+        wording: wordings::FIRST,
         opens: Page::Meals,
         useful_for: state.settings.silence.begins_in(now),
         test_push: None,
