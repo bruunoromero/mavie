@@ -6,7 +6,8 @@ use crate::{
     celebrations::Celebrations,
     clock::now,
     components::{
-        ActionPair, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Quote, Sheet,
+        ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Quote,
+        Sheet,
     },
     i18n::*,
     motion::Pose,
@@ -23,7 +24,7 @@ use jiff::{Zoned, civil::Date};
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, DayKind, Habit, MovementSlot, Page, Screen, Situation, Sky, mood,
+    Action, Answer, Celebration, DayKind, Habit, MovementSlot, Page, Screen, Situation, Sky,
 };
 
 /// What the sheet is about.
@@ -91,11 +92,13 @@ pub fn Home(
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
     let has_icons = Memo::new(move |_| has_screen.get() && !is_covered.get());
     let mood = Memo::new(move |_| {
-        let checked_in = screen.with(|screen| screen.as_ref().is_some_and(|s| s.checked_in));
-        mood(sky.get(), checked_in)
+        time.track();
+        screen.with(|screen| Some(screen.as_ref()?.mood(&now())))
     });
-    let is_inviting =
-        Memo::new(move |_| has_screen.get() && notifications.is_invitation_due(mood.get()));
+    let is_inviting = Memo::new(move |_| {
+        mood.get()
+            .is_some_and(|mood| notifications.is_invitation_due(mood))
+    });
     let situation = Memo::new(move |_| {
         // It changes with nothing but the screen and this.
         time.track();
@@ -166,7 +169,7 @@ pub fn Home(
         };
         match today.situation {
             _ if today.detour == Some(Detour::CannotNow) => Pose::Sitting,
-            Situation::Night => Pose::Sleeping,
+            Situation::Night | Situation::Resting => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
             Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
             _ if is_inviting.get() => Pose::Waving,
@@ -276,6 +279,10 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
             t_string!(i18n, question.skipped),
             t_string!(i18n, question.skipped_lead),
         ),
+        Situation::Resting => (
+            t_string!(i18n, launch.resting),
+            t_string!(i18n, launch.resting_lead),
+        ),
         Situation::HomeDay | Situation::Unplanned => (
             t_string!(i18n, check_in.invite),
             t_string!(i18n, check_in.invite_lead),
@@ -364,7 +371,14 @@ fn actions(
             view! { {choices()} {go_back(t_string!(i18n, question.keep))} }.into_any()
         }
         _ if today.detour == Some(Detour::CannotNow) => view! {
-            <ChoiceList />
+            <ChoiceList>
+                <Choice
+                    label=t_string!(i18n, launch.not_well)
+                    detail=t_string!(i18n, launch.not_well_detail)
+                    disabled=busy
+                    on_tap=move |_| backend.act(Action::NotWell)
+                />
+            </ChoiceList>
             {go_back(t_string!(i18n, launch.back))}
         }
         .into_any(),
@@ -390,6 +404,9 @@ fn actions(
             </ActionPair>
         }
         .into_any(),
+        Situation::Resting => {
+            quiet(t_string!(i18n, launch.resting_undo), Action::TakeBackSkip).into_any()
+        }
         Situation::OfficeDay => {
             view! { <ActionPair>{to_home()} {start_early()}</ActionPair> }.into_any()
         }

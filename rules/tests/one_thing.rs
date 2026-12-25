@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, NotWell, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -266,7 +266,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
             screen.slot_came(&now),
         )
     };
-    let mornings: [&[Action]; 8] = [
+    let mornings: [&[Action]; 9] = [
         &[],
         &[pick(BeforeWork)],
         &[pick(Lunch)],
@@ -275,6 +275,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[set_day("2026-12-25", Office)],
         &[StartTestWeek, pick(Lunch), CheckIn(Movement)],
         &[pick(Lunch), SetOff],
+        &[pick(Lunch), NotWell],
     ];
     // The Usual Slot is another one with the pick of an earlier day.
     let usual = [&[][..], &[pick(BeforeWork)]];

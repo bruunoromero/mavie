@@ -37,7 +37,7 @@ An anime episode watched while walking on the treadmill of the building's gym. I
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
-The owner's explicit choice not to act on a **Nudge**, or not to move today when Mavie asks for a **Movement Slot**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
+The owner's explicit choice not to act on a **Nudge**, not to move today when Mavie asks for a **Movement Slot**, or to rest because they aren't feeling well. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
 _Avoid_: Fail, miss, dismiss
 
 **Lapse**:

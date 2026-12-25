@@ -1,5 +1,6 @@
 //! The two short steps from what the owner is absorbed in to the check-in. Which one is shown
-//! is up to [`Screen::situation`](crate::Screen::situation).
+//! is up to [`Screen::situation`](crate::Screen::situation). Also the way out of both for whoever
+//! isn't feeling well.
 
 use crate::{Answer, State, day_of, unanswered_slot};
 use jiff::{Timestamp, Zoned, civil::Date};
@@ -17,7 +18,7 @@ pub(crate) struct SetOff {
 /// owner goes now.
 pub(crate) fn set_off(state: &mut State, now: &Zoned) {
     let today = day_of(now);
-    state.answers.take_back_skip(today);
+    take_back_skip(state, today);
     if !is_on_the_way(state, today) {
         state.set_off = Some(SetOff {
             day: today,
@@ -34,6 +35,23 @@ pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
     if state.answers.on(today).or_else(standing) != Some(answer) || answer == Answer::Skip {
         state.set_off = None;
     }
+    state.not_well = None;
+}
+
+/// A Conscious Skip that covers the owner's answer and their way there instead of replacing
+/// them, so that taking it back finds both again.
+pub(crate) fn not_well(state: &mut State, now: &Zoned) {
+    state.not_well = Some(day_of(now));
+}
+
+/// Whichever skip it was. If there are two, both, or a repeated request would take back more.
+pub(crate) fn take_back_skip(state: &mut State, today: Date) {
+    state.not_well = None;
+    state.answers.take_back_skip(today);
+}
+
+pub(crate) fn is_not_well(state: &State, today: Date) -> bool {
+    state.not_well == Some(today)
 }
 
 /// Also while something else matters more, such as a check-in.

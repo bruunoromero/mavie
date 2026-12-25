@@ -1,8 +1,8 @@
 //! The push that brings the question of a Home Day.
 
 use crate::{
-    CheckIn, DayKind, Habit, Message, Page, Push, SILENT_UNTIL, State, day_of, is_silent,
-    unanswered_slot,
+    CheckIn, DayKind, Habit, Message, Page, Push, SILENT_UNTIL, State, answer_on, day_of,
+    is_silent, unanswered_slot,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -84,7 +84,7 @@ fn is_open(state: &State, day: Date) -> bool {
         day,
     };
     state.days.kind(day) == DayKind::Home
-        && state.answers.on(day).is_none()
+        && answer_on(state, day).is_none()
         && !state.check_ins.contains(&check_in)
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

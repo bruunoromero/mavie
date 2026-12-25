@@ -70,7 +70,10 @@ pub enum Action {
     /// Says when the owner will move today, or that they won't. It replaces any answer
     /// from before.
     Answer(Answer),
-    /// Takes back today's "not today", so that the day has no answer again.
+    /// Says that the owner isn't feeling well: a Conscious Skip. It can be taken back without
+    /// losing what they answered before, or that they set off.
+    NotWell,
+    /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,
     /// Says that the owner is on their way, which is the second step of the Launch Sequence.
     /// It also starts the sequence before its time.
@@ -132,6 +135,8 @@ pub struct State {
     home_since: Option<DateTime>,
     answers: Answers,
     set_off: Option<SetOff>,
+    /// The last day on which the owner wasn't feeling well.
+    not_well: Option<Date>,
     morning_push: MorningPush,
     test_weeks: TestWeeks,
     fuel: Notes,
@@ -266,6 +271,10 @@ pub struct Screen {
     /// What the owner said about moving today, also while something else matters more.
     #[serde(default)]
     pub answer: Option<Answer>,
+    /// Whether `answer` is a skip because the owner isn't feeling well. An older app can't
+    /// read a new `Answer`, and would have no screen at all.
+    #[serde(default)]
+    not_well: bool,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
     /// if today became a Home Day too late for that. `None` if none was left, or if the backend
     /// is older than this.
@@ -458,9 +467,10 @@ impl Screen {
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
-            Action::Answer(answer) => self.answer != Some(*answer),
+            Action::Answer(answer) => self.answer != Some(*answer) || self.not_well,
+            Action::NotWell => !self.not_well,
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off,
+            Action::SetOff => !self.set_off || self.not_well,
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -494,6 +504,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
+            state.not_well = None;
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
                 let celebration = Celebration::draw(now, state.last_celebration);
@@ -517,7 +528,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             state.answers.set(day_of(now), answer);
         }
         Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
-        Event::Owner(Action::TakeBackSkip) => state.answers.take_back_skip(day_of(now)),
+        Event::Owner(Action::NotWell) => launch_sequence::not_well(&mut state, now),
+        Event::Owner(Action::TakeBackSkip) => {
+            launch_sequence::take_back_skip(&mut state, day_of(now));
+        }
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
@@ -577,10 +591,19 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
         days: state.days.flippable(day_of(now)),
-        answer: state.answers.on(day_of(now)),
+        answer: answer_on(state, day_of(now)),
+        not_well: launch_sequence::is_not_well(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
         set_off: launch_sequence::is_on_the_way(state, day_of(now)),
     }
+}
+
+/// What the owner's last word on moving that day comes down to.
+fn answer_on(state: &State, day: Date) -> Option<Answer> {
+    if launch_sequence::is_not_well(state, day) {
+        return Some(Answer::Skip);
+    }
+    state.answers.on(day)
 }
 
 /// The slot that `today` goes by without an answer.

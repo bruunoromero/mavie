@@ -75,7 +75,12 @@
     "arrived": "Cheguei",
     "cannot_now": "Não dá agora",
     "what_happened": "Sem problema. O que houve?",
-    "back": "Voltar"
+    "back": "Voltar",
+    "not_well": "Não estou me sentindo bem",
+    "not_well_detail": "A gente descansa",
+    "resting": "Então hoje é descanso.",
+    "resting_lead": "Cuidar de você também é isso. Melhoras!",
+    "resting_undo": "Desfazer"
   },
   "days": {
     "title": "Seus dias",
