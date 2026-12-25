@@ -26,9 +26,9 @@ use mavie_rules::{
 // fortnight ends with the 6th of January, and the next with the 20th.
 
 fn offered(mavie: &Mavie, at: &str) -> Option<Theme> {
-    match mavie.screen(at).proposal(&mavie.now(at)) {
-        Some(Proposal::Theme(theme)) => Some(theme),
-        _ => None,
+    match mavie.screen(at).proposal(&mavie.now(at))? {
+        Proposal::Theme(theme) => Some(theme),
+        Proposal::BoredomQuestion | Proposal::TwoDays => None,
     }
 }
 

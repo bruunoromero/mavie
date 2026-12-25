@@ -35,6 +35,7 @@ mod settings;
 mod situation;
 mod skip;
 mod sky;
+mod target_review;
 mod test_week;
 mod theme;
 mod tiny_version;
@@ -43,6 +44,7 @@ mod water;
 mod water_nudges;
 mod wordings;
 
+use absence::Absences;
 pub use anime::Anime;
 use boredom::Boredom;
 pub use boredom::BoredomAnswer;
@@ -255,6 +257,9 @@ pub struct State {
     themes: Themes,
     proposed: Option<Proposed>,
     boredom: Boredom,
+    absences: Absences,
+    /// On how many days Mavie proposed to move on two days a week.
+    days_proposing_two: u8,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -303,6 +308,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
     state.themes.begin(day_of(now));
+    absence::begin(&mut state);
     let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
     let is_opening = event == Event::AppOpened;
     if is_use {
@@ -468,11 +474,11 @@ fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
         .unanswered_slot(today, of_today.max(), slot_times)
 }
 
-/// In the week the owner is living, by the days the check-ins count for.
-fn days_moved(state: &State, now: &Zoned) -> usize {
+/// In the week of `day`, from Monday to Sunday, by the days the check-ins count for.
+fn days_moved(state: &State, day: Date) -> usize {
     let week = |day: Date| (day.iso_week_date().year(), day.iso_week_date().week());
-    let this_week = week(day_of(now));
+    let of_day = week(day);
     // `handle` keeps no more than one check-in for a habit and day.
-    let moved = |made: &&CheckIn| made.habit == Habit::Movement && week(made.day) == this_week;
+    let moved = |made: &&CheckIn| made.habit == Habit::Movement && week(made.day) == of_day;
     state.check_ins.iter().filter(moved).count()
 }

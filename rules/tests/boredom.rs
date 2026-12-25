@@ -398,3 +398,21 @@ fn an_older_backend_never_asks() {
     let older: Screen = serde_json::from_value(older).unwrap();
     assert_eq!(older.proposal(&life.mavie.now(AT)), None);
 }
+
+#[test]
+fn it_comes_before_the_target_review() {
+    let mut life = Life::new();
+    let mut proposed_on = |day: &str| {
+        let at = format!("{day} 09:00");
+        life.then(&at, AppOpened);
+        life.mavie.screen(&at).proposal(&life.mavie.now(&at))
+    };
+    // Mondays, on which nothing else matters.
+    assert_eq!(proposed_on("2027-01-04"), Some(Proposal::BoredomQuestion));
+    proposed_on("2027-01-11");
+    assert_eq!(proposed_on("2027-01-18"), Some(Proposal::BoredomQuestion));
+    // Four full weeks are over, and the question rests.
+    assert_eq!(proposed_on("2027-01-25"), Some(Proposal::TwoDays));
+    assert_eq!(proposed_on("2027-02-01"), Some(Proposal::BoredomQuestion));
+    assert_eq!(proposed_on("2027-02-03"), Some(Proposal::TwoDays));
+}

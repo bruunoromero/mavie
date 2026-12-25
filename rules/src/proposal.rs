@@ -1,7 +1,7 @@
 //! What Mavie proposes by themselves on the home: at most one a day, and only while the
 //! home is calm. Never by a push.
 
-use crate::{Screen, Situation, Sky, State, Theme, day_of, screen, sky};
+use crate::{Screen, Situation, Sky, State, Theme, day_of, screen, sky, target_review};
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +10,12 @@ use serde::{Deserialize, Serialize};
 pub enum Proposal {
     /// To say what got boring, so that Mavie changes it. It takes the place of what the home says.
     BoredomQuestion,
+    /// To move on two days a week from now on. The answers are [`Setting::TWO_DAYS`] and
+    /// [`Setting::THREE_DAYS`].
+    ///
+    /// [`Setting::TWO_DAYS`]: crate::Setting::TWO_DAYS
+    /// [`Setting::THREE_DAYS`]: crate::Setting::THREE_DAYS
+    TwoDays,
     /// To go by this Theme until the fortnight ends.
     Theme(Theme),
 }
@@ -44,6 +50,7 @@ pub(crate) fn make(state: &mut State, is_opening: bool, now: &Zoned) {
     }
     match proposal {
         Proposal::BoredomQuestion => state.boredom.asked(today),
+        Proposal::TwoDays => state.days_proposing_two += 1,
         Proposal::Theme(theme) => state.themes.take_turn(theme, today),
     }
     state.proposed = Some(Proposed {
@@ -59,13 +66,21 @@ fn due(state: &State, today: Date) -> Option<Proposal> {
         .boredom
         .is_due(today)
         .then_some(Proposal::BoredomQuestion);
-    boredom.or_else(|| state.themes.due(today).map(Proposal::Theme))
+    let theme = || state.themes.due(today).map(Proposal::Theme);
+    boredom
+        .or_else(|| target_review::due(state, today))
+        .or_else(theme)
 }
 
 /// The one that waits for an answer today, also while something else matters more.
 pub(crate) fn standing(state: &State, today: Date) -> Option<Proposal> {
     let last = state.proposed?;
-    (last.day == today && !last.answered).then_some(last.proposal)
+    let is_answered = match last.proposal {
+        // Any target that the owner sets says it, also in the settings.
+        Proposal::TwoDays => state.settings.has_own_movement_target(),
+        Proposal::BoredomQuestion | Proposal::Theme(_) => last.answered,
+    };
+    (last.day == today && !is_answered).then_some(last.proposal)
 }
 
 /// Tells whether `proposal` was standing, which it isn't any more. If not, the answer is late or
@@ -84,8 +99,9 @@ impl Screen {
         let boredom = self
             .asks_what_got_boring
             .then_some(Proposal::BoredomQuestion);
+        let two_days = self.proposes_two_days.then_some(Proposal::TwoDays);
         let theme = self.offered_theme.map(Proposal::Theme);
-        boredom.or(theme).filter(|_| self.is_calm(now))
+        boredom.or(two_days).or(theme).filter(|_| self.is_calm(now))
     }
 
     /// Whether nothing on the home needs the owner now, so that there is room for a proposal.

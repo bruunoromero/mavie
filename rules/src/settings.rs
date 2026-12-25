@@ -14,6 +14,8 @@ use std::{mem::discriminant, ops::RangeInclusive};
 
 /// How many minutes before a slot its first Nudge can come.
 const FIRST_NUDGES: [u8; 4] = [10, 15, 20, 30];
+/// What it is until the owner sets one.
+const MOVEMENT_TARGET: u8 = 3;
 const MOVEMENT_TARGETS: RangeInclusive<u8> = 1..=7;
 const WATER_TARGETS: RangeInclusive<u8> = 1..=6;
 const BOTTLE_SIZES: RangeInclusive<u16> = 100..=3000;
@@ -173,6 +175,11 @@ pub enum Setting {
 }
 
 impl Setting {
+    /// What accepts [`Proposal::TwoDays`](crate::Proposal::TwoDays).
+    pub const TWO_DAYS: Self = Self::MovementTarget(2);
+    /// What declines it, which nothing asks about again then.
+    pub const THREE_DAYS: Self = Self::MovementTarget(MOVEMENT_TARGET);
+
     /// Whether both change the same thing, whatever to.
     pub fn is_about_same(self, other: Self) -> bool {
         match (self, other) {
@@ -239,7 +246,12 @@ impl Settings {
 
     /// On how many days a week the owner wants to move.
     pub fn movement_target(&self) -> u8 {
-        self.movement_target.unwrap_or(3)
+        self.movement_target.unwrap_or(MOVEMENT_TARGET)
+    }
+
+    /// Whether the owner ever set it, also to what it was.
+    pub(crate) fn has_own_movement_target(&self) -> bool {
+        self.movement_target.is_some()
     }
 
     /// When the first Nudge of the slot comes, and the Launch Sequence with it.

@@ -90,8 +90,8 @@ pub(crate) struct Boredom {
     nudged: Option<NudgedDay>,
     /// The day of the last question.
     last_asked: Option<Date>,
-    /// Whether the owner said something about Movement since they opened the app. What the home says
-    /// to that, such as the celebration of a check-in, comes before the question.
+    /// Whether the owner said something about Movement since they opened the app. What the home
+    /// says to that, such as the celebration of a check-in, comes before the question.
     is_put_off: bool,
 }
 
