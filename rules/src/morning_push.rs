@@ -2,17 +2,16 @@
 //! Message goes out in its place.
 
 use crate::{
-    DayKind, Message, Page, Push, SILENT_UNTIL, State, absence, answer_on, comeback, day_of,
-    is_silent, launch_sequence::is_at_second_step, meeting, unanswered_slot, until_silence,
-    wants_movement,
+    DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days,
+    launch_sequence::is_at_second_step, meeting, timestamp, unanswered_slot, wants_movement,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-/// How far to look for the next Home Day. The owner can only flip the days of one week, and
-/// the week after that has some.
-const DAYS_TO_SEARCH: usize = 14;
+/// How far to look for the next day with one. In an Absence that is at most a week after the last
+/// one, then up to a week until the only Home Day of a week, and one more if that one was flipped.
+const DAYS_TO_SEARCH: usize = 22;
 /// The least number of days from one Weekly Message to the next.
 const WEEK: i64 = 7;
 
@@ -44,10 +43,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
         .series(1.day())
         .take(DAYS_TO_SEARCH)
         .filter(|day| message(state, *day).is_some())
-        .filter_map(|day| {
-            let time = day.to_datetime(SILENT_UNTIL);
-            Some(time.to_zoned(now.time_zone().clone()).ok()?.timestamp())
-        })
+        .filter_map(|day| timestamp(day, state.settings.silence.until, now))
         .find(|time| *time > now.timestamp());
 }
 
@@ -71,7 +67,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         test_push: None,
         note,
     };
-    Some(push.only_before_silence(now))
+    Some(push.only_before(state.settings.silence, now))
 }
 
 /// The push whose time has come, and how long it is still worth sending. The question is until
@@ -79,17 +75,17 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 /// day.
 fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     let planned = state.morning_push.planned?;
-    if planned > now.timestamp() || is_silent(now) {
+    if planned > now.timestamp() || state.settings.silence.is_at(now) {
         return None;
     }
     let today = day_of(now);
     let message = message(state, today)?;
     if message == Message::Weekly {
-        return Some((message, until_silence(now)));
+        return Some((message, state.settings.silence.begins_in(now)));
     }
-    let sequence = today.to_datetime(unanswered_slot(state, today)?.nudged_from());
-    let begins = sequence.to_zoned(now.time_zone().clone()).ok()?;
-    let left = Duration::try_from(begins.duration_since(now)).ok()?;
+    let sequence = state.settings.nudged_from(unanswered_slot(state, today)?);
+    let begins = timestamp(today, sequence, now)?;
+    let left = Duration::try_from(begins.duration_since(now.timestamp())).ok()?;
     (!left.is_zero()).then_some((message, left))
 }
 
@@ -106,11 +102,11 @@ fn message(state: &State, day: Date) -> Option<Message> {
     }
 }
 
-/// On a Home Day, because the home it opens then offers something tiny.
+/// On a Home Day, because the home it opens then offers something tiny. If no week has one, on any.
 fn is_weekly_due(state: &State, day: Date) -> bool {
     let last = state.morning_push.last_weekly;
     absence::is_absent(state, day)
-        && state.days.kind(day) == DayKind::Home
+        && (days::kind(state, day) == DayKind::Home || !state.settings.home_weekdays.has_any())
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 

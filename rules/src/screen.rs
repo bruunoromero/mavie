@@ -2,16 +2,14 @@
 
 use crate::{
     Action, Anime, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
-    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, PushRepair, PushTrouble, State,
-    TestLog, TinyVersion, answer_on, comeback, day_of, days_moved, fuel, launch_sequence, meeting,
-    meeting::MeetingShown, nudges, skip, unanswered_slot, water,
+    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, PushRepair, PushTrouble, Settings,
+    State, TestLog, TinyVersion, answer_on, comeback, day_of, days, days_moved, fuel,
+    launch_sequence, meeting, meeting::MeetingShown, nudges, skip, sky::NIGHT_FROM, timestamp,
+    unanswered_slot, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-
-/// How many flowers the hill has room for in any week.
-const FEWEST_FLOWERS: usize = 3;
 
 /// How soon a check-in must be confirmed to be celebrated. Long enough for the app to lose
 /// the answer and ask once more.
@@ -97,6 +95,13 @@ pub struct Screen {
     /// How the owner ate today, if they said so.
     #[serde(default)]
     pub meal_answer: Option<MealAnswer>,
+    /// What the owner can set. An older app goes by what it is without that.
+    #[serde(default)]
+    pub settings: Settings,
+    /// Until when Mavie doesn't sleep because of the slot that today goes by, if that is late. An
+    /// older app lets them sleep all the same.
+    #[serde(default)]
+    pub(crate) up_until: Option<Timestamp>,
 }
 
 impl Screen {
@@ -126,7 +131,7 @@ impl Screen {
     /// finds one again. It says nothing about the days before, and neither may anything else.
     pub fn flowers(&self) -> Vec<bool> {
         let today = usize::from(!self.checked_in);
-        let places = FEWEST_FLOWERS.max(self.days_moved + today);
+        let places = usize::from(self.settings.movement_target()).max(self.days_moved + today);
         (0..places).map(|place| place < self.days_moved).collect()
     }
 
@@ -214,6 +219,7 @@ impl Screen {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
+            Action::Set(setting) => !self.settings.has(*setting),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
             Action::AnswerMeals { day, answer } => {
@@ -253,6 +259,12 @@ impl Screen {
     }
 }
 
+/// When the last nudge of today's slot is over, if that is after Mavie would go to sleep.
+fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
+    let night = timestamp(day_of(now), NIGHT_FROM, now)?;
+    nudges::last_useful_until(state, now).filter(|until| *until > night)
+}
+
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
@@ -268,7 +280,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days_moved: days_moved(state, now),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
-        days: state.days.flippable(day_of(now)),
+        days: days::flippable(state, day_of(now)),
         answer: answer_on(state, day_of(now)),
         resting: skip::is_resting(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
@@ -282,5 +294,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         anime: state.anime.clone(),
         bottles: state.bottles.on(day_of(now)),
         meal_answer: state.meals.on(day_of(now)),
+        settings: state.settings.clone(),
+        up_until: up_until(state, now),
     }
 }

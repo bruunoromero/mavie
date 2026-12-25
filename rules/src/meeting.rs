@@ -1,7 +1,7 @@
 //! The owner is in a meeting and can't act on a nudge now. Mavie calls again half an hour
 //! later, and then the Launch Sequence is at its first step.
 
-use crate::{MovementSlot, SILENT_UNTIL, State, day_of, is_silent, nudges, skip};
+use crate::{MovementSlot, Settings, State, day_of, nudges, skip};
 use jiff::{
     SignedDuration, Timestamp, Zoned,
     civil::{Date, Time},
@@ -90,7 +90,8 @@ pub(crate) fn start(state: &mut State, now: &Zoned) {
         return;
     }
     let told_at = now.timestamp();
-    let is_early = nudges::begin(day, slot, now).is_some_and(|begin| told_at + LASTS < begin);
+    let is_early =
+        nudges::begin(state, day, slot, now).is_some_and(|begin| told_at + LASTS < begin);
     state.meeting = Some(Meeting {
         day,
         slot,
@@ -102,13 +103,50 @@ pub(crate) fn start(state: &mut State, now: &Zoned) {
 }
 
 /// Whether Mavie could call at the end of a meeting that the owner tells about now.
-pub(crate) fn ends_before_silence(now: &Zoned) -> bool {
-    !is_silent(&now.saturating_add(LASTS))
+pub(crate) fn ends_before_silence(settings: &Settings, now: &Zoned) -> bool {
+    !settings.silence.is_at(&now.saturating_add(LASTS))
 }
 
 /// The times of day at which the answer of [`ends_before_silence`] changes.
-pub(crate) fn silence_begins_and_ends() -> [Time; 2] {
-    [Time::midnight(), SILENT_UNTIL].map(|time| time.wrapping_sub(LASTS))
+pub(crate) fn silence_begins_and_ends(settings: &Settings) -> [Time; 2] {
+    let silence = settings.silence;
+    [silence.from, silence.until].map(|time| time.wrapping_sub(LASTS))
+}
+
+/// The owner moved the slot, and its whole series is still ahead, as if they had just picked it. A
+/// meeting that is over no longer matters then. A running one still ends as Mavie said.
+pub(crate) fn begin_series_again(state: &mut State, slot: MovementSlot, now: &Zoned) {
+    let today = day_of(now);
+    let begin = nudges::begin(state, today, slot, now);
+    state.meeting = state.meeting.take().and_then(|mut meeting| {
+        if (meeting.day, meeting.slot) != (today, slot) {
+            return Some(meeting);
+        }
+        let is_running = !meeting.ended && meeting.back_at() > now.timestamp();
+        let is_early = begin.is_some_and(|begin| meeting.back_at() < begin);
+        meeting.first_nudge = (!is_early).then_some(0);
+        is_running.then_some(meeting)
+    });
+}
+
+/// After a change of when nudges come. If the series now begins before the end of an early
+/// meeting, it waits for that too.
+pub(crate) fn follow_slot(state: &mut State, now: &Zoned) {
+    let today = day_of(now);
+    let ahead = |it: &Meeting| {
+        it.day == today && it.first_nudge.is_none() && it.back_at() > now.timestamp()
+    };
+    let Some(meeting) = state.meeting.filter(ahead) else {
+        return;
+    };
+    let begin = nudges::begin(state, today, meeting.slot, now);
+    if begin.is_some_and(|begin| begin <= meeting.back_at()) {
+        let next = nudges::next_number(state, meeting.slot, now);
+        state.meeting = Some(Meeting {
+            first_nudge: Some(next),
+            ..meeting
+        });
+    }
 }
 
 /// The nudges stay where the meeting moved them.

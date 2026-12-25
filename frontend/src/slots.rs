@@ -6,11 +6,12 @@ use crate::{
 };
 use jiff::civil::Time;
 use leptos::prelude::*;
-use mavie_rules::MovementSlot;
+use mavie_rules::{MovementSlot, SlotTimes};
 
 #[component]
 pub fn Slots(
     slots: Vec<MovementSlot>,
+    times: SlotTimes,
     #[prop(into)] disabled: Signal<bool>,
     #[prop(into)] on_pick: Callback<MovementSlot>,
 ) -> impl IntoView {
@@ -21,16 +22,12 @@ pub fn Slots(
             MovementSlot::Lunch => t_string!(i18n, question.lunch),
             MovementSlot::AfterWork => t_string!(i18n, question.after_work),
         };
-        view! { <Choice label=start(slot) detail=name disabled on_tap=move |_| on_pick.run(slot) /> }
+        view! { <Choice label=clock_time(times.of(slot)) detail=name disabled on_tap=move |_| on_pick.run(slot) /> }
     };
     view! { <Choices>{slots.into_iter().map(choice).collect_view()}</Choices> }
 }
 
-/// When a slot starts, as the owner reads it.
-pub fn start(slot: MovementSlot) -> String {
-    clock_time(slot.starts())
-}
-
+/// A time as the owner reads it.
 pub fn clock_time(time: Time) -> String {
     time.strftime("%H:%M").to_string()
 }

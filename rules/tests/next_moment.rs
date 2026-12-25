@@ -23,11 +23,20 @@ fn it_is_when_a_sky_a_slot_or_a_launch_sequence_begins() {
         "2026-12-26 05:00",
     ];
     for pair in day.windows(2) {
-        let next = next_moment(&mavie.now(pair[0]));
+        let screen = mavie.screen(pair[0]);
+        let next = screen.next_moment(&mavie.now(pair[0]));
         assert_eq!(next, mavie.now(pair[1]).timestamp(), "after {}", pair[0]);
     }
-    let just_before = next_moment(&mavie.now("2026-12-25 10:59:59"));
+    let screen = mavie.screen("2026-12-25 10:59:59");
+    let just_before = screen.next_moment(&mavie.now("2026-12-25 10:59:59"));
     assert_eq!(just_before, mavie.now("2026-12-25 11:00").timestamp());
+}
+
+#[test]
+fn before_anything_is_loaded_only_the_skies_count() {
+    let mavie = Mavie::new();
+    let next = next_moment(&mavie.now("2026-12-25 12:00"));
+    assert_eq!(next, mavie.now("2026-12-25 17:30").timestamp());
 }
 
 #[test]

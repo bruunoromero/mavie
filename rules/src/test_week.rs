@@ -1,12 +1,17 @@
 //! A week of test pushes at varied times, to learn whether pushes reach a locked phone.
 
-use crate::{Push, SILENT_UNTIL, is_silent};
+use crate::{Push, Silence};
 use jiff::{
     SignedDuration, Timestamp, ToSpan, Zoned,
-    civil::{Date, DateTime},
+    civil::{Date, DateTime, Time, time},
 };
 use serde::{Deserialize, Serialize};
 
+/// It keeps these silent hours whatever the owner sets, so that every week measures the same.
+const SILENCE: Silence = Silence {
+    from: Time::midnight(),
+    until: time(10, 30, 0, 0),
+};
 /// The day from the end of the silent hours to midnight, in equal parts that each get one push.
 const PARTS_OF_DAY: i64 = 6;
 const MINUTES_PER_PART: i64 = 135;
@@ -190,7 +195,7 @@ impl TestWeeks {
                 received: None,
             });
             let is_late = now.timestamp().duration_since(planned) > LATEST;
-            if !is_late && !is_silent(now) {
+            if !is_late && !SILENCE.is_at(now) {
                 due = Some(number);
             }
             let after = planned.to_zoned(now.time_zone().clone());
@@ -201,7 +206,7 @@ impl TestWeeks {
                 test_push: Some(number),
                 ..Push::test()
             };
-            push.only_before_silence(now)
+            push.only_before(SILENCE, now)
         })
     }
 
@@ -266,7 +271,7 @@ impl TestWeeks {
             .flat_map(|day| (0..PARTS_OF_DAY).map(move |part| (day, part)))
             .filter_map(|(day, part)| {
                 let minutes = part * MINUTES_PER_PART + varied_minutes(week.started, day, part);
-                let time = day.to_datetime(SILENT_UNTIL) + minutes.minutes();
+                let time = day.to_datetime(SILENCE.until) + minutes.minutes();
                 Some(time.to_zoned(after.time_zone().clone()).ok()?.timestamp())
             })
             .find(|time| {

@@ -1,13 +1,7 @@
 //! The push that asks about the owner's meals, once a day.
 
-use crate::{
-    Message, Page, Push, State, day_of, giving_way, is_silent, meals::PUSH_ASKS_AT, timestamp,
-    until_silence,
-};
-use jiff::{
-    Timestamp, ToSpan, Zoned,
-    civil::{Date, Time},
-};
+use crate::{Message, Page, Push, State, day_of, giving_way, timestamp};
+use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
 /// How far to look for the next day that gets one. An answer, a day of Rest or travelling keep
@@ -62,7 +56,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     Some(Push {
         message: Message::Meals,
         opens: Page::Meals,
-        useful_for: until_silence(now),
+        useful_for: state.settings.silence.begins_in(now),
         test_push: None,
         note: None,
     })
@@ -73,10 +67,10 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 fn is_due(state: &State, now: &Zoned) -> bool {
     let today = day_of(now);
     let has_come = |it: Planned| it.day == today && it.at <= now.timestamp();
-    let asks_at = timestamp(today, PUSH_ASKS_AT, now);
+    let asks_at = timestamp(today, state.settings.meals_at, now);
     state.meal_push.planned.is_some_and(has_come)
         && asks_at.is_some_and(|at| at <= now.timestamp())
-        && !is_silent(now)
+        && !state.settings.silence.is_at(now)
         && is_open(state, today)
         && giving_way::first_free(state, today, now.timestamp(), now) == now.timestamp()
 }
@@ -87,16 +81,18 @@ fn is_open(state: &State, day: Date) -> bool {
     !is_sent && state.meals.on(day).is_none() && !giving_way::gets_none(state, day)
 }
 
-/// When `day` is asked about, if that is still ahead and before midnight.
+/// When `day` is asked about, if that is still ahead and before the silent hours.
 fn time_on(state: &State, day: Date, now: &Zoned) -> Option<Timestamp> {
     let is_ahead = |at: &Timestamp| *at > now.timestamp();
     let free = |at| giving_way::first_free(state, day, at, now);
-    let usual = timestamp(day, PUSH_ASKS_AT, now).map(free).filter(is_ahead);
+    let usual = timestamp(day, state.settings.meals_at, now)
+        .map(free)
+        .filter(is_ahead);
     // What it waited for can be gone once its usual time is over. It still comes then.
     let waited = || {
         let planned = state.meal_push.planned.filter(|it| it.day == day)?;
         Some(free(planned.at.max(now.timestamp()))).filter(is_ahead)
     };
-    let midnight = timestamp(day.tomorrow().ok()?, Time::midnight(), now)?;
-    usual.or_else(waited).filter(|at| *at < midnight)
+    let silence = state.settings.silence.begins(day, now)?;
+    usual.or_else(waited).filter(|at| *at < silence)
 }

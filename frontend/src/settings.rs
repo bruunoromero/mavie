@@ -3,12 +3,14 @@
 use crate::{
     anime::AnimeSetting,
     app::Backend,
-    days::Days,
+    days::{Days, HomeWeekdaysSetting},
     notifications::{Notifications, Status},
     notifications_view::NotificationsView,
     pages::Pages,
     push_log::PushLog,
+    setting_fields::Changes,
     test_week::TestWeek,
+    times::TimesAndTargets,
 };
 use leptos::prelude::*;
 use mavie_rules::PushTrouble;
@@ -18,6 +20,7 @@ pub fn Settings(
     notifications: Notifications,
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
     backend: Backend,
+    changes: Changes,
     pages: Pages,
 ) -> impl IntoView {
     let screen = backend.screen;
@@ -38,7 +41,9 @@ pub fn Settings(
             <NotificationsView notifications push_trouble backend />
             <TestWeek ends can_start backend />
             <PushLog logs />
+            <HomeWeekdaysSetting backend changes />
             <Days backend />
+            <TimesAndTargets changes pages />
             <AnimeSetting backend pages />
         </div>
     }

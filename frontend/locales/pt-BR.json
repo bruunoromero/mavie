@@ -46,18 +46,37 @@
     "done_lead": "Começar era a parte difícil.",
     "opened": {
       "first": "Primeira flor da semana.",
-      "second": "A segunda flor da semana abriu.",
-      "third": "A terceira flor abriu. Semana feita!",
-      "more": "Mais uma flor. A colina está linda!"
+      "another": "A {{ ordinal }} flor da semana abriu.",
+      "target": "A {{ ordinal }} flor abriu. Semana feita!",
+      "more": "Mais uma flor. A colina está linda!",
+      "ordinal": {
+        "first": "primeira",
+        "second": "segunda",
+        "third": "terceira",
+        "fourth": "quarta",
+        "fifth": "quinta",
+        "sixth": "sexta",
+        "seventh": "sétima"
+      }
     },
     "undo": "Desfazer"
   },
   "week": {
-    "none": "Lugar para três flores nesta semana",
-    "first": "Uma flor aberta nesta semana",
-    "second": "Duas flores abertas nesta semana",
-    "third": "Três flores abertas nesta semana. Semana feita!",
-    "more": "Mais de três flores abertas nesta semana"
+    "room_for_one": "Lugar para uma flor nesta semana",
+    "room": "Lugar para {{ number }} flores nesta semana",
+    "one": "Uma flor aberta nesta semana",
+    "open": "{{ number }} flores abertas nesta semana",
+    "target": "{{ open }}. Semana feita!",
+    "more_than_one": "Mais de uma flor aberta nesta semana",
+    "more": "Mais de {{ number }} flores abertas nesta semana",
+    "number": {
+      "two": "duas",
+      "three": "três",
+      "four": "quatro",
+      "five": "cinco",
+      "six": "seis",
+      "seven": "sete"
+    }
   },
   "question": {
     "good_morning": "Bom dia! Quando a gente se mexe hoje?",
@@ -180,8 +199,78 @@
     "saturday": "Sábado",
     "sunday": "Domingo"
   },
+  "weekdays": {
+    "title": "Dias em casa",
+    "intro": "Os dias em que você costuma ficar em casa.",
+    "initial": {
+      "monday": "S",
+      "tuesday": "T",
+      "wednesday": "Q",
+      "thursday": "Q",
+      "friday": "S",
+      "saturday": "S",
+      "sunday": "D"
+    }
+  },
   "settings": {
     "title": "Ajustes"
+  },
+  "times": {
+    "title": "Horários",
+    "and_targets": "Horários e metas",
+    "movement": "Para se mexer",
+    "movement_intro": "Eu te chamo um pouco antes, e mais algumas vezes se precisar.",
+    "before_work": "Antes do trabalho",
+    "lunch": "Almoço",
+    "after_work": "Depois do trabalho",
+    "first_nudge": "Primeiro aviso",
+    "minutes_before": "{{ minutes }} minutos antes",
+    "silence": "Silêncio",
+    "silence_intro": "Nessas horas, eu não mando nada.",
+    "silence_in_test_week": "Nessas horas, eu não mando nada. Só a semana de teste segue com os horários dela.",
+    "from": "Começa",
+    "until": "Termina",
+    "from_until": "{{ from }} às {{ until }}",
+    "water": "Convites para a água",
+    "water_intro": "Se for hora de um gole, eu passo aqui.",
+    "first": "Primeiro",
+    "second": "Segundo",
+    "third": "Terceiro",
+    "meals": "Pergunta da comida",
+    "meals_at": "Horário"
+  },
+  "targets": {
+    "movement": "Movimento",
+    "one_day": "1 dia por semana",
+    "days": "{{ days }} dias por semana",
+    "water": "Água",
+    "one_bottle": "1 garrafa por dia",
+    "bottles": "{{ bottles }} garrafas por dia",
+    "bottle_size": "Tamanho da garrafa",
+    "ml": "ml",
+    "water_total_one": "1 garrafa, cerca de {{ litres }}",
+    "water_total": "{{ bottles }} garrafas, cerca de {{ litres }}",
+    "litre": "{{ amount }} litro",
+    "litres": "{{ amount }} litros"
+  },
+  "conflict": {
+    "still_silent": "Às {{ time }} eu ainda estou em silêncio.",
+    "silent_again": "Às {{ time }} eu já estou em silêncio.",
+    "calls_too_early": "Eu começo a te chamar um pouco antes, e aí ainda é hora de silêncio.",
+    "calls_too_late": "Eu ainda te chamo um pouco depois, e aí já é hora de silêncio.",
+    "first_nudge": "Assim eu te chamaria ainda na hora do silêncio.",
+    "slots_too_close": "Entre um horário e outro, eu preciso de pelo menos uma hora.",
+    "water_out_of_order": "Os convites para a água vêm um depois do outro.",
+    "meals_too_soon": "A pergunta da comida vem pelo menos uma hora depois do último convite para a água.",
+    "leaves_out_night": "De madrugada, eu sempre fico em silêncio.",
+    "silences": "Assim eu ficaria em silêncio na hora de falar com você.",
+    "out_of_range": "Eu conto garrafas de {{ least }} a {{ most }} ml.",
+    "how_about_time": "Que tal às {{ time }}?",
+    "how_about_minutes": "Que tal {{ minutes }} minutos antes?",
+    "how_about_ml": "Que tal {{ ml }} ml?",
+    "fine_as_it_is": "Do jeito que está, dá certo.",
+    "take": "Pode ser",
+    "leave": "Deixar como está"
   },
   "fuel": {
     "title": "Suas notas",

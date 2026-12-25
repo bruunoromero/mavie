@@ -2,7 +2,7 @@
 //! it leads with.
 
 use crate::{
-    DayKind, State, absence, day_of,
+    DayKind, State, absence, day_of, days,
     fuel::{FuelId, Notes},
     has_moved,
     nudge_notes::shorten,
@@ -66,7 +66,7 @@ pub(crate) fn take_note(state: &mut State, today: Date) {
 
 /// Whether `day` is a Home Day in a Lapse.
 pub(crate) fn is_due(state: &State, day: Date) -> bool {
-    state.days.kind(day) == DayKind::Home && is_in_lapse(state, day)
+    days::kind(state, day) == DayKind::Home && is_in_lapse(state, day)
 }
 
 /// Goes by the days before `today` only, so nothing the owner does today changes it. Neither
@@ -80,7 +80,7 @@ fn is_in_lapse(state: &State, today: Date) -> bool {
         .series(-1.day())
         .skip(1)
         .take_while(|day| *day >= first && !has_moved(state, *day))
-        .filter(|day| state.days.kind(*day) == DayKind::Home && !skip::is_resting(state, *day))
+        .filter(|day| days::kind(state, *day) == DayKind::Home && !skip::is_resting(state, *day))
         .nth(LAPSE - 1)
         .is_some()
 }

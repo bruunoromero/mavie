@@ -15,9 +15,11 @@ use crate::{
     problem::{Problem, ProblemCard},
     receipts::{report, watch_for_reports},
     scene::Vignette,
+    setting_fields::Changes,
     settings::Settings,
     sky::follow_sky,
     storage::{reload_by_itself, take_reloaded_by_itself},
+    times::Times,
     updates::watch_for_updates,
 };
 use jiff::Zoned;
@@ -55,6 +57,7 @@ fn Root() -> impl IntoView {
     let pages = Pages::new();
     let drafts = Drafts::new(screen);
     let anime_form = AnimeForm::new();
+    let changes = Changes::new(backend);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -218,9 +221,10 @@ fn Root() -> impl IntoView {
         Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::Notifications => view! {
-            <Settings notifications push_trouble backend pages />
+            <Settings notifications push_trouble backend changes pages />
         }
         .into_any(),
+        Page::Times => view! { <Times backend changes /> }.into_any(),
         Page::Anime => view! { <AnimeEditor form=anime_form backend pages /> }.into_any(),
     };
     // Without a screen, only the editor has something else to show.
@@ -240,12 +244,13 @@ fn Root() -> impl IntoView {
         Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),
         Page::WriteFuel => t_string!(i18n, fuel.edit_title),
         Page::Anime => t_string!(i18n, anime.title),
+        Page::Times => t_string!(i18n, times.title),
     };
     // What is being typed stays for the next time.
     let close_page = move |_| {
         pages.open(match untrack(|| pages.current()) {
             Page::WriteFuel => Page::Fuel,
-            Page::Anime => pages.opened_from(),
+            Page::Anime | Page::Times => pages.opened_from(),
             _ => Page::Home,
         });
     };

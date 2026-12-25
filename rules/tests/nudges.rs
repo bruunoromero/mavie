@@ -65,7 +65,8 @@ fn they_come_from_a_quarter_of_an_hour_before_the_slot_and_then_stop() {
     ] {
         assert_eq!(times_after(&mut Mavie::new(), "09:00", pick(slot)), times);
     }
-    assert_eq!(Lunch.nudged_from(), time(12, 45, 0, 0));
+    let settings = Mavie::new().screen("2026-12-25 09:00").settings;
+    assert_eq!(settings.nudged_from(Lunch), time(12, 45, 0, 0));
 }
 
 #[test]

@@ -11,7 +11,7 @@ use mavie_rules::{
     Arrival::{InTime, NotReceived, NotSent},
     Event::{AlarmFired, PhoneSaved, TestPushReceived, TestPushSent},
     Habit::Movement,
-    Message, Outcome, Receipt, SubscriptionFingerprint,
+    Message, Outcome, Receipt, Setting, SubscriptionFingerprint, WaterTime,
 };
 
 /// A running week as the version before Home Days stored it, on Thursday the 24th at 19:37.
@@ -219,4 +219,40 @@ fn a_question_that_need_not_be_asked_changes_no_test_push_either() {
         let next = mavie.next_test_push(outcome.next_wake).unwrap();
         assert_eq!(next, mavie.now("2026-12-25 13:10"));
     }
+}
+
+#[test]
+fn no_setting_changes_a_test_push_or_its_silent_hours() {
+    let clock = common::clock;
+    let which = WaterTime::Evening;
+    let late = clock("23:30");
+    let settings = [
+        // At 10:30 and 10:37 the owner's own silence would keep test pushes away, and late in the
+        // evening too.
+        Setting::SilentUntil(clock("10:45")),
+        Setting::MealsAt(clock("21:00")),
+        Setting::WaterTime {
+            which,
+            at: clock("20:00"),
+        },
+        Setting::MealsAt(clock("21:00")),
+        Setting::SilentFrom(clock("22:00")),
+        Setting::MealsAt(late),
+    ];
+    let (mut mavie, mut last) = taken_over();
+    for setting in settings {
+        last = mavie.owner("2026-12-24 20:01", Action::Set(setting));
+        assert!(last.pushes.is_empty());
+    }
+    let set = mavie.screen("2026-12-24 20:01").settings;
+    assert_eq!(set.silence.from, clock("22:00"));
+    assert_eq!(set.silence.until, clock("10:45"));
+
+    let sent = mavie.alarms_until("2026-12-31 12:00", last.next_wake);
+
+    let tests = sent.iter().filter_map(|(at, push)| {
+        let number = push.test_push?;
+        Some((at.as_str(), number))
+    });
+    assert_eq!(tests.collect::<Vec<_>>(), TEST_PUSHES);
 }

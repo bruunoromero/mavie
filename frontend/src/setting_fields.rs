@@ -1,0 +1,325 @@
+//! Rows of the settings that hold a value to change in place: a time, a number, or one of a few.
+//! Each change is saved at once. If it doesn't go together with the rest, Mavie says so below it.
+
+use crate::{
+    app::Backend,
+    components::{ActionPair, QuietAction},
+    i18n::*,
+    slots::clock_time,
+};
+use jiff::civil::Time;
+use leptos::{ev::KeyboardEvent, html, prelude::*};
+use leptos_i18n::I18nContext;
+use mavie_rules::{Action, Clash, Conflict, Setting, Settings};
+
+/// What the owner wants to change. It outlives the page, whose last field is left as it closes.
+#[derive(Clone, Copy)]
+pub struct Changes {
+    backend: Backend,
+    /// One request runs at a time, and none of these may get lost meanwhile.
+    waiting: RwSignal<Vec<Setting>>,
+    /// The last one that couldn't be, as long as it stands.
+    conflict: RwSignal<Option<(Setting, Conflict)>>,
+    /// What the owner wanted last, unless they left it.
+    latest: StoredValue<Option<Setting>>,
+}
+
+impl Changes {
+    /// Call it once: it keeps saving for as long as the app lives.
+    pub fn new(backend: Backend) -> Self {
+        let changes = Self {
+            backend,
+            waiting: RwSignal::new(Vec::new()),
+            conflict: RwSignal::new(None),
+            latest: StoredValue::new(None),
+        };
+        Effect::new(move |_| {
+            let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());
+            if is_waiting && !backend.busy.get() {
+                changes.save_next();
+            }
+        });
+        changes
+    }
+
+    pub fn want(self, setting: Setting) {
+        self.latest.set_value(Some(setting));
+        self.conflict.set(None);
+        self.waiting.update(|waiting| waiting.push(setting));
+    }
+
+    fn save_next(self) {
+        // Without a screen something went wrong, and says so. The owner sees what is saved.
+        let Some(settings) = self.settings_now() else {
+            self.waiting.set(Vec::new());
+            return;
+        };
+        let next = self.waiting.try_update(|waiting| waiting.remove(0));
+        let Some(next) = next else {
+            return;
+        };
+        match settings.conflict(next) {
+            Some(conflict) => self.conflict.set(Some((next, conflict))),
+            None => self.backend.act(Action::Set(next)),
+        }
+    }
+
+    fn settings_now(self) -> Option<Settings> {
+        let screen = self.backend.screen;
+        screen.with_untracked(|screen| Some(screen.as_ref()?.settings.clone()))
+    }
+
+    /// Forgets what couldn't be. Call it when the page opens or closes.
+    pub fn leave(self) {
+        self.latest.set_value(None);
+        self.conflict.set(None);
+    }
+
+    /// What is saved, by what `read` makes of the settings. It stays the same until that changes,
+    /// so a screen that is loaded again never touches a field.
+    pub fn saved<T: Clone + PartialEq + Send + Sync + 'static>(
+        self,
+        read: impl Fn(&Settings) -> T + Send + Sync + 'static,
+    ) -> Memo<Option<T>> {
+        let screen = self.backend.screen;
+        Memo::new(move |_| screen.with(|screen| Some(read(&screen.as_ref()?.settings))))
+    }
+}
+
+const FIELD: &str = "min-h-11 min-w-0 rounded-card border-2 border-line bg-sheet px-3 text-right tabular-nums outline-none focus:border-ink";
+
+/// A name and its field, which carries that name too: a `select` would add all its choices to it.
+/// Below them is what Mavie says if it can't be. `reset` puts back what is saved.
+#[component]
+fn Field(
+    label: &'static str,
+    /// Tells which conflicts are about this field. Its value doesn't matter.
+    about: Setting,
+    changes: Changes,
+    reset: impl Fn() + Copy + Send + 'static,
+    children: Children,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let conflict = Memo::new(move |_| {
+        let conflict = changes.conflict.get();
+        conflict.filter(|(wanted, _)| wanted.is_about_same(about))
+    });
+    let place = NodeRef::<html::Div>::new();
+    // What couldn't be must not stay in the field as if it were saved, also when the owner simply
+    // goes on with another one.
+    Effect::new(move |had_conflict| {
+        let has_conflict = conflict.with(Option::is_some);
+        let latest = changes.latest.get_value();
+        let is_replaced = latest.is_some_and(|latest| latest.is_about_same(about));
+        if had_conflict == Some(true) && !has_conflict && !is_replaced {
+            reset();
+        }
+        has_conflict
+    });
+    // The buttons go away under the finger, and the focus with them.
+    let answered = move || {
+        if let Some(place) = place.get_untracked() {
+            _ = place.focus();
+        }
+    };
+    let explanation = move || {
+        let (wanted, Conflict { clash, instead }) = conflict.get()?;
+        let how_about = match instead {
+            Some(instead) => proposal(i18n, instead),
+            None => t_string!(i18n, conflict.fine_as_it_is).to_owned(),
+        };
+        let leave = move |_| {
+            answered();
+            changes.leave();
+        };
+        let take = instead.map(|instead| {
+            let take = move |_| {
+                answered();
+                changes.want(instead);
+            };
+            view! { <QuietAction label=t_string!(i18n, conflict.take) on_tap=take /> }
+        });
+        Some(view! {
+            <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {how_about}</p>
+            <ActionPair>
+                <QuietAction label=t_string!(i18n, conflict.leave) on_tap=leave />
+                {take}
+            </ActionPair>
+        })
+    };
+    view! {
+        <div node_ref=place tabindex="-1" class="py-1.5 outline-none">
+            <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span class="font-medium wrap-anywhere">{label}</span>
+                {children()}
+            </label>
+            <div role="alert">{explanation}</div>
+        </div>
+    }
+}
+
+fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
+    let time = match wanted {
+        Setting::SlotTime { at, .. } | Setting::WaterTime { at, .. } => clock_time(at),
+        Setting::MealsAt(at) | Setting::SilentFrom(at) | Setting::SilentUntil(at) => clock_time(at),
+        _ => String::new(),
+    };
+    let words = match clash {
+        Clash::OutOfRange => {
+            let (least, most) = Settings::bottle_sizes().into_inner();
+            return t_string!(i18n, conflict.out_of_range, least, most);
+        }
+        Clash::StillSilent => return t_string!(i18n, conflict.still_silent, time),
+        Clash::SilentAgain => return t_string!(i18n, conflict.silent_again, time),
+        Clash::CallsTooEarly if matches!(wanted, Setting::FirstNudge(_)) => {
+            t_string!(i18n, conflict.first_nudge)
+        }
+        Clash::CallsTooEarly => t_string!(i18n, conflict.calls_too_early),
+        Clash::CallsTooLate => t_string!(i18n, conflict.calls_too_late),
+        Clash::SlotsTooClose => t_string!(i18n, conflict.slots_too_close),
+        Clash::WaterOutOfOrder => t_string!(i18n, conflict.water_out_of_order),
+        Clash::MealsTooSoon => t_string!(i18n, conflict.meals_too_soon),
+        Clash::LeavesOutNight => t_string!(i18n, conflict.leaves_out_night),
+        Clash::Silences => t_string!(i18n, conflict.silences),
+    };
+    words.to_owned()
+}
+
+fn proposal(i18n: I18nContext<Locale>, instead: Setting) -> String {
+    match instead {
+        Setting::SlotTime { at, .. }
+        | Setting::WaterTime { at, .. }
+        | Setting::MealsAt(at)
+        | Setting::SilentFrom(at)
+        | Setting::SilentUntil(at) => {
+            t_string!(i18n, conflict.how_about_time, time = clock_time(at))
+        }
+        Setting::FirstNudge(minutes) => t_string!(i18n, conflict.how_about_minutes, minutes),
+        Setting::BottleMl(ml) => t_string!(i18n, conflict.how_about_ml, ml),
+        // The others offer only what works.
+        Setting::Weekday { .. } | Setting::MovementTarget(_) | Setting::WaterTarget(_) => {
+            String::new()
+        }
+    }
+}
+
+/// A line that is saved once the owner leaves it: an iPhone's own wheel for a time tells each step
+/// on the way as a change. `parse` gives `None` for what makes no sense, and then the saved value
+/// comes back.
+#[component]
+fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
+    label: &'static str,
+    kind: &'static str,
+    #[prop(optional)] unit: Option<&'static str>,
+    changes: Changes,
+    saved: Memo<Option<T>>,
+    show: fn(T) -> String,
+    parse: fn(&str) -> Option<T>,
+    setting: impl Fn(T) -> Setting + Copy + Send + 'static,
+    /// Any value.
+    example: T,
+) -> impl IntoView {
+    let field = NodeRef::<html::Input>::new();
+    let shown = move || saved.get().map(show).unwrap_or_default();
+    let reset = move || {
+        if let Some(field) = field.get_untracked() {
+            field.set_value(&untrack(shown));
+        }
+    };
+    let save = move |_| {
+        let Some(field) = field.get_untracked() else {
+            return;
+        };
+        match parse(&field.value()) {
+            Some(value) if Some(value) != saved.get_untracked() => changes.want(setting(value)),
+            Some(_) => {}
+            None => reset(),
+        }
+    };
+    let on_key = move |event: KeyboardEvent| {
+        if event.key() == "Enter"
+            && let Some(field) = field.get_untracked()
+        {
+            _ = field.blur();
+        }
+    };
+    view! {
+        <Field label about=setting(example) changes reset>
+            <span class="flex items-center gap-2">
+                <input
+                    node_ref=field
+                    class=if unit.is_some() { format!("{FIELD} w-22") } else { FIELD.to_owned() }
+                    type=kind
+                    aria-label=label
+                    inputmode=unit.map(|_| "numeric")
+                    autocomplete="off"
+                    prop:value=shown
+                    on:blur=save
+                    on:keydown=on_key
+                />
+                {unit}
+            </span>
+        </Field>
+    }
+}
+
+#[component]
+pub fn TimeField(
+    label: &'static str,
+    changes: Changes,
+    saved: Memo<Option<Time>>,
+    setting: impl Fn(Time) -> Setting + Copy + Send + 'static,
+) -> impl IntoView {
+    let example = Time::midnight();
+    let parse = |text: &str| text.parse().ok();
+    view! { <Typed label kind="time" changes saved show=clock_time parse setting example /> }
+}
+
+#[component]
+pub fn NumberField(
+    label: &'static str,
+    unit: &'static str,
+    changes: Changes,
+    saved: Memo<Option<u16>>,
+    setting: impl Fn(u16) -> Setting + Copy + Send + 'static,
+) -> impl IntoView {
+    let show = |number: u16| number.to_string();
+    let parse = |text: &str| text.trim().parse().ok();
+    view! { <Typed label kind="text" unit changes saved show parse setting example=0 /> }
+}
+
+/// One of a few numbers, each with its words.
+#[component]
+pub fn PickField(
+    label: &'static str,
+    changes: Changes,
+    saved: Memo<Option<u8>>,
+    choices: Vec<(u8, String)>,
+    setting: impl Fn(u8) -> Setting + Copy + Send + 'static,
+) -> impl IntoView {
+    let field = NodeRef::<html::Select>::new();
+    let reset = move || {
+        if let (Some(field), Some(saved)) = (field.get_untracked(), saved.get_untracked()) {
+            field.set_value(&saved.to_string());
+        }
+    };
+    let pick = move |event| {
+        if let Ok(value) = event_target_value(&event).parse() {
+            changes.want(setting(value));
+        }
+    };
+    let choices = choices.into_iter().map(move |(value, words)| {
+        view! {
+            <option value=value.to_string() prop:selected=move || saved.get() == Some(value)>
+                {words}
+            </option>
+        }
+    });
+    view! {
+        <Field label about=setting(0) changes reset>
+            <select node_ref=field class=format!("{FIELD} appearance-none") aria-label=label on:change=pick>
+                {choices.collect_view()}
+            </select>
+        </Field>
+    }
+}

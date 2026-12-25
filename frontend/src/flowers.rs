@@ -2,6 +2,7 @@
 
 use crate::i18n::*;
 use leptos::prelude::*;
+use leptos_i18n::I18nContext;
 use mavie_rules::InBloom;
 
 /// Where each flower stands, on the scene's square of 400, in the order in which they bloom.
@@ -37,15 +38,57 @@ pub fn Flowers(flowers: Signal<Vec<bool>>) -> impl IntoView {
 #[component]
 pub fn FlowersInWords(in_bloom: InBloom) -> impl IntoView {
     let i18n = use_i18n();
+    let open = |flowers| match flowers {
+        1 => t_string!(i18n, week.one).to_owned(),
+        _ => capitalized(&t_string!(i18n, week.open, number = number(i18n, flowers))),
+    };
     let name = match in_bloom {
-        InBloom::None => t_string!(i18n, week.none),
-        InBloom::First => t_string!(i18n, week.first),
-        InBloom::Second => t_string!(i18n, week.second),
-        InBloom::Third => t_string!(i18n, week.third),
-        InBloom::More => t_string!(i18n, week.more),
+        InBloom::None(1) => t_string!(i18n, week.room_for_one).to_owned(),
+        InBloom::None(target) => t_string!(i18n, week.room, number = number(i18n, target)),
+        InBloom::Open(flowers) => open(flowers),
+        InBloom::Target(flowers) => t_string!(i18n, week.target, open = open(flowers)),
+        InBloom::More(1) => t_string!(i18n, week.more_than_one).to_owned(),
+        InBloom::More(target) => t_string!(i18n, week.more, number = number(i18n, target)),
     };
     view! {
         <div class="pointer-events-none absolute inset-x-0 bottom-7 h-20" role="img" aria-label=name />
+    }
+}
+
+fn number(i18n: I18nContext<Locale>, flowers: u8) -> &'static str {
+    match flowers {
+        ..=2 => t_string!(i18n, week.number.two),
+        3 => t_string!(i18n, week.number.three),
+        4 => t_string!(i18n, week.number.four),
+        5 => t_string!(i18n, week.number.five),
+        6 => t_string!(i18n, week.number.six),
+        7.. => t_string!(i18n, week.number.seven),
+    }
+}
+
+fn capitalized(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+    first.chain(letters.clone()).collect()
+}
+
+/// What Mavie says of the flower that a check-in just opened.
+pub fn opened_in_words(i18n: I18nContext<Locale>, in_bloom: InBloom) -> String {
+    let ordinal = |flower| match flower {
+        ..=1 => t_string!(i18n, check_in.opened.ordinal.first),
+        2 => t_string!(i18n, check_in.opened.ordinal.second),
+        3 => t_string!(i18n, check_in.opened.ordinal.third),
+        4 => t_string!(i18n, check_in.opened.ordinal.fourth),
+        5 => t_string!(i18n, check_in.opened.ordinal.fifth),
+        6 => t_string!(i18n, check_in.opened.ordinal.sixth),
+        7.. => t_string!(i18n, check_in.opened.ordinal.seventh),
+    };
+    match in_bloom {
+        InBloom::None(_) => t_string!(i18n, check_in.done_lead).to_owned(),
+        InBloom::Open(1) => t_string!(i18n, check_in.opened.first).to_owned(),
+        InBloom::Open(it) => t_string!(i18n, check_in.opened.another, ordinal = ordinal(it)),
+        InBloom::Target(it) => t_string!(i18n, check_in.opened.target, ordinal = ordinal(it)),
+        InBloom::More(_) => t_string!(i18n, check_in.opened.more).to_owned(),
     }
 }
 

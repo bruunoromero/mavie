@@ -29,6 +29,7 @@ mod push;
 mod push_permission;
 mod question;
 mod screen;
+mod settings;
 mod situation;
 mod skip;
 mod sky;
@@ -40,11 +41,12 @@ mod water_nudges;
 
 pub use anime::Anime;
 pub use celebration::Celebration;
+pub use clock::Silence;
 pub use clock::day_of;
-use clock::{SILENT_UNTIL, day_at, is_silent, next_of, timestamp, until_silence};
+use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
-use days::Days;
-pub use days::{DayKind, PlannedDay};
+pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
+use days::{Days, HomeWeekdaysBefore};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
@@ -68,6 +70,7 @@ use question::Answers;
 pub use question::{Answer, MovementSlot};
 pub use screen::{BOTTLE_UNDO_OFFERED_FOR, Screen, screen};
 use serde::{Deserialize, Serialize};
+pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
 pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
@@ -77,6 +80,7 @@ pub use tiny_version::TinyVersion;
 pub use water::BottleResponse;
 use water::Bottles;
 use water_nudges::WaterNudges;
+pub use water_nudges::WaterTime;
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,6 +160,9 @@ pub enum Action {
         day: Date,
         leaves: u8,
     },
+    /// Changes one of the settings from now on. It changes nothing if there is a
+    /// [`Settings::conflict`].
+    Set(Setting),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -198,6 +205,8 @@ pub struct State {
     /// the day of the first event.
     last_used: Option<Date>,
     check_ins: Vec<CheckIn>,
+    settings: Settings,
+    home_weekdays_before: HomeWeekdaysBefore,
     days: Days,
     /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
     home_since: Option<DateTime>,
@@ -291,12 +300,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             state.check_ins.retain(|check_in| *check_in != undone);
         }
         Event::Owner(Action::SetDay { day, kind }) => {
-            let today = day_of(now);
-            let was = state.days.kind(today);
-            state.days.set(day, kind, today);
-            if (was, state.days.kind(today)) == (DayKind::Office, DayKind::Home) {
-                state.home_since = Some(now.datetime());
-            }
+            days::set(&mut state, day, kind, now);
         }
         Event::Owner(Action::Answer(answer)) => {
             launch_sequence::answered(&mut state, answer, now);
@@ -326,6 +330,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
+        Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
@@ -395,7 +400,7 @@ fn has_moved(state: &State, day: Date) -> bool {
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
 /// neither started nor skipped, and not in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
-    state.days.kind(day) == DayKind::Home
+    days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)
         && answer_on(state, day) != Some(Answer::Skip)
         && !absence::is_absent(state, day)
@@ -408,7 +413,10 @@ fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
         .into_iter()
         .flatten()
         .filter(|at| day_at(*at) == today);
-    state.answers.unanswered_slot(today, of_today.max())
+    let slot_times = &state.settings.slot_times;
+    state
+        .answers
+        .unanswered_slot(today, of_today.max(), slot_times)
 }
 
 /// In the week the owner is living, by the days the check-ins count for.

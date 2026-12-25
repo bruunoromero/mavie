@@ -2,7 +2,7 @@
 
 use crate::{
     Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, TinyVersion, meeting,
-    meeting::MeetingShown, mood, next_moment, next_of, sky,
+    meeting::MeetingShown, mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
 use jiff::{Timestamp, Zoned, civil::Time};
 
@@ -76,7 +76,7 @@ impl Screen {
     pub fn mood(&self, now: &Zoned) -> Mood {
         match mood(sky(now), self.checked_in) {
             _ if self.is_resting() => Mood::Asleep,
-            // After a meeting, nudges can come late.
+            // The slot can be late, and so can nudges after a meeting.
             Mood::Asleep if self.is_up_late(now) => Mood::Ready,
             mood => mood,
         }
@@ -85,11 +85,16 @@ impl Screen {
     /// When an open app must look again at what it shows.
     pub fn next_moment(&self, now: &Zoned) -> Timestamp {
         let of_meeting = self.meeting.map(|it| [it.back_at, it.up_until]);
+        let of_slots = MovementSlot::ALL
+            .into_iter()
+            .flat_map(|slot| [self.settings.nudged_from(slot), self.starts(slot)])
+            .filter_map(|at| timestamp(self.day, at, now));
         let of_offer = self.situation(now).is_launch_sequence().then(|| {
             // What `can_call_after_meeting` goes by.
-            next_of(now, meeting::silence_begins_and_ends())
+            next_of(now, meeting::silence_begins_and_ends(&self.settings))
         });
         let moments = of_meeting.into_iter().flatten().chain(of_offer);
+        let moments = moments.chain(of_slots).chain(self.up_until);
         let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)
@@ -98,7 +103,7 @@ impl Screen {
     /// Whether Mavie may offer to call half an hour after the owner says that they are in a
     /// meeting. `trouble` is what the app says about pushes on this device.
     pub fn can_call_after_meeting(&self, trouble: Option<PushTrouble>, now: &Zoned) -> bool {
-        self.gets_pushes && trouble.is_none() && meeting::ends_before_silence(now)
+        self.gets_pushes && trouble.is_none() && meeting::ends_before_silence(&self.settings, now)
     }
 
     /// Whether Mavie may say that they will call for the slot that the owner picked. `trouble`
@@ -143,7 +148,11 @@ impl Screen {
     }
 
     fn is_up_late(&self, now: &Zoned) -> bool {
-        self.meeting.is_some_and(|it| it.up_until > now.timestamp())
+        let is_for_meeting = self.meeting.is_some_and(|it| it.up_until > now.timestamp());
+        // Not in the small hours before that day begins for Mavie.
+        let is_evening = now.datetime() >= on_day(self.day, NIGHT_FROM);
+        let is_for_slot = self.up_until.is_some_and(|it| it > now.timestamp());
+        is_for_meeting || (is_evening && is_for_slot)
     }
 
     pub(crate) fn is_office_day(&self) -> bool {
@@ -239,10 +248,10 @@ impl Screen {
     }
 
     fn is_nudged(&self, slot: MovementSlot, now: &Zoned) -> bool {
-        self.day.to_datetime(slot.nudged_from()) <= now.datetime()
+        on_day(self.day, self.settings.nudged_from(slot)) <= now.datetime()
     }
 
     fn is_ahead(&self, slot: MovementSlot, now: &Zoned) -> bool {
-        self.day.to_datetime(slot.starts()) > now.datetime()
+        on_day(self.day, self.starts(slot)) > now.datetime()
     }
 }

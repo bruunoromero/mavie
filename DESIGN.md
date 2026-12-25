@@ -41,7 +41,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
 | Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on, for a Tiny Version on the treadmill, and already while they choose something smaller; `Mat` for ten minutes at home. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
-| Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with three places as the target. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
+| Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with as many places as the target, three unless the owner changed it. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else. A Comeback has the owner's words before the lead |
@@ -54,6 +54,8 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
 | Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. A very long note is cut off, and shows more of itself where the screen is about it |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
+| Setting fields | `TimeField`, `NumberField` and `PickField` in `setting_fields.rs` | A value to change in place, always in view, with the phone's own way to pick it. Saved at once. If it can't be, Mavie says so right below it, with one tap to take what works and one to leave it |
+| Weekdays | `HomeWeekdaysSetting` in `days.rs` | Seven switches in a row, wrapping when the text is large. What is on is filled with `ink`, never the action colour |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
 | Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, where each answer needs a line, and a second one for what follows |

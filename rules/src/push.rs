@@ -1,6 +1,6 @@
 //! What Mavie sends to the phone.
 
-use crate::{FROM_PUSH, Page, clock::until_silence};
+use crate::{FROM_PUSH, Page, Silence};
 use jiff::Zoned;
 use serde::Serialize;
 use std::time::Duration;
@@ -92,8 +92,8 @@ impl Push {
 
     /// Every push the owner didn't just ask for needs this. Otherwise a phone that was out
     /// of reach could still get it in the silent hours.
-    pub(crate) fn only_before_silence(mut self, now: &Zoned) -> Self {
-        self.useful_for = self.useful_for.min(until_silence(now));
+    pub(crate) fn only_before(mut self, silence: Silence, now: &Zoned) -> Self {
+        self.useful_for = self.useful_for.min(silence.begins_in(now));
         self
     }
 }

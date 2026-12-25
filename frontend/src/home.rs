@@ -9,7 +9,7 @@ use crate::{
     components::{
         ActionPair, Choice, ChoiceList, Icon, IconButton, MainAction, Message, QuietAction, Sheet,
     },
-    flowers::FlowersInWords,
+    flowers::{FlowersInWords, opened_in_words},
     foot::Foot,
     i18n::*,
     meals::{self, MealAnswers},
@@ -21,7 +21,7 @@ use crate::{
     places::Place,
     problem::Problem,
     scene::Scene,
-    slots::{Slots, clock_time, start},
+    slots::{Slots, clock_time},
     tiny_versions::{TinyVersions, episode},
 };
 use jiff::{
@@ -32,7 +32,7 @@ use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page,
-    PushTrouble, Screen, Situation, Sky, TinyVersion, WayToMeals, day_of,
+    PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion, WayToMeals, day_of,
 };
 
 /// What the sheet is about.
@@ -91,6 +91,7 @@ struct Today {
     can_change_slot: bool,
     /// What the owner can still pick.
     slots: Vec<MovementSlot>,
+    slot_times: SlotTimes,
     /// The slot that the question names, which stands if it gets no answer.
     unanswered_slot: Option<MovementSlot>,
     /// The note that a Comeback leads with.
@@ -202,6 +203,7 @@ pub fn Home(
                     slot: screen.slot(),
                     can_change_slot: screen.can_change_slot(&now),
                     slots: screen.slots_left(&now),
+                    slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
                     celebration: screen.todays_celebration(),
@@ -382,6 +384,7 @@ fn words(
             return (t_string!(i18n, tiny.offer).into_any(), Some(lead));
         }
     };
+    let start = |slot| clock_time(today.slot_times.of(slot));
     let (title, lead) = match situation {
         Situation::Question => {
             let title = if today.is_good_morning {
@@ -472,13 +475,10 @@ fn words(
                 None => t_string!(i18n, check_in.done),
             };
             let lead = match today.opened {
-                Some(InBloom::First) => t_string!(i18n, check_in.opened.first),
-                Some(InBloom::Second) => t_string!(i18n, check_in.opened.second),
-                Some(InBloom::Third) => t_string!(i18n, check_in.opened.third),
-                Some(InBloom::More) => t_string!(i18n, check_in.opened.more),
-                Some(InBloom::None) | None => t_string!(i18n, check_in.done_lead),
+                Some(in_bloom) => opened_in_words(i18n, in_bloom),
+                None => t_string!(i18n, check_in.done_lead).to_owned(),
             };
-            (title, lead)
+            return (title.into_any(), Some(lead.into_any()));
         }
     };
     (title.into_any(), Some(lead.into_any()))
@@ -502,6 +502,7 @@ fn actions(
         slot,
         can_change_slot,
         slots,
+        slot_times,
         ..
     } = today;
     let busy = backend.busy;
@@ -543,7 +544,7 @@ fn actions(
             }
         };
         view! {
-            <Slots slots disabled=busy on_pick=pick />
+            <Slots slots times=slot_times disabled=busy on_pick=pick />
             <ActionPair>{not_today()} {to_office()}</ActionPair>
         }
     };

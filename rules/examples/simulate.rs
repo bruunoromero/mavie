@@ -48,11 +48,7 @@ const BUSY_TIMES: [(i8, i8); 16] = [
     (22, 40),
     (23, 20),
 ];
-const WATER: [(&str, Time, Time); 3] = [
-    ("water_midday", time(13, 0, 0, 0), time(17, 0, 0, 0)),
-    ("water_afternoon", time(17, 0, 0, 0), time(21, 0, 0, 0)),
-    ("water_evening", time(21, 0, 0, 0), time(22, 0, 0, 0)),
-];
+const WATER: [&str; 3] = ["water_midday", "water_afternoon", "water_evening"];
 const MORNING: [&str; 3] = ["question", "comeback", "weekly"];
 const HALF_AN_HOUR: SignedDuration = SignedDuration::from_mins(30);
 const ABSENT_AFTER_DAYS: i32 = 14;
@@ -125,6 +121,8 @@ struct Owner {
     seed: u64,
     alarms: Alarms,
     steps: Vec<Step>,
+    /// Whether they ever change a setting. Then an older version may do something else.
+    sets: bool,
     /// The step before which a newer version takes over from the one it is compared with.
     updates_before: usize,
 }
@@ -136,6 +134,7 @@ impl Owner {
         // Only those with alarms on time can be compared.
         let alarms = alarms[[0, 0, 1, 2][dice.below(4) as usize]];
         let travels = dice.percent(30);
+        let sets = dice.percent(40);
         let a_day = [3, 8, 20][dice.below(3) as usize];
         let mut zone = zone(ZONES[0]);
         let first = Date::constant(2026, 1 + dice.below(12) as i8, 1 + dice.below(28) as i8);
@@ -143,7 +142,11 @@ impl Owner {
         let end = now.timestamp() + SignedDuration::from_hours(24 * (20 + dice.below(25) as i64));
         let mut steps = Vec::new();
         while now.timestamp() < end {
-            let doing = Doing::draw(&mut dice, day_of(&now), steps.len() as u64);
+            let doing = if sets && dice.percent(15) {
+                Doing::Action(json!({ "set": setting(&mut dice) }))
+            } else {
+                Doing::draw(&mut dice, day_of(&now), steps.len() as u64)
+            };
             steps.push(Step {
                 at: now.clone(),
                 doing,
@@ -163,7 +166,23 @@ impl Owner {
             seed,
             alarms,
             steps,
+            sets,
             updates_before,
+        }
+    }
+
+    /// The same life, but only opening the app where they changed a setting.
+    fn without_settings(&self) -> Self {
+        let steps = self.steps.iter().map(|step| Step {
+            at: step.at.clone(),
+            doing: match &step.doing {
+                it if it.sets() => Doing::Opened,
+                it => it.clone(),
+            },
+        });
+        Self {
+            steps: steps.collect(),
+            ..*self
         }
     }
 
@@ -180,6 +199,102 @@ impl Owner {
             dice.minutes(at_most)
         };
         (wake + late, dice.percent(20))
+    }
+}
+
+/// Any setting. Many conflict with the others, and then nothing may change.
+fn setting(dice: &mut Dice) -> Value {
+    let near = |dice: &mut Dice, hour: i8| {
+        let by = 5 * (dice.below(2 * 36 + 1) as i64 - 36);
+        time(hour, 0, 0, 0).wrapping_add(by.minutes()).to_string()
+    };
+    match dice.below(12) {
+        0..=2 => {
+            let slot = dice.below(3) as usize;
+            let at = near(dice, [11, 13, 19][slot]);
+            let slot = ["before_work", "lunch", "after_work"][slot];
+            json!({ "slot_time": { "slot": slot, "at": at } })
+        }
+        3 => {
+            let minutes = [10, 15, 20, 30, 45][dice.below(5) as usize];
+            json!({ "first_nudge": minutes })
+        }
+        4..=5 => {
+            let days = [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday",
+            ];
+            let kind = dice.one_of(&["home", "office"]);
+            json!({ "weekday": { "weekday": dice.one_of(&days), "kind": kind } })
+        }
+        6 => json!({ "movement_target": dice.below(9) }),
+        7 => json!({ "water_target": dice.below(8) }),
+        8 => {
+            let which = dice.below(3) as usize;
+            let at = near(dice, [13, 17, 21][which]);
+            let which = ["midday", "afternoon", "evening"][which];
+            json!({ "water_time": { "which": which, "at": at } })
+        }
+        9 => json!({ "meals_at": near(dice, 22) }),
+        10 => json!({ "silent_from": near(dice, 0) }),
+        _ => json!({ "silent_until": near(dice, 9) }),
+    }
+}
+
+/// What the owner set, in minutes from 04:00, when their day begins.
+#[derive(Clone)]
+struct Set {
+    slots: Vec<i64>,
+    first_nudge: i64,
+    water_target: u64,
+    water: Vec<i64>,
+    meals: i64,
+    silent_until: i64,
+    silent_from: i64,
+}
+
+fn into_day(at: Time) -> i64 {
+    (i64::from(at.hour()) * 60 + i64::from(at.minute()) - 4 * 60).rem_euclid(24 * 60)
+}
+
+impl Set {
+    /// From a screen, or as it was before anything could be set.
+    fn read(screen: &Value) -> Self {
+        let default = json!({
+            "slot_times": { "before_work": "11:00", "lunch": "13:00", "after_work": "19:00" },
+            "first_nudge": 15,
+            "water_target": 2,
+            "water_times": { "midday": "13:00", "afternoon": "17:00", "evening": "21:00" },
+            "meals_at": "22:00",
+            "silence": { "from": "00:00", "until": "10:30" },
+        });
+        let set = screen.get("settings").unwrap_or(&default);
+        let at = |it: &Value| into_day(it.as_str().unwrap().parse().unwrap());
+        let all = |it: &Value, names: [&str; 3]| names.iter().map(|name| at(&it[name])).collect();
+        let slots = ["before_work", "lunch", "after_work"];
+        Self {
+            slots: all(&set["slot_times"], slots),
+            first_nudge: set["first_nudge"].as_i64().unwrap(),
+            water_target: set["water_target"].as_u64().unwrap(),
+            water: all(&set["water_times"], ["midday", "afternoon", "evening"]),
+            meals: at(&set["meals_at"]),
+            silent_until: at(&set["silence"]["until"]),
+            silent_from: match at(&set["silence"]["from"]) {
+                0 => 24 * 60,
+                from => from,
+            },
+        }
+    }
+
+    /// Whether a push at that time can be close to a Nudge for some slot.
+    fn is_near_slot(&self, at: i64) -> bool {
+        let mut slots = self.slots.iter();
+        slots.any(|slot| (slot - self.first_nudge - 30..=slot + 45).contains(&at))
     }
 }
 
@@ -280,6 +395,10 @@ impl Doing {
         matches!(self, Self::Action(_) | Self::Opened)
     }
 
+    fn sets(&self) -> bool {
+        matches!(self, Self::Action(action) if action.get("set").is_some())
+    }
+
     fn asks_for_test(&self) -> bool {
         matches!(self, Self::Action(action) if action == "send_test")
     }
@@ -341,6 +460,8 @@ struct Life<'a> {
     last_nudge: Option<Timestamp>,
     /// What came on each day by itself, apart from a test week.
     came: BTreeMap<Date, Vec<String>>,
+    /// What was set on each day that had a push.
+    set: BTreeMap<Date, Set>,
     /// Days that something other than an alarm happened on, or that travelling touched.
     eventful: BTreeSet<Date>,
     /// The bottles and the answer about meals, as the owner knows them.
@@ -374,6 +495,7 @@ impl<'a> Life<'a> {
             used: day_of(start),
             last_nudge: None,
             came: BTreeMap::new(),
+            set: BTreeMap::new(),
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
@@ -465,13 +587,53 @@ impl<'a> Life<'a> {
             self.learn(action, today);
         }
         self.note(&format!("{:?}", step.doing));
+        // Any event follows the phone to another time zone.
+        let before = step.doing.sets().then(|| {
+            let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
+            screen_json(&opened.state, &self.now)
+        });
         let pushes = self.handle(step.doing.event());
+        if let Some(before) = before {
+            self.check_setting(&before);
+        }
         if pushes.len() != usize::from(step.doing.asks_for_test()) {
             self.problem("a push at once that nobody asked for");
         }
         let screen = screen(&self.state, &self.now);
         let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
         self.record.push(("situation".to_owned(), situation));
+    }
+
+    /// What no setting may do.
+    fn check_setting(&mut self, before: &Value) {
+        let after = screen_json(&self.state, &self.now);
+        let was_flipped = before["days"][0] != after["days"][0];
+        if before["comeback"] != after["comeback"] && !was_flipped {
+            self.problem("a setting that brings or ends a Comeback");
+        }
+        let untouched = [
+            "checked_in",
+            "answer",
+            "resting",
+            "set_off",
+            "tiny",
+            "bottles",
+            "meal_answer",
+            "days_moved",
+            "last_celebration",
+            "test_logs",
+            "test_week_ends",
+            "note_of_day",
+        ];
+        if untouched.iter().any(|it| before[it] != after[it]) {
+            self.problem("a setting that changes what the owner did");
+        }
+        self.totals
+            .count(if before["settings"] == after["settings"] {
+                "settings that conflict or change nothing"
+            } else {
+                "settings changed"
+            });
     }
 
     fn learn(&mut self, action: &Value, today: Date) {
@@ -516,16 +678,24 @@ impl<'a> Life<'a> {
         let name = name(push);
         let now = self.now.timestamp();
         let today = day_of(&self.now);
-        let time = self.now.time();
-        let screen = serde_json::to_value(screen(&self.state, &self.now)).unwrap();
+        let at = into_day(self.now.time());
+        let shown = screen(&self.state, &self.now);
+        let screen = serde_json::to_value(&shown).unwrap();
+        let set = Set::read(&screen);
         let is_nudge = name.starts_with("nudge");
         let is_for_movement = is_nudge || name == "question" || name == "comeback";
 
         let ends = now + SignedDuration::try_from(push.useful_for).unwrap();
-        let day_ends = self.now.date().tomorrow().unwrap();
-        let day_ends = at(day_ends, Time::midnight(), self.now.time_zone()).timestamp();
-        if time < Time::constant(10, 30, 0, 0) || ends > day_ends {
+        let last = (ends - SignedDuration::from_secs(1)).to_zoned(self.now.time_zone().clone());
+        let silence_begins = today.to_datetime(time(4, 0, 0, 0)) + set.silent_from.minutes();
+        let silence_begins = silence_begins.to_zoned(self.now.time_zone().clone());
+        let is_silent = at < set.silent_until || at >= set.silent_from;
+        if is_silent || ends > silence_begins.unwrap().timestamp() {
             self.problem("a push in the silent hours");
+        }
+        let sleeps = |at: &Zoned| format!("{:?}", shown.situation(at)) == "Night";
+        if is_nudge && (sleeps(&self.now) || sleeps(&last)) {
+            self.problem("a Nudge for Movement that finds Mavie asleep");
         }
         if push.useful_for.is_zero() {
             self.problem("a push that is worth nothing");
@@ -556,24 +726,28 @@ impl<'a> Life<'a> {
             self.problem("another habit soon after a Nudge for Movement");
         }
         if name == "meals" {
-            if time < Time::constant(22, 0, 0, 0) {
+            if at < set.meals {
                 self.problem("the Meal Question before its time");
             }
             if self.ate.contains(&today) {
                 self.problem("the Meal Question after an answer");
             }
         }
-        if let Some((_, from, until)) = WATER.into_iter().find(|(it, ..)| *it == name) {
-            let day = self.now.date();
-            let until_at = at(day, until, self.now.time_zone()).timestamp();
-            if time < from || time >= until || ends > until_at {
+        if let Some(part) = WATER.iter().position(|it| *it == name) {
+            let until = set.water.get(part + 1).copied().unwrap_or(set.meals);
+            if at < set.water[part] || into_day(last.time()) >= until {
                 self.problem("water outside its part of the day");
             }
-            let needed = if name == "water_evening" { 2 } else { 1 };
+            let needed = match part {
+                0 => 1,
+                1 => (set.water_target / 2).max(1),
+                _ => set.water_target,
+            };
             if self.bottles.get(&today).is_some_and(|it| *it >= needed) {
                 self.problem("water without being behind");
             }
         }
+        self.set.insert(today, set);
         let came = self.came.entry(today).or_default();
         let is_second = !is_nudge && came.contains(&name);
         came.push(name);
@@ -614,12 +788,19 @@ impl<'a> Life<'a> {
             let count = |is: fn(&str) -> bool| came.iter().filter(|it| is(it)).count();
             let asked = count(|it| it == "question" || it == "comeback");
             let nudges = count(|it| it.starts_with("nudge"));
-            // Around the lunch slot, the one at midday gives way.
-            let has_water = ["water_afternoon", "water_evening"]
-                .iter()
-                .all(|it| came.iter().any(|came| came == it));
-            let has_meals = count(|it| it == "meals") == 1;
-            let has_movement = matches!((asked, nudges), (0, 0) | (1, 4));
+            let set = self.set.get(&day).cloned();
+            let set = set.unwrap_or_else(|| Set::read(&json!({})));
+            let has = |name: &str| came.iter().any(|came| came == name);
+            // Around a slot they give way, as the one at midday does to lunch.
+            let mut water = WATER.iter().zip(&set.water);
+            let has_water = water.all(|(name, at)| has(name) || set.is_near_slot(*at));
+            // It waits for a slot's last Nudge, and Mavie can be silent by then.
+            let is_too_late = set.slots.iter().any(|slot| slot + 45 >= set.silent_from);
+            let has_meals = has("meals") || (is_too_late && set.is_near_slot(set.meals));
+            // Whoever is nudged as soon as Mavie speaks has nothing left to answer.
+            let nudged_first = set.slots[0] - set.first_nudge == set.silent_until;
+            let has_movement = matches!((asked, nudges), (0, 0) | (1, 4))
+                || (nudged_first && (asked, nudges) == (0, 4));
             if !(has_water && has_meals && has_movement) {
                 self.history = vec![format!("{day} only had {came:?}")];
                 self.problem("something missing on an untouched day");
@@ -642,9 +823,21 @@ impl<'a> Life<'a> {
     }
 }
 
+fn screen_json(state: &State, now: &Zoned) -> Value {
+    serde_json::to_value(screen(state, now)).unwrap()
+}
+
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
     name.as_str().unwrap().to_owned()
+}
+
+/// What the owner measures in a test week.
+fn measured(record: &Record) -> Vec<&(String, String)> {
+    let lines = record.iter();
+    lines
+        .filter(|(kind, _)| NEVER_DIFFERENT.contains(&kind.as_str()))
+        .collect()
 }
 
 /// Lines of `kind` that only one of the two versions has.
@@ -718,7 +911,15 @@ fn main() -> ExitCode {
             let owner = Owner::new(seed);
             totals.count("owners");
             let (record, handover) = Life::live(&owner, None, &mut totals);
-            if owner.alarms != Alarms::OnTime {
+            if owner.sets && owner.alarms == Alarms::OnTime {
+                let without = owner.without_settings();
+                let (without, _) = Life::live(&without, None, &mut Totals::default());
+                if measured(&record) != measured(&without) {
+                    let example = format!("  owner {seed}");
+                    totals.problem("a test week that goes by a setting", example);
+                }
+            }
+            if owner.sets || owner.alarms != Alarms::OnTime {
                 continue;
             }
             if is_recording {

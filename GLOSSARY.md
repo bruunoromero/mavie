@@ -21,11 +21,11 @@ The owner's own one-tap statement that they did something for a **Habit**. For *
 _Avoid_: Log, entry, tracking
 
 **Bottle**:
-890 ml of water that the owner drank, which they say with one tap. Two a day are the target, and more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
+The water that the owner's bottle holds, which they say with one tap that they drank. It is 890 ml, and two a day are the target, unless the owner changes either; more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
 _Avoid_: Glass, serving, intake
 
 **Behind**:
-Having had no **Bottle** by 13:00 or by 17:00, or fewer than two by 21:00. It only decides whether Mavie sends a **Nudge** for Water, and the owner never hears of it.
+Having had no **Bottle** by the first of the three times for Water, fewer than half the target by the second (at least one), or fewer than the target by the third. Unless the owner changes them, that is none by 13:00 or by 17:00, or fewer than two by 21:00. It only decides whether Mavie sends a **Nudge** for Water, and the owner never hears of it.
 _Avoid_: Late, missed, deficit
 
 **Celebration**:

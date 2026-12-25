@@ -1,29 +1,33 @@
 //! What the flowers of this week say in words. The hill itself shows them.
 
 use crate::Screen;
+use std::cmp::Ordering;
 
 /// How many flowers are in bloom, one for each day of this week that the owner moved. It never
 /// says how many days are left, or went by without one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InBloom {
-    /// There is only room for them.
-    None,
-    First,
-    Second,
-    /// The hill is as full as the owner wanted this week.
-    Third,
-    More,
+    /// There is only room for them: for as many as this, which is the target.
+    None(u8),
+    /// So many, for which there was room.
+    Open(u8),
+    /// The hill is as full as the owner wanted this week, with so many.
+    Target(u8),
+    /// More than the target, which is this.
+    More(u8),
 }
 
 impl Screen {
     /// The flowers of this week, whichever day opened them.
     pub fn in_bloom(&self) -> InBloom {
-        match self.days_moved {
-            0 => InBloom::None,
-            1 => InBloom::First,
-            2 => InBloom::Second,
-            3 => InBloom::Third,
-            _ => InBloom::More,
+        let target = self.settings.movement_target();
+        // A week has seven days.
+        let moved = self.days_moved.min(7) as u8;
+        match moved.cmp(&target) {
+            _ if moved == 0 => InBloom::None(target),
+            Ordering::Less => InBloom::Open(moved),
+            Ordering::Equal => InBloom::Target(moved),
+            Ordering::Greater => InBloom::More(target),
         }
     }
 

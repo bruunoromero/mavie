@@ -20,6 +20,7 @@ pub fn words(i18n: I18nContext<Locale>, view: MealView) -> (&'static str, Option
             let lead = t_string!(i18n, meals.thanks_lead);
             return (t_string!(i18n, meals.thanks), Some(lead));
         }
+        MealView::CountsByDay => return (t_string!(i18n, meals.counts), None),
         MealView::Counts => t_string!(i18n, meals.counts_lead),
         MealView::CountsAndGoodNight => t_string!(i18n, meals.good_night_lead),
     };
@@ -30,7 +31,7 @@ pub fn words(i18n: I18nContext<Locale>, view: MealView) -> (&'static str, Option
 pub fn pose(view: MealView) -> Pose {
     match view {
         MealView::Question => Pose::Sitting,
-        MealView::Counts | MealView::CountsAndGoodNight => Pose::ArmsUp,
+        MealView::Counts | MealView::CountsByDay | MealView::CountsAndGoodNight => Pose::ArmsUp,
         MealView::Thanks => Pose::Standing,
     }
 }

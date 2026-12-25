@@ -31,10 +31,12 @@ fn a_home_day_asks_from_the_morning_on() {
 
 #[test]
 fn the_choices_start_at_eleven_one_and_seven() {
-    let slots = offered(&Mavie::new(), "2026-12-25 09:00");
+    let mavie = Mavie::new();
+    let slots = offered(&mavie, "2026-12-25 09:00");
 
     assert_eq!(slots, [BeforeWork, Lunch, AfterWork]);
-    let starts: Vec<_> = slots.into_iter().map(MovementSlot::starts).collect();
+    let screen = mavie.screen("2026-12-25 09:00");
+    let starts: Vec<_> = slots.into_iter().map(|slot| screen.starts(slot)).collect();
     assert_eq!(
         starts,
         [time(11, 0, 0, 0), time(13, 0, 0, 0), time(19, 0, 0, 0)]

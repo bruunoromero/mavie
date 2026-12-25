@@ -8,9 +8,6 @@ use std::cmp::Ordering;
 /// More in one day would be a slip.
 const MOST_BOTTLES: u8 = 20;
 
-/// How many are good for a day.
-pub(crate) const TARGET: u8 = 2;
-
 pub(crate) fn bounded(bottles: u8) -> u8 {
     bottles.min(MOST_BOTTLES)
 }
@@ -65,7 +62,8 @@ impl Screen {
     /// How many bottles to show today's against. Beyond the target there is nothing left to
     /// measure, so the count stands alone.
     pub fn bottles_target(&self) -> Option<u8> {
-        (self.bottles <= TARGET).then_some(TARGET)
+        let target = self.settings.water_target;
+        (self.bottles <= target).then_some(target)
     }
 
     /// What Mavie says now that this newer screen shows that `action` was saved, if it added
@@ -75,7 +73,7 @@ impl Screen {
             return None;
         };
         let is_saved = *day == self.day && self.bottles == bounded(*makes);
-        is_saved.then_some(match self.bottles.cmp(&TARGET) {
+        is_saved.then_some(match self.bottles.cmp(&self.settings.water_target) {
             Ordering::Less => BottleResponse::First,
             Ordering::Equal => BottleResponse::Target,
             Ordering::Greater => BottleResponse::More,

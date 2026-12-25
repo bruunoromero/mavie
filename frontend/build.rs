@@ -1,11 +1,14 @@
-use leptos_i18n_build::{Config, TranslationsInfos};
+use leptos_i18n_build::{Config, ParseOptions, TranslationsInfos};
 use std::{error::Error, path::PathBuf};
 
 /// Turns `locales/` into a typed module, so a missing key fails the build.
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed=build.rs");
 
-    let translations = TranslationsInfos::parse(Config::new("pt-BR")?)?;
+    // For words with values in them where only text will do, such as a name for VoiceOver.
+    let options = ParseOptions::default().interpolate_display(true);
+    let config = Config::new("pt-BR")?.parse_options(options);
+    let translations = TranslationsInfos::parse(config)?;
     translations.emit_diagnostics();
     translations.rerun_if_locales_changed();
 

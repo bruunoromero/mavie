@@ -1,16 +1,20 @@
 //! Whether the owner ate in a way that did them good, which they say once a day in the evening.
 
-use crate::{Screen, by_day::ByDay, timestamp};
+use crate::{
+    Screen, Settings, Sky, by_day::ByDay, clock::minutes_into_day, on_day, sky, timestamp,
+};
 use jiff::{
-    Timestamp, Zoned,
+    SignedDuration, Timestamp, Zoned,
     civil::{Time, time},
 };
 use serde::{Deserialize, Serialize};
 
 /// From then on the home asks, until the day ends.
 const ASKED_FROM: Time = time(20, 0, 0, 0);
-/// When the push asks. From then on, Mavie says good night after the answer.
-pub(crate) const PUSH_ASKS_AT: Time = time(22, 0, 0, 0);
+/// If the push asks early, the home does so this long before it.
+const ASKED_BEFORE_PUSH: SignedDuration = SignedDuration::from_hours(2);
+/// From then on, Mavie says good night after the answer.
+const LATE_FROM: Time = time(22, 0, 0, 0);
 
 /// How the owner ate, by what they feel about it and nothing else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +35,8 @@ pub enum MealView {
     Question,
     /// "Yes" and "kind of" both count.
     Counts,
+    /// The same, too early to speak of the night.
+    CountsByDay,
     /// The same, late enough to wish a good night.
     CountsAndGoodNight,
     /// Thanks for an honest "no".
@@ -53,19 +59,31 @@ impl WayToMeals {
     }
 }
 
+fn asked_from(settings: &Settings) -> Time {
+    let before_push = settings.meals_at.wrapping_sub(ASKED_BEFORE_PUSH);
+    if minutes_into_day(before_push) < minutes_into_day(ASKED_FROM) {
+        before_push
+    } else {
+        ASKED_FROM
+    }
+}
+
 impl Screen {
-    /// What to say about meals now, in every situation. `None` as long as it isn't evening: then
+    /// What to say about meals now, in every situation. `None` as long as it is too early: then
     /// the page of the question leads to the home.
     pub fn meals(&self, now: &Zoned) -> Option<MealView> {
-        let asked_from = self.day.to_datetime(ASKED_FROM);
+        let asked_from = on_day(self.day, asked_from(&self.settings));
         if !self.is_for(now) || now.datetime() < asked_from {
             return None;
         }
-        let is_late = now.datetime() >= self.day.to_datetime(PUSH_ASKS_AT);
+        let is_late = now.datetime() >= on_day(self.day, LATE_FROM);
         Some(match self.meal_answer {
             None => MealView::Question,
             Some(MealAnswer::Yes | MealAnswer::KindOf) if is_late => MealView::CountsAndGoodNight,
-            Some(MealAnswer::Yes | MealAnswer::KindOf) => MealView::Counts,
+            Some(MealAnswer::Yes | MealAnswer::KindOf) => match sky(now) {
+                Sky::Morning | Sky::Afternoon => MealView::CountsByDay,
+                Sky::Sunset | Sky::Night => MealView::Counts,
+            },
             Some(MealAnswer::No) => MealView::Thanks,
         })
     }
@@ -74,16 +92,17 @@ impl Screen {
     pub fn way_to_meals(&self, now: &Zoned) -> Option<WayToMeals> {
         Some(match self.meals(now)? {
             MealView::Question => WayToMeals::Answer,
-            MealView::Counts | MealView::CountsAndGoodNight | MealView::Thanks => {
-                WayToMeals::Change
-            }
+            MealView::Counts
+            | MealView::CountsByDay
+            | MealView::CountsAndGoodNight
+            | MealView::Thanks => WayToMeals::Change,
         })
     }
 
     /// The times at which [`Screen::meals`] changes by itself.
     pub(crate) fn moments_of_meals(&self, now: &Zoned) -> impl Iterator<Item = Timestamp> {
-        let late = self.meal_answer.map(|_| PUSH_ASKS_AT);
-        [Some(ASKED_FROM), late]
+        let late = self.meal_answer.map(|_| LATE_FROM);
+        [Some(asked_from(&self.settings)), late]
             .into_iter()
             .flatten()
             .filter_map(|at| timestamp(self.day, at, now))

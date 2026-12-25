@@ -1,10 +1,7 @@
 //! The Nudges for Water. Each time of the day has at most one, and nothing follows it up.
 
-use crate::{Message, Page, Push, State, day_of, giving_way, is_silent, meals, timestamp, water};
-use jiff::{
-    SignedDuration, Timestamp, ToSpan, Zoned,
-    civil::{Date, Time, time},
-};
+use crate::{Message, Page, Push, State, day_of, giving_way, timestamp};
+use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, time::Duration};
 
@@ -14,31 +11,25 @@ const USEFUL_FOR: SignedDuration = SignedDuration::from_hours(1);
 /// Nudge for Movement or travelling only keep it from today or a day next to it.
 const DAYS_TO_SEARCH: usize = 4;
 
+/// Which of the three times of a day. What they are is up to the owner, but not their order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Part {
+pub enum WaterTime {
     Midday,
     Afternoon,
     Evening,
 }
 
-impl Part {
+impl WaterTime {
     /// In the order of the day.
-    const ALL: [Self; 3] = [Self::Midday, Self::Afternoon, Self::Evening];
+    pub const ALL: [Self; 3] = [Self::Midday, Self::Afternoon, Self::Evening];
 
-    fn time(self) -> Time {
+    /// With fewer bottles than that by its time, the owner is behind a target of so many.
+    fn needs(self, target: u8) -> u8 {
         match self {
-            Self::Midday => time(13, 0, 0, 0),
-            Self::Afternoon => time(17, 0, 0, 0),
-            Self::Evening => time(21, 0, 0, 0),
-        }
-    }
-
-    /// With fewer bottles than that by its time, the owner is behind.
-    fn needs(self) -> u8 {
-        match self {
-            Self::Midday | Self::Afternoon => 1,
-            Self::Evening => water::TARGET,
+            Self::Midday => 1,
+            Self::Afternoon => (target / 2).max(1),
+            Self::Evening => target,
         }
     }
 
@@ -54,7 +45,7 @@ impl Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 struct Nudge {
     day: Date,
-    part: Part,
+    part: WaterTime,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -93,11 +84,11 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
         .filter(|nudge| is_open(state, *nudge))
         .find_map(|nudge| {
             let time = time_of(state, nudge, now)?;
-            let is_worth_it = now.timestamp() < useful_until(nudge, time, now)?;
+            let is_worth_it = now.timestamp() < useful_until(state, nudge, time, now)?;
             let at = giving_way::after_meeting(state, time.max(now.timestamp()));
-            let is_ahead = at > now.timestamp() && at < over_at(nudge, now)?;
+            let is_ahead = at > now.timestamp() && at < over_at(state, nudge, now)?;
             let is_free = !giving_way::is_for_movement(state, nudge.day, at, now);
-            let was_moved = at != timestamp(nudge.day, nudge.part.time(), now)?;
+            let was_moved = at != usual_time(state, nudge, now)?;
             (is_worth_it && is_ahead && is_free).then_some(Planned {
                 nudge,
                 at,
@@ -117,7 +108,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         test_push: None,
         note: None,
     };
-    Some(push.only_before_silence(now))
+    Some(push.only_before(state.settings.silence, now))
 }
 
 /// The nudge whose time has come, and how long it is still worth sending. After a late alarm
@@ -128,18 +119,23 @@ fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
     let newest = of_day(day_of(now)).into_iter().rfind(has_come)?;
     let is_free = giving_way::after_meeting(state, now.timestamp()) == now.timestamp()
         && !giving_way::is_for_movement(state, newest.day, now.timestamp(), now);
-    if is_silent(now) || !is_open(state, newest) || !is_free {
+    if state.settings.silence.is_at(now) || !is_open(state, newest) || !is_free {
         return None;
     }
-    let ends = useful_until(newest, time_of(state, newest, now)?, now)?;
+    let ends = useful_until(state, newest, time_of(state, newest, now)?, now)?;
     let useful_for = Duration::try_from(ends.duration_since(now.timestamp())).ok()?;
     (!useful_for.is_zero()).then_some((newest, useful_for))
+}
+
+/// The one that the owner set.
+fn usual_time(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
+    timestamp(nudge.day, state.settings.water_times.of(nudge.part), now)
 }
 
 /// When the time of `nudge` is, or was if its alarm is still to come. A meeting that ended early
 /// leaves it where it moved it.
 fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
-    let usual = timestamp(nudge.day, nudge.part.time(), now)?;
+    let usual = usual_time(state, nudge, now)?;
     if usual > now.timestamp() {
         return Some(usual);
     }
@@ -153,25 +149,27 @@ fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
 }
 
 /// Until when `nudge` is worth sending if its time is `at`.
-fn useful_until(nudge: Nudge, at: Timestamp, now: &Zoned) -> Option<Timestamp> {
-    Some(over_at(nudge, now)?.min(at + USEFUL_FOR))
+fn useful_until(state: &State, nudge: Nudge, at: Timestamp, now: &Zoned) -> Option<Timestamp> {
+    Some(over_at(state, nudge, now)?.min(at + USEFUL_FOR))
 }
 
 /// When the next one's time is. After the evening's, that is when the Meal Question may come, so
 /// that the two never go out together.
-fn over_at(nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
-    let next = Part::ALL.into_iter().find(|part| *part > nudge.part);
-    let next = next.map_or(meals::PUSH_ASKS_AT, Part::time);
+fn over_at(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
+    let next = WaterTime::ALL.into_iter().find(|part| *part > nudge.part);
+    let next = next.map_or(state.settings.meals_at, |part| {
+        state.settings.water_times.of(part)
+    });
     timestamp(nudge.day, next, now)
 }
 
 fn of_day(day: Date) -> [Nudge; 3] {
-    Part::ALL.map(|part| Nudge { day, part })
+    WaterTime::ALL.map(|part| Nudge { day, part })
 }
 
 /// Whether the owner is behind for it, and neither it nor a later one went out.
 fn is_open(state: &State, nudge: Nudge) -> bool {
     state.water_nudges.last_sent.is_none_or(|last| nudge > last)
-        && state.bottles.on(nudge.day) < nudge.part.needs()
+        && state.bottles.on(nudge.day) < nudge.part.needs(state.settings.water_target)
         && !giving_way::gets_none(state, nudge.day)
 }

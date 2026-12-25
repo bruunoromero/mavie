@@ -3,10 +3,10 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day};
+use common::{Mavie, answer, move_slot, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Rest, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, InMeeting, Rest, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -15,7 +15,6 @@ use mavie_rules::{
     Situation::{
         self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started, Unplanned,
     },
-    next_moment,
 };
 
 /// What is shown right after the owner did something.
@@ -290,7 +289,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
             screen.slot_came(&now),
         )
     };
-    let mornings: [&[Action]; 9] = [
+    let mornings: [&[Action]; 12] = [
         &[],
         &[pick(BeforeWork)],
         &[pick(Lunch)],
@@ -300,6 +299,9 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[StartTestWeek, pick(Lunch), CheckIn(Movement)],
         &[pick(Lunch), SetOff],
         &[pick(Lunch), Rest],
+        &[move_slot(AfterWork, "22:10")],
+        &[move_slot(AfterWork, "20:10"), InMeeting],
+        &[move_slot(BeforeWork, "11:20"), move_slot(Lunch, "14:05")],
     ];
     // The Usual Slot is another one with the pick of an earlier day.
     let usual = [&[][..], &[pick(BeforeWork)]];
@@ -313,7 +315,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         }
         let kept = mavie.screen("2026-12-25 04:00");
         let mut before = shown(&mavie, &kept, "2026-12-25 04:00");
-        let mut look_again = next_moment(&mavie.now("2026-12-25 04:00"));
+        let mut look_again = kept.next_moment(&mavie.now("2026-12-25 04:00"));
         for minutes in 1..24 * 60 {
             let now = mavie.now("2026-12-25 04:00") + minutes.minutes();
             let local_time = now.strftime("%Y-%m-%d %H:%M").to_string();
@@ -326,7 +328,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
                 assert_eq!(look_again, now.timestamp(), "{morning:?} at {local_time}");
             }
             before = by_itself;
-            look_again = next_moment(&now);
+            look_again = kept.next_moment(&now);
         }
     }
 }

@@ -3,10 +3,10 @@
 // Each test file compiles its own copy and uses only part of it.
 #![allow(dead_code)]
 
-use jiff::{Timestamp, ToSpan, Zoned};
+use jiff::{Timestamp, ToSpan, Zoned, civil::Time};
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementSlot, Outcome,
-    Push, Screen, Situation, State, handle, screen,
+    Push, Screen, Setting, Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -40,6 +40,17 @@ pub fn mark(id: FuelId, strong: bool) -> Action {
 pub fn ate(day: &str, answer: MealAnswer) -> Action {
     let day = day.parse().unwrap();
     Action::AnswerMeals { day, answer }
+}
+
+/// A time of day, such as `11:00`.
+pub fn clock(at: &str) -> Time {
+    at.parse().unwrap()
+}
+
+/// Moves a slot of every day to a time such as `11:00`.
+pub fn move_slot(slot: MovementSlot, at: &str) -> Action {
+    let at = clock(at);
+    Action::Set(Setting::SlotTime { slot, at })
 }
 
 /// Whether it is about another habit than Movement. Tests about Movement leave those out.

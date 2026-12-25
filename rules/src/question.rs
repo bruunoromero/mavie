@@ -1,7 +1,7 @@
 //! "Moving today? When?", which Mavie asks on every Home Day, and what the owner answered.
 
-use crate::nudges::FIRST_BEFORE_SLOT;
-use jiff::civil::{Date, DateTime, Time, time};
+use crate::{SlotTimes, on_day};
+use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -16,21 +16,7 @@ pub enum MovementSlot {
 
 impl MovementSlot {
     /// In the order of the day.
-    pub(crate) const ALL: [Self; 3] = [Self::BeforeWork, Self::Lunch, Self::AfterWork];
-
-    /// Once this has come, the slot is past.
-    pub fn starts(self) -> Time {
-        match self {
-            Self::BeforeWork => time(11, 0, 0, 0),
-            Self::Lunch => time(13, 0, 0, 0),
-            Self::AfterWork => time(19, 0, 0, 0),
-        }
-    }
-
-    /// When the first Nudge of the slot comes, and the Launch Sequence with it.
-    pub fn nudged_from(self) -> Time {
-        self.starts() - FIRST_BEFORE_SLOT
-    }
+    pub const ALL: [Self; 3] = [Self::BeforeWork, Self::Lunch, Self::AfterWork];
 }
 
 /// What the owner said about moving on one day.
@@ -72,9 +58,10 @@ impl Answers {
         &self,
         today: Date,
         since: Option<DateTime>,
+        slot_times: &SlotTimes,
     ) -> Option<MovementSlot> {
         let was_ahead = |slot: &MovementSlot| {
-            since.is_none_or(|since| today.to_datetime(slot.starts()) > since)
+            since.is_none_or(|since| on_day(today, slot_times.of(*slot)) > since)
         };
         let usual = self.usual_slot(today);
         [usual].into_iter().chain(MovementSlot::ALL).find(was_ahead)
