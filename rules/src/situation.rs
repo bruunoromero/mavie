@@ -1,6 +1,6 @@
 //! The one thing that matters now, which is what the home shows.
 
-use crate::{Answer, DayKind, Mood, MovementSlot, Screen, mood, sky};
+use crate::{Answer, DayKind, Mood, MovementSlot, Screen, Sky, mood, sky};
 use jiff::Zoned;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +55,20 @@ impl Screen {
     pub fn slots_left(&self, now: &Zoned) -> Vec<MovementSlot> {
         let slots = MovementSlot::ALL.into_iter();
         slots.filter(|slot| self.is_ahead(*slot, now)).collect()
+    }
+
+    /// Whether the owner picked a slot, before or after it came, and can still pick another.
+    pub fn can_change_slot(&self, now: &Zoned) -> bool {
+        let has_picked = matches!(
+            self.situation(now),
+            Situation::Planned(_) | Situation::SlotCame(_)
+        );
+        has_picked && !self.slots_left(now).is_empty()
+    }
+
+    /// Whether the question is how Mavie and the owner meet in the morning.
+    pub fn says_good_morning(&self, now: &Zoned) -> bool {
+        self.situation(now) == Situation::Question && sky(now) == Sky::Morning
     }
 
     fn is_ahead(&self, slot: MovementSlot, now: &Zoned) -> bool {

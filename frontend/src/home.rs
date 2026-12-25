@@ -107,20 +107,24 @@ pub fn Home(
         let situation = situation.get();
         screen.with(|screen| match screen.as_ref().zip(situation) {
             Some((screen, situation)) => {
-                let slots = screen.slots_left(&now());
-                let has_picked =
-                    matches!(situation, Situation::Planned(_) | Situation::SlotCame(_));
-                let can_change = has_picked && !slots.is_empty();
+                let now = now();
+                let can_change = screen.can_change_slot(&now);
                 let asked = match situation {
-                    Situation::Question if sky.get() == Sky::Morning => Some(Asked::InTheMorning),
+                    Situation::Question if screen.says_good_morning(&now) => {
+                        Some(Asked::InTheMorning)
+                    }
                     Situation::Question => Some(Asked::Later),
                     _ => (can_change && is_changing.get()).then_some(Asked::Again),
                 };
+                let question = asked.map(|asked| Question {
+                    slots: screen.slots_left(&now),
+                    asked,
+                });
                 Subject::Today {
                     habit: screen.habit,
                     day: screen.day,
                     situation,
-                    question: asked.map(|asked| Question { slots, asked }),
+                    question,
                     can_change,
                     celebration: screen.todays_celebration(),
                     problem,

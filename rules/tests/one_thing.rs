@@ -1,0 +1,300 @@
+//! Whole days with the app, from one thing that matters to the next. Whatever the owner does and
+//! whatever time it gets, exactly one of them is shown.
+
+mod common;
+
+use common::Mavie;
+use jiff::ToSpan;
+use mavie_rules::{
+    Action::{self, CheckIn, SetDay, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Answer::{self, Skip, Slot},
+    DayKind::{self, Home, Office},
+    Habit::Movement,
+    MovementSlot::{AfterWork, BeforeWork, Lunch},
+    Screen,
+    Situation::{
+        self, HomeDay, Night, OfficeDay, Planned, Question, Skipped, SlotCame, Started, Unplanned,
+    },
+    next_moment,
+};
+
+fn situation(mavie: &Mavie, local_time: &str) -> Situation {
+    mavie.screen(local_time).situation(&mavie.now(local_time))
+}
+
+/// What is shown right after the owner did something.
+fn after(mavie: &mut Mavie, local_time: &str, action: Action) -> Situation {
+    mavie.owner(local_time, action);
+    situation(mavie, local_time)
+}
+
+fn answer(answer: Answer) -> Action {
+    Action::Answer(answer)
+}
+
+fn flip(day: &str, kind: DayKind) -> Action {
+    let day = day.parse().unwrap();
+    SetDay { day, kind }
+}
+
+fn can_change(mavie: &Mavie, local_time: &str) -> bool {
+    mavie
+        .screen(local_time)
+        .can_change_slot(&mavie.now(local_time))
+}
+
+fn says_good_morning(mavie: &Mavie, local_time: &str) -> bool {
+    mavie
+        .screen(local_time)
+        .says_good_morning(&mavie.now(local_time))
+}
+
+// The 24th is a Thursday, an Office Day. The 25th and the 26th are Home Days.
+
+#[test]
+fn a_day_that_goes_as_planned() {
+    let mut mavie = Mavie::new();
+    assert_eq!(situation(&mavie, "2026-12-25 04:00"), Night);
+    assert_eq!(situation(&mavie, "2026-12-25 05:00"), Question);
+
+    let planned = after(&mut mavie, "2026-12-25 09:00", answer(Slot(Lunch)));
+    assert_eq!(planned, Planned(Lunch));
+    assert_eq!(situation(&mavie, "2026-12-25 13:00"), SlotCame(Lunch));
+
+    let started = after(&mut mavie, "2026-12-25 13:10", CheckIn(Movement));
+    assert_eq!(started, Started);
+    assert_eq!(situation(&mavie, "2026-12-25 22:00"), Started);
+    assert_eq!(situation(&mavie, "2026-12-26 03:59"), Started);
+
+    // The day after starts from nothing.
+    assert_eq!(situation(&mavie, "2026-12-26 04:00"), Night);
+    assert_eq!(situation(&mavie, "2026-12-26 05:00"), Question);
+}
+
+#[test]
+fn a_day_of_silence_never_runs_out_of_a_next_thing() {
+    let mavie = Mavie::new();
+
+    assert_eq!(situation(&mavie, "2026-12-25 18:59"), Question);
+    assert_eq!(situation(&mavie, "2026-12-25 19:00"), HomeDay);
+    assert_eq!(situation(&mavie, "2026-12-25 20:00"), Night);
+}
+
+#[test]
+fn a_late_start_still_counts() {
+    let mut mavie = Mavie::new();
+    let at_the_last_minute = after(&mut mavie, "2026-12-25 19:30", CheckIn(Movement));
+    assert_eq!(at_the_last_minute, Started);
+    let undone = after(&mut mavie, "2026-12-25 19:31", UndoCheckIn(Movement));
+    assert_eq!(undone, HomeDay);
+
+    let after_midnight = after(&mut mavie, "2026-12-26 01:00", CheckIn(Movement));
+    assert_eq!(after_midnight, Started);
+    let undone = after(&mut mavie, "2026-12-26 01:01", UndoCheckIn(Movement));
+    assert_eq!(undone, Night);
+}
+
+#[test]
+fn a_slot_that_came_can_be_moved_skipped_started_or_left() {
+    let came = || {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-25 09:00", answer(Slot(Lunch)));
+        assert_eq!(situation(&mavie, "2026-12-25 14:00"), SlotCame(Lunch));
+        mavie
+    };
+    let at = "2026-12-25 14:00";
+    let later = answer(Slot(AfterWork));
+    assert_eq!(after(&mut came(), at, later), Planned(AfterWork));
+    assert_eq!(after(&mut came(), at, CheckIn(Movement)), Started);
+
+    let mut mavie = came();
+    assert_eq!(after(&mut mavie, at, answer(Skip)), Skipped);
+    // Taking the skip back asks again rather than bringing back the old slot.
+    assert_eq!(after(&mut mavie, at, TakeBackSkip), Question);
+
+    let mut mavie = came();
+    let office = after(&mut mavie, at, flip("2026-12-25", Office));
+    assert_eq!(office, OfficeDay);
+    let home = after(&mut mavie, at, flip("2026-12-25", Home));
+    assert_eq!(home, SlotCame(Lunch));
+
+    assert_eq!(situation(&came(), "2026-12-25 20:00"), Night);
+}
+
+#[test]
+fn a_skipped_day_stays_quiet_until_the_owner_wants_otherwise() {
+    let skipped = || {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-25 09:00", answer(Skip));
+        mavie
+    };
+    let mut mavie = skipped();
+    assert_eq!(situation(&mavie, "2026-12-25 11:00"), Skipped);
+    assert_eq!(situation(&mavie, "2026-12-25 19:59"), Skipped);
+    assert_eq!(situation(&mavie, "2026-12-25 20:00"), Night);
+    assert_eq!(situation(&mavie, "2026-12-26 05:00"), Question);
+
+    let started = after(&mut mavie, "2026-12-25 15:00", CheckIn(Movement));
+    assert_eq!(started, Started);
+
+    let mut mavie = skipped();
+    let office = after(&mut mavie, "2026-12-25 10:00", flip("2026-12-25", Office));
+    assert_eq!(office, OfficeDay);
+    let home = after(&mut mavie, "2026-12-25 10:01", flip("2026-12-25", Home));
+    assert_eq!(home, Skipped);
+    // Too late to ask again, so what is left is to start.
+    let taken_back = after(&mut mavie, "2026-12-25 19:10", TakeBackSkip);
+    assert_eq!(taken_back, HomeDay);
+}
+
+#[test]
+fn an_office_day_asks_for_nothing_but_takes_a_start() {
+    let mut mavie = Mavie::new();
+    assert_eq!(situation(&mavie, "2026-12-24 04:59"), Night);
+    assert_eq!(situation(&mavie, "2026-12-24 05:00"), OfficeDay);
+    assert_eq!(situation(&mavie, "2026-12-24 19:59"), OfficeDay);
+    assert_eq!(situation(&mavie, "2026-12-24 20:00"), Night);
+    assert_eq!(situation(&mavie, "2026-12-25 05:00"), Question);
+
+    let started = after(&mut mavie, "2026-12-24 12:00", CheckIn(Movement));
+    assert_eq!(started, Started);
+    let undone = after(&mut mavie, "2026-12-24 12:01", UndoCheckIn(Movement));
+    assert_eq!(undone, OfficeDay);
+}
+
+#[test]
+fn an_office_day_that_ends_early_becomes_whatever_is_still_possible() {
+    let home_at = |local_time: &str| {
+        let mut mavie = Mavie::new();
+        after(&mut mavie, local_time, flip("2026-12-24", Home))
+    };
+
+    assert_eq!(home_at("2026-12-24 15:00"), Question);
+    assert_eq!(home_at("2026-12-24 19:15"), HomeDay);
+    assert_eq!(home_at("2026-12-24 21:00"), Night);
+}
+
+#[test]
+fn leaving_for_the_office_late_is_still_an_office_day() {
+    let mut mavie = Mavie::new();
+
+    let office = after(&mut mavie, "2026-12-25 19:15", flip("2026-12-25", Office));
+
+    assert_eq!(office, OfficeDay);
+}
+
+#[test]
+fn undoing_a_start_finds_what_the_time_made_of_the_plan() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-25 09:00", answer(Slot(Lunch)));
+    mavie.owner("2026-12-25 12:00", CheckIn(Movement));
+
+    let undone = after(&mut mavie, "2026-12-25 13:05", UndoCheckIn(Movement));
+
+    assert_eq!(undone, SlotCame(Lunch));
+}
+
+#[test]
+fn an_app_without_days_still_offers_to_start_and_sleeps() {
+    let mut mavie = Mavie::new();
+    let older = |mavie: &Mavie, local_time: &str| {
+        let mut screen = serde_json::to_value(mavie.screen(local_time)).unwrap();
+        let fields = screen.as_object_mut().unwrap();
+        fields.remove("days");
+        fields.remove("answer");
+        let screen: Screen = serde_json::from_value(screen).unwrap();
+        let now = mavie.now(local_time);
+        assert!(!screen.can_change_slot(&now));
+        assert!(!screen.says_good_morning(&now));
+        screen.situation(&now)
+    };
+    assert_eq!(older(&mavie, "2026-12-25 05:00"), Unplanned);
+    assert_eq!(older(&mavie, "2026-12-25 20:00"), Night);
+
+    mavie.owner("2026-12-25 11:00", CheckIn(Movement));
+    assert_eq!(older(&mavie, "2026-12-25 11:00"), Started);
+}
+
+#[test]
+fn a_picked_slot_can_change_while_another_is_left() {
+    let mut mavie = Mavie::new();
+    assert!(!can_change(&mavie, "2026-12-25 09:00"), "nothing picked");
+
+    mavie.owner("2026-12-25 09:00", answer(Slot(BeforeWork)));
+    assert!(can_change(&mavie, "2026-12-25 09:00"));
+    assert!(can_change(&mavie, "2026-12-25 11:00"));
+    assert!(can_change(&mavie, "2026-12-25 18:59"));
+    assert!(!can_change(&mavie, "2026-12-25 19:00"));
+}
+
+#[test]
+fn a_slot_cannot_change_while_something_else_matters_more() {
+    let at = "2026-12-25 10:00";
+    let other_things = [answer(Skip), CheckIn(Movement), flip("2026-12-25", Office)];
+    for action in other_things {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-25 09:00", answer(Slot(AfterWork)));
+        mavie.owner(at, action.clone());
+
+        assert!(!can_change(&mavie, at), "after {action:?}");
+    }
+}
+
+#[test]
+fn only_a_question_in_the_morning_says_good_morning() {
+    let mut mavie = Mavie::new();
+    assert!(!says_good_morning(&mavie, "2026-12-25 04:59"));
+    assert!(says_good_morning(&mavie, "2026-12-25 05:00"));
+    assert!(says_good_morning(&mavie, "2026-12-25 11:59"));
+    assert!(!says_good_morning(&mavie, "2026-12-25 12:00"));
+    assert!(!says_good_morning(&mavie, "2026-12-24 09:00"));
+
+    mavie.owner("2026-12-25 09:00", answer(Slot(Lunch)));
+    assert!(!says_good_morning(&mavie, "2026-12-25 09:00"));
+}
+
+/// The app looks again only then. Whatever changed at another time would come late.
+#[test]
+fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
+    let shown = |mavie: &Mavie, screen: &Screen, local_time: &str| {
+        let now = mavie.now(local_time);
+        (
+            screen.situation(&now),
+            screen.slots_left(&now),
+            screen.can_change_slot(&now),
+            screen.says_good_morning(&now),
+        )
+    };
+    let mornings: [&[Action]; 7] = [
+        &[],
+        &[answer(Slot(BeforeWork))],
+        &[answer(Slot(Lunch))],
+        &[answer(Slot(AfterWork))],
+        &[answer(Skip)],
+        &[flip("2026-12-25", Office)],
+        &[StartTestWeek, answer(Slot(Lunch)), CheckIn(Movement)],
+    ];
+    for morning in mornings {
+        let mut mavie = Mavie::new();
+        for action in morning {
+            mavie.owner("2026-12-25 04:00", action.clone());
+        }
+        let kept = mavie.screen("2026-12-25 04:00");
+        let mut before = shown(&mavie, &kept, "2026-12-25 04:00");
+        let mut look_again = next_moment(&mavie.now("2026-12-25 04:00"));
+        for minutes in 1..24 * 60 {
+            let now = mavie.now("2026-12-25 04:00") + minutes.minutes();
+            let local_time = now.strftime("%Y-%m-%d %H:%M").to_string();
+
+            let by_itself = shown(&mavie, &kept, &local_time);
+
+            let loaded = shown(&mavie, &mavie.screen(&local_time), &local_time);
+            assert_eq!(by_itself, loaded, "{morning:?} at {local_time}");
+            if by_itself != before {
+                assert_eq!(look_again, now.timestamp(), "{morning:?} at {local_time}");
+            }
+            before = by_itself;
+            look_again = next_moment(&now);
+        }
+    }
+}
