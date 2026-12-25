@@ -112,6 +112,12 @@ impl PageGestures {
                 gestures.give_up();
             }
         });
+        // A second finger, also on what the page has uncovered.
+        let second = window_event_listener(ev::touchstart, move |event| {
+            if only_finger(&event).is_none() {
+                gestures.give_up();
+            }
+        });
         // It asks for a page, maybe for the very one that is just leaving.
         Effect::new(move |was_tapped: Option<()>| {
             pages.tapped.track();
@@ -120,7 +126,10 @@ impl PageGestures {
                 gestures.come_back();
             }
         });
-        on_cleanup(move || hidden.remove());
+        on_cleanup(move || {
+            hidden.remove();
+            second.remove();
+        });
         gestures
     }
 
@@ -130,8 +139,8 @@ impl PageGestures {
             .with_value(|touch| matches!(touch, Touch::Pull(_)))
     }
 
-    /// Something in the page took the finger that is down, such as by being held. The page
-    /// leaves it alone from then on.
+    /// Leaves the finger that is down alone from now on. Something in the page that takes it for
+    /// itself can also keep its `touchmove` from getting here.
     pub fn give_up(self) {
         if self.has_touch() {
             self.spring_back(0.);
@@ -207,6 +216,7 @@ impl PageGestures {
         if self.pages.lies_over_home() {
             self.leave(0.);
         } else {
+            self.leave_field();
             self.pages.close();
         }
     }
@@ -234,12 +244,7 @@ impl PageGestures {
         let Some(page) = self.page.get_untracked() else {
             return;
         };
-        // What was typed into a field of the settings is saved once the field is left.
-        if let Some(field) = document().active_element()
-            && page.contains(Some(&field))
-        {
-            _ = field.unchecked_into::<HtmlElement>().blur();
-        }
+        self.leave_field();
         page.set_inert(true);
         let height = f64::from(page.offset_height());
         let left = (height - stop(&page)).max(1.);
@@ -264,6 +269,17 @@ impl PageGestures {
             }
         };
         set_timeout(close, Duration::from_millis(lasts as u64));
+    }
+
+    /// What was typed into a field of the settings is saved once the field is left, and a finger
+    /// on something else doesn't do that on an iPhone.
+    fn leave_field(self) {
+        if let Some(page) = self.page.get_untracked()
+            && let Some(field) = document().active_element()
+            && page.contains(Some(&field))
+        {
+            _ = field.unchecked_into::<HtmlElement>().blur();
+        }
     }
 
     fn come_back(self) {

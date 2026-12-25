@@ -140,7 +140,8 @@ test("a new build waits until nothing typed or said about a setting would get lo
   await page.clock.fastForward(1_000);
   expect(await isOld()).toBe(true);
   await mavie.tap("Pode ser");
-  await expect.poll(isOld).toBe(false);
+  // Unlike `isOld`, this may be under way while the app reloads.
+  await page.waitForFunction(() => window.isOld !== true);
   expect((await settings(mavie)).slot_times.lunch).toBe("12:00:00");
 });
 

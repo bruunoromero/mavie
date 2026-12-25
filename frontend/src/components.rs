@@ -341,6 +341,8 @@ pub enum Icon {
     Notes,
     Settings,
     Close,
+    /// What else can be done, such as with a note.
+    More,
 }
 
 /// `label` is only heard, by VoiceOver.
@@ -358,6 +360,11 @@ pub fn IconButton(
              M6.4 16a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"
         }
         Icon::Close => "M6 6l12 12M18 6L6 18",
+        Icon::More => {
+            "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\
+             M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\
+             M18.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0"
+        }
     };
     view! {
         <button

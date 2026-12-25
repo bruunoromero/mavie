@@ -356,6 +356,10 @@
     "changed": "Esta nota mudou enquanto você escrevia. Se você salvar, o seu texto fica no lugar do que está lá.",
     "gone": "Esta nota foi apagada enquanto você escrevia. Se você salvar, o seu texto vira uma nota nova.",
     "delete": "Apagar",
+    "menu": "Opções da nota",
+    "copy": "Copiar",
+    "copied": "Pronto, copiei a nota.",
+    "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
     "deleted": "Nota apagada.",
     "restore": "Desfazer",
     "too_late": {

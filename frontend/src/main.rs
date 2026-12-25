@@ -20,6 +20,7 @@ mod mavie;
 mod meals;
 mod motion;
 mod no_screen;
+mod note_menu;
 mod notifications;
 mod notifications_view;
 mod page_gestures;

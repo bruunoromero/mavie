@@ -22,7 +22,7 @@
   body {
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
-    /* Holding a finger on Mavie's own words, buttons and pictures does nothing. Never set this
+    /* Holding a finger on Mavie's own words, buttons and pictures selects nothing. Never set this
        with `*`: it would reach the fields. */
     -webkit-user-select: none;
     user-select: none;

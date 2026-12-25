@@ -177,52 +177,13 @@ class Mavie {
     expect(await this.places(parts)).toEqual(before);
   }
 
-  /**
-   * Puts a finger down, which scrolls, taps and pulls as a real one does. How long it takes is
-   * only what the app is told, so that a busy computer doesn't make it slower.
-   */
-  async finger(x, y) {
-    this.touches ??= await this.context.newCDPSession(this.page);
-    const tell = (type, touchPoints) => this.touches.send("Input.dispatchTouchEvent", { type, touchPoints });
-    /** Its next touches are this fast, in pixels per millisecond. */
-    const go = (speed) => this.page.evaluate((speed) => (window.finger.speed = speed), speed);
-    const rest = (ms) => this.page.evaluate((ms) => (window.finger.now += ms), ms);
-    await this.page.evaluate(() => {
-      if (window.finger) return;
-      window.finger = { now: 0, speed: 1 };
-      const time = (event) => {
-        const [touch] = event.touches;
-        if (touch) {
-          const { x, y, speed } = window.finger;
-          const [across, down] = [touch.clientX, touch.clientY];
-          if (event.type === "touchmove") window.finger.now += Math.hypot(across - x, down - y) / speed;
-          Object.assign(window.finger, { x: across, y: down });
-        }
-        Object.defineProperty(event, "timeStamp", { value: window.finger.now });
-      };
-      for (const type of ["touchstart", "touchmove", "touchend"]) {
-        window.addEventListener(type, time, { capture: true, passive: true });
-      }
-    });
-    await tell("touchStart", [{ x, y }]);
-    return {
-      move: async (across, down, ms) => {
-        await go(Math.hypot(across, down) / ms);
-        const steps = 8;
-        for (let step = 1; step <= steps; step++) {
-          await tell("touchMove", [{ x: x + (across * step) / steps, y: y + (down * step) / steps }]);
-        }
-        [x, y] = [x + across, y + down];
-      },
-      rest,
-      up: () => tell("touchEnd", []),
-      /** As by a call, or a gesture of the phone's own. */
-      interrupt: () => tell("touchCancel", []),
-      addSecond: () => tell("touchStart", [{ x, y, id: 0 }, { x: x - 100, y, id: 1 }]),
-    };
-  }
-
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();
+  /** Picks something from the menu of the only note. */
+  async pickForNote(name) {
+    await this.tap("Opções da nota");
+    await this.page.getByRole("menuitem", { name, exact: true }).tap();
+  }
+
   says = (title) => expect(this.main.locator("h1").first()).toHaveText(title);
 }

@@ -23,8 +23,10 @@ serde_json.workspace = true
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
   "AbortSignal",
+  "Clipboard",
   "DomException",
   "DomMatrixReadOnly",
+  "DomRect",
   "FocusOptions",
   "History",
   "Location",

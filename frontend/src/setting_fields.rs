@@ -236,13 +236,12 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
             field.set_value(&untrack(shown));
         }
     };
-    let save = move |_| {
+    let save = move |event| {
         changes.is_typed.set(false);
-        let Some(field) = field.get_untracked() else {
-            return;
-        };
-        match parse(&field.value()) {
-            Some(value) if Some(value) != saved.get_untracked() => changes.want(setting(value)),
+        // A page that a push replaces takes its fields along before they are left.
+        let before = saved.try_get_untracked().flatten();
+        match parse(&event_target_value(&event)) {
+            Some(value) if Some(value) != before => changes.want(setting(value)),
             Some(_) => {}
             None => reset(),
         }
