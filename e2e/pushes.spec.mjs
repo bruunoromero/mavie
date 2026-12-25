@@ -62,6 +62,55 @@ test("the question comes at 10:30, once, and only without an answer", async ({ m
   expect(pushService.pushes).toHaveLength(1);
 });
 
+test("nudges follow up around the slot, until a check-in", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  await mavie.tap("13:00 Almoço");
+  await expect(mavie.main.getByText("Eu te chamo. Até lá, o dia é seu.")).toBeVisible();
+  const sent = () => pushService.pushes.map(({ message }) => message);
+  await mavie.setUp(`${FRIDAY} 12:44`);
+  expect(sent()).toEqual([]);
+  await mavie.setUp(`${FRIDAY} 12:45`);
+  await mavie.setUp(`${FRIDAY} 12:46`);
+  expect(sent()).toEqual(["nudge_first"]);
+  await mavie.setUp(`${FRIDAY} 12:55`);
+  await mavie.setUp(`${FRIDAY} 13:05`);
+  await mavie.setUp(`${FRIDAY} 13:15`);
+  expect(sent()).toEqual(["nudge_first", "nudge_before", "nudge_after", "nudge_last"]);
+  // Another slot has a series of its own, and the check-in ends it.
+  await mavie.act({ answer: { slot: "after_work" } });
+  await mavie.setUp(`${FRIDAY} 18:45`);
+  expect(sent()).toHaveLength(5);
+  await mavie.act({ check_in: "movement" });
+  for (const time of ["18:55", "19:05", "19:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
+  expect(sent()).toHaveLength(5);
+
+  // Each has words of its own, and leads to the home.
+  for (const [message, title] of [
+    ["nudge_first", "Daqui a pouco, nós dois."],
+    ["nudge_before", "Está quase na hora!"],
+    ["nudge_after", "Chegou a nossa hora!"],
+    ["nudge_last", "Ainda dá tempo."],
+  ]) {
+    await deliver(mavie, { message, opens: "home" });
+    await expect.poll(() => shown(mavie)).toContain(title);
+  }
+});
+
+test("Mavie promises to call only while pushes arrive", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  await mavie.tap("13:00 Almoço");
+  await expect(mavie.main.getByText("Eu te chamo. Até lá, o dia é seu.")).toBeVisible();
+  pushService.drop();
+  await mavie.tap("Ajustes");
+  await mavie.tap("Enviar um teste");
+  await expect(mavie.button("Consertar")).toBeVisible();
+  await mavie.tap("Fechar");
+  await mavie.says("Combinado: às 13:00");
+  await expect(mavie.main.getByText("Até lá, o dia é seu.", { exact: true })).toBeVisible();
+});
+
 test("a due push goes out by the backend's own alarm", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);

@@ -11,6 +11,7 @@ mod days;
 mod fuel;
 mod morning_push;
 mod note_of_day;
+mod nudges;
 mod question;
 mod situation;
 mod test_week;
@@ -26,6 +27,7 @@ use jiff::{
 };
 use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
+use nudges::Nudges;
 use question::Answers;
 pub use question::{Answer, MovementSlot};
 use serde::{Deserialize, Serialize};
@@ -127,6 +129,7 @@ pub struct State {
     home_since: Option<DateTime>,
     answers: Answers,
     morning_push: MorningPush,
+    nudges: Nudges,
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
@@ -181,6 +184,14 @@ pub enum Message {
     Test,
     /// When the owner will move today.
     Question,
+    /// The first Nudge of a day, so that the owner can come to an end with their work.
+    NudgeFirst,
+    /// Another one before the slot.
+    NudgeBefore,
+    /// One after the slot started.
+    NudgeAfter,
+    /// Nothing more comes for this slot.
+    NudgeLast,
 }
 
 /// A push to send. As JSON, it is exactly what the phone receives.
@@ -265,6 +276,10 @@ pub struct Screen {
     /// is older than this.
     #[serde(default)]
     pub unanswered_slot: Option<MovementSlot>,
+    /// When the last of today's Nudges goes out that were still to come, if there is a phone
+    /// that gets it.
+    #[serde(default)]
+    last_nudge: Option<Timestamp>,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -346,6 +361,12 @@ impl Screen {
         } else {
             PushRepair::Subscribe
         }
+    }
+
+    /// Whether Mavie may say that they will call today. `trouble` is what the app says about
+    /// pushes on this device, which must not contradict it.
+    pub fn promises_nudge(&self, trouble: Option<PushTrouble>, now: &Zoned) -> bool {
+        trouble.is_none() && self.last_nudge.is_some_and(|last| last > now.timestamp())
     }
 
     /// The places for flowers on the hill, in order, and whether each is in bloom or a bud.
@@ -515,6 +536,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             // The test push first, because the test measures how soon it arrives.
             pushes.extend(state.test_weeks.take_due(now));
             pushes.extend(morning_push::take_due(&mut state, now));
+            pushes.extend(nudges::take_due(&mut state, now));
         }
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
         Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
@@ -540,7 +562,12 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     }
     state.test_weeks.follow_phone(now);
     morning_push::plan(&mut state, now);
-    let wakes = [state.test_weeks.next_wake(), state.morning_push.next_wake()];
+    nudges::plan(&mut state, now);
+    let wakes = [
+        state.test_weeks.next_wake(),
+        state.morning_push.next_wake(),
+        state.nudges.next_wake(),
+    ];
     Outcome {
         next_wake: wakes.into_iter().flatten().min(),
         state,
@@ -551,6 +578,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
+    let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
         habit,
@@ -565,6 +593,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days: state.days.flippable(day_of(now)),
         answer: state.answers.on(day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
+        last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
     }
 }
 

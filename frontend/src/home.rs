@@ -20,7 +20,8 @@ use jiff::{Zoned, civil::Date};
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, DayKind, Habit, MovementSlot, Page, Screen, Situation, Sky, mood,
+    Action, Answer, Celebration, DayKind, Habit, MovementSlot, Page, PushTrouble, Screen,
+    Situation, Sky, mood,
 };
 
 /// What the sheet is about.
@@ -38,6 +39,8 @@ struct Today {
     habit: Habit,
     day: Date,
     situation: Situation,
+    /// Whether Mavie will call the owner for the slot they picked.
+    promises_nudge: bool,
     /// Whether the question is a good morning too.
     is_good_morning: bool,
     /// Whether the owner can pick another slot.
@@ -65,6 +68,8 @@ pub fn Home(
     pages: Pages,
     is_covered: Memo<bool>,
     #[prop(into)] trouble: ViewFn,
+    /// What that warning is about.
+    push_trouble: Memo<Option<PushTrouble>>,
     /// Loads the screen again.
     retry: Callback<()>,
 ) -> impl IntoView {
@@ -115,6 +120,8 @@ pub fn Home(
                     habit: screen.habit,
                     day: screen.day,
                     situation,
+                    promises_nudge: matches!(situation, Situation::Planned(_))
+                        && screen.promises_nudge(push_trouble.get(), &now),
                     is_good_morning: screen.says_good_morning(&now),
                     can_change,
                     is_changing,
@@ -229,10 +236,12 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, AnyView) {
         }
         Situation::Planned(slot) => {
             let title = t!(i18n, question.planned, time = start(slot));
-            return (
-                title.into_any(),
-                t_string!(i18n, question.planned_lead).into_any(),
-            );
+            let lead = if today.promises_nudge {
+                t_string!(i18n, question.planned_nudged_lead)
+            } else {
+                t_string!(i18n, question.planned_lead)
+            };
+            return (title.into_any(), lead.into_any());
         }
         Situation::Skipped => (
             t_string!(i18n, question.skipped),

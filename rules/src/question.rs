@@ -1,5 +1,6 @@
 //! "Moving today? When?", which Mavie asks on every Home Day, and what the owner answered.
 
+use crate::nudges::FIRST_BEFORE_SLOT;
 use jiff::civil::{Date, DateTime, Time, time};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -24,6 +25,11 @@ impl MovementSlot {
             Self::Lunch => time(13, 0, 0, 0),
             Self::AfterWork => time(19, 0, 0, 0),
         }
+    }
+
+    /// When the first Nudge for it goes out.
+    pub fn nudged_from(self) -> Time {
+        self.starts() - FIRST_BEFORE_SLOT
     }
 }
 

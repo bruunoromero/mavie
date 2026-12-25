@@ -257,7 +257,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 ### During the week
 
 - **Use the phone as usual.** Let it lock, and don't keep Mavie open. About 6 pushes come each day, between 10:30 and midnight. You don't have to tap them.
-- **On Home Days, a question comes at 10:30 too.** It isn't part of the test and doesn't count in its result.
+- **On Home Days, Mavie also asks at 10:30 when you want to move, and calls you up to four times around that hour.** None of these pushes are part of the test or count in its result.
 - **Don't open Mavie on another device where you allowed its notifications.** The pushes go to the device that opened it last, so the week would stop measuring your iPhone. If it happens, open Mavie on the iPhone again.
 - **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
 - **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.
@@ -296,10 +296,10 @@ The app updates itself, but the iPhone may keep an old icon on the Home Screen. 
 Cloudflare's free plan limits how much computing each run may use. Its documentation says 10 ms for requests and 30 seconds for the part of Mavie that sends pushes, but not clearly what holds for that part on the free plan. So look at what really happens:
 
 1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and click **mavie**.
-2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. On Home Days, the one from 10:30 your time is usually about the question and not the test, so pick another.
+2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. On Home Days, those from 10:30 and from a quarter of an hour before to a quarter of an hour after your slot are usually not about the test, so pick another.
 3. Click one of those and find `cpuTimeMs`, under `$workers`. That is its CPU time in milliseconds. To see only those runs, add the filter `$workers.eventType` = `alarm`.
 4. Find `outcome` there too. It should say `ok`.
-5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the test pushes with the questions and every other request.
+5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the test pushes with Mavie's other pushes and every other request.
 
 Write the usual and the highest value of `cpuTimeMs` in issue #14.
 
