@@ -22,6 +22,7 @@ mod motion;
 mod no_screen;
 mod notifications;
 mod notifications_view;
+mod page_gestures;
 mod pages;
 mod places;
 mod problem;

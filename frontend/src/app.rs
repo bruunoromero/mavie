@@ -259,8 +259,6 @@ fn Root() -> impl IntoView {
         Page::WriteFuel => t_string!(i18n, fuel.edit_title),
         Page::Times => t_string!(i18n, times.title),
     };
-    // What is being typed stays for the next time.
-    let close_page = move |_| pages.close();
 
     view! {
         <StatusBar />
@@ -269,7 +267,7 @@ fn Root() -> impl IntoView {
             <PageFrame
                 title=Signal::derive(page_title)
                 close_label=t_string!(i18n, close)
-                on_close=close_page
+                pages
             >
                 <ProblemCard problem=page_problem busy retry />
                 <PageBody page=Signal::derive(move || pages.current())>

@@ -1,6 +1,6 @@
 //! The patterns that every screen is made of. DESIGN.md says when to use which.
 
-use crate::i18n::*;
+use crate::{i18n::*, page_gestures::PageGestures, pages::Pages};
 use leptos::{ev::MouseEvent, html, prelude::*};
 use mavie_rules::Page;
 
@@ -25,24 +25,36 @@ pub fn Sheet(children: Children) -> impl IntoView {
     }
 }
 
-/// Slides up over the hill, whose sky stays visible above it. It stays in place when one page
-/// follows another, so that an editor opened from a page never moves under the keyboard.
-/// Inside go a [`PageBody`] and what must stay in view above it.
+/// Slides up over the hill, whose sky stays visible above it, and down again when it is pulled or
+/// closed. It stays in place when one page follows another, so that an editor opened from a page
+/// never moves under the keyboard. Inside go a [`PageBody`] and what must stay in view above it.
+/// What takes a finger for itself there tells the [`PageGestures`], which are in the context.
 #[component]
 pub fn PageFrame(
     #[prop(into)] title: Signal<&'static str>,
     close_label: &'static str,
-    on_close: impl FnMut(MouseEvent) + 'static,
+    pages: Pages,
     children: Children,
 ) -> impl IntoView {
+    let page = NodeRef::new();
+    let gestures = PageGestures::new(page, pages);
+    provide_context(gestures);
     view! {
-        <main class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto flex max-w-app animate-slide-up flex-col rounded-t-sheet bg-sheet">
-            // Its padding lines up the drawing of the icon with the content, not the room to tap.
-            <header class="flex shrink-0 items-center justify-between gap-2 pt-3.5 pr-1.25 pb-1.5 pl-5">
+        <main
+            node_ref=page
+            class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto flex max-w-app animate-slide-up flex-col rounded-t-sheet bg-sheet shadow-page"
+            on:touchstart=move |event| gestures.began(&event)
+            on:touchmove=move |event| gestures.moved(&event)
+            on:touchend=move |event| gestures.ended(&event)
+            on:touchcancel=move |_| gestures.give_up()
+        >
+            // It never scrolls, so no finger on it is the browser's. Its padding lines up the
+            // drawing of the icon with the content, not the room to tap.
+            <header class="flex shrink-0 touch-none items-center justify-between gap-2 pt-3.5 pr-1.25 pb-1.5 pl-5">
                 <h1 id=PAGE_TITLE_ID class="min-w-0 text-title wrap-anywhere hyphens-auto">
                     {title}
                 </h1>
-                <IconButton icon=Icon::Close label=close_label on_tap=on_close />
+                <IconButton icon=Icon::Close label=close_label on_tap=move |_| gestures.close() />
             </header>
             {children()}
         </main>

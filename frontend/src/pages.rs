@@ -114,12 +114,23 @@ impl Pages {
         self.show(page, self.below.get_value());
     }
 
-    /// Goes back to where the current page was opened from.
+    /// Goes back to where the current page was opened from. What is being typed stays for the next
+    /// time.
     pub fn close(self) {
         self.replace(
             self.below
                 .with_value(|below| below.last().copied().unwrap_or(Page::Home)),
         );
+    }
+
+    /// Whether the current page was opened straight from the home.
+    pub fn lies_over_home(self) -> bool {
+        self.below.with_value(Vec::is_empty)
+    }
+
+    /// Goes back to the home. What is being typed stays for the next time.
+    pub fn close_all(self) {
+        self.replace(Page::Home);
     }
 
     fn show(self, page: Page, mut below: Vec<Page>) {

@@ -59,6 +59,8 @@
 
   /* The edge that a main action stands on, and sinks into when pressed. */
   --shadow-action: 0 5px 0 var(--color-action-edge);
+  /* The edge of a page, whose colour is that of the home's sheet below it. */
+  --shadow-page: 0 0 0 1.5px var(--color-line), 0 0 30px rgb(0 0 0 / 0.22);
 
   --transition-duration-press: 80ms;
   --transition-duration-quick: 180ms;
