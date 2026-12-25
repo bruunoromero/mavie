@@ -1,0 +1,39 @@
+# Checking the app in a browser
+
+```sh
+npm run e2e                       # all of it
+npm run e2e -- home -g "skipped"  # one file, one check
+```
+
+It starts its own `wrangler dev` on port 8790, or uses the one already there. The first build takes minutes, so leave a server running while you work:
+
+```sh
+npx wrangler dev --port 8790 --inspector-port 0 --persist-to .wrangler/e2e
+```
+
+When others work on the same computer, take another port, for the server and as `E2E_PORT`. Otherwise you would check their build.
+
+## Writing one
+
+`mavie` in `e2e/mavie.mjs` is an owner with data and a clock of their own, so checks run side by side.
+
+```js
+test("the last slot comes", async ({ mavie }) => {
+  await mavie.setUp("2026-12-25 18:59", { answers: { "2026-12-25": { slot: "after_work" } } });
+  await mavie.open();
+  await mavie.says("Combinado: às 19:00");
+  await mavie.passUntil("2026-12-25 19:00");
+  await mavie.says("Bora se mexer hoje?");
+});
+```
+
+- Set the time with `setUp`; never look for a time zone where the hour fits. The state is any part of the rules' `State` as JSON, and `mavie.state()` gives what is stored now. Setting the time fires the alarm, so what is due by then happens, but only once: to see several pushes, go from one to the next.
+- The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
+- `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker.
+- Service workers are blocked unless a file or group allows them with `test.use({ serviceWorkers: "allow" })`.
+- Only `Date` and timers of the page follow the set clock. The service worker, the login and push signatures keep the real time.
+- Prove a new check: break what it guards, and see it fail.
+
+## Looking at a screen
+
+Use the same `mavie` in a check of your own and `mavie.page.screenshot(...)`, in a file you don't commit. The sky follows the time you set: 08:00, 14:00, 18:30 and 22:00 show all four.

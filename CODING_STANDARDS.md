@@ -1,0 +1,28 @@
+# Coding standards
+
+For whoever reviews a change. `AGENTS.md` and the documents it names hold the conventions; report what breaks them. The points below are what reviews of this repository kept finding, so look for each one on purpose.
+
+## Is every sentence still true?
+
+Every review so far found documents that the change had made untrue.
+
+- For each behaviour the diff changes, search all Markdown files, code comments and `docs/setup.md` for its words, old names and button labels, not only the files in the diff.
+- `docs/setup.md` is followed step by step by the owner, on any day and at any hour. What it promises to show must hold on all of them.
+- Behaviour is described once, by the tests in `rules/`. A document that retells it is a finding: keep only what the code can't say, such as a reason or a limit.
+- `AGENTS.md` grows only by what every task needs. The rest belongs to the document of its area.
+
+## Does `frontend/` or `backend/` decide something?
+
+A condition there that chooses what the owner is told, what is kept or dropped, or when something happens is a product decision. It belongs in `rules/`, with a test, as a field or method of `Screen`. Typical signs: a raw flag of the `Screen` combined with something else, a comparison of times, a trimming or matching rule that `rules/` has too.
+
+## Does each word mean one thing?
+
+- One name for one concept, in code, documents and glossary. "Silent" once meant both the quiet hours and a day without an answer.
+- A term of `GLOSSARY.md` means only what it says there. A test push is not a Nudge.
+- A new concept of the domain without an entry there is a finding.
+
+## Is it checked where it can break?
+
+- A rule has a test in `rules/tests/` that would fail without it.
+- What only shows in a browser, such as focus, movement around an open editor, a lost answer or being offline, has a check in `e2e/` if a mistake there would cost the owner words, a check-in or a push.
+- Helpers that tests repeat go to `rules/tests/common/` or `e2e/mavie.mjs`.

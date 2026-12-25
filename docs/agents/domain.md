@@ -9,22 +9,6 @@ How the engineering skills should consume this repo's domain documentation when 
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
-## File structure
-
-This is a single-context repo:
-
-```
-/
-├── GLOSSARY.md
-├── docs/adr/
-│   ├── 0001-pwa-before-native.md
-│   └── 0002-one-durable-object-with-a-portable-core.md
-├── rules/       every behaviour, in plain Rust
-├── push/        encrypts and signs pushes, in plain Rust
-├── backend/     Cloudflare Worker and Durable Object
-└── frontend/    Leptos web app
-```
-
 ## Use the glossary's vocabulary
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
