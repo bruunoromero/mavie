@@ -331,12 +331,12 @@ impl Totals {
     }
 }
 
-/// How many wordings each message has below one of the owner's notes and without, and which of
-/// those had their turn.
+/// The words of each message, and which of its wordings had their turn. Those that messages share
+/// below one of the owner's notes take turns of their own.
 struct Wordings {
     push: Value,
-    /// By the name in the locale file, and whether it is about the words below a note.
-    had: BTreeMap<(String, bool), BTreeSet<u64>>,
+    /// By the name in the locale file.
+    had: BTreeMap<String, BTreeSet<u64>>,
 }
 
 impl Wordings {
@@ -356,7 +356,7 @@ impl Wordings {
         let wordings = self.push[name].as_object().unwrap();
         let numbered = wordings.keys().filter(|key| key.starts_with("wording_"));
         let count = numbered.count().max(1);
-        let had = self.had.entry((name.to_owned(), has_note)).or_default();
+        let had = self.had.entry(name.to_owned()).or_default();
         if had.len() == count {
             had.clear();
         }
