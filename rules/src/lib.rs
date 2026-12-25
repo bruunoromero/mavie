@@ -9,6 +9,7 @@ mod celebration;
 mod chance;
 mod days;
 mod fuel;
+mod launch_sequence;
 mod morning_push;
 mod note_of_day;
 mod nudges;
@@ -25,6 +26,7 @@ use jiff::{
     SignedDuration, Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime, Time, time},
 };
+use launch_sequence::SetOff;
 use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
 use nudges::Nudges;
@@ -72,6 +74,9 @@ pub enum Action {
     Answer(Answer),
     /// Takes back today's "not today", so that the day has no answer again.
     TakeBackSkip,
+    /// Says that the owner is on their way, which is the second step of the Launch Sequence.
+    /// It also starts the sequence before its time.
+    SetOff,
     /// Asks for one push right now, to see whether it arrives. Each time sends another, on
     /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
@@ -128,6 +133,7 @@ pub struct State {
     /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
     home_since: Option<DateTime>,
     answers: Answers,
+    set_off: Option<SetOff>,
     morning_push: MorningPush,
     nudges: Nudges,
     test_weeks: TestWeeks,
@@ -192,6 +198,8 @@ pub enum Message {
     NudgeAfter,
     /// Nothing more comes for this slot.
     NudgeLast,
+    /// Any of them once the owner set off.
+    NudgeOnTheWay,
 }
 
 /// A push to send. As JSON, it is exactly what the phone receives.
@@ -280,6 +288,9 @@ pub struct Screen {
     /// that gets it.
     #[serde(default)]
     last_nudge: Option<Timestamp>,
+    /// Whether the owner set off today, also while something else matters more.
+    #[serde(default)]
+    set_off: bool,
 }
 
 /// How a device answers when it is asked for pushes. Only the device itself can tell.
@@ -472,6 +483,7 @@ impl Screen {
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
             Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
+            Action::SetOff => !self.set_off,
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -523,7 +535,11 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
                 state.home_since = Some(now.datetime());
             }
         }
-        Event::Owner(Action::Answer(answer)) => state.answers.set(day_of(now), answer),
+        Event::Owner(Action::Answer(answer)) => {
+            launch_sequence::answered(&mut state, answer, now);
+            state.answers.set(day_of(now), answer);
+        }
+        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => state.answers.take_back_skip(day_of(now)),
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
@@ -594,6 +610,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         answer: state.answers.on(day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
+        set_off: launch_sequence::is_on_the_way(state, day_of(now)),
     }
 }
 
@@ -636,11 +653,12 @@ pub fn sky(now: &Zoned) -> Sky {
     begun.map_or(Sky::Night, |(_, sky)| *sky)
 }
 
-/// When an open app must look again at what it shows, because a sky or a Movement Slot
-/// begins. Like the sky, it is asked for before anything is loaded.
+/// When an open app must look again at what it shows, because a sky, a Movement Slot
+/// or its Launch Sequence begins. Like the sky, it is asked for before anything is loaded.
 pub fn next_moment(now: &Zoned) -> Timestamp {
     let skies = SKIES.iter().map(|(begins, _)| *begins);
-    let slots = MovementSlot::ALL.into_iter().map(MovementSlot::starts);
+    let slots = MovementSlot::ALL.into_iter();
+    let slots = slots.flat_map(|slot| [slot.nudged_from(), slot.starts()]);
     let moments = skies.chain(slots);
     let later_today = moments.clone().filter(|at| *at > now.time()).min();
     let next = match later_today {

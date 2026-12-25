@@ -27,7 +27,7 @@ impl MovementSlot {
         }
     }
 
-    /// When the first Nudge for it goes out.
+    /// When the first Nudge of the slot comes, and the Launch Sequence with it.
     pub fn nudged_from(self) -> Time {
         self.starts() - FIRST_BEFORE_SLOT
     }

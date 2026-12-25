@@ -64,16 +64,16 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     Some(push.only_before_silence(now))
 }
 
-/// How long today's question is still worth asking: until the slot starts that the
-/// day goes by without an answer. `None` if it isn't at all.
+/// How long today's question is still worth asking: until the Launch
+/// Sequence begins that the day goes by without an answer. `None` if it isn't at all.
 fn useful_for(state: &State, now: &Zoned) -> Option<Duration> {
     let today = day_of(now);
     if is_silent(now) || !is_open(state, today) {
         return None;
     }
-    let slot = today.to_datetime(unanswered_slot(state, today)?.starts());
-    let starts = slot.to_zoned(now.time_zone().clone()).ok()?;
-    let left = Duration::try_from(starts.duration_since(now)).ok()?;
+    let sequence = today.to_datetime(unanswered_slot(state, today)?.nudged_from());
+    let begins = sequence.to_zoned(now.time_zone().clone()).ok()?;
+    let left = Duration::try_from(begins.duration_since(now)).ok()?;
     (!left.is_zero()).then_some(left)
 }
 

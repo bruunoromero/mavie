@@ -10,7 +10,7 @@ use mavie_rules::{
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
     Screen,
-    Situation::{HomeDay, Night, Planned, Question, SlotCame, Started},
+    Situation::{GetUp, HomeDay, Night, Planned, Question, Started},
 };
 
 // The 25th is a Friday, a Home Day. The 28th, a Monday, is an Office Day.
@@ -80,20 +80,20 @@ fn what_is_picked_today_only_matters_from_tomorrow_on() {
 fn an_unanswered_day_goes_on_like_one_with_that_slot_picked() {
     let mavie = used_to(&[Lunch]);
 
-    assert_eq!(mavie.situation("2026-12-25 12:59:59"), Question);
-    assert_eq!(mavie.situation("2026-12-25 13:00"), SlotCame(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 12:44:59"), Question);
+    assert_eq!(mavie.situation("2026-12-25 12:45"), GetUp(Lunch));
     assert_eq!(mavie.situation("2026-12-25 20:00"), Night);
 
     // Without asking the backend too.
     let kept = mavie.screen("2026-12-25 09:00");
-    let later = mavie.now("2026-12-25 13:00");
-    assert_eq!(kept.situation(&later), SlotCame(Lunch));
+    let later = mavie.now("2026-12-25 12:45");
+    assert_eq!(kept.situation(&later), GetUp(Lunch));
 }
 
 #[test]
 fn an_answer_still_counts_after_the_usual_slot_came() {
     let mut mavie = used_to(&[BeforeWork]);
-    assert_eq!(mavie.situation("2026-12-25 11:30"), SlotCame(BeforeWork));
+    assert_eq!(mavie.situation("2026-12-25 11:30"), GetUp(BeforeWork));
 
     mavie.owner("2026-12-25 11:30", pick(AfterWork));
     assert_eq!(mavie.situation("2026-12-25 11:30"), Planned(AfterWork));
@@ -109,14 +109,15 @@ fn taking_back_a_skip_after_the_usual_slot_came_goes_straight_to_it() {
 
     mavie.owner("2026-12-25 12:00", TakeBackSkip);
 
-    assert_eq!(mavie.situation("2026-12-25 12:00"), SlotCame(BeforeWork));
+    assert_eq!(mavie.situation("2026-12-25 12:00"), GetUp(BeforeWork));
 }
 
 #[test]
 fn a_day_that_became_a_home_day_too_late_for_the_usual_slot_gets_the_next_one() {
     let day = "2026-12-28";
     for (at, slot, now) in [
-        ("10:59", Some(BeforeWork), Question),
+        ("10:44", Some(BeforeWork), Question),
+        ("10:59", Some(BeforeWork), GetUp(BeforeWork)),
         ("11:00", Some(Lunch), Question),
         ("14:00", Some(AfterWork), Question),
         ("19:00", None, HomeDay),
@@ -138,7 +139,7 @@ fn only_the_flip_itself_moves_the_unanswered_slot() {
     // A repeated request, and a flip of another day.
     mavie.owner("2026-12-28 12:00", set_day(day, Home));
     mavie.owner("2026-12-28 12:01", set_day("2026-12-30", Home));
-    assert_eq!(mavie.situation("2026-12-28 12:01"), SlotCame(BeforeWork));
+    assert_eq!(mavie.situation("2026-12-28 12:01"), GetUp(BeforeWork));
     assert_eq!(
         unanswered_slot(&mavie, "2026-12-30 09:00"),
         Some(BeforeWork)

@@ -3,18 +3,22 @@
 
 use crate::{
     Answer, CheckIn, DayKind, Habit, Message, MovementSlot, Page, Push, State, day_of, is_silent,
+    launch_sequence::{is_on_the_way, set_off_at},
     unanswered_slot,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-/// When each nudge goes out, in minutes from the start of the slot.
+/// When each nudge goes out, in minutes from the start of the slot, as long as the owner
+/// didn't set off.
 const FROM_SLOT: [i64; 4] = [-15, -5, 5, 15];
 /// How long before its slot the first nudge goes out.
 pub(crate) const FIRST_BEFORE_SLOT: SignedDuration = SignedDuration::from_mins(-FROM_SLOT[0]);
 /// Each one is worth sending until the next one's time. This is for the last.
 const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30);
+/// The least time from setting off to the next nudge, and between those after it.
+const APART_ON_THE_WAY: SignedDuration = SignedDuration::from_mins(10);
 /// How far to look for the next one. The question comes first on every Home Day, and every
 /// event plans anew, so this only matters if that day's question was asked before.
 const DAYS_TO_SEARCH: usize = 14;
@@ -53,17 +57,6 @@ impl Nudges {
             (sent.day, sent.slot) == (nudge.day, nudge.slot) && sent.number >= nudge.number
         })
     }
-
-    fn message(&self, nudge: Nudge) -> Message {
-        let is_first_today = self.sent.iter().all(|sent| sent.day != nudge.day);
-        match FROM_SLOT[nudge.number] {
-            _ if nudge.number + 1 == FROM_SLOT.len() => Message::NudgeLast,
-            // It says that the slot is still to come.
-            ..0 if is_first_today => Message::NudgeFirst,
-            ..0 => Message::NudgeBefore,
-            0.. => Message::NudgeAfter,
-        }
-    }
 }
 
 /// Plans the next nudge again, because anything may have changed whether and when to call. One
@@ -84,8 +77,8 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
 /// those before it, so asking again can't send it twice.
 pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     let (nudge, useful_for) = due(state, now)?;
+    let message = message(state, nudge);
     let nudges = &mut state.nudges;
-    let message = nudges.message(nudge);
     let day_before = nudge.day.saturating_sub(1.day());
     nudges.sent.retain(|sent| sent.day >= day_before);
     nudges.sent.push(nudge);
@@ -131,11 +124,11 @@ fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
 /// The nudges of `day` that didn't go out and wouldn't come after a later one that did, in
 /// order. Their time can be over.
 fn left(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
-    let Some(slot) = open_slot(state, day) else {
+    let Some(slot) = nudged_slot(state, day) else {
         return Vec::new();
     };
     let starts = day.to_datetime(slot.starts());
-    let all = FROM_SLOT
+    let mut series: Vec<_> = FROM_SLOT
         .iter()
         .enumerate()
         .filter_map(|(number, minutes)| {
@@ -144,12 +137,37 @@ fn left(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
                 nudge: Nudge { day, slot, number },
                 at: at.to_zoned(zone.clone()).ok()?.timestamp(),
             })
-        });
-    all.filter(|it| !state.nudges.is_over(it.nudge)).collect()
+        })
+        .collect();
+    if let Some(set_off) = set_off_at(state, day) {
+        // Those that were still to come leave time to arrive, and then stay apart.
+        series.retain(|it| it.at > set_off);
+        let mut before = set_off;
+        for it in &mut series {
+            it.at = it.at.max(before + APART_ON_THE_WAY);
+            before = it.at;
+        }
+    }
+    series.retain(|it| !state.nudges.is_over(it.nudge));
+    series
 }
 
-/// The slot that `day` goes by, as long as the owner hasn't responded.
-fn open_slot(state: &State, day: Date) -> Option<MovementSlot> {
+fn message(state: &State, nudge: Nudge) -> Message {
+    let sent = &state.nudges.sent;
+    let is_first_today = sent.iter().all(|sent| sent.day != nudge.day);
+    match FROM_SLOT[nudge.number] {
+        _ if is_on_the_way(state, nudge.day) => Message::NudgeOnTheWay,
+        _ if nudge.number + 1 == FROM_SLOT.len() => Message::NudgeLast,
+        // It says that the slot is still to come.
+        ..0 if is_first_today => Message::NudgeFirst,
+        ..0 => Message::NudgeBefore,
+        0.. => Message::NudgeAfter,
+    }
+}
+
+/// The slot that `day` goes by, as long as it wants nudges: they end here, and nowhere else,
+/// once the owner has responded.
+fn nudged_slot(state: &State, day: Date) -> Option<MovementSlot> {
     let check_in = CheckIn {
         habit: Habit::Movement,
         day,

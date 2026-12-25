@@ -65,6 +65,19 @@
     "skipped_lead": "Valeu por me contar. Amanhã é outro dia.",
     "take_back": "Mudei de ideia"
   },
+  "launch": {
+    "almost_time": "Está quase na hora!",
+    "time": "Chegou a nossa hora!",
+    "get_up": "Levanta, calça o tênis e vem.",
+    "set_off": "Tô indo",
+    "set_off_early": "Já quero ir",
+    "on_the_way": "Me avisa quando chegar.",
+    "on_the_way_lead": "Chegou, valeu.",
+    "arrived": "Cheguei",
+    "cannot_now": "Não dá agora",
+    "what_happened": "Sem problema. O que houve?",
+    "back": "Voltar"
+  },
   "days": {
     "title": "Seus dias",
     "intro": "Nos dias em casa, a gente se mexe. Um toque troca só aquele dia.",
@@ -189,6 +202,10 @@
     "nudge_after": {
       "title": "Chegou a nossa hora!",
       "body": "Levanta, calça o tênis e vem."
+    },
+    "nudge_on_the_way": {
+      "title": "E aí, chegou?",
+      "body": "Me avisa com um toque."
     },
     "nudge_last": {
       "title": "Ainda dá tempo.",

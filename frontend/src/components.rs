@@ -85,7 +85,7 @@ pub fn Dock(children: Children) -> impl IntoView {
 #[component]
 pub fn Message(
     title: impl IntoView + 'static,
-    #[prop(optional)] lead: Option<AnyView>,
+    #[prop(optional_no_strip, into)] lead: Option<AnyView>,
     /// Whether VoiceOver says it at once, because something went wrong.
     #[prop(optional)]
     is_alert: bool,
@@ -177,17 +177,23 @@ pub fn MainLink(label: &'static str, href: &'static str) -> impl IntoView {
 }
 
 /// Answers of equal weight to what the screen asks, side by side for as long as they fit.
-/// Inside go a few [`Choice`]s.
+/// Inside go a few [`Choice`]s. For longer ones there is [`ChoiceList`].
 #[component]
 pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
+}
+
+/// Answers of equal weight that need a line each, one below the other.
+#[component]
+pub fn ChoiceList(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    children.map(|children| view! { <div class="grid gap-2.5">{children()}</div> })
 }
 
 /// One of the answers. None of them is the loud one.
 #[component]
 pub fn Choice(
     #[prop(into)] label: String,
-    /// What it means, in a word.
+    /// What it means, or what follows.
     detail: &'static str,
     #[prop(into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,

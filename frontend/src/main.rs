@@ -20,6 +20,7 @@ mod no_screen;
 mod notifications;
 mod notifications_view;
 mod pages;
+mod places;
 mod problem;
 mod push_log;
 mod receipts;
