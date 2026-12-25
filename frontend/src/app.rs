@@ -17,6 +17,7 @@ use crate::{
     scene::Vignette,
     setting_fields::Changes,
     settings::Settings,
+    sign_in,
     sky::follow_sky,
     storage::{reload_by_itself, take_reloaded_by_itself},
     times::Times,
@@ -68,6 +69,8 @@ fn Root() -> impl IntoView {
         && untrack(|| pages.current()) == Page::Home
         && untrack(|| drafts.open()).is_some_and(|draft| draft.is_changed())
     {
+        // Closing it leads to the other notes, as usual.
+        pages.open(Page::Fuel);
         pages.open(Page::WriteFuel);
     }
     let load = move || {
@@ -92,13 +95,32 @@ fn Root() -> impl IntoView {
     };
     let looks = set_interval_with_handle(look_again, LOOK_EVERY);
     // A Home Screen app is resumed rather than reopened, possibly on another day.
+    let come_back = move || {
+        backend.forget_another_day();
+        backend.opening.set_value(Opening::New);
+        load();
+    };
     let resumed = window_event_listener(ev::visibilitychange, move |_| {
         if document().hidden() {
             backend.was_left.set_value(true);
         } else {
-            backend.forget_another_day();
-            backend.opening.set_value(Opening::New);
-            load();
+            come_back();
+        }
+    });
+    // The browser can also show this page as it was before the owner left it to sign in.
+    let restored = window_event_listener(ev::pageshow, move |shown| {
+        if shown.persisted() {
+            sign_in::forget();
+            backend.problem.set(None);
+            come_back();
+        }
+    });
+    // Like the load that it stands in for.
+    Effect::new(move |was_tapped: Option<()>| {
+        pages.tapped_on_phone.track();
+        if was_tapped.is_some() {
+            window().scroll_to_with_x_and_y(0., 0.);
+            come_back();
         }
     });
     on_cleanup(move || {
@@ -107,6 +129,7 @@ fn Root() -> impl IntoView {
             looks.clear();
         }
         resumed.remove();
+        restored.remove();
     });
 
     // A screen may be older than the subscription it calls broken, so ask again before
@@ -247,13 +270,7 @@ fn Root() -> impl IntoView {
         Page::Times => t_string!(i18n, times.title),
     };
     // What is being typed stays for the next time.
-    let close_page = move |_| {
-        pages.open(match untrack(|| pages.current()) {
-            Page::WriteFuel => Page::Fuel,
-            Page::Anime | Page::Times => pages.opened_from(),
-            _ => Page::Home,
-        });
-    };
+    let close_page = move |_| pages.close();
 
     view! {
         <StatusBar />

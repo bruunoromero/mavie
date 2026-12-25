@@ -1,15 +1,21 @@
-//! Which page is open. The address has it too, so it survives a reload and the browser's
-//! back button works.
+//! Which page is open. Opening one adds no step to the browser's history, because on an iPhone a
+//! swipe from the edge would go back through those. The address names the page, and the browser
+//! keeps the pages below it with that, so both survive a reload.
 
-use crate::service_worker::{listen, tell};
+use crate::service_worker::{listen, listen_and_answer, tell};
 use leptos::{ev, prelude::*, wasm_bindgen::JsValue};
 use mavie_rules::{FROM_PUSH, Page};
 
 #[derive(Clone, Copy)]
 pub struct Pages {
     current: RwSignal<Page>,
+    /// The pages that the current one was opened over, the lowest first. All of them lie over
+    /// the home, which isn't named.
+    below: StoredValue<Vec<Page>>,
     /// Goes off each time a tapped push opened a page, also the one that was already open.
     pub tapped: Trigger,
+    /// Goes off after `tapped` where an iPhone would have loaded the app again.
+    pub tapped_on_phone: Trigger,
     /// Whether the app was loaded by a tapped push, as iPhones do it: they tell nobody but the
     /// address, also when the app was open.
     pub loaded_by_push: bool,
@@ -20,24 +26,30 @@ impl Pages {
     pub fn new() -> Self {
         let pages = Self {
             current: RwSignal::new(in_address()),
+            below: StoredValue::new(kept_below()),
             tapped: Trigger::new(),
+            tapped_on_phone: Trigger::new(),
             loaded_by_push: window().location().search().as_deref() == Ok(FROM_PUSH),
         };
         if pages.loaded_by_push {
             // Said once: a reload isn't another tap.
             pages.replace(in_address());
         }
-        _ = window_event_listener(ev::popstate, move |_| pages.current.set(in_address()));
+        // Mavie adds no steps, but an older build did, and so may the browser.
+        _ = window_event_listener(ev::popstate, move |_| {
+            pages.below.set_value(kept_below());
+            pages.current.set(in_address());
+        });
         // A tapped push asks for a page (`openPage` in service-worker.js). It is kept there
         // until this app takes it, because a message only reaches a running app.
         listen("open", move |page| {
             if let Some(page) = page.as_string() {
-                pages.open(Page::at(&format!("/{page}")));
-                pages.tapped.notify();
+                pages.open_tapped(&format!("/{page}"));
             }
         });
         let take = || tell("take-page");
         listen("page_waiting", move |_| take());
+        pages.take_loads_of_pushes();
         _ = window_event_listener(ev::visibilitychange, move |_| {
             if !document().hidden() {
                 take();
@@ -47,45 +59,101 @@ impl Pages {
         pages
     }
 
+    /// An iPhone loads the address of a tapped push over the open app, which would leave a step
+    /// behind. The service worker holds that load up to ask whether this app opens the page
+    /// itself (`isTaken` in service-worker.js). Without an answer the load goes on.
+    fn take_loads_of_pushes(self) {
+        let asked = StoredValue::new_local(None);
+        let answer = move || {
+            // Not out of sight, where the owner would be left without the page.
+            if !document().hidden()
+                && let Some((path, port)) = asked.try_update_value(Option::take).flatten()
+            {
+                let (path, port): (String, web_sys::MessagePort) = (path, port);
+                self.open_tapped(&path);
+                self.tapped_on_phone.notify();
+                _ = port.post_message(&JsValue::TRUE);
+            }
+        };
+        listen_and_answer("tapped", move |path, port| {
+            asked.set_value(path.as_string().zip(Some(port)));
+            answer();
+        });
+        _ = window_event_listener(ev::visibilitychange, move |_| answer());
+        // The load went on. The browser may show this page again much later.
+        _ = window_event_listener(ev::pagehide, move |_| asked.set_value(None));
+    }
+
+    fn open_tapped(self, path: &str) {
+        self.open(Page::at(path));
+        self.tapped.notify();
+    }
+
     pub fn current(self) -> Page {
         self.current.get()
     }
 
     /// Whether the home is in view, which also asks about meals, and no page lies over it.
     pub fn shows_home(self) -> bool {
-        matches!(self.current(), Page::Home | Page::Meals)
+        is_home(self.current())
     }
 
-    /// Where a page that can be opened from several leads back to. The browser keeps it with
-    /// the page, so it is right also after going back to one, or a reload.
-    pub fn opened_from(self) -> Page {
-        let path = window().history().and_then(|history| history.state());
-        let path = path.ok().and_then(|path| path.as_string());
-        path.map_or(Page::Home, |path| Page::at(&path))
-    }
-
+    /// Opens a page over the current one, or goes back to it if it is below.
     pub fn open(self, page: Page) {
         let current = self.current.get_untracked();
         if current == page {
             return;
         }
-        let opened_from = current.path().into();
-        let history = window().history();
-        _ = history
-            .and_then(|history| history.push_state_with_url(&opened_from, "", Some(page.path())));
-        self.current.set(page);
+        let mut below = self.below.get_value();
+        below.push(current);
+        self.show(page, below);
     }
 
-    /// Opens a page in place of the current one, which going back then skips.
+    /// Opens a page in place of the current one.
     pub fn replace(self, page: Page) {
-        let history = window().history();
-        _ = history.and_then(|history| {
-            history.replace_state_with_url(&JsValue::NULL, "", Some(page.path()))
+        self.show(page, self.below.get_value());
+    }
+
+    /// Goes back to where the current page was opened from.
+    pub fn close(self) {
+        self.replace(
+            self.below
+                .with_value(|below| below.last().copied().unwrap_or(Page::Home)),
+        );
+    }
+
+    fn show(self, page: Page, mut below: Vec<Page>) {
+        if is_home(page) {
+            below.clear();
+        }
+        below.retain(|page| !is_home(*page));
+        // Whatever lay over it is closed.
+        if let Some(at) = below.iter().position(|it| *it == page) {
+            below.truncate(at);
+        }
+        let paths: Vec<_> = below.iter().map(|page| page.path()).collect();
+        // Browsers refuse too many of these in a short time. Then only a reload goes elsewhere.
+        _ = window().history().and_then(|history| {
+            history.replace_state_with_url(&paths.join(" ").into(), "", Some(page.path()))
         });
+        self.below.set_value(below);
         self.current.set(page);
     }
 }
 
+fn is_home(page: Page) -> bool {
+    matches!(page, Page::Home | Page::Meals)
+}
+
 fn in_address() -> Page {
     Page::at(&window().location().pathname().unwrap_or_default())
+}
+
+/// What `show` kept, or an older build, which kept only one.
+fn kept_below() -> Vec<Page> {
+    let kept = window().history().and_then(|history| history.state());
+    let kept = kept.ok().and_then(|kept| kept.as_string());
+    let pages = kept.unwrap_or_default();
+    let pages = pages.split_whitespace().map(Page::at);
+    pages.filter(|page| !is_home(*page)).collect()
 }

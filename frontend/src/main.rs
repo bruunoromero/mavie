@@ -33,6 +33,7 @@ mod scene;
 mod service_worker;
 mod setting_fields;
 mod settings;
+mod sign_in;
 mod sky;
 mod slots;
 mod storage;
@@ -43,7 +44,18 @@ mod tiny_versions;
 mod updates;
 mod water;
 
+use std::time::Duration;
+
+/// How long the browser gets to leave this page. Well over what it needs.
+const TIME_TO_LEAVE: Duration = Duration::from_secs(1);
+
 fn main() {
     console_error_panic_hook::set_once();
-    leptos::mount::mount_to_body(app::App);
+    let start = || leptos::mount::mount_to_body(app::App);
+    if sign_in::go_back() {
+        // Only seen if the browser stays here after all.
+        leptos::prelude::set_timeout(start, TIME_TO_LEAVE);
+    } else {
+        start();
+    }
 }

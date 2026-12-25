@@ -79,7 +79,7 @@ pub fn AnimeEditor(form: AnimeForm, backend: Backend, pages: Pages) -> impl Into
         let known = known(screen);
         if known.is_some() && known == form.sent.get_value() {
             form.forget();
-            pages.replace(pages.opened_from());
+            pages.close();
         }
     });
 

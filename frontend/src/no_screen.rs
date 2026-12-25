@@ -6,6 +6,7 @@ use crate::{
     i18n::*,
     motion::Pose,
     problem::Problem,
+    sign_in,
 };
 use leptos::prelude::*;
 use mavie_rules::{Mood, Sky, mood};
@@ -76,7 +77,7 @@ pub fn Welcome() -> impl IntoView {
     };
     view! {
         <Message title lead=lead.into_any() is_alert>
-            <MainLink label=t_string!(i18n, login.button) href=LOGIN_URL />
+            <MainLink label=t_string!(i18n, login.button) href=LOGIN_URL on:click=sign_in::leave />
         </Message>
     }
 }

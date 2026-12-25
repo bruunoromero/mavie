@@ -103,6 +103,9 @@ class Mavie {
     await this.page.clock.fastForward(at(time) - now);
   }
 
+  /** How many steps the browser's history has, with those ahead. */
+  steps = () => this.page.evaluate(() => history.length);
+
   /** The home, or the page over it. */
   get main() {
     return this.page.locator("main:not([inert])");

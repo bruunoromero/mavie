@@ -8,7 +8,7 @@ Before you change something, read what covers it. Each says what the code can't 
 - What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals: `docs/home.md`
 - Pushes, notifications, the test week, receipts, alarms, the phone's subscription: `docs/pushes.md`
 - Fuel notes, their editor, drafts: `docs/fuel.md`
-- The build, tools, service worker, updates, login, a new endpoint, a setting of the build (not one of the owner's), secrets, CI, deployment: `docs/building.md`
+- The build, tools, service worker, updates, addresses and the browser's history, login, a new endpoint, a setting of the build (not one of the owner's), secrets, CI, deployment: `docs/building.md`
 - A new feature or habit, or a fact about the owner's life in code or text: `docs/later.md`
 - Names, in code and text: `GLOSSARY.md`; past decisions: `docs/adr/`. How to use both: `docs/agents/domain.md`
 

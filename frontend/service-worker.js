@@ -9,6 +9,8 @@
 // It also puts `MESSAGES` there: the words for each push, from the locale file.
 
 const PAGE = "/";
+// What the address of a declarative push ends with: `FROM_PUSH` in the rules.
+const FROM_PUSH = "?tapped";
 const cacheName = `mavie-${FILES[PAGE]}`;
 // Outlives every build: when each push arrived, until the backend knows.
 const RECEIPTS = "receipts";
@@ -19,6 +21,8 @@ const TAPPED = "tapped";
 const TAP_LASTS_MS = 60_000;
 // Well within the time a closed app gets to handle a push.
 const REPORT_TIMEOUT_MS = 10_000;
+// Enough for an app that has to wake up first. Without an answer the owner waits this long.
+const ANSWER_TIMEOUT_MS = 1_000;
 
 addEventListener("install", (event) => {
   // A checksum that doesn't match (a deploy happening right now) fails the
@@ -63,6 +67,10 @@ addEventListener("fetch", (event) => {
   ) {
     return;
   }
+  if (request.mode === "navigate" && url.search === FROM_PUSH) {
+    event.respondWith(openTapped(event, url.pathname));
+    return;
+  }
   const path = request.mode === "navigate" ? PAGE : url.pathname;
   if (Object.hasOwn(FILES, path)) {
     event.respondWith(fromCache(path, request));
@@ -72,6 +80,42 @@ addEventListener("fetch", (event) => {
 async function fromCache(path, request) {
   const cache = await caches.open(cacheName);
   return (await cache.match(path)) ?? fetch(request);
+}
+
+// An iPhone loads the address of a tapped declarative push over the open app, which adds a step
+// to its history: a swipe would go back to it. An answer without content leaves the app as it is
+// and adds none, so the app opens the page itself. Whenever that isn't certain, the page loads.
+async function openTapped({ request, resultingClientId }, path) {
+  // At the same time, so that a closed app opens as fast as ever.
+  const [isOpen, page] = await Promise.allSettled([
+    isTaken(path, resultingClientId),
+    fromCache(PAGE, request),
+  ]);
+  if (isOpen.value) {
+    return new Response(null, { status: 204 });
+  }
+  return page.value ?? fetch(request);
+}
+
+async function isTaken(path, loading) {
+  try {
+    const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    const apps = windows.filter(({ id }) => id !== loading);
+    // With several, another one than the owner looks at could take it.
+    if (apps.length !== 1) {
+      return false;
+    }
+    const { port1, port2 } = new MessageChannel();
+    const answer = new Promise((resolve) => {
+      port1.onmessage = () => resolve(true);
+      setTimeout(resolve, ANSWER_TIMEOUT_MS, false);
+    });
+    // `take_loads_of_pushes` in frontend/src/pages.rs. It answers once the page is open.
+    apps[0].postMessage({ tapped: path }, [port2]);
+    return await answer;
+  } catch {
+    return false;
+  }
 }
 
 // The data is a `Push` from the rules. Newer iPhones show a declarative one by themselves and

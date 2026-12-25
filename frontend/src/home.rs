@@ -378,7 +378,7 @@ pub fn Home(
 
     view! {
         <main
-            class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip select-none"
+            class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip"
             inert=is_covered
             on:pointerdown:capture=move |_| celebrations.touched()
             on:click:capture=move |tap| celebrations.tapped(&tap)

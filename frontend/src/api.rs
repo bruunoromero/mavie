@@ -2,7 +2,10 @@
 //! show.
 
 use gloo_net::http::{Request, RequestBuilder, Response};
+use js_sys::Promise;
+use leptos::prelude::window;
 use mavie_rules::{Action, Screen};
+use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortSignal, PushSubscription};
 
 /// Where the browser goes to sign in with Google. It must open in the same window, so
@@ -11,6 +14,9 @@ pub const LOGIN_URL: &str = "/api/auth/login";
 
 /// On a bad connection a request can hang for a minute; the owner shouldn't wait that long.
 const TIMEOUT_MS: u32 = 15_000;
+
+/// How long to wait before the second try of [`send`]. The browser needs a few milliseconds.
+const PAUSE_MS: i32 = 300;
 
 /// Why the backend gave no usable answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,14 +39,14 @@ impl From<gloo_net::Error> for ApiError {
 }
 
 pub async fn fetch_screen() -> Result<Screen, ApiError> {
-    read(prepare(Request::get("/api/screen")).send().await?).await
+    read(send(|| prepare(Request::get("/api/screen")).build()).await?).await
 }
 
 /// The same, and tells that the owner opened the app. Telling it twice is harmless. Also gives
 /// whether the backend took it: an older one can't, and any can fail, but the owner gets their
 /// screen all the same if possible.
 pub async fn open_screen() -> (Result<Screen, ApiError>, bool) {
-    let response = match prepare(Request::post("/api/screen")).send().await {
+    let response = match send(|| prepare(Request::post("/api/screen")).build()).await {
         Ok(response) => response,
         Err(error) => return (Err(error.into()), false),
     };
@@ -58,18 +64,46 @@ pub async fn send_action(action: &Action) -> Result<Screen, ApiError> {
 
 /// The key to subscribe to pushes with.
 pub async fn fetch_push_key() -> Result<String, ApiError> {
-    let response = prepare(Request::post("/api/push/key")).send().await?;
+    let response = send(|| prepare(Request::post("/api/push/key")).build()).await?;
     Ok(accept(response)?.text().await?)
 }
 
 /// Makes this phone the one that gets the pushes.
 pub async fn save_subscription(subscription: &PushSubscription) -> Result<(), ApiError> {
     let json = js_sys::JSON::stringify(subscription).map_err(|_| ApiError::Failed)?;
-    let request = prepare(Request::post("/api/push/subscription"))
-        .header("Content-Type", "application/json")
-        .body(json)?;
-    accept(request.send().await?)?;
+    let request = || {
+        prepare(Request::post("/api/push/subscription"))
+            .header("Content-Type", "application/json")
+            .body(&json)
+    };
+    accept(send(request).await?)?;
     Ok(())
+}
+
+/// Sends a request that may arrive twice.
+///
+/// Safari cuts off all that runs when it begins to load the address of a tapped push, also if
+/// the app then opens the page itself. So the connection only gets the blame after a second try.
+async fn send(
+    request: impl Fn() -> Result<Request, gloo_net::Error>,
+) -> Result<Response, gloo_net::Error> {
+    match request()?.send().await {
+        // Unlike one that took too long.
+        Err(gloo_net::Error::JsError(error))
+            if error.name == "TypeError" && window().navigator().on_line() =>
+        {
+            pause().await;
+            request()?.send().await
+        }
+        answer => answer,
+    }
+}
+
+async fn pause() {
+    let over = Promise::new(&mut |resolve, _| {
+        _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, PAUSE_MS);
+    });
+    _ = JsFuture::from(over).await;
 }
 
 async fn read(response: Response) -> Result<Screen, ApiError> {

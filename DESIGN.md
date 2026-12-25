@@ -78,5 +78,6 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 ## Access
 
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
+- Only what the owner writes can be selected (`frontend/style/main.css`): holding a finger on anything else does nothing.
 - Drawings are hidden from VoiceOver (`aria-hidden`). The one that says something of its own, the flowers, has its name in an element over the scene.
 - What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page. iOS draws that clock, always in white, so in the morning and the afternoon its contrast is only about 2.5 to 4 to 1: a shade dark enough for 4.5 lies over those skies like a heavy bar.

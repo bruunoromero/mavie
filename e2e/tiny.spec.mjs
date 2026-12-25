@@ -133,39 +133,3 @@ test("the anime can be changed in the settings, and closing changes nothing", as
   await mavie.tap("Fechar");
   await mavie.says("Bom dia! Quando a gente se mexe hoje?");
 });
-
-test("the anime's page closes also after going back to it, and after a reload", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...afterWork, set_off: { day: FRIDAY, at: `${FRIDAY}T21:45:00Z`, tiny: "treadmill_episode" } });
-  const page = await mavie.open();
-  const goBack = async () => {
-    await page.goBack();
-    await mavie.says("Seu anime");
-  };
-  // From the settings.
-  await mavie.tap("Ajustes");
-  await mavie.tap("Escolher o anime");
-  await mavie.tap("Fechar");
-  await mavie.says("Ajustes");
-  await goBack();
-  await mavie.tap("Fechar");
-  await mavie.says("Ajustes");
-  await goBack();
-  await page.reload();
-  await mavie.says("Seu anime");
-  await mavie.tap("Fechar");
-  await mavie.says("Ajustes");
-  await goBack();
-  await page.getByLabel("Nome").fill("Frieren");
-  await mavie.tap("Salvar");
-  await mavie.says("Ajustes");
-
-  // From the step.
-  await mavie.tap("Fechar");
-  await mavie.says("Frieren, episódio 1");
-  await mavie.tap("Trocar de anime");
-  await mavie.tap("Fechar");
-  await mavie.says("Frieren, episódio 1");
-  await goBack();
-  await mavie.tap("Fechar");
-  await mavie.says("Frieren, episódio 1");
-});

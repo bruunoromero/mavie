@@ -51,8 +51,24 @@ async function deliver(mavie, push) {
   await new Promise((resolve) => setTimeout(resolve, 300));
 }
 
-/** Taps a declarative push on an iPhone, which loads its address and tells nobody. */
-const tapOnPhone = (mavie, text) => mavie.page.goto(shownByPhone(text).navigate);
+/** Loads the address of a declarative push, as an iPhone does when it is tapped. */
+const load = async ({ page }, text) => {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // What a load that ends without content says here.
+  await page.goto(shownByPhone(text).navigate).catch((error) => {
+    if (!error.message.includes("ERR_ABORTED")) throw error;
+  });
+};
+
+/** Taps a declarative push while the app is open, which opens the page itself. */
+async function tapOnPhone(mavie, text) {
+  const { page } = mavie;
+  const steps = await mavie.steps();
+  await page.evaluate(() => (window.isSame = true));
+  await load(mavie, text);
+  expect(await page.evaluate(() => window.isSame)).toBe(true);
+  expect(await mavie.steps()).toBe(steps);
+}
 
 const worker = ({ context }) => context.serviceWorkers()[0];
 const shown = (mavie) =>
@@ -537,6 +553,124 @@ test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ ma
   await mavie.page.close();
   await mavie.open(shownByPhone(nudge).navigate);
   await mavie.says("Está quase na hora!");
+});
+
+test.describe("a tapped push, whatever the open app does,", () => {
+  const QUESTION_TITLE = "Você comeu de um jeito que te fez bem hoje?";
+  let push;
+
+  test.beforeEach(async ({ mavie, pushService }) => {
+    await mavie.setUp(`${FRIDAY} 21:59`, { answers: { [FRIDAY]: "skip" } });
+    await openSubscribed(mavie, pushService);
+    await mavie.passUntil(`${FRIDAY} 22:00`);
+    [push] = pushService.texts;
+    await mavie.page.close();
+    // Comes before the app's own listeners, and holds the service worker's question up for
+    // `window.delay` milliseconds, or for good if it is null.
+    await mavie.context.addInitScript(() => {
+      window.asked = 0;
+      navigator.serviceWorker.addEventListener("message", (message) => {
+        if (!message.data.tapped || message.isAgain) return;
+        window.asked += 1;
+        if (window.delay === undefined) return;
+        message.stopImmediatePropagation();
+        if (window.delay === null) return;
+        const { data, ports } = message;
+        const again = Object.assign(new MessageEvent("message", { data, ports }), { isAgain: true });
+        setTimeout(() => navigator.serviceWorker.dispatchEvent(again), window.delay);
+      });
+      Object.defineProperty(document, "hidden", { get: () => !!window.isAway });
+    });
+  });
+
+  /** Opens the app at a page, set up by `prepare`. */
+  const open = async (mavie, prepare = () => {}) => {
+    await mavie.open();
+    await mavie.tap("Suas notas");
+    await mavie.page.evaluate(() => (window.isSame = true));
+    await mavie.page.evaluate(prepare);
+  };
+  const showsQuestion = async (mavie, { isSame }) => {
+    await mavie.says(QUESTION_TITLE);
+    await expect(mavie.page).toHaveURL(`${mavie.url}/meals`);
+    expect(await mavie.page.evaluate(() => !!window.isSame)).toBe(isSame);
+  };
+
+  for (const [name, prepare] of [
+    // An older build doesn't answer either.
+    ["loads if it doesn't answer", () => (window.delay = null)],
+    ["loads if it answers too late", () => (window.delay = 1_500)],
+    ["loads if it stays out of sight", () => (window.isAway = true)],
+  ]) {
+    test(name, async ({ mavie }) => {
+      await open(mavie, prepare);
+      await load(mavie, push);
+      await showsQuestion(mavie, { isSame: false });
+    });
+  }
+
+  test("is taken once it is back in sight", async ({ mavie }) => {
+    await open(mavie, () => {
+      window.isAway = true;
+      setTimeout(() => {
+        window.isAway = false;
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+      }, 300);
+    });
+    await load(mavie, push);
+    await showsQuestion(mavie, { isSame: true });
+  });
+
+  test("is taken, and what Safari cuts off then is asked for again", async ({ mavie, context }) => {
+    await open(mavie, () => {
+      window.said = "";
+      new MutationObserver(() => (window.said += document.body.innerText)).observe(document.body, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    let isCutOff = false;
+    await context.route("**/api/screen", (route) => {
+      if (isCutOff) return route.continue();
+      isCutOff = true;
+      return route.abort();
+    });
+    await tapOnPhone(mavie, push);
+    await showsQuestion(mavie, { isSame: true });
+    await expect(mavie.button("Sim")).toBeEnabled();
+    expect(isCutOff).toBe(true);
+    expect(await mavie.page.evaluate(() => window.said)).not.toContain("sem internet");
+  });
+
+  test("is taken without a connection", async ({ mavie, context }) => {
+    await open(mavie);
+    await context.setOffline(true);
+    await tapOnPhone(mavie, push);
+    await mavie.says("Você está sem internet.");
+    await context.setOffline(false);
+    await mavie.page.clock.fastForward(5_100);
+    await showsQuestion(mavie, { isSame: true });
+  });
+
+  test("loads in its own window if there are two", async ({ mavie }) => {
+    await open(mavie);
+    const other = mavie.page;
+    await open(mavie);
+    await load(mavie, push);
+    await showsQuestion(mavie, { isSame: false });
+    await expect(other).toHaveURL(`${mavie.url}/fuel`);
+    expect(await other.evaluate(() => window.asked)).toBe(0);
+  });
+
+  test("is taken while signed out, where the welcome stays", async ({ mavie, context }) => {
+    await context.route("**/api/**", (route) => route.fulfill({ status: 401 }));
+    await mavie.open();
+    await mavie.says("Oi, eu sou Mavie!");
+    await tapOnPhone(mavie, push);
+    await expect(mavie.page).toHaveURL(`${mavie.url}/meals`);
+    await mavie.says("Oi, eu sou Mavie!");
+  });
 });
 
 test("a due push goes out by the backend's own alarm", async ({ mavie, pushService }) => {

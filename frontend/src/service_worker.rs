@@ -6,7 +6,7 @@ use leptos::{
     wasm_bindgen::{JsCast, JsValue, closure::Closure},
 };
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{MessageEvent, ServiceWorkerRegistration};
+use web_sys::{MessageEvent, MessagePort, ServiceWorkerRegistration};
 
 /// Browsers offer service workers only over HTTPS and on localhost.
 pub fn is_offered() -> bool {
@@ -33,6 +33,19 @@ pub fn tell(message: &'static str) {
 
 /// Calls `act` with what each message has under `name`, for as long as the page lives.
 pub fn listen(name: &'static str, act: impl Fn(JsValue) + 'static) {
+    on_message(name, move |value, _| act(value));
+}
+
+/// The same for messages that wait for an answer, which goes to the port.
+pub fn listen_and_answer(name: &'static str, act: impl Fn(JsValue, MessagePort) + 'static) {
+    on_message(name, move |value, message| {
+        if let Ok(port) = message.ports().get(0).dyn_into() {
+            act(value, port);
+        }
+    });
+}
+
+fn on_message(name: &'static str, act: impl Fn(JsValue, &MessageEvent) + 'static) {
     if !is_offered() {
         return;
     }
@@ -40,7 +53,7 @@ pub fn listen(name: &'static str, act: impl Fn(JsValue) + 'static) {
         if let Ok(value) = js_sys::Reflect::get(&message.data(), &name.into())
             && !value.is_undefined()
         {
-            act(value);
+            act(value, &message);
         }
     });
     _ = window()

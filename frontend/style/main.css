@@ -22,6 +22,24 @@
   body {
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+    /* Holding a finger on Mavie's own words, buttons and pictures does nothing. Never set this
+       with `*`: it would reach the fields. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* The owner's words can be selected, copied and pasted where they write them. */
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  a,
+  img {
+    -webkit-user-drag: none;
   }
 
   button,
