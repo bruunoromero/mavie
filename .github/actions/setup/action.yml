@@ -17,6 +17,9 @@ runs:
       with:
         path: .tools
         key: tools-${{ runner.os }}-${{ hashFiles('package.json', 'rust-toolchain.toml') }}
+        # Compiling the tools takes over ten minutes. From an older cache, the install step
+        # below only compiles the ones whose version changed.
+        restore-keys: tools-${{ runner.os }}-
     - run: npm ci
       shell: bash
     - name: Install build tools
