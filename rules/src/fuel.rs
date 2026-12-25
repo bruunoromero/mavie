@@ -207,6 +207,18 @@ impl Notes {
         self.live().any(|(live, _)| live == id)
     }
 
+    /// Whether it is a note, or can still be brought back.
+    pub(crate) fn remembers(&self, id: FuelId) -> bool {
+        self.0.iter().any(|stored| stored.id == id)
+    }
+
+    /// The words of a note that is not deleted.
+    pub(crate) fn text(&self, id: FuelId) -> Option<&str> {
+        let mut live = self.0.iter().filter(|stored| stored.deleted_on.is_none());
+        let stored = live.find(|stored| stored.id == id)?;
+        Some(&stored.text)
+    }
+
     /// The notes that are not deleted, and whether each is strong.
     pub(crate) fn live(&self) -> impl Iterator<Item = (FuelId, bool)> + Clone {
         let live = self.0.iter().filter(|stored| stored.deleted_on.is_none());

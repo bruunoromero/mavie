@@ -12,6 +12,7 @@ mod fuel;
 mod launch_sequence;
 mod morning_push;
 mod note_of_day;
+mod nudge_notes;
 mod nudges;
 mod question;
 mod situation;
@@ -29,6 +30,7 @@ use jiff::{
 use launch_sequence::SetOff;
 use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
+use nudge_notes::NudgeNotes;
 use nudges::Nudges;
 use question::Answers;
 pub use question::{Answer, MovementSlot};
@@ -136,6 +138,7 @@ pub struct State {
     set_off: Option<SetOff>,
     morning_push: MorningPush,
     nudges: Nudges,
+    nudge_notes: NudgeNotes,
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
@@ -214,6 +217,11 @@ pub struct Push {
     /// Which push of a test week it is. No two have the same number.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_push: Option<u32>,
+    /// One of the owner's Fuel notes, which the phone shows in place of the message's own words.
+    /// An older one doesn't know it, so the message must do without. It is private: never log
+    /// it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 impl Push {
@@ -223,6 +231,7 @@ impl Push {
             opens: Page::Notifications,
             useful_for: TEST_USEFUL_FOR,
             test_push: None,
+            note: None,
         }
     }
 

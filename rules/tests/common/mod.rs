@@ -5,8 +5,8 @@
 
 use jiff::{Timestamp, Zoned};
 use mavie_rules::{
-    Action, Answer, DayKind, Event, MovementSlot, Outcome, Push, Screen, Situation, State, handle,
-    screen,
+    Action, Answer, DayKind, Event, FuelDraft, FuelId, MovementSlot, Outcome, Push, Screen,
+    Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -23,6 +23,13 @@ pub fn answer(answer: Answer) -> Action {
 
 pub fn pick(slot: MovementSlot) -> Action {
     answer(Answer::Slot(slot))
+}
+
+/// Writes a new Fuel note.
+pub fn write_fuel(id: u64, text: &str) -> Action {
+    let mut draft = FuelDraft::new(FuelId(id));
+    draft.text = text.to_owned();
+    Action::WriteFuel(draft)
 }
 
 /// Mavie as the owner lives with it. Between events the state is stored and read

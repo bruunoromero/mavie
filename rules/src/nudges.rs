@@ -13,6 +13,8 @@ use std::time::Duration;
 /// When each nudge goes out, in minutes from the start of the slot, as long as the owner
 /// didn't set off.
 const FROM_SLOT: [i64; 4] = [-15, -5, 5, 15];
+/// The places in that series of those that can carry one of the owner's notes.
+const WITH_NOTE: [usize; 2] = [1, 3];
 /// How long before its slot the first nudge goes out.
 pub(crate) const FIRST_BEFORE_SLOT: SignedDuration = SignedDuration::from_mins(-FROM_SLOT[0]);
 /// Each one is worth sending until the next one's time. This is for the last.
@@ -78,6 +80,11 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
 pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     let (nudge, useful_for) = due(state, now)?;
     let message = message(state, nudge);
+    let note = if carries_note(message, nudge) {
+        state.nudge_notes.take_next(&state.fuel)
+    } else {
+        None
+    };
     let nudges = &mut state.nudges;
     let day_before = nudge.day.saturating_sub(1.day());
     nudges.sent.retain(|sent| sent.day >= day_before);
@@ -87,6 +94,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         opens: Page::Home,
         useful_for,
         test_push: None,
+        note,
     };
     Some(push.only_before_silence(now))
 }
@@ -163,6 +171,15 @@ fn message(state: &State, nudge: Nudge) -> Message {
         ..0 => Message::NudgeBefore,
         0.. => Message::NudgeAfter,
     }
+}
+
+/// Not one with something of its own to say, whatever its place in the series.
+fn carries_note(message: Message, nudge: Nudge) -> bool {
+    let is_about_slot = matches!(
+        message,
+        Message::NudgeBefore | Message::NudgeAfter | Message::NudgeLast
+    );
+    is_about_slot && WITH_NOTE.contains(&nudge.number)
 }
 
 /// The slot that `day` goes by, as long as it wants nudges: they end here, and nowhere else,

@@ -211,6 +211,10 @@
       "title": "Ainda dá tempo.",
       "body": "Do jeito que der. Começar já vale."
     },
+    "with_note": {
+      "title": "“{{ note }}”",
+      "body": "Bora? Eu já calcei o tênis."
+    },
     "unknown": {
       "title": "Mavie",
       "body": "Tem algo para você no app."

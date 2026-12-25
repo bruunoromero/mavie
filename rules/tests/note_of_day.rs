@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Mavie, SAO_PAULO};
+use common::{Mavie, SAO_PAULO, write_fuel};
 use jiff::{ToSpan, civil::date};
 use mavie_rules::{
     Action::{self, CheckIn, DeleteFuel, MarkFuel, RestoreFuel, WriteFuel},
@@ -12,9 +12,7 @@ use mavie_rules::{
 };
 
 fn write(mavie: &mut Mavie, local_time: &str, id: u64, text: &str) {
-    let mut draft = FuelDraft::new(FuelId(id));
-    draft.text = text.to_owned();
-    mavie.owner(local_time, WriteFuel(draft));
+    mavie.owner(local_time, write_fuel(id, text));
 }
 
 fn mark(id: u64, strong: bool) -> Action {

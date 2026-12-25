@@ -84,7 +84,7 @@ addEventListener("push", (event) => {
   } catch {
     // Still a push, only an unreadable one.
   }
-  const { title, body } = MESSAGES[push.message] ?? MESSAGES.unknown;
+  const { title, body } = wordsOf(push);
   // Without an icon: Chrome would wait for the download, and iPhones show the app's own.
   event.waitUntil(
     registration.showNotification(title, {
@@ -99,6 +99,16 @@ addEventListener("push", (event) => {
       .catch((error) => console.error("Receipt not reported", error)),
   );
 });
+
+// Some pushes carry one of the owner's notes, which stands in for the message's own words.
+function wordsOf({ message, note }) {
+  if (typeof note === "string" && note) {
+    const { title, body } = MESSAGES.with_note;
+    // A function, because a note may contain "$&", which means something in a plain text.
+    return { title: title.replace("{{ note }}", () => note), body };
+  }
+  return MESSAGES[message] ?? MESSAGES.unknown;
+}
 
 // Only the pushes of a test week have a number. Each receipt is an entry of its own, so
 // that pushes arriving together can't overwrite each other's.

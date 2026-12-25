@@ -44,9 +44,13 @@ test("it can start early, and goes on where it was, also at night", async ({ mav
 
 test("both steps have a way out that leads back to them", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  await mavie.act({ write_fuel: { id: 1, text: NOTE } });
   await mavie.open();
+  const note = mavie.main.getByText(NOTE);
+  await expect(note).toBeVisible();
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema. O que houve?");
+  await expect(note).toBeHidden();
   // The slot itself doesn't interrupt the owner here.
   await mavie.passInApp(`${FRIDAY} 19:00`);
   await mavie.says("Sem problema. O que houve?");

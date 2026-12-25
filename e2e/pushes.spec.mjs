@@ -105,6 +105,34 @@ test("nudges follow up around the slot, until a check-in", async ({ mavie, pushS
   }
 });
 
+test("some nudges carry a note, a long one shortened", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.act({ write_fuel: { id: 1, text: "Custa R$& nada: subir a serra" } });
+  await mavie.act({ write_fuel: { id: 2, text: "Rir alto com eles\n".repeat(200).trim() } });
+  await openSubscribed(mavie, pushService);
+  await mavie.act({ answer: { slot: "lunch" } });
+  for (const time of ["12:45", "12:55", "13:05", "13:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
+  const long = "Rir alto com eles ".repeat(4).trim() + " Rir…";
+  expect(pushService.pushes).toMatchObject([
+    { message: "nudge_first" },
+    { message: "nudge_before", note: "Custa R$& nada: subir a serra" },
+    { message: "nudge_after" },
+    { message: "nudge_last", note: long },
+  ]);
+  for (const push of pushService.pushes) await deliver(mavie, push);
+  await expect.poll(async () => (await shown(mavie)).sort()).toEqual(
+    [
+      "Daqui a pouco, nós dois.",
+      "“Custa R$& nada: subir a serra”",
+      "Chegou a nossa hora!",
+      `“${long}”`,
+    ].sort(),
+  );
+  // A note that this service worker can't read leaves the message its own words.
+  await deliver(mavie, { message: "nudge_before", note: { from: "a newer backend" } });
+  await expect.poll(() => shown(mavie)).toContain("Está quase na hora!");
+});
+
 test("Mavie promises to call only while pushes arrive", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);

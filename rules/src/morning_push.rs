@@ -60,6 +60,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         opens: Page::Home,
         useful_for,
         test_push: None,
+        note: None,
     };
     Some(push.only_before_silence(now))
 }
