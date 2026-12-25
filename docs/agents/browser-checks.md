@@ -29,6 +29,7 @@ test("the last slot comes", async ({ mavie }) => {
 
 - Set the time with `setUp`; never look for a time zone where the hour fits. The state is any part of the rules' `State` as JSON, and `mavie.state()` gives what is stored now. Setting the time fires the alarm, so what is due by then happens, but only once: to see several pushes, go from one to the next.
 - The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
+- A home without stored Themes offers one (`mavie.proposal`) as soon as it is calm. `mavie.offers` leaves its answers out, as it does the foot.
 - `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker. `shownByPhone` gives what an iPhone shows without one.
 - Service workers are blocked unless a file or group allows them with `test.use({ serviceWorkers: "allow" })`.
 - Only `Date` and timers of the page follow the set clock. The service worker, the login and push signatures keep the real time.

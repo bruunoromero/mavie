@@ -1,0 +1,80 @@
+//! What Mavie proposes on a calm home, in a quiet card between what matters now and the foot.
+
+use crate::{
+    app::Backend,
+    components::{ActionPair, QuietAction},
+    i18n::*,
+    theme,
+};
+use leptos::prelude::*;
+use mavie_rules::{Action, Proposal};
+
+/// There is at most one. Once it has an answer, its room stays for as long as the home says the
+/// same as before, or everything above it would move under the finger.
+#[component]
+pub fn ProposalCard<T>(
+    proposal: Memo<Option<Proposal>>,
+    /// What the home says above it.
+    message: Memo<T>,
+    backend: Backend,
+) -> impl IntoView
+where
+    T: Clone + PartialEq + Send + Sync + 'static,
+{
+    let i18n = use_i18n();
+    let room = Memo::new(move |before: Option<&Option<(T, Proposal)>>| {
+        let message = message.get();
+        match proposal.get() {
+            Some(proposal) => Some((message, proposal)),
+            None => before.cloned().flatten().filter(|(it, _)| *it == message),
+        }
+    });
+    let shown = Memo::new(move |_| room.with(|room| room.as_ref().map(|(_, proposal)| *proposal)));
+    let is_answered = Memo::new(move |_| proposal.with(Option::is_none));
+    // What Mavie says to the last answer.
+    let response = RwSignal::new("");
+    let answer = move |label, action: Action, words| {
+        let on_tap = move |_| {
+            response.set(words);
+            backend.act(action.clone());
+        };
+        view! { <QuietAction label disabled=backend.busy on_tap /> }
+    };
+    move || {
+        shown.get().map(|proposal| {
+            let (ask, name, about, accept, decline) = match proposal {
+                Proposal::Theme(theme) => {
+                    let words = theme::words(i18n, theme);
+                    let accept = answer(
+                        t_string!(i18n, theme.accept),
+                        Action::AcceptTheme(theme),
+                        t_string!(i18n, theme.accepted),
+                    );
+                    let decline = answer(
+                        t_string!(i18n, theme.decline),
+                        Action::DeclineTheme(theme),
+                        t_string!(i18n, theme.declined),
+                    );
+                    let ask = t_string!(i18n, theme.offer);
+                    (ask, words.name, words.about, accept, decline)
+                }
+            };
+            view! {
+                <section
+                    data-proposal
+                    class="mt-4 grid items-center rounded-card border border-line px-4 pt-3 pb-1 *:col-start-1 *:row-start-1"
+                >
+                    <div class:invisible=is_answered>
+                        <p class="text-small opacity-85">{ask}</p>
+                        <h2 class="mt-0.5 text-lead font-semibold">{name}</h2>
+                        <p class="text-pretty">{about}</p>
+                        <ActionPair>{accept} {decline}</ActionPair>
+                    </div>
+                    <p role="status" class="pb-2 font-medium text-pretty">
+                        {move || is_answered.get().then(|| response.get())}
+                    </p>
+                </section>
+            }
+        })
+    }
+}

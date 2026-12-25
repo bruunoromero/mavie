@@ -180,6 +180,55 @@
     "next_episode": "Próximo episódio",
     "save": "Salvar"
   },
+  "theme": {
+    "title": "Seu tema",
+    "offer": "Quer variar um pouco?",
+    "accept": "Quero",
+    "decline": "Prefiro não",
+    "accepted": "Combinado! Na hora de ir, ele vai com a gente.",
+    "declined": "Tudo bem! A gente segue do nosso jeito.",
+    "end": "Encerrar o tema",
+    "new_playlist": {
+      "name": "Playlist nova",
+      "about": "Cinco músicas que dão vontade de mexer o corpo.",
+      "on_the_way": "Hoje tem playlist nova."
+    },
+    "saved_episode": {
+      "name": "Episódio reservado",
+      "about": "Um episódio bom que só passa na esteira.",
+      "on_the_way": "Tem episódio reservado te esperando."
+    },
+    "old_favorite": {
+      "name": "Das antigas",
+      "about": "Um exercício que você curtia na academia.",
+      "on_the_way": "Hoje tem um exercício das antigas."
+    },
+    "back_and_forth": {
+      "name": "Vai e vem",
+      "about": "Um trecho mais animado, outro bem tranquilo.",
+      "on_the_way": "Hoje é no vai e vem."
+    },
+    "surprise_machine": {
+      "name": "Aparelho surpresa",
+      "about": "Um aparelho da academia que você nunca usou.",
+      "on_the_way": "Hoje tem aparelho surpresa."
+    },
+    "walk_with_story": {
+      "name": "Passeio com história",
+      "about": "Um podcast ou audiolivro só para andar.",
+      "on_the_way": "Hoje o passeio tem história."
+    },
+    "dance_floor": {
+      "name": "Pista de dança",
+      "about": "Duas músicas dançando em casa, do seu jeito.",
+      "on_the_way": "Hoje a pista é sua."
+    },
+    "character_workout": {
+      "name": "Treino de personagem",
+      "about": "Dez minutos no estilo do seu personagem favorito.",
+      "on_the_way": "Hoje o treino é de personagem."
+    }
+  },
   "days": {
     "title": "Seus dias",
     "intro": "Nos dias em casa, a gente se mexe. Um toque troca só aquele dia.",

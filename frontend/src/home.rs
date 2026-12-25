@@ -20,8 +20,10 @@ use crate::{
     pages::Pages,
     places::Place,
     problem::Problem,
+    proposal::ProposalCard,
     scene::Scene,
     slots::{Slots, clock_time},
+    theme,
     tiny_versions::{TinyVersions, episode},
 };
 use jiff::{
@@ -32,7 +34,7 @@ use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page,
-    PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion, WayToMeals, day_of,
+    PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals, day_of,
 };
 
 /// What the sheet is about.
@@ -96,6 +98,8 @@ struct Today {
     unanswered_slot: Option<MovementSlot>,
     /// The note that a Comeback leads with.
     comeback_note: Option<String>,
+    /// The Theme that goes along with what there is to do now.
+    theme: Option<Theme>,
     /// How the check-in was celebrated, if there is one and it is known.
     celebration: Option<Celebration>,
     /// The flower that it opened, if that is known.
@@ -190,6 +194,7 @@ pub fn Home(
                     Some(view) => Topic::Meals(view),
                     None => topic,
                 };
+                let is_detour = !matches!(topic, Topic::Now(_));
                 let is_asked = situation == Situation::Question;
                 Subject::Today(Today {
                     habit: screen.habit,
@@ -206,6 +211,7 @@ pub fn Home(
                     slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
+                    theme: screen.theme_to_go_with(&now).filter(|_| !is_detour),
                     celebration: screen.todays_celebration(),
                     opened: screen.opened_today(),
                     problem,
@@ -214,6 +220,18 @@ pub fn Home(
             None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::Welcome,
             None => Subject::NoScreen(problem),
         })
+    });
+    let topic = Memo::new(move |_| match subject.get() {
+        Subject::Today(today) => Some(today.topic),
+        Subject::Welcome | Subject::NoScreen(_) => None,
+    });
+    let proposal = Memo::new(move |_| {
+        time.track();
+        // Anything else the owner asked for comes first.
+        if !matches!(topic.get(), Some(Topic::Now(_))) {
+            return None;
+        }
+        screen.with(|screen| screen.as_ref()?.proposal(&now()))
     });
     let flowers = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
@@ -304,9 +322,12 @@ pub fn Home(
                 None => words(i18n, &today, anime),
             };
             // What went wrong takes the place of all that Mavie says.
+            let theme = today.theme.filter(|_| !is_alert);
+            let theme = theme.map(|theme| theme::words(i18n, theme).on_the_way);
             let quote = today.comeback_note.clone().filter(|_| !is_alert);
             view! {
                 <Message title quote lead is_alert>
+                    {theme.map(|words| view! { <p class="font-medium text-pretty">{words}</p> })}
                     {actions(i18n, today, anime, backend, detour, is_changing_meals, pages)}
                 </Message>
             }
@@ -353,6 +374,7 @@ pub fn Home(
             <Sheet>
                 {message}
                 <Show when=move || has_screen.get()>
+                    <ProposalCard proposal message=topic backend />
                     <Foot backend note way_to_meals is_changing_meals pages />
                 </Show>
             </Sheet>

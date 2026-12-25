@@ -56,6 +56,11 @@ const ABSENT_AFTER_DAYS: i32 = 14;
 const MOST_AT_ONCE: usize = 5;
 /// An older one can have only one wording for each message.
 const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
+/// Where a screen has the Theme that waits for an answer, and the accepted one.
+const OFFERED_THEME: &str = "offered_theme";
+const THEME: &str = "theme";
+const THEMES: usize = 8;
+const FORTNIGHT_DAYS: i32 = 14;
 /// How many examples of each problem are shown.
 const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
@@ -111,6 +116,12 @@ enum Doing {
     Opened,
     Phone(u64),
     PhoneGone(u64),
+    /// This, with whichever Theme is in that field of the screen. It is only a use of the app if
+    /// there is none.
+    Theme {
+        action: &'static str,
+        field: &'static str,
+    },
 }
 
 struct Step {
@@ -377,16 +388,27 @@ impl Doing {
                 let answer = dice.one_of(&["yes", "kind_of", "no"]);
                 json!({ "answer_meals": { "day": day, "answer": answer } })
             }
+            92..=94 => {
+                let (action, field) = match dice.below(5) {
+                    0..=1 => ("accept_theme", OFFERED_THEME),
+                    2..=3 => ("decline_theme", OFFERED_THEME),
+                    _ => ("end_theme", THEME),
+                };
+                return Self::Theme { action, field };
+            }
             _ => return Self::Opened,
         };
         Self::Action(action)
     }
 
-    fn event(&self) -> Event {
+    fn event(&self, screen: &Value) -> Event {
+        // An older version knows some only as a use of the app.
+        let event = |action| {
+            serde_json::from_value::<Action>(action).map_or(Event::AppOpened, Event::Owner)
+        };
         match self {
-            // An older version knows some only as a use of the app.
-            Self::Action(action) => serde_json::from_value::<Action>(action.clone())
-                .map_or(Event::AppOpened, Event::Owner),
+            Self::Action(action) => event(action.clone()),
+            Self::Theme { action, field } => event(json!({ *action: screen[field] })),
             Self::Opened => Event::AppOpened,
             Self::Phone(it) => Event::PhoneSaved(SubscriptionFingerprint(*it)),
             Self::PhoneGone(it) => Event::PhoneGone(SubscriptionFingerprint(*it)),
@@ -394,7 +416,7 @@ impl Doing {
     }
 
     fn is_use(&self) -> bool {
-        matches!(self, Self::Action(_) | Self::Opened)
+        matches!(self, Self::Action(_) | Self::Opened | Self::Theme { .. })
     }
 
     fn sets(&self) -> bool {
@@ -483,6 +505,57 @@ impl Wordings {
     }
 }
 
+/// What the owner knows of the Themes since their first day, by fortnights from then on.
+struct Themes {
+    first_day: Date,
+    /// Which one was offered, and on which day.
+    offered: BTreeMap<i32, (Date, Value)>,
+    /// What the owner said to it: whether they go by it.
+    answered: BTreeMap<i32, bool>,
+}
+
+impl Themes {
+    fn fortnight(&self, day: Date) -> i32 {
+        (day - self.first_day).get_days().div_euclid(FORTNIGHT_DAYS)
+    }
+
+    fn learn(&mut self, today: Date, action: &str, was_there: bool) {
+        if was_there {
+            let accepts = action == "accept_theme";
+            self.answered.insert(self.fortnight(today), accepts);
+        }
+    }
+
+    /// What must not be on this `screen`, which follows the owner's own doing if `is_use`.
+    fn problem_on(&mut self, screen: &Value, today: Date, is_use: bool) -> Option<&'static str> {
+        let now = self.fortnight(today);
+        let (offer, theme) = (&screen[OFFERED_THEME], &screen[THEME]);
+        if !offer.is_null() {
+            if self.answered.contains_key(&now) {
+                return Some("a Theme offered again after an answer");
+            }
+            match self.offered.get(&now) {
+                Some(known) if *known != (today, offer.clone()) => {
+                    return Some("a second Theme, or a second day with one, in a fortnight");
+                }
+                Some(_) => {}
+                None if !is_use => return Some("a Theme that no use of the app brought"),
+                None => {
+                    let latest = self.offered.values().rev().take(THEMES - 1);
+                    if latest.into_iter().any(|(_, it)| it == offer) {
+                        return Some("a Theme that comes again before the others");
+                    }
+                    self.offered.insert(now, (today, offer.clone()));
+                }
+            }
+        }
+        let is_accepted = self.answered.get(&now) == Some(&true);
+        let expected = self.offered.get(&now).filter(|_| is_accepted);
+        let expected = expected.map_or(&Value::Null, |(_, theme)| theme);
+        (theme != expected).then_some("a Theme that nobody accepted, or an accepted one missing")
+    }
+}
+
 /// One owner's time with one version.
 struct Life<'a> {
     owner: &'a Owner,
@@ -503,6 +576,8 @@ struct Life<'a> {
     bottles: BTreeMap<Date, u64>,
     ate: BTreeSet<Date>,
     wordings: Wordings,
+    /// `None` if another version may have begun with them.
+    themes: Option<Themes>,
     record: Record,
     history: Vec<String>,
     totals: &'a mut Totals,
@@ -523,6 +598,11 @@ impl<'a> Life<'a> {
         let state = from.as_ref().map_or_else(State::default, |from| {
             serde_json::from_str(&from.state).expect("a new version reads what an old one stored")
         });
+        let themes = from.is_none().then(|| Themes {
+            first_day: day_of(start),
+            offered: BTreeMap::new(),
+            answered: BTreeMap::new(),
+        });
         let mut life = Self {
             owner,
             state,
@@ -536,6 +616,7 @@ impl<'a> Life<'a> {
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
             wordings: Wordings::new(),
+            themes,
             record: Vec::new(),
             history: Vec::new(),
             totals,
@@ -591,6 +672,7 @@ impl<'a> Life<'a> {
     fn alarm(&mut self) {
         self.note("alarm");
         let pushes = self.handle(Event::AlarmFired);
+        self.look_at_themes(false);
         let mut others = 0;
         for push in &pushes {
             if push.test_push.is_none() {
@@ -625,12 +707,17 @@ impl<'a> Life<'a> {
         }
         self.note(&format!("{:?}", step.doing));
         // Any event follows the phone to another time zone.
-        let before = step.doing.sets().then(|| {
+        let before_setting = step.doing.sets().then(|| {
             let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
             screen_json(&opened.state, &self.now)
         });
-        let pushes = self.handle(step.doing.event());
-        if let Some(before) = before {
+        let before = screen_json(&self.state, &self.now);
+        if let (Doing::Theme { action, field }, Some(themes)) = (&step.doing, &mut self.themes) {
+            themes.learn(today, action, !before[field].is_null());
+        }
+        let pushes = self.handle(step.doing.event(&before));
+        self.look_at_themes(step.doing.is_use());
+        if let Some(before) = before_setting {
             self.check_setting(&before);
         }
         if pushes.len() != usize::from(step.doing.asks_for_test()) {
@@ -671,6 +758,21 @@ impl<'a> Life<'a> {
             } else {
                 "settings changed"
             });
+    }
+
+    fn look_at_themes(&mut self, is_use: bool) {
+        let screen = screen_json(&self.state, &self.now);
+        let Some(themes) = &mut self.themes else {
+            return;
+        };
+        let offers = themes.offered.len();
+        let problem = themes.problem_on(&screen, day_of(&self.now), is_use);
+        if themes.offered.len() > offers {
+            self.totals.count("Themes offered");
+        }
+        if let Some(problem) = problem {
+            self.problem(problem);
+        }
     }
 
     fn learn(&mut self, action: &Value, today: Date) {
@@ -808,7 +910,7 @@ impl<'a> Life<'a> {
 
     /// On a day that the owner didn't touch, with alarms on time, all that belongs to it came.
     fn look_back(&mut self, start: &Zoned) {
-        let logs = serde_json::to_value(screen(&self.state, &self.now)).unwrap();
+        let logs = screen_json(&self.state, &self.now);
         let logs = logs["test_logs"].to_string();
         self.record.push(("test_log".to_owned(), logs));
 
