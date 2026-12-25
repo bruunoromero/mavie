@@ -74,3 +74,30 @@ test("setting off that isn't saved is not shown as done", async ({ mavie }) => {
   await mavie.tap("Tô indo");
   await mavie.says("Me avisa quando chegar.");
 });
+
+test("not feeling well ends the day, and can be taken back", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  const page = await mavie.open();
+  for (const step of ["Está quase na hora!", "Me avisa quando chegar."]) {
+    await mavie.says(step);
+    await mavie.tap("Não dá agora");
+    await mavie.main.getByRole("button", { name: "Não estou me sentindo bem" }).tap();
+    await mavie.says("Então hoje é descanso.");
+    await page.reload();
+    await mavie.says("Então hoje é descanso.");
+    expect((await mavie.screen()).answer).toBe("skip");
+    await mavie.tap("Desfazer");
+    await mavie.says(step);
+    if (step.startsWith("Está")) await mavie.tap("Tô indo");
+  }
+});
+
+test("a day of rest lasts until it is over, and a new one asks again", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...afterWork, not_well: FRIDAY });
+  await mavie.open();
+  await mavie.says("Então hoje é descanso.");
+  await mavie.passUntil(`${FRIDAY} 22:00`);
+  await mavie.says("Então hoje é descanso.");
+  await mavie.passUntil("2026-12-26 09:00");
+  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+});

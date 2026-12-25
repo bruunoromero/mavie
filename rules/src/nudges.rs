@@ -2,7 +2,8 @@
 //! the owner responds or the last one is over.
 
 use crate::{
-    Answer, CheckIn, DayKind, Habit, Message, MovementSlot, Page, Push, State, day_of, is_silent,
+    Answer, CheckIn, DayKind, Habit, Message, MovementSlot, Page, Push, State, answer_on, day_of,
+    is_silent,
     launch_sequence::{is_on_the_way, set_off_at},
     unanswered_slot,
 };
@@ -192,7 +193,7 @@ fn nudged_slot(state: &State, day: Date) -> Option<MovementSlot> {
     if state.days.kind(day) == DayKind::Office || state.check_ins.contains(&check_in) {
         return None;
     }
-    match state.answers.on(day) {
+    match answer_on(state, day) {
         Some(Answer::Slot(slot)) => Some(slot),
         Some(Answer::Skip) => None,
         None => unanswered_slot(state, day),

@@ -23,6 +23,8 @@ pub enum Situation {
     OnTheWay,
     /// The owner said "not today".
     Skipped,
+    /// The owner isn't feeling well. Mavie sleeps too, and nothing is asked until the day ends.
+    Resting,
     /// Movement is up next. There is no slot to go by, because today became a Home Day after
     /// the last one.
     HomeDay,
@@ -42,10 +44,10 @@ impl Screen {
     /// situation without asking the backend. [`next_moment`](crate::next_moment) says when to
     /// look again.
     pub fn situation(&self, now: &Zoned) -> Situation {
-        let today = self.days.iter().find(|it| it.day == self.day);
-        let today = today.map(|today| today.kind);
-        match mood(sky(now), self.checked_in) {
+        let today = self.today();
+        match self.mood(now) {
             Mood::Happy => Situation::Started,
+            Mood::Asleep if self.is_resting() => Situation::Resting,
             Mood::Asleep | Mood::Ready if self.is_on_the_way(today) => Situation::OnTheWay,
             Mood::Asleep => Situation::Night,
             Mood::Ready => match today {
@@ -54,6 +56,24 @@ impl Screen {
                 None => Situation::Unplanned,
             },
         }
+    }
+
+    /// How Mavie is doing, now that it is known what the owner said today.
+    pub fn mood(&self, now: &Zoned) -> Mood {
+        if self.is_resting() {
+            Mood::Asleep
+        } else {
+            mood(sky(now), self.checked_in)
+        }
+    }
+
+    fn today(&self) -> Option<DayKind> {
+        let today = self.days.iter().find(|it| it.day == self.day);
+        today.map(|today| today.kind)
+    }
+
+    fn is_resting(&self) -> bool {
+        self.not_well && !self.checked_in && self.today() == Some(DayKind::Home)
     }
 
     fn is_on_the_way(&self, today: Option<DayKind>) -> bool {

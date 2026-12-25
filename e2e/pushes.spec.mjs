@@ -133,6 +133,23 @@ test("some nudges carry a note, a long one shortened", async ({ mavie, pushServi
   await expect.poll(() => shown(mavie)).toContain("Está quase na hora!");
 });
 
+test("not feeling well stops the nudges, unless it is taken back", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  await mavie.act({ answer: { slot: "lunch" } });
+  await mavie.passUntil(`${FRIDAY} 12:45`);
+  await mavie.page.reload();
+  await mavie.tap("Não dá agora");
+  await mavie.main.getByRole("button", { name: "Não estou me sentindo bem" }).tap();
+  await mavie.says("Então hoje é descanso.");
+  for (const time of ["12:55", "13:05"]) await mavie.passUntil(`${FRIDAY} ${time}`);
+  expect(pushService.pushes).toHaveLength(1);
+  await mavie.tap("Desfazer");
+  await mavie.says("Chegou a nossa hora!");
+  await mavie.passUntil(`${FRIDAY} 13:15`);
+  expect(pushService.pushes.map(({ message }) => message)).toEqual(["nudge_first", "nudge_last"]);
+});
+
 test("Mavie promises to call only while pushes arrive", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);

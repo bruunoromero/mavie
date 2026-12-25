@@ -185,8 +185,8 @@ pub fn Choices(children: Children) -> impl IntoView {
 
 /// Answers of equal weight that need a line each, one below the other.
 #[component]
-pub fn ChoiceList(#[prop(optional)] children: Option<Children>) -> impl IntoView {
-    children.map(|children| view! { <div class="grid gap-2.5">{children()}</div> })
+pub fn ChoiceList(children: Children) -> impl IntoView {
+    view! { <div class="grid gap-2.5">{children()}</div> }
 }
 
 /// One of the answers. None of them is the loud one.
