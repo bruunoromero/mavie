@@ -10,7 +10,7 @@ use crate::{
 };
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{Action, MealAnswer, MealView, Page};
+use mavie_rules::{Action, MealAnswer, MealView, Page, WayToMeals};
 
 /// Title and lead.
 pub fn words(i18n: I18nContext<Locale>, view: MealView) -> (&'static str, Option<&'static str>) {
@@ -74,9 +74,14 @@ pub fn MealAnswers(
         let screen = backend.screen;
         screen.with_untracked(|screen| Some((screen.as_ref()?.day, screen.as_ref()?.meal_answer)))
     };
+    // What wasn't saved was about another answer, which the owner no longer wants.
+    let keep = move || {
+        backend.forget_failed_action();
+        is_changing.set(false);
+    };
     let choice = move |label: &'static str, answer| {
         let on_tap = move |_| match given() {
-            Some((_, Some(before))) if before == answer => is_changing.set(false),
+            Some((_, Some(before))) if before == answer => keep(),
             Some((day, _)) => backend.act(Action::AnswerMeals { day, answer }),
             None => {}
         };
@@ -88,7 +93,7 @@ pub fn MealAnswers(
     };
     if view == MealView::Question {
         let way_out = if is_changing.get_untracked() {
-            let on_tap = move |_| is_changing.set(false);
+            let on_tap = move |_| keep();
             view! { <QuietAction label=t_string!(i18n, meals.keep) on_tap /> }.into_any()
         } else {
             back().into_any()
@@ -113,19 +118,21 @@ pub fn MealAnswers(
     .into_any()
 }
 
-/// The way to it from the foot of the home, without a push: the question itself, or once it has an
-/// answer, only that it can be changed. It never says which answer that is.
+/// The way to it from the foot of the home, without a push.
 #[component]
-pub fn WayToMeals(has_answer: bool, is_changing: RwSignal<bool>, pages: Pages) -> impl IntoView {
+pub fn WayToMealsButton(
+    way: WayToMeals,
+    is_changing: RwSignal<bool>,
+    pages: Pages,
+) -> impl IntoView {
     let i18n = use_i18n();
-    let (label, class) = if has_answer {
-        (t_string!(i18n, meals.way_to_change), WAY_IN_SMALL)
-    } else {
-        (t_string!(i18n, meals.way_in), WAY_IN)
+    let (label, class) = match way {
+        WayToMeals::Answer => (t_string!(i18n, meals.way_in), WAY_IN),
+        WayToMeals::Change => (t_string!(i18n, meals.way_to_change), WAY_IN_SMALL),
     };
     let on_tap = move |_| {
         pages.open(Page::Meals);
-        is_changing.set(has_answer);
+        is_changing.set(way == WayToMeals::Change);
     };
     view! {
         <button class=class on:click=on_tap>

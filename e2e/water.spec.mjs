@@ -1,5 +1,5 @@
 // The bottle in the foot of the home: one tap that must never get in the way of anything else.
-import { FRIDAY, THURSDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const NOTE = "Quero subir a escada brincando.";
 const onTheWay = {
@@ -19,7 +19,7 @@ const top = (locator) =>
 const mark = (mavie) => mavie.main.locator("h1").first().evaluate((title) => (title.dataset.marked = "yes"));
 const isMarked = (mavie) => expect(mavie.main.locator("h1").first()).toHaveAttribute("data-marked", "yes");
 
-test("bottles are logged and undone, and are gone the day after", async ({ mavie }) => {
+test("bottles are added and undone, and are gone the day after", async ({ mavie }) => {
   await mavie.setUp(`${THURSDAY} 14:00`);
   await mavie.act({ write_fuel: { id: 1, text: NOTE } });
   const page = await mavie.open();
@@ -52,10 +52,9 @@ test("bottles are logged and undone, and are gone the day after", async ({ mavie
 test("the undo stays for ten seconds, and moves nothing above it", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 14:00`, onTheWay);
   const page = await mavie.open();
-  await page.setViewportSize({ width: 375, height: 667 });
   await mavie.says("Me avisa quando chegar.");
-  for (const size of ["100%", "150%"]) {
-    await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
     await page.clock.fastForward(1_000);
     const [title, main] = [mavie.main.locator("h1").first(), mavie.button("Cheguei")];
     const before = [await top(title), await top(main)];
@@ -68,6 +67,7 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
     }
     await page.clock.fastForward(9_000);
     await expect(mavie.button("Desfazer a garrafa")).toBeVisible();
+    await mavie.fits();
     await page.clock.fastForward(1_100);
     await expect(mavie.button("Desfazer a garrafa")).toBeHidden();
     expect([await top(title), await top(main)]).toEqual(before);

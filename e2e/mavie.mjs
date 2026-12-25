@@ -9,6 +9,9 @@ export { expect };
 export const FRIDAY = "2026-12-25";
 export const THURSDAY = "2026-12-24";
 
+/** The usual one, and the largest that the app is made for. */
+export const TEXT_SIZES = ["100%", "150%"];
+
 export const test = base.extend({
   mavie: async ({ context, baseURL }, use) => {
     const mavie = new Mavie(context, baseURL);
@@ -123,6 +126,27 @@ class Mavie {
     expect
       .poll(async () => (await this.actions.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim()))
       .toEqual(names);
+
+  /** The smallest iPhone, with text of one of the `TEXT_SIZES`. */
+  async useSmallestPhone(textSize) {
+    await this.page.setViewportSize({ width: 375, height: 667 });
+    await this.page.evaluate((size) => (document.documentElement.style.fontSize = size), textSize);
+  }
+
+  /** Nothing goes over the side, and everything to tap is large enough. */
+  async fits() {
+    const { width: room } = this.page.viewportSize();
+    expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(room);
+    for (const button of await this.main.getByRole("button").all()) {
+      // The home cuts off what is too wide, so the page stays as wide as the phone.
+      const { x, width: across } = await button.boundingBox();
+      expect(x, await button.innerText()).toBeGreaterThanOrEqual(0);
+      expect(x + across, await button.innerText()).toBeLessThanOrEqual(room);
+      // Layout size: an entrance or a press may scale it for a moment.
+      const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
+      expect(Math.min(width, height), await button.innerText()).toBeGreaterThanOrEqual(44);
+    }
+  }
 
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();

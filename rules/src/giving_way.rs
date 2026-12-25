@@ -8,7 +8,7 @@ use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 const APART: SignedDuration = SignedDuration::from_mins(30);
 
 /// Whether `day` gets none of them.
-pub(crate) fn is_quiet(state: &State, day: Date) -> bool {
+pub(crate) fn gets_none(state: &State, day: Date) -> bool {
     skip::is_resting(state, day) || absence::is_absent(state, day)
 }
 

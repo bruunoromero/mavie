@@ -3,19 +3,13 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, ate};
 use mavie_rules::{
-    Action::{self, AnswerMeals},
-    MealAnswer::{self, KindOf, No, Yes},
-    MealView, Page,
+    MealAnswer::{KindOf, No, Yes},
+    MealView, Page, WayToMeals,
 };
 
 // The 25th of December 2026 is a Friday.
-
-fn ate(day: &str, answer: MealAnswer) -> Action {
-    let day = day.parse().unwrap();
-    AnswerMeals { day, answer }
-}
 
 /// What the app shows for the question at that time, if it may be shown.
 fn view(mavie: &Mavie, local_time: &str) -> Option<MealView> {
@@ -54,6 +48,27 @@ fn yes_and_kind_of_both_count_and_no_is_thanked_for() {
         assert_eq!(view(&mavie, "2026-12-25 22:00"), Some(late));
         assert_eq!(view(&mavie, "2026-12-26 03:59"), Some(late));
     }
+}
+
+#[test]
+fn the_open_question_takes_the_place_of_the_note_and_an_answer_gives_it_back() {
+    let way = |mavie: &Mavie, at: &str| mavie.screen(at).way_to_meals(&mavie.now(at));
+    let mut mavie = Mavie::new();
+    assert_eq!(way(&mavie, "2026-12-25 19:59"), None);
+    let open = way(&mavie, "2026-12-25 20:00").unwrap();
+    assert_eq!(open, WayToMeals::Answer);
+    assert!(open.replaces_note());
+
+    // The home never tells one answer from another.
+    for answer in [Yes, KindOf, No] {
+        mavie.owner("2026-12-25 20:30", ate("2026-12-25", answer));
+        for at in ["2026-12-25 20:30", "2026-12-26 03:59"] {
+            let answered = way(&mavie, at).unwrap();
+            assert_eq!(answered, WayToMeals::Change);
+            assert!(!answered.replaces_note());
+        }
+    }
+    assert_eq!(way(&mavie, "2026-12-26 04:00"), None);
 }
 
 #[test]

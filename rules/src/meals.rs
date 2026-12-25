@@ -1,12 +1,11 @@
 //! Whether the owner ate in a way that did them good, which they say once a day in the evening.
 
-use crate::{Screen, day_of, timestamp};
+use crate::{Screen, by_day::ByDay, timestamp};
 use jiff::{
-    Timestamp, ToSpan, Zoned,
-    civil::{Date, Time, time},
+    Timestamp, Zoned,
+    civil::{Time, time},
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// From then on the home asks, until the day ends.
 const ASKED_FROM: Time = time(20, 0, 0, 0);
@@ -22,26 +21,7 @@ pub enum MealAnswer {
     No,
 }
 
-/// The answers that the present needs: that of the newest day, and of the days next to it, which
-/// travelling can bring back.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(transparent)]
-pub(crate) struct Meals(BTreeMap<Date, MealAnswer>);
-
-impl Meals {
-    /// Changes nothing if `day` isn't today, so that a late request can't answer for another.
-    pub(crate) fn set(&mut self, day: Date, answer: MealAnswer, now: &Zoned) {
-        if day != day_of(now) {
-            return;
-        }
-        self.0.insert(day, answer);
-        self.0.retain(|it, _| *it >= day.saturating_sub(1.day()));
-    }
-
-    pub(crate) fn on(&self, day: Date) -> Option<MealAnswer> {
-        self.0.get(&day).copied()
-    }
-}
+pub(crate) type Meals = ByDay<MealAnswer>;
 
 /// What Mavie says about the owner's meals of today. It never says which answer it was, and
 /// nothing at all while nobody asked.
@@ -55,6 +35,22 @@ pub enum MealView {
     CountsAndGoodNight,
     /// Thanks for an honest "no".
     Thanks,
+}
+
+/// How the foot of the home leads to the question. It never says which answer there is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WayToMeals {
+    /// To give an answer.
+    Answer,
+    /// To change the one that there is.
+    Change,
+}
+
+impl WayToMeals {
+    /// Whether it stands where the note of the day would be, instead of below it.
+    pub fn replaces_note(self) -> bool {
+        self == Self::Answer
+    }
 }
 
 impl Screen {
@@ -71,6 +67,16 @@ impl Screen {
             Some(MealAnswer::Yes | MealAnswer::KindOf) if is_late => MealView::CountsAndGoodNight,
             Some(MealAnswer::Yes | MealAnswer::KindOf) => MealView::Counts,
             Some(MealAnswer::No) => MealView::Thanks,
+        })
+    }
+
+    /// The way to the question from the foot of the home, whatever else the home shows.
+    pub fn way_to_meals(&self, now: &Zoned) -> Option<WayToMeals> {
+        Some(match self.meals(now)? {
+            MealView::Question => WayToMeals::Answer,
+            MealView::Counts | MealView::CountsAndGoodNight | MealView::Thanks => {
+                WayToMeals::Change
+            }
         })
     }
 

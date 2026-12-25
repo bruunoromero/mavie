@@ -14,8 +14,8 @@ pub fn StatusBar() -> impl IntoView {
 }
 
 /// Lies over the lower edge of the scene, with what there is to say and do. Never lower than
-/// with one action and the home's foot, so that the picture stays in place while the screen loads. What comes into it
-/// rises.
+/// with one action and the home's foot, so that the picture stays in place while the screen
+/// loads. What comes into it rises.
 #[component]
 pub fn Sheet(children: Children) -> impl IntoView {
     view! {

@@ -4,11 +4,15 @@ use crate::{
     Message, Page, Push, State, day_of, giving_way, is_silent, meals::PUSH_ASKS_AT, timestamp,
     until_silence,
 };
-use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
+use jiff::{
+    Timestamp, ToSpan, Zoned,
+    civil::{Date, Time},
+};
 use serde::{Deserialize, Serialize};
 
-/// How far to look for the next day that gets one. Only an answer, a day of Rest or travelling
-/// keeps a day from it, and all of them only today or on a day next to it.
+/// How far to look for the next day that gets one. An answer, a day of Rest or travelling keep
+/// only today or a day next to it from having one. An Absence keeps all days from it, but only
+/// until the owner uses the app, and then it is planned again.
 const DAYS_TO_SEARCH: usize = 4;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -65,11 +69,13 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 }
 
 /// Whether its time has come and nothing keeps it. After a late alarm something else can than at
-/// the time it was planned for.
+/// the time it was planned for, and travelling can have made it too early again.
 fn is_due(state: &State, now: &Zoned) -> bool {
     let today = day_of(now);
     let has_come = |it: Planned| it.day == today && it.at <= now.timestamp();
+    let asks_at = timestamp(today, PUSH_ASKS_AT, now);
     state.meal_push.planned.is_some_and(has_come)
+        && asks_at.is_some_and(|at| at <= now.timestamp())
         && !is_silent(now)
         && is_open(state, today)
         && giving_way::first_free(state, today, now.timestamp(), now) == now.timestamp()
@@ -78,7 +84,7 @@ fn is_due(state: &State, now: &Zoned) -> bool {
 /// Whether `day` still wants the question.
 fn is_open(state: &State, day: Date) -> bool {
     let is_sent = state.meal_push.last_sent.is_some_and(|last| day <= last);
-    !is_sent && state.meals.on(day).is_none() && !giving_way::is_quiet(state, day)
+    !is_sent && state.meals.on(day).is_none() && !giving_way::gets_none(state, day)
 }
 
 /// When `day` is asked about, if that is still ahead and before midnight.
@@ -91,7 +97,6 @@ fn time_on(state: &State, day: Date, now: &Zoned) -> Option<Timestamp> {
         let planned = state.meal_push.planned.filter(|it| it.day == day)?;
         Some(free(planned.at.max(now.timestamp()))).filter(is_ahead)
     };
-    let midnight = day.tomorrow().ok()?.to_zoned(now.time_zone().clone());
-    let midnight = midnight.ok()?.timestamp();
+    let midnight = timestamp(day.tomorrow().ok()?, Time::midnight(), now)?;
     usual.or_else(waited).filter(|at| *at < midnight)
 }

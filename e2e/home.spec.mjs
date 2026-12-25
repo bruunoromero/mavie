@@ -1,5 +1,5 @@
 // What the home says and offers in each situation, from what is stored to the screen.
-import { FRIDAY, THURSDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
 const tiny = (tiny) => ({ ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z", tiny } });
@@ -28,21 +28,14 @@ const SITUATIONS = [
 for (const [name, time, state, title, actions] of SITUATIONS) {
   test(name, async ({ mavie }) => {
     await mavie.setUp(time, state);
-    const page = await mavie.open();
+    await mavie.open();
     await mavie.says(title);
     await mavie.offers(actions);
     await expect(mavie.bottle("0 de 2")).toBeVisible();
 
-    // On the smallest iPhone, and with the largest text it is made for.
-    await page.setViewportSize({ width: 375, height: 667 });
-    for (const size of ["100%", "150%"]) {
-      await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-      for (const button of [...(await mavie.actions.all()), mavie.bottle("0 de 2")]) {
-        // Layout size: an entrance or a press may scale it for a moment.
-        const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
-        expect(Math.min(width, height), await button.innerText()).toBeGreaterThanOrEqual(44);
-      }
+    for (const size of TEXT_SIZES) {
+      await mavie.useSmallestPhone(size);
+      await mavie.fits();
       const [action, bottle] = await Promise.all([mavie.actions.last(), mavie.foot].map((it) => it.boundingBox()));
       expect(bottle.y).toBeGreaterThanOrEqual(action.y + action.height);
     }

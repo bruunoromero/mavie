@@ -1,9 +1,9 @@
 //! Water, in bottles.
 
-use crate::{Action, Screen, day_of};
-use jiff::{ToSpan, Zoned, civil::Date};
+use crate::{Action, Screen, by_day::ByDay};
+use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, collections::BTreeMap};
+use std::cmp::Ordering;
 
 /// More in one day would be a slip.
 const MOST_BOTTLES: u8 = 20;
@@ -15,29 +15,22 @@ pub(crate) fn bounded(bottles: u8) -> u8 {
     bottles.min(MOST_BOTTLES)
 }
 
-/// How many the owner logged on the last days. Only today's are ever shown.
+/// How many the owner had. Only today's are ever shown.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(crate) struct Bottles(BTreeMap<Date, u8>);
+pub(crate) struct Bottles(ByDay<u8>);
 
 impl Bottles {
     pub(crate) fn on(&self, day: Date) -> u8 {
-        self.0.get(&day).copied().unwrap_or_default()
+        self.0.on(day).unwrap_or_default()
     }
 
-    /// Changes nothing on another day than the one it is said for. Yesterday's stay for an owner
-    /// who travels back to it.
     pub(crate) fn set(&mut self, day: Date, bottles: u8, now: &Zoned) {
-        let today = day_of(now);
-        if day == today {
-            self.0.insert(day, bounded(bottles));
-            self.0
-                .retain(|day, _| *day >= today.saturating_sub(1.day()));
-        }
+        self.0.set(day, bounded(bottles), now);
     }
 }
 
-/// What Mavie says to a bottle that was just logged.
+/// What Mavie says to a bottle that was just added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BottleResponse {
     First,
@@ -75,7 +68,7 @@ impl Screen {
         (self.bottles <= TARGET).then_some(TARGET)
     }
 
-    /// What Mavie says now that this newer screen shows that `action` was saved, if it logged
+    /// What Mavie says now that this newer screen shows that `action` was saved, if it added
     /// one of today's bottles.
     pub fn bottle_response(&self, action: &Action) -> Option<BottleResponse> {
         let Action::AddBottle { day, makes } = action else {

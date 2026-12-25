@@ -1,5 +1,5 @@
 // The evening's question about meals, on the home. Its push is in pushes.spec.mjs.
-import { FRIDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, test } from "./mavie.mjs";
 
 const QUESTION = "Você comeu de um jeito que te fez bem hoje?";
 const WAY_IN = "Como foi a comida hoje?";
@@ -77,12 +77,16 @@ test("an answer can be changed, and one that isn't saved is told", async ({ mavi
   await page.unroute("**/api/actions");
   await mavie.tap("Sim");
   await mavie.says("Boa! Conta para hoje.");
-  await mavie.tap("Mudar a resposta");
-  await mavie.tap("Deixar como está");
-  await mavie.says("Boa! Conta para hoje.");
-  await mavie.tap("Mudar a resposta");
-  await mavie.tap("Sim");
-  await mavie.says("Boa! Conta para hoje.");
+  // Whoever keeps the answer has nothing left that wasn't saved.
+  for (const way of ["Deixar como está", "Sim"]) {
+    await mavie.tap("Mudar a resposta");
+    await page.route("**/api/actions", (route) => route.abort());
+    await mavie.tap("Não");
+    await mavie.says("Não consegui salvar.");
+    await page.unroute("**/api/actions");
+    await mavie.tap(way);
+    await mavie.says("Boa! Conta para hoje.");
+  }
   expect((await mavie.screen()).meal_answer).toBe("yes");
   await page.reload();
   await mavie.says("Boa! Conta para hoje.");
@@ -91,17 +95,12 @@ test("an answer can be changed, and one that isn't saved is told", async ({ mavi
 
 test("the question fits the smallest iPhone, also with large text", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 22:30`);
-  const page = await mavie.open("/meals");
-  await page.setViewportSize({ width: 375, height: 667 });
+  await mavie.open("/meals");
   const fits = async (names) => {
     await mavie.offers(names);
-    for (const size of ["100%", "150%"]) {
-      await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-      for (const button of await mavie.main.getByRole("button").all()) {
-        const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
-        expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
-      }
+    for (const size of TEXT_SIZES) {
+      await mavie.useSmallestPhone(size);
+      await mavie.fits();
     }
   };
   await fits([...CHOICES, "Voltar"]);

@@ -5,16 +5,12 @@ use crate::{
     app::Backend,
     components::{QuietAction, Quote},
     i18n::*,
-    meals::WayToMeals,
+    meals::WayToMealsButton,
     pages::Pages,
     water::{BottleButton, words},
 };
 use leptos::{html, prelude::*};
-use mavie_rules::BottleResponse;
-use std::time::Duration;
-
-/// How long Mavie's words about a bottle take the place of what else is there, with the undo.
-const RESPONSE_LASTS: Duration = Duration::from_secs(10);
+use mavie_rules::{BOTTLE_UNDO_OFFERED_FOR, BottleResponse, WayToMeals};
 
 /// Only for a home that has a screen.
 #[component]
@@ -22,8 +18,7 @@ pub fn Foot(
     backend: Backend,
     /// The note of the day, where the home shows one.
     note: Memo<Option<String>>,
-    /// Whether today's meals have an answer, while the way to that question is open.
-    way_to_meals: Memo<Option<bool>>,
+    way_to_meals: Memo<Option<WayToMeals>>,
     is_changing_meals: RwSignal<bool>,
     pages: Pages,
 ) -> impl IntoView {
@@ -42,7 +37,7 @@ pub fn Foot(
         stop();
         if response.get().is_some() {
             let end = move || response.set(None);
-            ending.set_value(set_timeout_with_handle(end, RESPONSE_LASTS).ok());
+            ending.set_value(set_timeout_with_handle(end, BOTTLE_UNDO_OFFERED_FOR).ok());
         }
     });
     on_cleanup(stop);
@@ -77,9 +72,9 @@ pub fn Foot(
                     {move || {
                         way_to_meals
                             .get()
-                            .map(|has_answer| {
+                            .map(|way| {
                                 view! {
-                                    <WayToMeals has_answer is_changing=is_changing_meals pages />
+                                    <WayToMealsButton way is_changing=is_changing_meals pages />
                                 }
                             })
                     }}

@@ -118,14 +118,11 @@ fn they_stop_in_an_absence_which_a_bottle_puts_off() {
     };
     let mut mavie = Mavie::new();
     let opened = mavie.event("2026-12-24 09:00", AppOpened).next_wake;
-    let mut logged = mavie.clone();
+    let mut drank = mavie.clone();
     assert_eq!(last_after(&mut mavie, opened), "2027-01-06 21:00");
 
-    let bottle = logged.owner("2026-12-30 09:00", bottles("2026-12-30", 2));
-    assert_eq!(
-        last_after(&mut logged, bottle.next_wake),
-        "2027-01-12 21:00"
-    );
+    let bottle = drank.owner("2026-12-30 09:00", bottles("2026-12-30", 2));
+    assert_eq!(last_after(&mut drank, bottle.next_wake), "2027-01-12 21:00");
 }
 
 /// What the first alarm since 11:30 on Friday sends, if it only comes at that time.
@@ -171,10 +168,10 @@ fn what_happens_between_its_time_and_the_alarm_counts() {
     assert!(opened.pushes.is_empty());
     assert_eq!(mavie.local(opened.next_wake), "2026-12-24 13:00");
 
-    let mut logged = mavie.clone();
-    logged.owner("2026-12-24 13:01", bottles(THURSDAY, 1));
+    let mut drank = mavie.clone();
+    drank.owner("2026-12-24 13:01", bottles(THURSDAY, 1));
     assert!(
-        logged
+        drank
             .event("2026-12-24 13:02", AlarmFired)
             .pushes
             .is_empty()
@@ -230,8 +227,8 @@ fn in_a_meeting_it_waits_for_its_end() {
     ];
     assert_eq!(told(&again), ["13:40", "17:00", "21:00"]);
     // A bottle in the meantime counts.
-    let logged = [("12:50", MEETING), ("13:05", bottles(THURSDAY, 1))];
-    assert_eq!(told(&logged), ["21:00"]);
+    let drank = [("12:50", MEETING), ("13:05", bottles(THURSDAY, 1))];
+    assert_eq!(told(&drank), ["21:00"]);
 }
 
 #[test]
@@ -248,6 +245,25 @@ fn a_meeting_that_goes_on_never_moves_it_to_a_later_ones_time() {
     ];
     let steps = evening.map(|at| (at, MEETING));
     assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00"]);
+}
+
+#[test]
+fn the_evenings_one_never_comes_once_the_meal_question_may() {
+    let steps = [("20:45", MEETING), ("21:15", MEETING), ("21:29", MEETING)];
+    assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00", "21:45"]);
+    let steps = [("20:45", MEETING), ("21:15", MEETING), ("21:45", MEETING)];
+    assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00"]);
+
+    // A meeting moved it to 21:20.
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-24 20:00", AppOpened);
+    mavie.owner("2026-12-24 20:50", MEETING);
+    let late = mavie.clone().event("2026-12-24 21:50", AlarmFired);
+    assert_eq!(about_water(&late.pushes), [WaterEvening]);
+    assert_eq!(late.pushes[0].useful_for, Duration::from_secs(10 * 60));
+    let later = mavie.event("2026-12-24 22:05", AlarmFired);
+    let messages: Vec<_> = later.pushes.iter().map(|push| push.message).collect();
+    assert_eq!(messages, [Message::Meals]);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! The Nudges for Water. Each time of the day has at most one, and nothing follows it up.
 
-use crate::{Message, Page, Push, State, day_of, giving_way, is_silent, timestamp, water};
+use crate::{Message, Page, Push, State, day_of, giving_way, is_silent, meals, timestamp, water};
 use jiff::{
     SignedDuration, Timestamp, ToSpan, Zoned,
     civil::{Date, Time, time},
@@ -10,6 +10,8 @@ use std::{cmp::Ordering, time::Duration};
 
 /// How long each one is worth sending.
 const USEFUL_FOR: SignedDuration = SignedDuration::from_hours(1);
+/// How far to look for the next one, as for the Meal Question: enough bottles, a day of Rest, a
+/// Nudge for Movement or travelling only keep it from today or a day next to it.
 const DAYS_TO_SEARCH: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -155,13 +157,12 @@ fn useful_until(nudge: Nudge, at: Timestamp, now: &Zoned) -> Option<Timestamp> {
     Some(over_at(nudge, now)?.min(at + USEFUL_FOR))
 }
 
-/// When the next one's time is, or the day's end at midnight.
+/// When the next one's time is. After the evening's, that is when the Meal Question may come, so
+/// that the two never go out together.
 fn over_at(nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     let next = Part::ALL.into_iter().find(|part| *part > nudge.part);
-    match next {
-        Some(next) => timestamp(nudge.day, next.time(), now),
-        None => timestamp(nudge.day.tomorrow().ok()?, Time::midnight(), now),
-    }
+    let next = next.map_or(meals::PUSH_ASKS_AT, Part::time);
+    timestamp(nudge.day, next, now)
 }
 
 fn of_day(day: Date) -> [Nudge; 3] {
@@ -172,5 +173,5 @@ fn of_day(day: Date) -> [Nudge; 3] {
 fn is_open(state: &State, nudge: Nudge) -> bool {
     state.water_nudges.last_sent.is_none_or(|last| nudge > last)
         && state.bottles.on(nudge.day) < nudge.part.needs()
-        && !giving_way::is_quiet(state, nudge.day)
+        && !giving_way::gets_none(state, nudge.day)
 }

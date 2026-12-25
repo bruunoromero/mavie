@@ -7,6 +7,7 @@
 
 mod absence;
 mod anime;
+mod by_day;
 mod celebration;
 mod chance;
 mod comeback;
@@ -46,7 +47,7 @@ use jiff::{
 use launch_sequence::SetOff;
 use meal_push::MealPush;
 use meals::Meals;
-pub use meals::{MealAnswer, MealView};
+pub use meals::{MealAnswer, MealView, WayToMeals};
 use meeting::{Meeting, MeetingShown};
 use morning_push::MorningPush;
 use note_of_day::NotesOfDays;
@@ -74,6 +75,8 @@ const FEWEST_FLOWERS: usize = 3;
 /// How soon a check-in must be confirmed to be celebrated. Long enough for the app to lose
 /// the answer and ask once more.
 const CELEBRATED_WITHIN: SignedDuration = SignedDuration::from_secs(10);
+/// How long the undo of a [`Bottle`](Action::AddBottle) is offered, beside Mavie's words about it.
+pub const BOTTLE_UNDO_OFFERED_FOR: Duration = Duration::from_secs(10);
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,7 +145,7 @@ pub enum Action {
     /// Says what the owner watches on the treadmill, and which episode is next. It changes
     /// nothing if that makes no sense.
     SetAnime(Anime),
-    /// Logs one more bottle of water. It names the day, which must still be today, and how many
+    /// Adds one more bottle of water. It names the day, which must still be today, and how many
     /// that makes, so that a repeated request adds no other.
     AddBottle {
         day: Date,
@@ -472,7 +475,7 @@ pub struct Screen {
     /// What the owner watches on the treadmill, once they said so.
     #[serde(default)]
     pub anime: Option<Anime>,
-    /// How many bottles of water the owner logged today.
+    /// How many bottles of water the owner had today.
     #[serde(default)]
     pub bottles: u8,
     /// How the owner ate today, if they said so.

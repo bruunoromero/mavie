@@ -6,7 +6,7 @@ How Mavie looks and talks, for whoever builds a screen. The values (colours, siz
 
 - At most one main action per screen, in the action colour. Choices of equal weight never use that colour. The way out is always quiet and always there.
 - Trouble is said by Mavie, in place of what the screen says otherwise or in a card, and never as the owner's fault. The picture stays where it is.
-- Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at, and neither is water or food: a push about water is an invitation, and says nothing about how much there was.
+- Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at, and neither is missed water or food: a push about water is an invitation, and says nothing about how much there was.
 - Big movement belongs to check-ins. Everything else is short and never makes the owner wait.
 - No points, streaks, scores or charts.
 
@@ -52,7 +52,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
-| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. Shortened if very long, later where the screen is about them |
+| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. A very long note is cut off, and shows more of itself where the screen is about it |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |

@@ -5,8 +5,8 @@
 
 use jiff::{Timestamp, ToSpan, Zoned};
 use mavie_rules::{
-    Action, Answer, DayKind, Event, FuelDraft, FuelId, Message, MovementSlot, Outcome, Push,
-    Screen, Situation, State, handle, screen,
+    Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementSlot, Outcome,
+    Push, Screen, Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -36,8 +36,14 @@ pub fn mark(id: FuelId, strong: bool) -> Action {
     Action::MarkFuel { id, strong }
 }
 
+/// Says how the owner ate on a day, such as `2026-12-24`.
+pub fn ate(day: &str, answer: MealAnswer) -> Action {
+    let day = day.parse().unwrap();
+    Action::AnswerMeals { day, answer }
+}
+
 /// Whether it is about another habit than Movement. Tests about Movement leave those out.
-pub fn is_apart_from_movement(push: &Push) -> bool {
+pub fn is_about_another_habit(push: &Push) -> bool {
     push.message == Message::Meals || is_about_water(push)
 }
 
@@ -149,7 +155,7 @@ impl Mavie {
             let is_nudge = !matches!(
                 push.message,
                 Message::Question | Message::Comeback | Message::Weekly
-            ) && !is_apart_from_movement(&push);
+            ) && !is_about_another_habit(&push);
             is_nudge.then_some((at, push.message))
         });
         nudges.collect()

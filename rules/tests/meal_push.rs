@@ -2,9 +2,9 @@
 
 mod common;
 
-use common::{Mavie, sent_on, set_day};
+use common::{Mavie, ate, sent_on, set_day};
 use mavie_rules::{
-    Action::{self, AnswerMeals, CheckIn, EndMeeting, InMeeting, Rest, TakeBackSkip},
+    Action::{self, CheckIn, EndMeeting, InMeeting, Rest, TakeBackSkip},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
@@ -16,11 +16,6 @@ use std::time::Duration;
 // The 24th of December 2026 is a Thursday and an Office Day, the 25th a Friday and a Home Day.
 
 const FRIDAY: &str = "2026-12-25";
-
-fn ate(answer: MealAnswer) -> Action {
-    let day = FRIDAY.parse().unwrap();
-    AnswerMeals { day, answer }
-}
 
 /// Every push that asks about meals until then, if all alarms are on time.
 fn asked(mavie: &mut Mavie, after: Outcome, until: &str) -> Vec<(String, Push)> {
@@ -74,10 +69,10 @@ fn it_goes_out_at_22_00_on_every_day_and_leads_to_the_question() {
 #[test]
 fn any_answer_from_before_keeps_it_away_that_day() {
     for answer in [MealAnswer::Yes, MealAnswer::KindOf, MealAnswer::No] {
-        assert_eq!(friday(&[("21:59", ate(answer))]), None);
+        assert_eq!(friday(&[("21:59", ate(FRIDAY, answer))]), None);
     }
     let mut mavie = Mavie::new();
-    let answered = mavie.owner("2026-12-25 20:10", ate(MealAnswer::No));
+    let answered = mavie.owner("2026-12-25 20:10", ate(FRIDAY, MealAnswer::No));
     let asked = asked(&mut mavie, answered, "2026-12-26 23:59");
     assert_eq!(asked[0].0, "2026-12-26 22:00");
 }
@@ -250,4 +245,18 @@ fn travelling_brings_it_at_most_once_a_day_by_the_phones_clock() {
     let next = asked(&mut mavie, landed, "2026-12-25 22:00");
     assert_eq!(next.len(), 1);
     assert_eq!(next[0].0, "2026-12-25 22:00");
+}
+
+#[test]
+fn a_late_alarm_after_travelling_west_waits_for_22_00_there() {
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-24 21:30", AppOpened);
+
+    // Its time was 18:00 there.
+    mavie.travel_to("America/Denver");
+    let late = mavie.event("2026-12-24 18:10", AlarmFired);
+
+    let sent = asked(&mut mavie, late, "2026-12-24 23:59");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].0, "2026-12-24 22:00");
 }

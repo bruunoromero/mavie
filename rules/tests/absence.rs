@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Mavie, answer, is_apart_from_movement, set_day, with_notes, write_fuel};
+use common::{Mavie, answer, is_about_another_habit, set_day, with_notes, write_fuel};
 use mavie_rules::{
     Action::{self, CheckIn, SendTest, StartTestWeek, StopTestWeek},
     Answer::Skip,
@@ -34,7 +34,7 @@ fn opened(local_time: &str) -> (Mavie, Outcome) {
 /// when, what and with which note.
 fn sent(mavie: &mut Mavie, after: &Outcome, until: &str) -> Vec<(String, Message, Option<String>)> {
     let sent = mavie.alarms_until(until, after.next_wake).into_iter();
-    let sent = sent.filter(|(_, push)| !is_apart_from_movement(push));
+    let sent = sent.filter(|(_, push)| !is_about_another_habit(push));
     sent.map(|(at, push)| (at, push.message, push.note))
         .collect()
 }

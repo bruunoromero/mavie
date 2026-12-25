@@ -13,7 +13,7 @@ pub fn words(i18n: I18nContext<Locale>, response: BottleResponse) -> &'static st
     }
 }
 
-/// Logs a bottle with each tap, and shows how many there are today.
+/// Adds a bottle with each tap, and shows how many there are today.
 #[component]
 pub fn BottleButton(backend: Backend, node_ref: NodeRef<html::Button>) -> impl IntoView {
     let i18n = use_i18n();

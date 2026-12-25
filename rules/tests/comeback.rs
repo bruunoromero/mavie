@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Mavie, answer, is_apart_from_movement, mark, pick, set_day, with_notes, write_fuel};
+use common::{Mavie, answer, is_about_another_habit, mark, pick, set_day, with_notes, write_fuel};
 use mavie_rules::{
     Action::{
         CheckIn, DeleteFuel, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip,
@@ -272,14 +272,14 @@ fn todays_note_stays_whatever_the_owner_does_with_others() {
     assert_eq!(note(&mavie, "2026-12-29 09:00").as_deref(), Some("Serra"));
 }
 
-/// What goes out about Movement on that day until midnight if the owner does nothing: when, the message and
-/// the note.
+/// What goes out about Movement on that day until midnight if the owner does nothing: when, the
+/// message and the note.
 fn pushes_of(mavie: &mut Mavie, day: &str) -> Vec<(String, Message, Option<String>)> {
     let before = mavie.event(&format!("{day} 09:00"), AlarmFired);
     let sent = mavie.alarms_until(&format!("{day} 23:59"), before.next_wake);
     let about_movement = sent
         .into_iter()
-        .filter(|(_, it)| !is_apart_from_movement(it));
+        .filter(|(_, it)| !is_about_another_habit(it));
     let sent = about_movement.map(|(at, push)| {
         assert!(push.is_declarative());
         assert_eq!(push.opens, Page::Home);

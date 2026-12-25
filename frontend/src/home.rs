@@ -32,7 +32,7 @@ use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Anime, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page,
-    PushTrouble, Screen, Situation, Sky, TinyVersion, day_of,
+    PushTrouble, Screen, Situation, Sky, TinyVersion, WayToMeals, day_of,
 };
 
 /// What the sheet is about.
@@ -236,15 +236,16 @@ pub fn Home(
             Topic::ChangeSlot(_) | Topic::Now(_) | Topic::Meals(_) => Place::Hill,
         },
     });
-    // It stands in the foot whatever else the home shows, and there in place of the note until
-    // there is an answer.
     let way_to_meals = Memo::new(move |_| {
-        let view = meals.get().filter(|_| !is_about_meals.get())?;
-        Some(view != MealView::Question)
+        time.track();
+        if is_about_meals.get() {
+            return None;
+        }
+        screen.with(|screen| screen.as_ref()?.way_to_meals(&now()))
     });
     let note = Memo::new(move |_| {
         time.track();
-        if way_to_meals.get() == Some(false) {
+        if way_to_meals.get().is_some_and(WayToMeals::replaces_note) {
             return None;
         }
         // Anywhere else they decide what to do instead, or have one thing to do.

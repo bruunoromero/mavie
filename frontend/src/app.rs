@@ -435,7 +435,7 @@ impl Backend {
     }
 
     /// Why there is no screen stays, because that is still so.
-    fn forget_failed_action(self) {
+    pub fn forget_failed_action(self) {
         if self.screen.with_untracked(Option::is_some) {
             self.problem.set(None);
         }

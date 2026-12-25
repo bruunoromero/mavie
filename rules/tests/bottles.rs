@@ -1,4 +1,4 @@
-//! Water: the owner logs bottles of 890 ml, with two a day as the target.
+//! Water: the owner counts bottles of 890 ml, with two a day as the target.
 
 mod common;
 

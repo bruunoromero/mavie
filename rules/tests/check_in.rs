@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Mavie, SAO_PAULO, answer, is_apart_from_movement, pick, set_day};
+use common::{Mavie, SAO_PAULO, answer, is_about_another_habit, pick, set_day};
 use mavie_rules::{
     Action::{self, CheckIn, InMeeting, Rest, SetOff, ShrinkTo, UndoCheckIn},
     Answer::Skip,
@@ -133,7 +133,7 @@ fn start_from(
 
     let times = |mavie: &mut Mavie, wake| {
         let sent = mavie.alarms_until(&on("23:59"), wake).into_iter();
-        let about_movement = sent.filter(|(_, push)| !is_apart_from_movement(push));
+        let about_movement = sent.filter(|(_, push)| !is_about_another_habit(push));
         about_movement
             .map(|(at, _)| at.replace(&on(""), ""))
             .collect()
