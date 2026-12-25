@@ -1,0 +1,98 @@
+// What the home says and offers in each situation, from what is stored to the screen.
+import { FRIDAY, THURSDAY, expect, test } from "./mavie.mjs";
+
+const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
+const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
+
+const SITUATIONS = [
+  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório"]],
+  ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório"]],
+  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já comecei"]],
+  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Bora se mexer hoje?", ["Comecei", "Mudar o horário", "Hoje não"]],
+  ["last slot come", `${FRIDAY} 19:20`, slot("after_work"), "Bora se mexer hoje?", ["Comecei", "Hoje não"]],
+  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
+  ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
+  ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],
+  ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
+];
+
+for (const [name, time, state, title, actions] of SITUATIONS) {
+  test(name, async ({ mavie }) => {
+    await mavie.setUp(time, state);
+    const page = await mavie.open();
+    await mavie.says(title);
+    const buttons = mavie.main.locator("button:not(nav button)");
+    await expect.poll(async () => (await buttons.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim())).toEqual(actions);
+
+    // On the smallest iPhone, and with the largest text it is made for.
+    await page.setViewportSize({ width: 375, height: 667 });
+    for (const size of ["100%", "150%"]) {
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      for (const button of await buttons.all()) {
+        // Layout size: an entrance or a press may scale it for a moment.
+        const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
+        expect(Math.min(width, height), await button.innerText()).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+}
+
+test("a day is planned, changed, skipped and started", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  const page = await mavie.open();
+  await mavie.tap("13:00 Almoço");
+  await mavie.says("Combinado: às 13:00");
+  await page.reload();
+  await mavie.says("Combinado: às 13:00");
+
+  await mavie.tap("Mudar o horário");
+  await mavie.says("Qual horário fica melhor?");
+  expect((await mavie.screen()).answer).toEqual({ slot: "lunch" });
+  await mavie.tap("19:00 Depois");
+  await mavie.says("Combinado: às 19:00");
+
+  await mavie.tap("Mudar o horário");
+  await mavie.tap("Vou ao escritório");
+  await mavie.says("Hoje é dia de escritório.");
+  await mavie.tap("Hoje estou em casa");
+  await mavie.says("Combinado: às 19:00");
+
+  await mavie.tap("Mudar o horário");
+  await mavie.tap("Hoje não");
+  await mavie.says("Tudo bem, hoje não.");
+  await mavie.tap("Já comecei");
+  await expect(mavie.button("Desfazer")).toBeVisible();
+  expect((await mavie.screen()).checked_in).toBe(true);
+  await page.reload();
+  await mavie.tap("Desfazer");
+  await mavie.says("Tudo bem, hoje não.");
+  await mavie.tap("Mudei de ideia");
+  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+});
+
+test("a day is flipped in the settings", async ({ mavie }) => {
+  await mavie.setUp(`${THURSDAY} 12:00`);
+  await mavie.open();
+  await mavie.tap("Ajustes");
+  await mavie.main.getByRole("button", { name: "Sexta, 25/12 Em casa" }).tap();
+  await expect(mavie.main.getByRole("button", { name: "Sexta, 25/12 No escritório" })).toBeVisible();
+  await mavie.tap("Fechar");
+  await mavie.says("Hoje é dia de escritório.");
+  await mavie.passUntil(`${FRIDAY} 12:00`);
+  await mavie.says("Hoje é dia de escritório.");
+});
+
+test("an open app moves on by itself, also with the backend out of reach", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 10:59`);
+  const page = await mavie.open();
+  await expect(mavie.button("11:00 Antes")).toBeVisible();
+  await page.route("**/api/**", (route) => route.abort());
+  await mavie.passInApp(`${FRIDAY} 11:01`);
+  await expect(mavie.button("11:00 Antes")).toBeHidden();
+  await expect(mavie.button("13:00 Almoço")).toBeVisible();
+  await mavie.passInApp(`${FRIDAY} 19:01`);
+  await mavie.says("Bora se mexer hoje?");
+  await mavie.passInApp(`${FRIDAY} 20:01`);
+  await mavie.says("Boa noite!");
+});

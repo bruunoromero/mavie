@@ -1,5 +1,7 @@
 //! The single Durable Object that holds all state and the alarm (ADR-0002).
 
+#[cfg(debug_assertions)]
+use crate::debug;
 use crate::push::{NotSent, public_key, save_subscription, send};
 use jiff::{Timestamp, Zoned, tz::TimeZone};
 use mavie_rules::{Action, Event, Outcome, Receipt, State, handle, screen};
@@ -33,11 +35,8 @@ impl DurableObject for Mavie {
     }
 
     async fn fetch(&self, mut req: Request) -> Result<Response> {
-        let Some(now) = req
-            .headers()
-            .get(TIME_ZONE_HEADER)?
-            .and_then(|time_zone| now_in(&time_zone).ok())
-        else {
+        let time_zone = req.headers().get(TIME_ZONE_HEADER)?.unwrap_or_default();
+        let Ok(now) = self.now_in(&time_zone).await else {
             return Response::error("Missing or unknown time zone", 400);
         };
 
@@ -84,6 +83,27 @@ impl DurableObject for Mavie {
                     .await?;
                 return Response::empty();
             }
+            #[cfg(debug_assertions)]
+            (Method::Get, debug::STATE_PATH) => {
+                return Response::from_json(&self.load().await?.state);
+            }
+            #[cfg(debug_assertions)]
+            (Method::Post, debug::SETUP_PATH) => {
+                let Ok(setup) = req.json::<debug::Setup>().await else {
+                    return Response::error(debug::UNREADABLE, 400);
+                };
+                if let Some(now) = setup.now {
+                    debug::set_clock(&self.object.storage(), now).await?;
+                }
+                let state = match setup.state {
+                    Some(state) => state,
+                    None => self.load().await?.state,
+                };
+                // As if the time had passed: what is due by now happens.
+                let now = self.now_in(&time_zone).await?;
+                let applied = self.apply(state, &now, Event::AlarmFired).await?;
+                return Response::from_json(&screen(&applied.state, &now));
+            }
             _ => return Response::error("Not found", 404),
         };
         Response::from_json(&screen(&state, &now))
@@ -93,13 +113,22 @@ impl DurableObject for Mavie {
         let Stored { time_zone, state } = self.load().await?;
         // A push that fails is only logged: an error would repeat the alarm, and by then
         // the push is no longer due.
-        self.apply(state, &now_in(&time_zone)?, Event::AlarmFired)
+        self.apply(state, &self.now_in(&time_zone).await?, Event::AlarmFired)
             .await?;
         Response::empty()
     }
 }
 
 impl Mavie {
+    async fn now_in(&self, time_zone: &str) -> Result<Zoned> {
+        let error = |error: jiff::Error| Error::RustError(error.to_string());
+        let now = Date::now().as_millis() as i64;
+        #[cfg(debug_assertions)]
+        let now = now + debug::clock_ahead_ms(&self.object.storage()).await?;
+        let now = Timestamp::from_millisecond(now).map_err(error)?;
+        Ok(now.to_zoned(TimeZone::get(time_zone).map_err(error)?))
+    }
+
     async fn load(&self) -> Result<Stored> {
         let stored: Option<String> = self.object.storage().get(STORAGE_KEY).await?;
         match stored {
@@ -129,7 +158,8 @@ impl Mavie {
             if let Some(news) = news {
                 // Other requests may have changed the state while this waited.
                 let Stored { time_zone, state } = self.load().await?;
-                self.record(state, &now_in(&time_zone)?, news).await?;
+                self.record(state, &self.now_in(&time_zone).await?, news)
+                    .await?;
             }
         }
         Ok(Applied {
@@ -168,10 +198,4 @@ struct Applied {
     state: State,
     /// Whether the push service took every push.
     all_sent: bool,
-}
-
-fn now_in(time_zone: &str) -> Result<Zoned> {
-    let error = |error: jiff::Error| Error::RustError(error.to_string());
-    let now = Timestamp::from_millisecond(Date::now().as_millis() as i64).map_err(error)?;
-    Ok(now.to_zoned(TimeZone::get(time_zone).map_err(error)?))
 }

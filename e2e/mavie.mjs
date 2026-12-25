@@ -1,0 +1,111 @@
+// What every browser check uses. `mavie` is one owner with data and a clock of their own.
+import { test as base, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { PushService } from "./push-service.mjs";
+
+export { expect };
+
+/** A Home Day. The day before it, a Thursday, is an Office Day. */
+export const FRIDAY = "2026-12-25";
+export const THURSDAY = "2026-12-24";
+
+export const test = base.extend({
+  mavie: async ({ context, baseURL }, use) => {
+    const mavie = new Mavie(context, baseURL);
+    await mavie.signIn();
+    await use(mavie);
+    expect(mavie.pageErrors).toEqual([]);
+  },
+  pushService: async ({}, use) => {
+    const service = await PushService.start();
+    await use(service);
+    service.stop();
+  },
+});
+
+/** "2026-12-25 09:00" on the phone, which is in São Paulo, or a time as the backend gives it. */
+const at = (time) => new Date(time.endsWith("Z") ? time : `${time.replace(" ", "T")}-03:00`);
+
+class Mavie {
+  pageErrors = [];
+
+  constructor(context, url) {
+    this.context = context;
+    this.url = url;
+  }
+
+  async signIn() {
+    const answer = await fetch(`${this.url}/api/auth/login`, { redirect: "manual" });
+    const [name, value] = answer.headers.getSetCookie()[0].split(";")[0].split(/=(.*)/);
+    // Browsers send secure cookies to localhost, but only take them from an https address.
+    const cookie = { url: "https://localhost", secure: true, httpOnly: true, sameSite: "Lax" };
+    // The second one gives this check its own Durable Object (backend/src/debug.rs).
+    this.cookies = [
+      { name, value, ...cookie },
+      { name: "debug-object", value: randomUUID(), ...cookie },
+    ];
+    await this.context.addCookies(this.cookies);
+  }
+
+  /** Asks the backend directly, without the app. */
+  async ask(path, body) {
+    const answer = await fetch(this.url + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
+        Origin: this.url,
+        "Time-Zone": "America/Sao_Paulo",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
+    return answer.json();
+  }
+
+  screen = () => this.ask("/api/screen");
+  state = () => this.ask("/api/debug/state");
+  act = (action) => this.ask("/api/actions", action);
+
+  /**
+   * Sets the backend's time, and what is stored if `state` is given: any part of the rules'
+   * `State`, as JSON. What is due by then happens, such as a push.
+   */
+  async setUp(time, state) {
+    this.now = at(time);
+    return this.ask("/api/debug/setup", { now: this.now, state });
+  }
+
+  /** Opens the app at the time last set up. */
+  async open(path = "/") {
+    this.page = await this.context.newPage();
+    this.page.on("pageerror", ({ message }) => {
+      // Service workers are blocked in most checks.
+      if (!message.includes("reading 'active'")) this.pageErrors.push(message);
+    });
+    await this.page.clock.install({ time: this.now });
+    await this.page.goto(path);
+    return this.page;
+  }
+
+  /** Time passes for the backend and for the open app, whose timers go off. */
+  async passUntil(time) {
+    await this.setUp(time);
+    await this.passInApp(time);
+  }
+
+  /** Time passes only in the app, as when the backend is out of reach. */
+  async passInApp(time) {
+    const now = await this.page.evaluate(() => Date.now());
+    await this.page.clock.fastForward(at(time) - now);
+  }
+
+  /** The home, or the page over it. */
+  get main() {
+    return this.page.locator("main:not([inert])");
+  }
+
+  button = (name) => this.main.getByRole("button", { name, exact: true });
+  tap = (name) => this.button(name).tap();
+  says = (title) => expect(this.main.locator("h1").first()).toHaveText(title);
+}

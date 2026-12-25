@@ -23,22 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: tools
-        with:
-          path: .tools
-          key: tools-${{ runner.os }}-${{ hashFiles('package.json', 'rust-toolchain.toml') }}
-      - run: npm ci
-      - name: Install build tools
-        if: steps.tools.outputs.cache-hit != 'true'
-        run: npm run setup
+      - uses: ./.github/actions/setup
       - run: npm run check
       - name: Keep the checked build for the deployment
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -49,6 +34,27 @@ jobs:
             backend/build
             frontend/dist
           if-no-files-found: error
+          retention-days: 7
+
+  # On a debug build, so apart from the files above. It doesn't hold back a deployment until
+  # it has proved to fail only for good reasons.
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npm run e2e
+      - name: Keep the screenshots of what failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-checks
+          path: test-results
+          if-no-files-found: ignore
           retention-days: 7
 
   # Uploads exactly the files that passed the checks. The secrets reach only the last

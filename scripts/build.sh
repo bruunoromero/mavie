@@ -34,15 +34,18 @@ else
   node scripts/worker-size.mjs
 fi
 
-# The marker is `CLIENT_ID` in backend/src/auth/local.rs. Requiring it in the debug
-# build keeps the check on the release build meaningful.
-has_local_login=false
-if grep -rqF mavie-local-login backend/build --include='*.wasm'; then
-  has_local_login=true
-fi
-if [ "${WRANGLER_COMMAND:-}" = dev ]; then
-  [ "$has_local_login" = true ] || { echo "The local login marker is missing." >&2; exit 1; }
-else
-  [ "$has_local_login" = false ] || { echo "This build contains the local login. Never deploy it." >&2; exit 1; }
-  echo "The local login is not in this build."
-fi
+# What only debug builds may contain, each with a text that shows it: `CLIENT_ID` in
+# backend/src/auth/local.rs and `UNREADABLE` in backend/src/debug.rs. Requiring the texts
+# in the debug build keeps the check on the release build meaningful.
+for marker in mavie-local-login mavie-debug-setup; do
+  is_there=false
+  if grep -rqF "$marker" backend/build --include='*.wasm'; then
+    is_there=true
+  fi
+  if [ "${WRANGLER_COMMAND:-}" = dev ]; then
+    [ "$is_there" = true ] || { echo "The marker $marker is missing." >&2; exit 1; }
+  else
+    [ "$is_there" = false ] || { echo "This build contains $marker. Never deploy it." >&2; exit 1; }
+    echo "$marker is not in this build."
+  fi
+done

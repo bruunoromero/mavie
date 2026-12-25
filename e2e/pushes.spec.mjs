@@ -1,0 +1,148 @@
+// Pushes, from the rules to the notification. Apple's part of the way isn't checked.
+import { FRIDAY, THURSDAY, expect, test } from "./mavie.mjs";
+
+test.use({ serviceWorkers: "allow", permissions: ["notifications"] });
+
+const QUESTION = { message: "question", opens: "home" };
+
+/** Opens the app on a phone that `pushService` can reach. */
+async function openSubscribed(mavie, pushService) {
+  await mavie.context.exposeFunction("subscription", () => pushService.subscribe());
+  await mavie.context.addInitScript(() => {
+    let current = null;
+    PushManager.prototype.getSubscription = async () => current;
+    PushManager.prototype.subscribe = async () => {
+      if (!current) {
+        const given = await window.subscription();
+        current = Object.create(PushSubscription.prototype);
+        current.toJSON = () => given;
+        current.unsubscribe = async () => ((current = null), true);
+      }
+      return current;
+    };
+  });
+  await mavie.open();
+  await expect.poll(async () => (await mavie.state()).phone).toBeTruthy();
+}
+
+/** Hands a push to the service worker, as the phone does. */
+async function deliver(mavie, push) {
+  const { page, url } = mavie;
+  const browser = await page.context().newCDPSession(page);
+  const registered = new Promise((found) =>
+    browser.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
+      const ours = registrations.find(({ scopeURL }) => scopeURL.startsWith(url));
+      if (ours) found(ours.registrationId);
+    }),
+  );
+  await browser.send("ServiceWorker.enable");
+  const registrationId = await registered;
+  const data = JSON.stringify(push);
+  await browser.send("ServiceWorker.deliverPushMessage", { origin: url, registrationId, data });
+}
+
+const worker = ({ context }) => context.serviceWorkers()[0];
+const shown = (mavie) =>
+  worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ title }) => title));
+
+test("the question comes at 10:30, once, and only without an answer", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  await mavie.setUp(`${FRIDAY} 10:29`);
+  expect(pushService.pushes).toEqual([]);
+  await mavie.setUp(`${FRIDAY} 10:30`);
+  expect(pushService.pushes).toEqual([{ ...QUESTION, ttl: expect.any(Number) }]);
+  // Until 19:00, when the day goes by the Usual Slot.
+  expect(pushService.pushes[0].ttl).toBeGreaterThan(8.4 * 3600);
+  expect(pushService.pushes[0].ttl).toBeLessThanOrEqual(8.5 * 3600);
+  await mavie.setUp(`${FRIDAY} 10:31`);
+  await mavie.setUp("2026-12-26 09:00");
+  await mavie.act({ answer: { slot: "lunch" } });
+  await mavie.setUp("2026-12-26 10:30");
+  expect(pushService.pushes).toHaveLength(1);
+});
+
+test("a due push goes out by the backend's own alarm", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  await mavie.setUp(`${FRIDAY} 10:29:57`);
+  await expect.poll(() => pushService.pushes.length).toBe(1);
+});
+
+test("a running test week sends its push, and the phone reports it", async ({ mavie, pushService }) => {
+  const week = { started: "2026-12-23T15:25:00Z", ends: "2026-12-30T15:25:00Z" };
+  const running = { ...week, next_push: "2026-12-24T20:20:00Z" };
+  await mavie.setUp(`${THURSDAY} 17:00`, { test_weeks: { running, pushes: [] } });
+  await openSubscribed(mavie, pushService);
+  // The rules plan the next push anew whenever something happens.
+  const { next_push } = (await mavie.state()).test_weeks.running;
+  await mavie.setUp(next_push);
+  const [push] = pushService.pushes;
+  expect(push).toEqual({ message: "test", opens: "notifications", test_push: 1, ttl: 3600 });
+  await deliver(mavie, push);
+  await expect.poll(() => shown(mavie)).toEqual(["Passei para dar um oi."]);
+  const log = async () => (await mavie.state()).test_weeks;
+  await expect.poll(async () => (await log()).pushes[0]).toMatchObject({
+    number: 1,
+    sent: expect.any(String),
+    received: expect.any(String),
+  });
+  expect((await log()).running).toMatchObject(week);
+});
+
+test("a tapped question opens the home over any page, and keeps a draft", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 10:40`);
+  await openSubscribed(mavie, pushService);
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await mavie.page.locator("#fuel").fill("Quero subir a serra");
+  await deliver(mavie, QUESTION);
+  await expect.poll(() => shown(mavie)).toEqual(["Quando a gente se mexe hoje?"]);
+  await worker(mavie).evaluate(async () => {
+    const [notification] = await registration.getNotifications();
+    dispatchEvent(new NotificationEvent("notificationclick", { notification }));
+  });
+  await expect(mavie.button("13:00 Almoço")).toBeVisible();
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await expect(mavie.page.locator("#fuel")).toHaveValue("Quero subir a serra");
+});
+
+test("a push that can't be read still shows something", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 10:40`);
+  await openSubscribed(mavie, pushService);
+  await deliver(mavie, { message: "from a newer backend" });
+  await expect.poll(() => shown(mavie)).toEqual(["Mavie"]);
+});
+
+test("a dead subscription is told above the editor, and one tap repairs it", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  await openSubscribed(mavie, pushService);
+  pushService.drop();
+  await mavie.tap("Ajustes");
+  await mavie.tap("Enviar um teste");
+  const banner = mavie.main.getByText("As notificações pararam de chegar neste aparelho.").first();
+  await expect(banner).toBeVisible();
+  await mavie.tap("Fechar");
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await expect(banner).toBeVisible();
+
+  // A failed save adds its card above both. Nothing between the text and the banner moves.
+  const field = mavie.page.locator("#fuel");
+  const distance = async () => (await field.boundingBox()).y - (await banner.boundingBox()).y;
+  const before = await distance();
+  await banner.evaluate((it) => (window.banner = it));
+  await mavie.page.route("**/api/actions", (route) => route.abort());
+  await field.fill("Uma linha");
+  await mavie.tap("Salvar");
+  await expect(mavie.main.getByText("Não consegui salvar.")).toBeVisible();
+  expect(await mavie.page.evaluate(() => window.banner.isConnected)).toBe(true);
+  expect(await distance()).toBe(before);
+  await mavie.page.unroute("**/api/actions");
+
+  await mavie.tap("Consertar");
+  await expect(banner).toBeHidden();
+  await mavie.setUp("2026-12-26 10:30");
+  expect(pushService.pushes).toMatchObject([QUESTION]);
+});
