@@ -168,24 +168,11 @@
     "way_in": "Como foi a comida hoje?",
     "way_to_change": "Mudar a resposta da comida"
   },
-  "anime": {
-    "title": "Seu anime",
-    "which": "{{ name }}, episódio {{ episode }}",
-    "episode": "episódio {{ episode }}",
-    "intro": "Para assistir na esteira, nos dias de ir de pouquinho.",
-    "choose": "Escolher o anime",
-    "change": "Trocar de anime",
-    "next": "Próximo episódio",
-    "name": "Nome",
-    "next_episode": "Próximo episódio",
-    "save": "Salvar"
-  },
   "boredom": {
     "ask": "O que ficou chato?",
     "ask_lead": "Eu mudo na hora.",
     "time": "O horário",
     "messages": "As mensagens",
-    "anime": "O anime",
     "activity": "A atividade",
     "close": "Agora não",
     "pick": "Bora variar?",
@@ -577,71 +564,71 @@
       "wording_1": {
         "title": "Bora de pouquinho?",
         "body": "Dez minutos já contam.",
-        "body_with_note": "Vamos de pouquinho?"
+        "title_with_note": "Vamos de pouquinho?"
       },
       "wording_2": {
         "title": "Que tal um episódio hoje?",
         "body": "Na esteira, andando e assistindo.",
-        "body_with_note": "Que tal um episódio hoje?"
+        "title_with_note": "Que tal um episódio hoje?"
       },
       "wording_3": {
         "title": "Hoje pode ser pequeno.",
         "body": "Dez minutos em casa contam igual.",
-        "body_with_note": "Hoje pode ser pequeno."
+        "title_with_note": "Hoje pode ser pequeno."
       },
       "wording_4": {
         "title": "Oi! Vamos no seu ritmo?",
         "body": "Tem um jeitinho fácil te esperando.",
-        "body_with_note": "Vamos no seu ritmo?"
+        "title_with_note": "Vamos no seu ritmo?"
       }
     },
     "weekly": {
       "wording_1": {
         "title": "Oi, estou por aqui.",
         "body": "Quando quiser, a gente vai de pouquinho.",
-        "body_with_note": "Estou por aqui. Quando quiser, a gente vai de pouquinho."
+        "title_with_note": "Oi, estou por aqui."
       },
       "wording_2": {
         "title": "Um oi rapidinho.",
         "body": "Quando der vontade, estou por aqui.",
-        "body_with_note": "Quando der vontade, estou por aqui."
+        "title_with_note": "Se der vontade, estou aqui."
       },
       "wording_3": {
         "title": "Guardei seu lugar.",
         "body": "É só abrir quando quiser.",
-        "body_with_note": "Guardei seu lugar. É só abrir quando quiser."
+        "title_with_note": "Guardei seu lugar."
       },
       "wording_4": {
         "title": "Pensei em você.",
         "body": "Quando quiser, dez minutinhos já contam.",
-        "body_with_note": "Pensei em você. Quando quiser, dez minutinhos já contam."
+        "title_with_note": "Pensei em você."
       }
     },
     "nudge_comeback": {
       "wording_1": {
         "title": "Vamos de pouquinho?",
         "body": "Um episódio ou 10 minutos. Vale igual.",
-        "body_with_note": "Vamos de pouquinho?"
+        "title_with_note": "Vamos de pouquinho?"
       },
       "wording_2": {
         "title": "Bora só dez minutos?",
         "body": "Aqui mesmo, sem trocar de roupa.",
-        "body_with_note": "Bora só dez minutos?"
+        "title_with_note": "Bora só dez minutos?"
       },
       "wording_3": {
         "title": "Um episódio e pronto?",
         "body": "Só andar e assistir. Conta igualzinho.",
-        "body_with_note": "Um episódio e pronto?"
+        "title_with_note": "Um episódio e pronto?"
       },
       "wording_4": {
         "title": "Do tamanho que couber hoje.",
         "body": "Pouquinho também conta.",
-        "body_with_note": "Do tamanho que couber hoje."
+        "title_with_note": "Do tamanho que couber hoje."
       },
       "wording_5": {
         "title": "Que tal algo bem fácil?",
         "body": "Escolhe um jeitinho e eu vou junto.",
-        "body_with_note": "Que tal algo bem fácil?"
+        "title_with_note": "Que tal algo bem fácil?"
       }
     },
     "nudge_after_meeting": {
@@ -746,20 +733,20 @@
     },
     "with_note": {
       "wording_1": {
-        "title": "“{{ note }}”",
-        "body": "Bora? Eu já calcei o tênis."
+        "title": "Bora? Eu já calcei o tênis.",
+        "body": "“{{ note }}”"
       },
       "wording_2": {
-        "title": "“{{ note }}”",
-        "body": "Vem comigo?"
+        "title": "Vem comigo?",
+        "body": "“{{ note }}”"
       },
       "wording_3": {
-        "title": "“{{ note }}”",
-        "body": "Palavras suas. Bora?"
+        "title": "Palavras suas. Bora?",
+        "body": "“{{ note }}”"
       },
       "wording_4": {
-        "title": "“{{ note }}”",
-        "body": "Um passo de cada vez. Vamos?"
+        "title": "Um passo de cada vez. Vamos?",
+        "body": "“{{ note }}”"
       }
     },
     "unknown": {

@@ -54,7 +54,7 @@ fn each_message_says_all_it_can_before_it_repeats_itself() {
 }
 
 #[test]
-fn the_words_that_messages_share_below_a_note_take_turns_of_their_own() {
+fn the_words_that_messages_share_with_a_note_take_turns_of_their_own() {
     let mut mavie = with_notes(&["Subir a serra"], &[]);
 
     let mut sent = sent(&mut mavie, &DAYS[..3]);
@@ -81,7 +81,7 @@ fn the_words_that_messages_share_below_a_note_take_turns_of_their_own() {
 }
 
 #[test]
-fn a_message_with_words_of_its_own_below_a_note_has_one_turn_with_and_without() {
+fn a_message_with_a_title_of_its_own_above_a_note_has_one_turn_with_and_without() {
     let mut mavie = with_notes(&["Subir a serra"], &[]);
     // Nobody checks in, so every day from the 29th on is in a Lapse.
     let picked = mavie.owner("2026-12-25 09:00", pick(Lunch));
@@ -180,14 +180,36 @@ fn the_locale_file_has_as_many_wordings_as_the_rules_choose_from() {
         let message: Message = serde_json::from_value(name.as_str().into()).unwrap();
         let alone = written(words, &["title", "body"]);
         assert_eq!(usize::from(message.wordings(false)), alone, "{name}");
-        let has_own = words["wording_1"].get("body_with_note").is_some();
-        let below_note = if has_own {
-            written(words, &["body_with_note"])
+        let has_own = words["wording_1"].get("title_with_note").is_some();
+        let with_note = if has_own {
+            written(words, &["title_with_note"])
         } else {
             shared
         };
         let chosen = usize::from(message.wordings(true));
-        assert_eq!(chosen, below_note, "{name} below a note");
+        assert_eq!(chosen, with_note, "{name} with a note");
+    }
+}
+
+#[test]
+fn a_title_above_a_note_fits_on_one_line_and_the_note_is_below_it() {
+    let locale = locale();
+    let wordings = locale.as_object().unwrap().values();
+    let wordings = wordings.flat_map(|words| words.as_object().unwrap().values());
+    let own = wordings.filter_map(|wording| wording.get("title_with_note"));
+    let shared: Vec<_> = locale["with_note"].as_object().unwrap().values().collect();
+    let titles = own.chain(shared.iter().map(|wording| &wording["title"]));
+    let titles: Vec<_> = titles.map(|title| title.as_str().unwrap()).collect();
+    assert!(titles.len() > shared.len());
+    for title in titles {
+        assert!(
+            title.chars().count() <= 30,
+            "too long for an iPhone: {title}"
+        );
+        assert!(!title.contains("{{"), "{title}");
+    }
+    for wording in shared {
+        assert_eq!(wording["body"], "“{{ note }}”");
     }
 }
 

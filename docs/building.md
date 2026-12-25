@@ -13,7 +13,7 @@ What binds changes to the build, the service worker's files, the login, settings
 - `wrangler.toml` is at the root because its build command and watch paths resolve from where Wrangler starts.
 - A new tool version goes in `package.json` (`setup`); `frontend/Trunk.toml` must name the same Trunk version.
 - `frontend/service-worker.js` serves every page and file from one saved build and must leave `/api/*` alone: the login is a page navigation there, with redirects and cookies. The one load that it may end without a page is that of a tapped push (`docs/pushes.md`). The build adds the file list (`scripts/service-worker.mjs`).
-- The app reloads itself when a new build arrives, unless a request is running (`outdated` in `app.rs`). An open note editor, what is typed about the anime, and a setting that is typed, not saved yet or in conflict hold it off too, and so must anything else a reload would lose.
+- The app reloads itself when a new build arrives, unless a request is running (`outdated` in `app.rs`). An open note editor and a setting that is typed, not saved yet or in conflict hold it off too, and so must anything else a reload would lose.
 - A new file that the build reads, outside the folders already in `watch_dir` (`wrangler.toml`), must be added there, or `npm run dev` won't rebuild. What comes from `node_modules/`, such as the font, isn't there: it changes only with `npm ci`, so start `npm run dev` again after that.
 - Messages between the app and the service worker go through `frontend/src/service_worker.rs`.
 - `@playwright/test` is pinned to the version whose Chromium is already in Claude's cloud sessions (`playwright --version` there). Another one finds no browser.

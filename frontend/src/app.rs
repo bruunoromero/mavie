@@ -1,5 +1,4 @@
 use crate::{
-    anime::{AnimeEditor, AnimeForm},
     api::{ApiError, fetch_screen, open_screen, send_action},
     clock::{now, watch_clock},
     components::{PageBody, PageFrame, StatusBar},
@@ -57,7 +56,6 @@ fn Root() -> impl IntoView {
     let notifications = Notifications::new();
     let pages = Pages::new();
     let drafts = Drafts::new(screen);
-    let anime_form = AnimeForm::new();
     let changes = Changes::new(backend);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
@@ -200,16 +198,10 @@ fn Root() -> impl IntoView {
         }
     });
 
-    Effect::new(move |_| {
-        if pages.current() != Page::Anime {
-            anime_form.forget();
-        }
-    });
-
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in, of allowing notifications, of typing or of a setting.
-        let is_typing = is_writing.get() | anime_form.is_typed() | changes.is_unfinished();
+        let is_typing = is_writing.get() | changes.is_unfinished();
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             reload_by_itself(backend.opening.get_value() == Opening::Told);
         }
@@ -248,7 +240,6 @@ fn Root() -> impl IntoView {
         }
         .into_any(),
         Page::Times => view! { <Times backend changes /> }.into_any(),
-        Page::Anime => view! { <AnimeEditor form=anime_form backend pages /> }.into_any(),
     };
     // Without a screen, only the editor has something else to show.
     let page_problem = Signal::derive(move || {
@@ -266,7 +257,6 @@ fn Root() -> impl IntoView {
         Page::Fuel => t_string!(i18n, fuel.title),
         Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),
         Page::WriteFuel => t_string!(i18n, fuel.edit_title),
-        Page::Anime => t_string!(i18n, anime.title),
         Page::Times => t_string!(i18n, times.title),
     };
     // What is being typed stays for the next time.

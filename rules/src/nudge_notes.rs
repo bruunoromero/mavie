@@ -3,9 +3,10 @@
 use crate::{fuel::Notes, turns::Turns};
 use serde::{Deserialize, Serialize};
 
-/// How many characters of a note fit a lock screen, together with [`MORE`]. It also keeps the
-/// push far below the 4096 bytes that push services take.
-const LONGEST: usize = 80;
+/// How many characters of a note fit the few lines that a lock screen has for the body of a push,
+/// together with [`MORE`]. It also keeps the push far below the 4096 bytes that push services
+/// take, although a declarative one has the note twice.
+const LONGEST: usize = 160;
 /// Stands for the rest of a note.
 const MORE: char = '…';
 

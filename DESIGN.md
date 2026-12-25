@@ -60,9 +60,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Weekdays | `HomeWeekdaysSetting` in `days.rs` | Seven switches in a row, wrapping when the text is large. What is on is filled with `ink`, never the action colour |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
-| Choice grid | `ChoiceGrid` in `components.rs`, with a `Choice` for each | The same for four short answers, two and two, or one below the other where the text is large |
-| Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, where each answer needs a line, and a second one for what follows |
-| Text field | `TextField` in `components.rs` | A short line to type, with its name above it |
+| Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, one below the other: for answers that need a line each, with a second one for what follows if there is something to say, and for three that are too long to stand side by side |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
 | Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, side by side, such as on an Office Day |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |

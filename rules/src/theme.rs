@@ -28,13 +28,14 @@ pub enum Theme {
     WalkWithStory,
     /// Two songs, danced at home.
     DanceFloor,
-    /// Ten minutes in the style of a favourite character.
+    /// Ten minutes in the style of a favourite character. It isn't offered any more, but the owner
+    /// may still have it, or an answer to it, from before.
     CharacterWorkout,
 }
 
 impl Theme {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 8] = [
+    const OFFERED: [Self; 7] = [
         Self::NewPlaylist,
         Self::SavedEpisode,
         Self::OldFavorite,
@@ -42,7 +43,6 @@ impl Theme {
         Self::SurpriseMachine,
         Self::WalkWithStory,
         Self::DanceFloor,
-        Self::CharacterWorkout,
     ];
 
     /// Whether the owner can do it while they do that. The others need more than ten minutes at
@@ -85,7 +85,8 @@ impl Themes {
             return None;
         }
         let is_new = |theme: &Theme| !self.had.contains(theme);
-        Theme::ALL.into_iter().find(is_new).or(Some(Theme::ALL[0]))
+        let next = Theme::OFFERED.into_iter().find(is_new);
+        next.or(Some(Theme::OFFERED[0]))
     }
 
     /// The ones to choose from, those that had no turn yet first. The one that the fortnight had is
@@ -93,16 +94,22 @@ impl Themes {
     pub(crate) fn choices(&self, today: Date) -> Vec<Theme> {
         let is_over = !self.is_same_fortnight(self.last_turn, today);
         let of_fortnight = self.had.last().filter(|_| !is_over);
-        let mut themes = Theme::ALL.to_vec();
+        let mut themes = Theme::OFFERED.to_vec();
         themes.retain(|theme| Some(theme) != of_fortnight);
         themes.sort_by_key(|theme| self.had.iter().position(|had| had == theme));
         themes.truncate(CHOICES);
         themes
     }
 
+    /// Whether the owner could choose it. One that isn't offered any more can only come from a
+    /// screen that an older version made.
+    pub(crate) fn can_be_chosen(&self, theme: Theme, today: Date) -> bool {
+        !Theme::OFFERED.contains(&theme) || self.choices(today).contains(&theme)
+    }
+
     /// The fortnight of `today` gets no other, whatever the owner says to this one.
     pub(crate) fn take_turn(&mut self, theme: Theme, today: Date) {
-        if self.had.len() >= Theme::ALL.len() {
+        if Theme::OFFERED.iter().all(|theme| self.had.contains(theme)) {
             self.had.clear();
         }
         self.had.retain(|it| *it != theme);

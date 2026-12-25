@@ -59,7 +59,9 @@ const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
 /// Where a screen has the Theme that waits for an answer, and the accepted one.
 const OFFERED_THEME: &str = "offered_theme";
 const THEME: &str = "theme";
-const THEMES: usize = 8;
+const THEMES: usize = 7;
+/// One more, which only older versions offer.
+const RETIRED_THEME: &str = "character_workout";
 const FORTNIGHT_DAYS: i32 = 14;
 /// Whether a screen asks what got boring, and the Themes it has to choose from then.
 const BOREDOM: &str = "asks_what_got_boring";
@@ -541,6 +543,7 @@ impl Doing {
         Self::Bored(match dice.below(6) {
             0 => json!("close"),
             1 => json!("times"),
+            // Only an older app still says so.
             2 => json!("anime"),
             3 if sets => json!({ "note_in_every_nudge": dice.percent(50) }),
             3 => json!("write_note"),
@@ -635,7 +638,7 @@ impl Totals {
 }
 
 /// The words of each message, and which of its wordings had their turn. Those that messages share
-/// below one of the owner's notes take turns of their own.
+/// with one of the owner's notes take turns of their own.
 struct Wordings {
     push: Value,
     /// By the name in the locale file.
@@ -654,7 +657,7 @@ impl Wordings {
     /// Whether there are such words, and whether all others had their turn if these had theirs.
     fn take(&mut self, message: &str, wording: u64, has_note: bool) -> bool {
         let own = &self.push[message];
-        let shares = has_note && !own.to_string().contains("body_with_note");
+        let shares = has_note && !own.to_string().contains("_with_note");
         let name = if shares { "with_note" } else { message };
         let wordings = self.push[name].as_object().unwrap();
         let numbered = wordings.keys().filter(|key| key.starts_with("wording_"));
@@ -683,8 +686,13 @@ impl Themes {
         (day - self.first_day).get_days().div_euclid(FORTNIGHT_DAYS)
     }
 
+    fn had_all(&self) -> bool {
+        let offered = self.had.iter().filter(|it| **it != RETIRED_THEME);
+        offered.count() == THEMES
+    }
+
     fn take_turn(&mut self, today: Date, theme: Value) {
-        if self.had.len() == THEMES {
+        if self.had_all() {
             self.had.clear();
         }
         self.had.retain(|it| *it != theme);
@@ -714,7 +722,7 @@ impl Themes {
                 Some(_) => {}
                 None if !is_use => return Some("a Theme that no use of the app brought"),
                 None => {
-                    let is_early = self.had.len() < THEMES && self.had.contains(offer);
+                    let is_early = !self.had_all() && self.had.contains(offer);
                     self.take_turn(today, offer.clone());
                     if is_early {
                         return Some("a Theme that comes again before the others");

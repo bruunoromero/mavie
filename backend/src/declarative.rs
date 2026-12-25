@@ -23,8 +23,8 @@ struct Locale {
 struct Words {
     title: String,
     body: String,
-    /// In place of the usual one below a note, which stands in for the title.
-    body_with_note: Option<String>,
+    /// In place of the shared one above a note, which stands in for the body.
+    title_with_note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -75,9 +75,9 @@ fn words(push: &Push) -> Option<(String, String)> {
     let own = take(message.as_str()?);
     if let Some(note) = &push.note {
         let with_note = take("with_note")?;
-        let title = with_note.title.replace("{{ note }}", note);
-        let body = own.and_then(|own| own.body_with_note);
-        return Some((title, body.unwrap_or(with_note.body)));
+        let title = own.and_then(|own| own.title_with_note);
+        let body = with_note.body.replace("{{ note }}", note);
+        return Some((title.unwrap_or(with_note.title), body));
     }
     let own = own.or_else(|| take("unknown"))?;
     Some((own.title, own.body))
