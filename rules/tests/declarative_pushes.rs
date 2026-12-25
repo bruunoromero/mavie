@@ -62,7 +62,8 @@ fn every_page_is_found_again_by_its_address() {
         Page::Notifications,
         Page::Fuel,
         Page::WriteFuel,
-        Page::Anime,
+        Page::Times,
+        Page::Meals,
     ] {
         assert_eq!(Page::at(page.path()), page);
         // The service worker makes the address from the name, which older ones keep doing.

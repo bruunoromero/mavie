@@ -28,7 +28,7 @@ pub enum BoredomAnswer {
     NoteInEveryNudge(bool),
     /// The messages, without any note that could make them the owner's own: they go to write one.
     WriteNote,
-    /// The anime: the owner goes to say what they watch now.
+    /// What only an older app still offers. It then leads to a page of its own.
     Anime,
     /// The activity: this one goes along until the fortnight ends.
     Theme(Theme),
@@ -40,8 +40,7 @@ impl BoredomAnswer {
         match self {
             Self::Times => Some(Page::Times),
             Self::WriteNote => Some(Page::WriteFuel),
-            Self::Anime => Some(Page::Anime),
-            Self::Close | Self::NoteInEveryNudge(_) | Self::Theme(_) => None,
+            Self::Close | Self::NoteInEveryNudge(_) | Self::Anime | Self::Theme(_) => None,
         }
     }
 }
@@ -49,7 +48,6 @@ impl BoredomAnswer {
 /// Changes nothing if the question doesn't stand any more.
 pub(crate) fn answer(state: &mut State, answer: BoredomAnswer, now: &Zoned) {
     let today = day_of(now);
-    let choices = state.themes.choices(today);
     if !proposal::take_answer(state, Proposal::BoredomQuestion, now) {
         return;
     }
@@ -57,7 +55,7 @@ pub(crate) fn answer(state: &mut State, answer: BoredomAnswer, now: &Zoned) {
         BoredomAnswer::NoteInEveryNudge(in_every) => {
             settings::change(state, Setting::NoteInEveryNudge(in_every), now);
         }
-        BoredomAnswer::Theme(theme) if choices.contains(&theme) => {
+        BoredomAnswer::Theme(theme) if state.themes.can_be_chosen(theme, today) => {
             state.themes.take_turn(theme, today);
             state.themes.accept(theme, today);
         }

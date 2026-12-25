@@ -1,10 +1,10 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Anime, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
-    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
-    Settings, State, TestLog, Theme, TinyVersion, answer_on, comeback, day_of, days, days_moved,
-    fuel, launch_sequence, meeting, meeting::MeetingShown, nudges, proposal, skip, sky::NIGHT_FROM,
+    Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal, Habit,
+    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings,
+    State, TestLog, Theme, TinyVersion, answer_on, comeback, day_of, days, days_moved, fuel,
+    launch_sequence, meeting, meeting::MeetingShown, nudges, proposal, skip, sky::NIGHT_FROM,
     timestamp, unanswered_slot, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
@@ -86,9 +86,6 @@ pub struct Screen {
     /// The one of `fuel` that the Comeback leads with.
     #[serde(default)]
     pub(crate) note_of_comeback: Option<FuelId>,
-    /// What the owner watches on the treadmill, once they said so.
-    #[serde(default)]
-    pub anime: Option<Anime>,
     /// How many bottles of water the owner had today.
     #[serde(default)]
     pub bottles: u8,
@@ -223,8 +220,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a check-in, another day's screen proves nothing. Notes, the anime and an accepted
-    /// Theme belong to no day, and what a day is stays the same whenever it is asked.
+    /// About a check-in, another day's screen proves nothing. Notes and an accepted Theme
+    /// belong to no day, and what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
@@ -238,7 +235,6 @@ impl Screen {
                 .days
                 .iter()
                 .any(|it| it.day == *day && it.kind != *kind),
-            Action::SetAnime(anime) => self.anime != anime.tidy(),
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
@@ -246,6 +242,8 @@ impl Screen {
             Action::EndTheme(theme) => self.theme == Some(*theme),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
+            // Only an older app sends it, and it changes nothing.
+            Action::SetAnime(_) => false,
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
             }
@@ -328,7 +326,6 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         meeting: meeting::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),
-        anime: state.anime.clone(),
         bottles: state.bottles.on(day_of(now)),
         meal_answer: state.meals.on(day_of(now)),
         settings: state.settings.clone(),

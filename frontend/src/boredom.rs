@@ -3,7 +3,7 @@
 
 use crate::{
     app::Backend,
-    components::{Choice, ChoiceGrid, ChoiceList, QuietAction},
+    components::{Choice, ChoiceList, QuietAction},
     i18n::*,
     pages::Pages,
     proposal::QuietCard,
@@ -80,7 +80,7 @@ pub fn BoredomAnswers(
         }
     };
     view! {
-        <ChoiceGrid>
+        <ChoiceList>
             <Choice
                 label=t_string!(i18n, boredom.time)
                 detail=()
@@ -94,18 +94,12 @@ pub fn BoredomAnswers(
                 on_tap=about_messages
             />
             <Choice
-                label=t_string!(i18n, boredom.anime)
-                detail=()
-                disabled=busy
-                on_tap=move |_| answer(BoredomAnswer::Anime)
-            />
-            <Choice
                 label=t_string!(i18n, boredom.activity)
                 detail=()
                 disabled=busy
                 on_tap=move |_| pick.run(true)
             />
-        </ChoiceGrid>
+        </ChoiceList>
         <QuietAction
             label=t_string!(i18n, boredom.close)
             disabled=busy

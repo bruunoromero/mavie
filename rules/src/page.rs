@@ -14,8 +14,6 @@ pub enum Page {
     Fuel,
     /// Where the owner writes one of them.
     WriteFuel,
-    /// Where the owner says what they watch on the treadmill.
-    Anime,
     /// Where the owner sets the times of all pushes, those of the Movement Slots first.
     Times,
     /// The home, where Mavie asks how the owner ate today. [`Screen::meals`] says whether it can
@@ -36,19 +34,17 @@ impl Page {
             Self::Notifications => "/notifications",
             Self::Fuel => "/fuel",
             Self::WriteFuel => "/write_fuel",
-            Self::Anime => "/anime",
             Self::Times => "/times",
             Self::Meals => "/meals",
         }
     }
 
-    /// Any other path, such as one from a newer build, is home.
+    /// Any other path, such as one from a newer build or of a page that is gone, is home.
     pub fn at(path: &str) -> Self {
         let pages = [
             Self::Notifications,
             Self::Fuel,
             Self::WriteFuel,
-            Self::Anime,
             Self::Times,
             Self::Meals,
         ];
