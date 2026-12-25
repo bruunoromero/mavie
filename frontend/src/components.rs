@@ -194,13 +194,13 @@ pub fn ChoiceList(children: Children) -> impl IntoView {
 pub fn Choice(
     #[prop(into)] label: String,
     /// What it means, or what follows.
-    detail: &'static str,
+    detail: impl IntoView + 'static,
     #[prop(into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable min-h-14.5 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium"
+            class="pressable min-h-14.5 min-w-0 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere"
             disabled=disabled
             on:click=on_tap
         >
@@ -237,6 +237,29 @@ pub fn QuietAction(
 pub fn ActionPair(children: Children) -> impl IntoView {
     view! {
         <div class="-mx-2.5 flex flex-wrap items-center justify-between gap-x-3">{children()}</div>
+    }
+}
+
+/// A line for the owner to type, below its name. More attributes, such as the kind of keyboard,
+/// go to the field.
+#[component]
+pub fn TextField(
+    label: &'static str,
+    /// Only what it starts with: setting it again would disturb dictation.
+    value: String,
+    on_input: impl Fn(String) + 'static,
+) -> impl IntoView {
+    view! {
+        <label class="grid gap-1.5">
+            <span class="font-medium">{label}</span>
+            <input
+                class="min-h-14 w-full min-w-0 rounded-card border-2 border-line bg-transparent px-3.5 py-2 text-lead outline-none placeholder:text-ink/75 focus:border-action"
+                type="text"
+                autocomplete="off"
+                prop:value=value
+                on:input=move |event| on_input(event_target_value(&event))
+            />
+        </label>
     }
 }
 

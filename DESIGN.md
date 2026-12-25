@@ -40,7 +40,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Pattern | Component | For |
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
-| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
+| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` while they are on their way, there with shoes on, and for a Tiny Version on the treadmill; `Mat` for ten minutes at home. The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
 | Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with three places as the target. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
@@ -55,6 +55,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
 | Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, where each answer needs a line, and a second one for what follows |
+| Text field | `TextField` in `components.rs` | A short line to type, with its name above it |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things |
 | Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, side by side, such as on an Office Day |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |

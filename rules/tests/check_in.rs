@@ -2,7 +2,7 @@ mod common;
 
 use common::{Mavie, SAO_PAULO, answer, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, InMeeting, Rest, SetOff, UndoCheckIn},
+    Action::{self, CheckIn, InMeeting, Rest, SetOff, ShrinkTo, UndoCheckIn},
     Answer::Skip,
     DayKind::Home,
     Event,
@@ -10,8 +10,9 @@ use mavie_rules::{
     MovementSlot::{AfterWork, Lunch},
     Situation::{
         self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped,
-        Started,
+        Started, Tiny,
     },
+    TinyVersion::AtHome,
 };
 
 #[test]
@@ -151,7 +152,7 @@ fn a_check_in_ends_the_pushes_of_the_day_whatever_was_shown() {
     let evening = ["18:45", "18:55", "19:05", "19:15"];
     // Undone, it leaves only what is still to come.
     #[rustfmt::skip]
-    let days: [(_, Before, _, _, _, &[&str]); 13] = [
+    let days: [(_, Before, _, _, _, &[&str]); 14] = [
         (friday, &[], Question, "09:00", "10:29", &["10:30", "18:45", "18:55", "19:05", "19:15"]),
         (friday, &[], Question, "09:00", "10:31", &evening),
         (friday, &[], Question, "15:00", "18:50", &evening[1..]),
@@ -160,6 +161,7 @@ fn a_check_in_ends_the_pushes_of_the_day_whatever_was_shown() {
         (friday, std::slice::from_ref(&lunch), Planned(Lunch), "10:00", "13:00", &["13:05", "13:15"]),
         (friday, std::slice::from_ref(&lunch), GetUp(Lunch), "12:50", "13:10", &["13:15"]),
         (friday, &[lunch.clone(), set_off], OnTheWay, "12:55", "13:05", &["13:10", "13:20"]),
+        (friday, &[lunch.clone(), ("12:50", ShrinkTo(AtHome))], Tiny(AtHome), "12:55", "13:05", &["13:10", "13:20"]),
         (friday, &[lunch.clone(), meeting], Situation::InMeeting, "13:00", "13:25", &["13:30", "13:40"]),
         (friday, &[("09:00", answer(Skip))], Skipped, "15:00", "15:01", &[]),
         (friday, &[lunch.clone(), ("12:50", Rest)], Resting, "13:00", "13:10", &["13:15"]),

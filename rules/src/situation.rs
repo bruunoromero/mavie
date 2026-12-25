@@ -1,8 +1,8 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, Mood, MovementSlot, PushTrouble, Screen, Sky, meeting, meeting::MeetingShown,
-    mood, next_moment, next_of, sky,
+    Answer, DayKind, Mood, MovementSlot, PushTrouble, Screen, Sky, TinyVersion, meeting,
+    meeting::MeetingShown, mood, next_moment, next_of, sky,
 };
 use jiff::{Timestamp, Zoned, civil::Time};
 
@@ -25,6 +25,9 @@ pub enum Situation {
     /// The second step of the Launch Sequence: the owner set off and says when they arrive.
     /// Mavie stays up for that.
     OnTheWay,
+    /// The owner chose something smaller and says when they start. It takes the place of the
+    /// second step, and Mavie stays up for it too.
+    Tiny(TinyVersion),
     /// The owner is in a meeting, and Mavie waits for its end.
     InMeeting,
     /// The owner said "not today".
@@ -39,9 +42,9 @@ pub enum Situation {
 }
 
 impl Situation {
-    /// Whether it is one of its two steps, which end in the check-in or in "can't right now".
+    /// Whether it is one of its steps, which end in the check-in or in "can't right now".
     pub fn is_launch_sequence(self) -> bool {
-        matches!(self, Self::GetUp(_) | Self::OnTheWay)
+        matches!(self, Self::GetUp(_) | Self::OnTheWay | Self::Tiny(_))
     }
 }
 
@@ -54,7 +57,9 @@ impl Screen {
         match self.mood(now) {
             Mood::Happy => Situation::Started,
             Mood::Asleep if self.is_resting() => Situation::Resting,
-            Mood::Asleep | Mood::Ready if self.is_on_the_way(today) => Situation::OnTheWay,
+            Mood::Asleep | Mood::Ready if self.is_on_the_way(today) => {
+                self.tiny.map_or(Situation::OnTheWay, Situation::Tiny)
+            }
             Mood::Asleep => Situation::Night,
             Mood::Ready => match today {
                 Some(DayKind::Office) => Situation::OfficeDay,
@@ -100,10 +105,11 @@ impl Screen {
         is_waiting && is_ahead && trouble.is_none()
     }
 
-    /// The words of the note to show on the home now, if there is one. On the way there is one
-    /// thing to do, and nothing to read.
+    /// The words of the note to show on the home now, if there is one. On the way, or
+    /// with a Tiny Version, there is one thing to do, and nothing to read.
     pub fn note_of_day(&self, now: &Zoned) -> Option<&str> {
-        if self.situation(now) == Situation::OnTheWay {
+        let situation = self.situation(now);
+        if matches!(situation, Situation::OnTheWay | Situation::Tiny(_)) {
             return None;
         }
         let note = self.notes().find(|note| Some(note.id) == self.note_of_day);

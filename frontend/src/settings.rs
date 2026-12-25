@@ -1,10 +1,12 @@
 //! Everything the owner can set, on one page.
 
 use crate::{
+    anime::AnimeSetting,
     app::Backend,
     days::Days,
     notifications::{Notifications, Status},
     notifications_view::NotificationsView,
+    pages::Pages,
     push_log::PushLog,
     test_week::TestWeek,
 };
@@ -16,6 +18,7 @@ pub fn Settings(
     notifications: Notifications,
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
     backend: Backend,
+    pages: Pages,
 ) -> impl IntoView {
     let screen = backend.screen;
     // A new screen comes each time the app resumes, mostly with the same in it.
@@ -36,6 +39,7 @@ pub fn Settings(
             <TestWeek ends can_start backend />
             <PushLog logs />
             <Days backend />
+            <AnimeSetting backend pages />
         </div>
     }
 }

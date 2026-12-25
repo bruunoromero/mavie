@@ -1,4 +1,5 @@
 use crate::{
+    anime::{AnimeEditor, AnimeForm},
     api::{ApiError, fetch_screen, send_action},
     clock::{now, watch_clock},
     components::{PageBody, PageFrame, StatusBar},
@@ -52,6 +53,7 @@ fn Root() -> impl IntoView {
     let notifications = Notifications::new();
     let pages = Pages::new();
     let drafts = Drafts::new(screen);
+    let anime_form = AnimeForm::new();
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -165,10 +167,17 @@ fn Root() -> impl IntoView {
         }
     });
 
+    Effect::new(move |_| {
+        if pages.current() != Page::Anime {
+            anime_form.forget();
+        }
+    });
+
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in, of allowing notifications or of typing.
-        if outdated.get() && !busy.get() && !notifications.busy.get() && !is_writing.get() {
+        let is_typing = is_writing.get() || anime_form.is_typed();
+        if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             _ = location().reload();
         }
     });
@@ -202,9 +211,10 @@ fn Root() -> impl IntoView {
         Page::Home | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::Notifications => view! {
-            <Settings notifications push_trouble backend />
+            <Settings notifications push_trouble backend pages />
         }
         .into_any(),
+        Page::Anime => view! { <AnimeEditor form=anime_form backend pages /> }.into_any(),
     };
     // Without a screen, only the editor has something else to show.
     let page_problem = Signal::derive(move || {
@@ -221,11 +231,13 @@ fn Root() -> impl IntoView {
         Page::Fuel => t_string!(i18n, fuel.title),
         Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),
         Page::WriteFuel => t_string!(i18n, fuel.edit_title),
+        Page::Anime => t_string!(i18n, anime.title),
     };
     // What is being typed stays for the next time.
     let close_page = move |_| {
         pages.open(match untrack(|| pages.current()) {
             Page::WriteFuel => Page::Fuel,
+            Page::Anime => pages.opened_from(),
             _ => Page::Home,
         });
     };
