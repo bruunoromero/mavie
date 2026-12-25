@@ -154,8 +154,8 @@ fn StrongMark(strong: bool) -> impl IntoView {
 pub fn NotesInNudgesSetting(changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let choices = [
-        (0, t_string!(i18n, fuel.every_second_nudge).to_owned()),
-        (1, t_string!(i18n, fuel.every_nudge).to_owned()),
+        (false, t_string!(i18n, fuel.every_second_nudge).to_owned()),
+        (true, t_string!(i18n, fuel.every_nudge).to_owned()),
     ];
     view! {
         <SettingsSection title=t_string!(i18n, fuel.title)>
@@ -163,9 +163,9 @@ pub fn NotesInNudgesSetting(changes: Changes) -> impl IntoView {
                 <PickField
                     label=t_string!(i18n, fuel.in_nudges)
                     changes
-                    saved=changes.saved(|settings| u8::from(settings.note_in_every_nudge))
+                    saved=changes.saved(|settings| settings.note_in_every_nudge)
                     choices=choices.into()
-                    setting=|choice| Setting::NoteInEveryNudge(choice == 1)
+                    setting=Setting::NoteInEveryNudge
                 />
             </SettingsGroup>
         </SettingsSection>

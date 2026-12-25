@@ -37,28 +37,48 @@ test("a time that can't be is said kindly, and one tap takes another", async ({ 
   const before = await settings(mavie);
   const alert = mavie.main.getByRole("alert").filter({ hasText: /./ });
 
+  // There is no earlier one, so nothing else is offered.
   await enter(mavie, "Antes do trabalho", "10:00");
-  await expect(alert).toContainText("Às 10:00 eu ainda estou em silêncio. Que tal às 10:45?");
+  await expect(alert).toContainText("Às 10:00 eu ainda estou em silêncio. Do jeito que está, dá certo.");
+  await expect(mavie.button("Pode ser")).toHaveCount(0);
   await mavie.tap("Deixar como está");
   await expect(alert).toHaveCount(0);
   await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
   expect(await settings(mavie)).toEqual(before);
 
-  await enter(mavie, "Antes do trabalho", "10:00");
+  const saved = async () => (await settings(mavie)).slot_times.before_work;
+  await enter(mavie, "Antes do trabalho", "11:30");
+  await expect.poll(saved).toBe("11:30:00");
+  await enter(mavie, "Antes do trabalho", "10:50");
+  await expect(alert).toContainText("Antes disso, eu pergunto quando a gente se mexe. Que tal às 11:00?");
   await mavie.tap("Pode ser");
   await expect(alert).toHaveCount(0);
-  await expect(field(mavie, "Antes do trabalho")).toHaveValue("10:45");
-  await expect.poll(async () => (await settings(mavie)).slot_times.before_work).toBe("10:45:00");
+  await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
+  await expect.poll(saved).toBe("11:00:00");
+});
+
+test("the question about meals needs room after the calls for a slot", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.open();
+  await openTimes(mavie);
+  await enter(mavie, "Depois do trabalho", "23:30");
+  await expect.poll(async () => (await settings(mavie)).slot_times.after_work).toBe("23:30:00");
+  await enter(mavie, "Horário", "23:30");
+  const words = "A pergunta da comida precisa de um espaço depois que eu te chamo. Que tal às";
+  await expect(mavie.main.getByText(words)).toBeVisible();
+  await mavie.tap("Pode ser");
+  await expect.poll(async () => (await settings(mavie)).meals_at).not.toBe("22:00:00");
 });
 
 test("a time that can't be doesn't stay in its field", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
   await openTimes(mavie);
+  const way = mavie.button("Deixar como está");
   await enter(mavie, "Antes do trabalho", "10:00");
-  await expect(mavie.button("Pode ser")).toBeVisible();
+  await expect(way).toBeVisible();
   await enter(mavie, "Almoço", "14:00");
-  await expect(mavie.button("Pode ser")).toBeHidden();
+  await expect(way).toBeHidden();
   await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
   await expect.poll(async () => (await settings(mavie)).slot_times.lunch).toBe("14:00:00");
 });
@@ -73,13 +93,13 @@ test("changes made faster than they are saved all get there", async ({ mavie }) 
   });
   await enter(mavie, "Almoço", "14:00");
   await enter(mavie, "Horário", "22:30");
-  await field(mavie, "Primeiro aviso").selectOption({ label: "20 minutos antes" });
+  await field(mavie, "Primeiro aviso").selectOption({ label: "10 minutos antes" });
   await expect
     .poll(async () => {
       const { slot_times, meals_at, first_nudge } = await settings(mavie);
       return [slot_times.lunch, meals_at, first_nudge];
     })
-    .toEqual(["14:00:00", "22:30:00", 20]);
+    .toEqual(["14:00:00", "22:30:00", 10]);
 });
 
 test("a setting that isn't saved is not shown as one", async ({ mavie }) => {
@@ -93,6 +113,35 @@ test("a setting that isn't saved is not shown as one", async ({ mavie }) => {
   await page.unroute("**/api/actions");
   await enter(mavie, "Almoço", "14:30");
   await expect.poll(async () => (await settings(mavie)).slot_times.lunch).toBe("14:30:00");
+});
+
+test("a new build waits until nothing typed or said about a setting would get lost", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  // One that takes over when `update` is called.
+  await mavie.context.addInitScript(() => {
+    const registration = Object.assign(new EventTarget(), { active: {}, update: async () => {} });
+    navigator.serviceWorker.register = async () => registration;
+    window.update = () => {
+      registration.installing = Object.assign(new EventTarget(), { state: "activated" });
+      registration.dispatchEvent(new Event("updatefound"));
+    };
+  });
+  const page = await mavie.open();
+  await openTimes(mavie);
+  await page.evaluate(() => (window.isOld = true));
+  const isOld = () => page.evaluate(() => window.isOld === true);
+
+  await field(mavie, "Almoço").fill("11:30");
+  await page.evaluate(() => window.update());
+  await page.clock.fastForward(1_000);
+  expect(await isOld()).toBe(true);
+  await field(mavie, "Almoço").blur();
+  await expect(mavie.button("Pode ser")).toBeVisible();
+  await page.clock.fastForward(1_000);
+  expect(await isOld()).toBe(true);
+  await mavie.tap("Pode ser");
+  await expect.poll(isOld).toBe(false);
+  expect((await settings(mavie)).slot_times.lunch).toBe("12:00:00");
 });
 
 test("a weekday becomes a Home Day from now on", async ({ mavie }) => {
@@ -132,21 +181,33 @@ test("the targets change what the home counts to", async ({ mavie }) => {
 for (const textSize of TEXT_SIZES) {
   test(`the settings fit the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 09:00`);
-    const page = await mavie.open();
+    await mavie.open();
     await mavie.useSmallestPhone(textSize);
     const fieldsFit = async () => {
       for (const input of await mavie.main.locator("input, select").all()) {
         const { x, width, height } = await input.boundingBox();
-        expect(x).toBeGreaterThanOrEqual(0);
-        expect(x + width).toBeLessThanOrEqual(page.viewportSize().width);
+        const group = await input.locator("xpath=ancestor::section[1]").boundingBox();
+        expect(x).toBeGreaterThan(group.x);
+        expect(x + width).toBeLessThan(group.x + group.width);
         expect(height).toBeGreaterThanOrEqual(44);
+      }
+      // A field that is too narrow cuts off its choice without a sign.
+      for (const select of await mavie.main.locator("select").all()) {
+        const [room, longest] = await select.evaluate((it) => {
+          const { fontSize, fontFamily, fontWeight, paddingLeft, paddingRight } = getComputedStyle(it);
+          const context = document.createElement("canvas").getContext("2d");
+          context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+          const words = [...it.options].map((option) => context.measureText(option.text).width);
+          return [it.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), Math.max(...words)];
+        });
+        expect(room).toBeGreaterThanOrEqual(longest);
       }
     };
     await mavie.tap("Ajustes");
     await mavie.fits();
     await fieldsFit();
     await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
-    await enter(mavie, "Antes do trabalho", "10:00");
+    await enter(mavie, "Almoço", "11:30");
     await expect(mavie.button("Pode ser")).toBeVisible();
     await mavie.fits();
     await fieldsFit();

@@ -416,12 +416,16 @@ fn the_way_to_the_meal_question_opens_two_hours_before_an_early_push() {
 
 #[test]
 fn a_time_in_silence_comes_with_the_nearest_that_works() {
-    // The first nudge comes a quarter of an hour before.
-    let quarter_to_eleven = Some(slot(BeforeWork, "10:45"));
-    let wanted = |at| conflict(slot(BeforeWork, at));
-    assert_eq!(wanted("10:00"), Some((StillSilent, quarter_to_eleven)));
-    assert_eq!(wanted("10:40"), Some((CallsTooEarly, quarter_to_eleven)));
-    assert_eq!(wanted("10:45"), None);
+    // The first nudge comes a quarter of an hour before, and the question as long before that.
+    let later = [slot(BeforeWork, "11:30")];
+    let eleven = Some(slot(BeforeWork, "11:00"));
+    let wanted = |at| conflict_after(&later, slot(BeforeWork, at));
+    assert_eq!(wanted("10:00"), Some((StillSilent, eleven)));
+    assert_eq!(wanted("10:40"), Some((CallsTooEarly, eleven)));
+    assert_eq!(wanted("11:00"), None);
+    // The one there is works best.
+    let wanted = conflict(slot(BeforeWork, "10:00"));
+    assert_eq!(wanted, Some((StillSilent, None)));
 
     // The last one comes a quarter of an hour after.
     let wanted = |at| conflict(slot(AfterWork, at));
@@ -439,15 +443,55 @@ fn a_time_in_silence_comes_with_the_nearest_that_works() {
 }
 
 #[test]
-fn an_earlier_first_nudge_must_not_come_in_silence_either() {
-    let early = [slot(BeforeWork, "10:50")];
-    let wanted = conflict_after(&early, FirstNudge(30));
-    assert_eq!(wanted, Some((CallsTooEarly, Some(FirstNudge(20)))));
+fn the_question_always_has_a_quarter_of_an_hour_before_the_first_nudge() {
+    let later = [slot(BeforeWork, "11:10")];
+    let eleven = Some(slot(BeforeWork, "11:00"));
+    for at in ["10:45", "10:55"] {
+        let wanted = conflict_after(&later, slot(BeforeWork, at));
+        assert_eq!(wanted, Some((AsksFirst, eleven)), "{at}");
+    }
 
+    let wanted = conflict_after(&later, FirstNudge(30));
+    assert_eq!(wanted, Some((AsksFirst, Some(FirstNudge(20)))));
     // The one there is works best.
-    let early = [slot(BeforeWork, "10:45")];
-    let wanted = conflict_after(&early, FirstNudge(20));
+    assert_eq!(conflict(FirstNudge(20)), Some((AsksFirst, None)));
+
+    let until = |at| conflict_after(&later, SilentUntil(clock(at)));
+    let twenty_to_eleven = Some(SilentUntil(clock("10:40")));
+    assert_eq!(until("10:45"), Some((Silences, twenty_to_eleven)));
+    assert_eq!(until("10:40"), None);
+}
+
+#[test]
+fn an_earlier_first_nudge_must_not_come_in_silence() {
+    let early = [FirstNudge(10), slot(BeforeWork, "10:55")];
+    let wanted = conflict_after(&early, FirstNudge(30));
     assert_eq!(wanted, Some((CallsTooEarly, None)));
+}
+
+#[test]
+fn the_meal_question_never_waits_for_a_slot_until_the_silent_hours() {
+    let silent_from = |at| SilentFrom(clock(at));
+    // The last nudge comes at 22:00, and the question half an hour later.
+    let late_slot = slot(AfterWork, "21:45");
+
+    let wanted = conflict_after(&[silent_from("22:30")], late_slot);
+    // At 21:40 it can still come at 22:25.
+    let earlier = Some(slot(AfterWork, "21:40"));
+    assert_eq!(wanted, Some((HoldsUpMeals, earlier)));
+
+    let wanted = conflict_after(&[late_slot], silent_from("22:30"));
+    let later = Some(silent_from("22:35"));
+    assert_eq!(wanted, Some((Silences, later)));
+
+    let before_the_slot = [
+        water(Evening, "20:00"),
+        MealsAt(clock("21:00")),
+        late_slot,
+        silent_from("22:30"),
+    ];
+    let wanted = conflict_after(&before_the_slot, MealsAt(clock("22:00")));
+    assert_eq!(wanted, Some((HoldsUpMeals, None)));
 }
 
 #[test]
@@ -479,9 +523,8 @@ fn water_stays_in_order_and_an_hour_before_the_meal_question() {
 #[test]
 fn the_silent_hours_cover_the_night_and_nothing_that_mavie_says() {
     let until = |at| conflict(SilentUntil(clock(at)));
-    // The first nudge before work comes at 10:45.
-    let quarter_to_eleven = Some(SilentUntil(clock("10:45")));
-    assert_eq!(until("11:30"), Some((Silences, quarter_to_eleven)));
+    // The question comes at 10:30, and the first nudge before work at 10:45.
+    assert_eq!(until("11:30"), Some((Silences, None)));
     let five = Some(SilentUntil(clock("05:00")));
     assert_eq!(until("03:00"), Some((LeavesOutNight, five)));
     assert_eq!(until("05:00"), None);
@@ -503,7 +546,7 @@ fn numbers_have_limits() {
         (WaterTarget(9), WaterTarget(6)),
         (BottleMl(20), BottleMl(100)),
         (BottleMl(9000), BottleMl(3000)),
-        (FirstNudge(60), FirstNudge(30)),
+        (FirstNudge(5), FirstNudge(10)),
     ] {
         assert_eq!(conflict(wanted), Some((OutOfRange, Some(nearest))));
     }

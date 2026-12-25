@@ -55,3 +55,12 @@ pub(crate) fn first_free(state: &State, day: Date, at: Timestamp, now: &Zoned) -
         free = later;
     }
 }
+
+/// The same for a day on which nothing but these Nudges comes in between, in minutes.
+pub(crate) fn free_from(at: i64, nudges: [i64; nudges::SERIES]) -> i64 {
+    let close = |at: i64| {
+        let nudges = nudges.into_iter();
+        nudges.filter(|it| (it - at).abs() < APART.as_mins()).max()
+    };
+    close(at).map_or(at, |nudge| free_from(nudge + APART.as_mins(), nudges))
+}

@@ -76,7 +76,7 @@ test("the messages bring the owner's notes, or let them write one", async ({ mav
   await expect(mavie.proposal).toHaveText("Combinado! Agora suas notas vão em mais avisos.");
   await mavie.tap("Ajustes");
   const often = mavie.main.getByLabel("Nos avisos", { exact: true });
-  await expect(often).toHaveValue("1");
+  await expect(often.locator("option:checked")).toHaveText("Sempre que der");
   await often.selectOption({ label: "Um sim, outro não" });
   await expect.poll(async () => (await mavie.screen()).settings.note_in_every_nudge).toBe(false);
 });

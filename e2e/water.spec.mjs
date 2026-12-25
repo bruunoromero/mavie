@@ -7,14 +7,6 @@ const onTheWay = {
   set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" },
 };
 const response = (mavie) => mavie.foot.getByRole("status");
-/** Where the layout puts it, also during its entrance. */
-const top = (locator) =>
-  locator.evaluate((it) => {
-    let top = 0;
-    for (; it; it = it.offsetParent) top += it.offsetTop;
-    return top;
-  });
-
 /** What tells whether anything above the foot was moved or built anew. */
 const mark = (mavie) => mavie.main.locator("h1").first().evaluate((title) => (title.dataset.marked = "yes"));
 const isMarked = (mavie) => expect(mavie.main.locator("h1").first()).toHaveAttribute("data-marked", "yes");
@@ -56,14 +48,14 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
   for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
     await page.clock.fastForward(1_000);
-    const [title, main] = [mavie.main.locator("h1").first(), mavie.button("Cheguei")];
-    const before = [await top(title), await top(main)];
+    const parts = [mavie.main.locator("h1").first(), mavie.button("Cheguei")];
+    const before = await mavie.places(parts);
     await mark(mavie);
     for (let i = 0; i < 3; i += 1) {
       const last = await response(mavie).innerText();
       await mavie.foot.getByRole("button", { name: "+ garrafa" }).tap();
       await expect(response(mavie)).not.toHaveText(last);
-      expect([await top(title), await top(main)]).toEqual(before);
+      expect(await mavie.places(parts)).toEqual(before);
     }
     // Before the jump: the clock runs on meanwhile, and only a second is left after it.
     await mavie.fits();
@@ -71,7 +63,7 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
     await expect(mavie.button("Desfazer a garrafa")).toBeVisible();
     await page.clock.fastForward(1_100);
     await expect(mavie.button("Desfazer a garrafa")).toBeHidden();
-    expect([await top(title), await top(main)]).toEqual(before);
+    expect(await mavie.places(parts)).toEqual(before);
     await isMarked(mavie);
     if (size === "100%") await mavie.act({ undo_bottle: { day: FRIDAY, leaves: 0 } });
     await page.reload();

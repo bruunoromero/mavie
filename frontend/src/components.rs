@@ -325,7 +325,7 @@ pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
 
 /// Explains the rows around it.
 #[component]
-pub fn SettingsText(text: &'static str) -> impl IntoView {
+pub fn SettingsText(text: impl IntoView + 'static) -> impl IntoView {
     view! { <p class="py-3.5 text-pretty">{text}</p> }
 }
 

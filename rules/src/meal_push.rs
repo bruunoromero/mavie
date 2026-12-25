@@ -14,6 +14,8 @@ const DAYS_TO_SEARCH: usize = 4;
 pub(crate) struct MealPush {
     /// The next one.
     planned: Option<Planned>,
+    /// The one that new silent hours left no time for, until the owner puts them back.
+    silenced: Option<Planned>,
     /// The last day that got one.
     last_sent: Option<Date>,
 }
@@ -28,6 +30,25 @@ struct Planned {
 impl MealPush {
     pub(crate) fn next_wake(&self) -> Option<Timestamp> {
         self.planned.map(|planned| planned.at)
+    }
+
+    /// Forgets the next one, which is then planned anew.
+    pub(crate) fn forget_planned(&mut self) {
+        self.planned = None;
+    }
+}
+
+/// Call it once the silent hours have changed. One that waits past its usual time couldn't be
+/// planned again from the settings alone, so whoever puts them back would lose it.
+pub(crate) fn follow_silence(state: &mut State, now: &Zoned) {
+    let today = day_of(now);
+    let todays = |it: Option<Planned>| it.filter(|it| it.day == today);
+    let silenced = todays(state.meal_push.silenced.take());
+    if let Some(waited) = todays(state.meal_push.planned).or(silenced) {
+        state.meal_push.planned = Some(waited);
+        if !is_due(state, now) && time_on(state, today, now).is_none() {
+            state.meal_push.silenced = Some(waited);
+        }
     }
 }
 
@@ -65,7 +86,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 
 /// Whether its time has come and nothing keeps it. After a late alarm something else can than at
 /// the time it was planned for, and travelling can have made it too early again.
-fn is_due(state: &State, now: &Zoned) -> bool {
+pub(crate) fn is_due(state: &State, now: &Zoned) -> bool {
     let today = day_of(now);
     let has_come = |it: Planned| it.day == today && it.at <= now.timestamp();
     let asks_at = timestamp(today, state.settings.meals_at, now);

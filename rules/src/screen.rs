@@ -142,6 +142,12 @@ impl Screen {
         }
     }
 
+    /// Whether something can come in the silent hours that the owner set, because a test week keeps
+    /// its own.
+    pub fn has_pushes_in_silence(&self) -> bool {
+        self.test_week_ends.is_some()
+    }
+
     /// The places for flowers on the hill, in order, and whether each is in bloom or a bud.
     ///
     /// There is always a bud for today until the owner moved, so that undoing the check-in

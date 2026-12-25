@@ -45,7 +45,7 @@ pub(crate) fn make(state: &mut State, is_opening: bool, now: &Zoned) {
     if proposal == Proposal::BoredomQuestion && !is_opening {
         return;
     }
-    if !screen(state, now).is_calm(now) {
+    if !screen(state, now).has_room_for(proposal, now) {
         return;
     }
     match proposal {
@@ -101,11 +101,19 @@ impl Screen {
             .then_some(Proposal::BoredomQuestion);
         let two_days = self.proposes_two_days.then_some(Proposal::TwoDays);
         let theme = self.offered_theme.map(Proposal::Theme);
-        boredom.or(two_days).or(theme).filter(|_| self.is_calm(now))
+        let proposal = boredom.or(two_days).or(theme)?;
+        self.has_room_for(proposal, now).then_some(proposal)
+    }
+
+    /// The Boredom Question would cover the one that asks when the owner moves, which comes first.
+    fn has_room_for(&self, proposal: Proposal, now: &Zoned) -> bool {
+        let is_covering =
+            proposal == Proposal::BoredomQuestion && self.situation(now) == Situation::Question;
+        self.is_calm(now) && !is_covering
     }
 
     /// Whether nothing on the home needs the owner now, so that there is room for a proposal.
-    pub(crate) fn is_calm(&self, now: &Zoned) -> bool {
+    fn is_calm(&self, now: &Zoned) -> bool {
         let is_quiet = match self.situation(now) {
             Situation::OfficeDay
             | Situation::Question

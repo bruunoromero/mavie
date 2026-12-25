@@ -58,17 +58,10 @@ test("a target set in the settings answers it too", async ({ mavie }) => {
 for (const size of TEXT_SIZES) {
   test(`it fits, and nothing moves under the finger, with text at ${size}`, async ({ mavie }) => {
     await mavie.setUp(`${MONDAY} 09:00`, LIVED);
-    const page = await mavie.open();
+    await mavie.open();
     await mavie.useSmallestPhone(size);
     await expect(mavie.proposal).toContainText(TITLE);
     await mavie.fits();
-    // Without what still rises.
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const top = async (it) => (await it.boundingBox()).y;
-    const places = () => Promise.all([mavie.actions.first(), mavie.foot].map(top));
-    const before = await places();
-    await mavie.button("Bora de dois").evaluate((it) => it.click());
-    await expect(mavie.proposal).toContainText("Combinado!");
-    expect(await places()).toEqual(before);
+    await mavie.answersInPlace("Bora de dois", "Combinado!");
   });
 }

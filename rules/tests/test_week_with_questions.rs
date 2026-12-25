@@ -11,7 +11,7 @@ use mavie_rules::{
     Arrival::{InTime, NotReceived, NotSent},
     Event::{AlarmFired, PhoneSaved, TestPushReceived, TestPushSent},
     Habit::Movement,
-    Message, Outcome, Receipt, Setting, SubscriptionFingerprint, WaterTime,
+    Message, MovementSlot, Outcome, Receipt, Setting, SubscriptionFingerprint, WaterTime,
 };
 
 /// A running week as the version before Home Days stored it, on Thursday the 24th at 19:37.
@@ -227,6 +227,10 @@ fn no_setting_changes_a_test_push_or_its_silent_hours() {
     let which = WaterTime::Evening;
     let late = clock("23:30");
     let settings = [
+        Setting::SlotTime {
+            slot: MovementSlot::BeforeWork,
+            at: clock("11:30"),
+        },
         // At 10:30 and 10:37 the owner's own silence would keep test pushes away, and late in the
         // evening too.
         Setting::SilentUntil(clock("10:45")),

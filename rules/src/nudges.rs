@@ -4,7 +4,7 @@
 use crate::{
     Answer, Message, MovementSlot, Page, Push, Settings, State, answer_on, comeback, day_of,
     launch_sequence::{is_at_second_step, set_off_at, tiny_version},
-    meeting::{self, Meeting, meeting_on, slot_on},
+    meeting::{Meeting, meeting_on, slot_on},
     on_day, timestamp, unanswered_slot, wants_movement, wordings,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 /// How many there are for a slot.
-const SERIES: usize = 4;
+pub(crate) const SERIES: usize = 4;
 /// The places in that series of those that can carry one of the owner's notes, unless the owner
 /// wants one in every nudge.
 const WITH_NOTE: [usize; 2] = [1, 3];
@@ -38,7 +38,7 @@ pub(crate) struct Nudges {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Nudge {
+pub(crate) struct Nudge {
     day: Date,
     slot: MovementSlot,
     place: Place,
@@ -80,6 +80,39 @@ impl Nudges {
         self.last_sent_at
     }
 
+    /// Those of the series for `slot` on `day`, which count no longer.
+    pub(crate) fn take_sent(&mut self, day: Date, slot: MovementSlot) -> Vec<Nudge> {
+        let of_slot =
+            |sent: &mut Nudge| (sent.day, sent.slot) == (day, slot) && number(sent).is_some();
+        self.sent.extract_if(.., of_slot).collect()
+    }
+
+    /// Those that count again.
+    pub(crate) fn bring_back(&mut self, sent: Vec<Nudge>) {
+        self.sent.extend(sent);
+    }
+
+    /// The same as if the call at the end of `meeting` had been the first nudge after it, if that
+    /// call went out.
+    pub(crate) fn count_call_after(&mut self, meeting: Meeting) {
+        let Some(first) = meeting.first_nudge else {
+            return;
+        };
+        let nudge = |place| Nudge {
+            day: meeting.day,
+            slot: meeting.slot,
+            place,
+        };
+        if self.is_over(nudge(Place::AfterEarlyMeeting(meeting.back_at()))) {
+            self.sent.push(nudge(Place::InSeries(first)));
+        }
+    }
+
+    /// Forgets the next one, which is then planned anew.
+    pub(crate) fn forget_planned(&mut self) {
+        self.planned = None;
+    }
+
     /// Whether `nudge` or a later one of its series went out.
     fn is_over(&self, nudge: Nudge) -> bool {
         self.sent.iter().any(|sent| {
@@ -105,17 +138,6 @@ impl Nudges {
 /// didn't set off.
 pub(crate) fn from_slot(settings: &Settings) -> [i64; SERIES] {
     [-i64::from(settings.first_nudge), -5, 5, 15]
-}
-
-/// The owner gave `slot` another time. If its whole series is ahead with that, it comes again.
-/// Otherwise none that went out does.
-pub(crate) fn follow_moved_slot(state: &mut State, slot: MovementSlot, now: &Zoned) {
-    let today = day_of(now);
-    if begin(state, today, slot, now).is_some_and(|begin| begin > now.timestamp()) {
-        let sent = &mut state.nudges.sent;
-        sent.retain(|sent| (sent.day, sent.slot) != (today, slot));
-        meeting::begin_series_again(state, slot, now);
-    }
 }
 
 /// Plans the next nudge again, because anything may have changed whether and when to call. One
@@ -147,6 +169,9 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     nudges.sent.retain(|sent| sent.day >= day_before);
     nudges.sent.push(nudge);
     nudges.last_sent_at = Some(now.timestamp());
+    if matches!(nudge.place, Place::InSeries(_)) {
+        state.set_aside.let_go(nudge.day, nudge.slot);
+    }
     let push = Push {
         message,
         wording: wordings::FIRST,
@@ -196,6 +221,11 @@ pub(crate) fn last_useful_until(state: &State, now: &Zoned) -> Option<Timestamp>
     Some(last.at + LAST_USEFUL_FOR)
 }
 
+/// The nudge that an alarm would bring now.
+pub(crate) fn due_now(state: &State, now: &Zoned) -> Option<Nudge> {
+    due(state, now).map(|(nudge, _)| nudge)
+}
+
 /// The nudge whose time has come, and how long it is still worth sending. After a late alarm
 /// that can be a later one than planned: only the newest matters.
 fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
@@ -230,23 +260,31 @@ pub(crate) fn begin(
     timestamp(day, state.settings.nudged_from(slot), now)
 }
 
+fn number(nudge: &Nudge) -> Option<usize> {
+    match nudge.place {
+        Place::InSeries(number) => Some(number),
+        Place::AfterEarlyMeeting(_) => None,
+    }
+}
+
 /// The place in the series for `slot` of the nudge that is next today, or of one more if none
 /// is left.
 pub(crate) fn next_number(state: &State, slot: MovementSlot, now: &Zoned) -> usize {
     let today = day_of(now);
     let left = left(state, today, now.time_zone());
-    let number = |nudge: &Nudge| match nudge.place {
-        Place::InSeries(number) => Some(number),
-        Place::AfterEarlyMeeting(_) => None,
-    };
     let mut ahead = left.iter().filter(|it| it.at > now.timestamp());
     if let Some(next) = ahead.find_map(|it| number(&it.nudge)) {
         return next;
     }
+    after_sent(state, today, slot).max(SERIES)
+}
+
+/// The place in the series for `slot` after the last nudge that went out on `day`.
+pub(crate) fn after_sent(state: &State, day: Date, slot: MovementSlot) -> usize {
     let sent = state.nudges.sent.iter();
-    let of_slot = sent.filter(|sent| (sent.day, sent.slot) == (today, slot));
-    let after_sent = of_slot.filter_map(number).map(|number| number + 1).max();
-    after_sent.unwrap_or_default().max(SERIES)
+    let of_slot = sent.filter(|sent| (sent.day, sent.slot) == (day, slot));
+    let after = of_slot.filter_map(number).map(|number| number + 1).max();
+    after.unwrap_or_default()
 }
 
 /// The nudges of `day` that didn't go out and wouldn't come after a later one that did, in

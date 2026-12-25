@@ -43,7 +43,7 @@ impl WaterTime {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-struct Nudge {
+pub(crate) struct Nudge {
     day: Date,
     part: WaterTime,
 }
@@ -68,6 +68,11 @@ pub(crate) struct WaterNudges {
 impl WaterNudges {
     pub(crate) fn next_wake(&self) -> Option<Timestamp> {
         self.planned.map(|planned| planned.at)
+    }
+
+    /// Forgets the next one, which is then planned anew.
+    pub(crate) fn forget_planned(&mut self) {
+        self.planned = None;
     }
 }
 
@@ -110,6 +115,11 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         note: None,
     };
     Some(push.only_before(state.settings.silence, now))
+}
+
+/// The nudge that an alarm would bring now.
+pub(crate) fn due_now(state: &State, now: &Zoned) -> Option<Nudge> {
+    due(state, now).map(|(nudge, _)| nudge)
 }
 
 /// The nudge whose time has come, and how long it is still worth sending. After a late alarm

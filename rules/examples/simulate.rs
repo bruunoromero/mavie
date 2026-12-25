@@ -80,10 +80,30 @@ const NOT_ABOUT_MOVEMENT: [&str; 12] = [
     "meals_at",
     "silent",
 ];
+/// What is no response before the first Nudge of a day.
+const ABOUT_ASKING: [&str; 5] = [
+    "\"slot\"",
+    "set_anime",
+    "_theme",
+    "answer_boredom",
+    "\"set\"",
+];
+/// The settings that are times, which owners can put back.
+const TIMES: [&str; 6] = [
+    "slot_time",
+    "first_nudge",
+    "water_time",
+    "meals_at",
+    "silent_from",
+    "silent_until",
+];
 /// Where a screen says that two days a week wait for an answer.
 const PROPOSES_TWO: &str = "proposes_two_days";
 const REVIEWED_WEEKS: usize = 4;
 const MOST_DAYS_PROPOSING: usize = 3;
+/// After how many alarms it is tried out what setting a time would do then, and how many times.
+const TRIES_PERCENT: u64 = 2;
+const TRIES: usize = 4;
 /// How many examples of each problem are shown.
 const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
@@ -152,6 +172,8 @@ enum Doing {
     /// A target of so many days a week, if two wait for an answer. Otherwise it is only a use of
     /// the app.
     AnswerTwoDays(u64),
+    /// The last time that the owner set, as it was before.
+    SetBack,
 }
 
 struct Step {
@@ -214,6 +236,7 @@ impl Owner {
                 }
             };
             let opens = matches!(doing, Doing::Opened);
+            let sets_time = doing.sets_time();
             steps.push(Step {
                 at: now.clone(),
                 doing,
@@ -222,6 +245,14 @@ impl Owner {
                 steps.push(Step {
                     at: &now + 30.seconds(),
                     doing: Doing::draw_answer(&mut dice, sets),
+                });
+            }
+            if sets_time && dice.percent(30) {
+                let later = SignedDuration::from_secs(1 + dice.below(15 * 60) as i64);
+                now = &now + later;
+                steps.push(Step {
+                    at: now.clone(),
+                    doing: Doing::SetBack,
                 });
             }
             let next = next_time(&mut dice, &now, a_day);
@@ -323,6 +354,32 @@ fn setting(dice: &mut Dice) -> Value {
         11 => json!({ "note_in_every_nudge": dice.percent(50) }),
         _ => json!({ "silent_until": near(dice, 9) }),
     }
+}
+
+fn sets_time(action: &Value) -> bool {
+    let set = action.get("set");
+    set.is_some_and(|set| TIMES.iter().any(|name| set.get(name).is_some()))
+}
+
+/// What puts back what `set` changes, if that is a time, by the settings before.
+fn putting_back(set: &Value, before: &Value) -> Option<Value> {
+    let before = &before["settings"];
+    let (name, value) = set["set"].as_object()?.iter().next()?;
+    let was = match name.as_str() {
+        "slot_time" => {
+            let slot = value["slot"].as_str()?;
+            json!({ "slot": slot, "at": before["slot_times"][slot] })
+        }
+        "water_time" => {
+            let which = value["which"].as_str()?;
+            json!({ "which": which, "at": before["water_times"][which] })
+        }
+        "first_nudge" | "meals_at" => before[name].clone(),
+        "silent_from" => before["silence"]["from"].clone(),
+        "silent_until" => before["silence"]["until"].clone(),
+        _ => return None,
+    };
+    Some(json!({ "set": { name: was } }))
 }
 
 /// What the owner set, in minutes from 04:00, when their day begins.
@@ -508,7 +565,8 @@ impl Doing {
                 event(json!({ "set": { "movement_target": days } }))
             }
             Self::AnswerTwoDays(_) => Event::AppOpened,
-            Self::Opened => Event::AppOpened,
+            // `Life` knows what to set.
+            Self::Opened | Self::SetBack => Event::AppOpened,
             Self::Phone(it) => Event::PhoneSaved(SubscriptionFingerprint(*it)),
             Self::PhoneGone(it) => Event::PhoneGone(SubscriptionFingerprint(*it)),
         }
@@ -519,7 +577,12 @@ impl Doing {
     }
 
     fn sets(&self) -> bool {
-        matches!(self, Self::Action(action) if action.get("set").is_some())
+        matches!(self, Self::SetBack)
+            || matches!(self, Self::Action(action) if action.get("set").is_some())
+    }
+
+    fn sets_time(&self) -> bool {
+        matches!(self, Self::Action(action) if sets_time(action))
     }
 
     fn asks_for_test(&self) -> bool {
@@ -727,15 +790,17 @@ impl Boredom {
             _ => return,
         };
         self.is_answered |= asked && action.contains("answer_boredom");
-        let Some((sent, day)) = self.last_nudge else {
-            return;
-        };
-        let is_other = NOT_ABOUT_MOVEMENT.iter().any(|it| action.contains(it));
-        let is_word = !action.is_empty() && !is_other;
-        let is_tap = now.duration_since(&sent.to_zoned(now.time_zone().clone()))
-            <= SignedDuration::from_hours(1);
-        if is_tap || (is_word && day == today) {
+        let has = |words: &[&str]| words.iter().any(|it| action.contains(it));
+        let is_word = !action.is_empty() && !has(&NOT_ABOUT_MOVEMENT);
+        let tapped = self.last_nudge.filter(|(sent, _)| {
+            now.timestamp().duration_since(*sent) <= SignedDuration::from_hours(1)
+        });
+        let was_nudged = self.last_nudge.is_some_and(|(_, day)| day == today);
+        if let Some((_, day)) = tapped {
             self.nudged.insert(day, NudgedDay::Answered);
+        } else if is_word && (was_nudged || !has(&ABOUT_ASKING)) {
+            // Also on a day without any Nudge, or before the first, which it then covers.
+            self.nudged.insert(today, NudgedDay::Answered);
         }
     }
 
@@ -766,16 +831,10 @@ impl Boredom {
         let is_rested = self
             .asked
             .is_none_or(|last| (today - last).get_days() >= FORTNIGHT_DAYS);
-        let is_calm = [
-            "OfficeDay",
-            "Question",
-            "Planned",
-            "Started",
-            "Skipped",
-            "HomeDay",
-        ]
-        .iter()
-        .any(|it| situation.starts_with(it))
+        // The question of the day comes first.
+        let is_calm = ["OfficeDay", "Planned", "Started", "Skipped", "HomeDay"]
+            .iter()
+            .any(|it| situation.starts_with(it))
             && (5..20).contains(&now.hour());
         let has_other = !screen[OFFERED_THEME].is_null() || screen[PROPOSES_TWO] == true;
         if screen[BOREDOM] != true {
@@ -925,6 +984,8 @@ struct Life<'a> {
     bottles: BTreeMap<Date, u64>,
     ate: BTreeSet<Date>,
     wordings: Wordings,
+    /// What puts back the last time that the owner set.
+    set_back: Option<Value>,
     /// `None` if another version may have begun with them.
     themes: Option<Themes>,
     boredom: Option<Boredom>,
@@ -978,6 +1039,7 @@ impl<'a> Life<'a> {
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
             wordings: Wordings::new(),
+            set_back: None,
             themes,
             boredom,
             review,
@@ -1024,8 +1086,15 @@ impl<'a> Life<'a> {
                 self.wake = None;
                 return;
             }
+            if fires.duration_since(wake) > SignedDuration::from_mins(1) {
+                // While its alarm is late.
+                let now = wake.max(self.now.timestamp()) + SignedDuration::from_secs(30);
+                self.now = now.min(fires).to_zoned(self.now.time_zone().clone());
+                self.try_settings();
+            }
             self.now = fires.to_zoned(self.now.time_zone().clone());
             self.alarm();
+            self.try_settings();
             let again = fires + SignedDuration::from_secs(30);
             if twice && again < until {
                 self.now = again.to_zoned(self.now.time_zone().clone());
@@ -1074,10 +1143,10 @@ impl<'a> Life<'a> {
         }
         self.note(&format!("{:?}", step.doing));
         // Any event follows the phone to another time zone.
-        let before_setting = step.doing.sets().then(|| {
-            let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
-            screen_json(&opened.state, &self.now)
-        });
+        let before_setting = step
+            .doing
+            .sets()
+            .then(|| handle(self.state.clone(), &self.now, Event::AppOpened));
         let before = screen_json(&self.state, &self.now);
         if let (Doing::Theme { action, field }, Some(themes)) = (&step.doing, &mut self.themes) {
             themes.learn(today, action, !before[field].is_null());
@@ -1086,7 +1155,14 @@ impl<'a> Life<'a> {
         if let (Doing::BoredOfActivity, true) = (&step.doing, is_asked) {
             self.choose_theme(&before, today);
         }
-        let event = step.doing.event(&before);
+        let set_back = self.set_back.take();
+        let event = match (&step.doing, &set_back) {
+            (Doing::SetBack, Some(set)) => Doing::Action(set.clone()).event(&before),
+            (doing, _) => doing.event(&before),
+        };
+        if let Doing::Action(action) = &step.doing {
+            self.set_back = putting_back(action, &before);
+        }
         if let Some(boredom) = &mut self.boredom {
             boredom.learn(&event, is_asked, &self.now);
         }
@@ -1112,8 +1188,105 @@ impl<'a> Life<'a> {
         self.record.push(("situation".to_owned(), situation));
     }
 
+    /// What if the owner opened the app now and set a time? Changes nothing.
+    fn try_settings(&mut self) {
+        let mut dice = Dice::new(self.owner.seed ^ self.now.timestamp().as_second() as u64);
+        if !dice.percent(TRIES_PERCENT) {
+            return;
+        }
+        let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
+        for _ in 0..TRIES {
+            let mut time = || loop {
+                let set = json!({ "set": setting(&mut dice) });
+                if sets_time(&set) {
+                    return set;
+                }
+            };
+            let (first, second) = (time(), time());
+            self.try_time(&opened, &first, &second);
+        }
+    }
+
+    /// Whoever sets a time and then sets it back gets the same pushes as if they hadn't. If they
+    /// then set another, they get the same as if they had set only that. None of it comes at once.
+    fn try_time(&mut self, opened: &Outcome, first: &Value, second: &Value) {
+        let event = |action: &Value| serde_json::from_value(action.clone()).map(Event::Owner);
+        let before = screen_json(&opened.state, &self.now);
+        let back = putting_back(first, &before);
+        let (Ok(set), Ok(back)) = (event(first), event(&back.unwrap_or_default())) else {
+            // An older version knows none.
+            return;
+        };
+        let now = self.now.clone();
+        self.check_nothing_at_once(opened, &handle(opened.state.clone(), &now, set.clone()));
+        let is_same = first["set"]["slot_time"]["slot"] == second["set"]["slot_time"]["slot"];
+        let is_slot = !first["set"]["slot_time"].is_null();
+        for minutes in [0, 4, 25] {
+            let later = &now + SignedDuration::from_mins(minutes);
+            let is_quiet = |life: &Outcome| life.next_wake.is_none_or(|it| it > later.timestamp());
+            let away = handle(opened.state.clone(), &now, set.clone());
+            // An alarm in between can send what the other life then has at another time.
+            if !is_quiet(opened) || !is_quiet(&away) {
+                return;
+            }
+            let left = handle(opened.state.clone(), &later, Event::AppOpened);
+            let returned = handle(away.state.clone(), &later, back.clone());
+            self.compare(
+                &format!("{first}, and back after {minutes} minutes"),
+                two_days(left, &later),
+                two_days(returned, &later),
+            );
+            if let (true, true, Ok(second)) = (is_same, is_slot, event(second)) {
+                let straight = handle(opened.state.clone(), &later, second.clone());
+                let detour = handle(away.state, &later, second.clone());
+                let set = |life: &Outcome| screen_json(&life.state, &later)["settings"].take();
+                // It can conflict with only one of them.
+                if set(&straight) == set(&detour) {
+                    self.compare(
+                        &format!("{first}, and {second:?} after {minutes} minutes"),
+                        two_days(straight, &later),
+                        two_days(detour, &later),
+                    );
+                }
+            }
+        }
+    }
+
+    /// The pushes of an owner who went straight to what they wanted, and of one who took a detour.
+    fn compare(&mut self, what: &str, straight: Vec<String>, mut detour: Vec<String>) {
+        self.totals.count("times set after another");
+        // The Meal Question keeps the time it had meanwhile on a day that had none.
+        let is_meals = |push: &String| push.contains("\"meals\"");
+        let day = |push: &String| push[..10].to_owned();
+        let asked: Vec<_> = straight.iter().filter(|it| is_meals(it)).map(day).collect();
+        detour.retain(|it| straight.contains(it) || !is_meals(it) || asked.contains(&day(it)));
+        if straight != detour {
+            let only = |one: &[String], other: &[String]| {
+                let only = one.iter().filter(|it| !other.contains(it));
+                only.cloned().collect::<Vec<_>>().join("\n      ")
+            };
+            let (loses, adds) = (only(&straight, &detour), only(&detour, &straight));
+            self.note(&format!("{what}\n      loses {loses}\n      adds {adds}"));
+            self.problem("a time set after another that changes pushes");
+        }
+    }
+
+    /// A late alarm may bring what was due before a setting, but nothing else.
+    fn check_nothing_at_once(&mut self, before: &Outcome, after: &Outcome) {
+        let due = |life: &Outcome| -> Vec<String> {
+            let pushes = handle(life.state.clone(), &self.now, Event::AlarmFired).pushes;
+            pushes.iter().map(name).collect()
+        };
+        let (was_due, is_due) = (due(before), due(after));
+        if is_due.iter().any(|it| !was_due.contains(it)) {
+            self.note(&format!("  due {is_due:?} instead of {was_due:?}"));
+            self.problem("a setting that sends something at once");
+        }
+    }
+
     /// What no setting may do.
-    fn check_setting(&mut self, before: &Value) {
+    fn check_setting(&mut self, opened: &Outcome) {
+        let before = &screen_json(&opened.state, &self.now);
         let after = screen_json(&self.state, &self.now);
         let was_flipped = before["days"][0] != after["days"][0];
         if before["comeback"] != after["comeback"] && !was_flipped {
@@ -1398,14 +1571,8 @@ impl<'a> Life<'a> {
             // Around a slot they give way, as the one at midday does to lunch.
             let mut water = WATER.iter().zip(&set.water);
             let has_water = water.all(|(name, at)| has(name) || set.is_near_slot(*at));
-            // It waits for a slot's last Nudge, and Mavie can be silent by then.
-            let is_too_late = set.slots.iter().any(|slot| slot + 45 >= set.silent_from);
-            let has_meals = has("meals") || (is_too_late && set.is_near_slot(set.meals));
-            // Whoever is nudged as soon as Mavie speaks has nothing left to answer.
-            let nudged_first = set.slots[0] - set.first_nudge == set.silent_until;
-            let has_movement = matches!((asked, nudges), (0, 0) | (1, 4))
-                || (nudged_first && (asked, nudges) == (0, 4));
-            if !(has_water && has_meals && has_movement) {
+            let has_movement = matches!((asked, nudges), (0, 0) | (1, 4));
+            if !(has_water && has("meals") && has_movement) {
                 self.history = vec![format!("{day} only had {came:?}")];
                 self.problem("something missing on an untouched day");
             }
@@ -1425,6 +1592,23 @@ impl<'a> Life<'a> {
         let example = format!("  owner {seed}, alarms {alarms:?}\n    {history}");
         self.totals.problem(what, example);
     }
+}
+
+/// What comes in that time if every alarm is on time.
+fn two_days(mut life: Outcome, now: &Zoned) -> Vec<String> {
+    let end = now.timestamp() + SignedDuration::from_hours(48);
+    let mut came = Vec::new();
+    while let Some(wake) = life.next_wake.filter(|wake| *wake < end) {
+        let now = wake.to_zoned(now.time_zone().clone());
+        life = handle(life.state, &now, Event::AlarmFired);
+        came.extend(life.pushes.iter().map(|push| {
+            // An additional one gives those after it others.
+            let mut json = serde_json::to_value(push).unwrap();
+            json.as_object_mut().unwrap().remove("wording");
+            format!("{now} {json} {:?}", push.useful_for)
+        }));
+    }
+    came
 }
 
 fn screen_json(state: &State, now: &Zoned) -> Value {

@@ -6,6 +6,7 @@ use crate::{
     components::{Choice, ChoiceGrid, ChoiceList, QuietAction},
     i18n::*,
     pages::Pages,
+    proposal::QuietCard,
     theme,
 };
 use leptos::prelude::*;
@@ -117,7 +118,7 @@ pub fn BoredomAnswers(
 /// What Mavie says to the answer, once the home says something else again. It goes when that
 /// changes.
 #[component]
-pub fn BoredomResponse<T>(
+pub fn BoredomReply<T>(
     said: RwSignal<Option<&'static str>>,
     /// What the home says, unless it asks or has no screen.
     message: Memo<Option<T>>,
@@ -139,12 +140,9 @@ where
                 words()
                     .map(|words| {
                         view! {
-                            <p
-                                data-proposal
-                                class="mt-4 rounded-card border border-line px-4 py-3 font-medium text-pretty"
-                            >
-                                {words}
-                            </p>
+                            <QuietCard>
+                                <p class="pb-3 font-medium text-pretty">{words}</p>
+                            </QuietCard>
                         }
                     })
             }}

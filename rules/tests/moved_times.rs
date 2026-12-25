@@ -5,11 +5,11 @@ mod common;
 
 use common::{Mavie, clock, is_about_water, move_slot, pick};
 use mavie_rules::{
-    Action::{InMeeting, Set},
-    Event::AlarmFired,
+    Action::{EndMeeting, InMeeting, Set},
+    Event::{AlarmFired, AppOpened},
     Message,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
-    Setting::{FirstNudge, MealsAt, SilentUntil, WaterTime},
+    Setting::{FirstNudge, MealsAt, SilentFrom, SilentUntil, WaterTime},
     Situation::{GetUp, InMeeting as Meeting, Planned},
     WaterTime::Midday,
 };
@@ -102,6 +102,137 @@ fn a_meeting_that_is_over_no_longer_matters_for_a_moved_slot() {
     assert_eq!(mavie.situation("2026-12-25 13:26"), Planned(Lunch));
 }
 
+/// All that comes about Movement from `at` on, whatever was set before, if the owner moves lunch to
+/// these times one after the other.
+fn after_all(mavie: &Mavie, at: &str, times: &[&str]) -> Vec<(String, Message)> {
+    let mut mavie = mavie.clone();
+    let mut last = mavie.event(&format!("{FRIDAY} {at}"), AppOpened);
+    for to in times {
+        last = mavie.owner(&format!("{FRIDAY} {at}"), move_slot(Lunch, to));
+    }
+    mavie.nudges_of(FRIDAY, last)
+}
+
+#[test]
+fn a_slot_moved_away_and_back_repeats_and_loses_nothing() {
+    // Before, between and after its nudges.
+    for at in ["12:30", "12:50", "13:00", "13:10", "13:20"] {
+        let mavie = lunch_until(at);
+        for back in ["13:00", "13:10"] {
+            let straight = after_all(&mavie, at, &[back]);
+            for detour in [&["15:00", back][..], &["15:00", "16:00", back]] {
+                assert_eq!(
+                    after_all(&mavie, at, detour),
+                    straight,
+                    "at {at}: {detour:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_meeting_keeps_its_place_when_a_slot_is_moved_away_and_back() {
+    // One before the first nudge, one between two, and one that ends too early for the slot. Each
+    // while it lasts and after its end.
+    for (told, at) in [
+        ("12:40", "12:45"),
+        ("12:40", "13:15"),
+        ("12:50", "12:55"),
+        ("12:50", "13:25"),
+        ("11:55", "12:00"),
+        ("11:55", "12:30"),
+    ] {
+        let mut mavie = lunch_until(told);
+        let meeting = mavie.owner(&format!("{FRIDAY} {told}"), InMeeting);
+        mavie.alarms_until(&format!("{FRIDAY} {at}"), meeting.next_wake);
+        let untouched = after_all(&mavie, at, &[]);
+        assert!(!untouched.is_empty());
+        // 14:30 moves the slot out of the meeting, and 12:35 into the early one.
+        for detour in [&["14:30", "13:00"][..], &["12:35", "14:30", "13:00"]] {
+            let nudges = after_all(&mavie, at, detour);
+            assert_eq!(nudges, untouched, "told at {told}, at {at}: {detour:?}");
+        }
+    }
+}
+
+#[test]
+fn what_the_owner_says_in_between_holds_after_a_slot_is_moved_back() {
+    let moved_away = |told: Option<&str>| {
+        let mut mavie = lunch_until("12:50");
+        if let Some(told) = told {
+            mavie.owner(&format!("{FRIDAY} {told}"), InMeeting);
+        }
+        mavie.owner("2026-12-25 12:52", move_slot(Lunch, "15:00"));
+        mavie
+    };
+    // A new meeting, which ends as Mavie said.
+    let mut mavie = moved_away(None);
+    mavie.owner("2026-12-25 12:53", InMeeting);
+    assert_eq!(
+        after_moving(&mut mavie, "12:54", "13:00"),
+        ["13:23", "13:33", "13:43"]
+    );
+
+    // The end of the old one.
+    let mut mavie = moved_away(Some("12:50"));
+    mavie.owner("2026-12-25 12:53", EndMeeting);
+    after_moving(&mut mavie, "12:54", "13:00");
+    assert_eq!(mavie.situation("2026-12-25 12:54"), GetUp(Lunch));
+
+    // Another slot, which has nothing to do with it.
+    let mut mavie = moved_away(Some("12:50"));
+    mavie.owner("2026-12-25 12:53", pick(AfterWork));
+    mavie.owner("2026-12-25 12:53", pick(Lunch));
+    assert_eq!(
+        after_moving(&mut mavie, "12:54", "13:00"),
+        ["12:55", "13:05", "13:15"]
+    );
+}
+
+#[test]
+fn a_slot_moved_back_does_not_repeat_what_went_out_before_a_flight() {
+    let mut mavie = Mavie::new();
+    mavie.travel_to("Asia/Tokyo");
+    let picked = mavie.owner("2026-12-25 09:00", pick(Lunch));
+    let sent = mavie.alarms_until("2026-12-25 12:46", picked.next_wake);
+    assert_eq!(sent.len(), 1);
+    mavie.travel_to(common::SAO_PAULO);
+    let untouched = after_all(&mavie, "09:00", &[]);
+    assert_eq!(after_all(&mavie, "09:00", &["15:00", "13:00"]), untouched);
+}
+
+#[test]
+fn a_late_alarm_brings_no_meal_question_that_later_silence_makes_due() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-24 20:01", Set(SilentFrom(clock("22:30"))));
+    // The alarm for 22:00 is still to come.
+    mavie.owner("2026-12-24 22:40", Set(SilentFrom(clock("23:30"))));
+    let late = mavie.event("2026-12-24 22:41", AlarmFired);
+    assert!(late.pushes.is_empty());
+}
+
+#[test]
+fn a_nudge_at_the_new_time_makes_the_move_final() {
+    let mut mavie = lunch_until("13:20");
+    let moved = mavie.owner("2026-12-25 13:20", move_slot(Lunch, "15:00"));
+    let sent = mavie.alarms_until("2026-12-25 14:50", moved.next_wake);
+    assert_eq!(sent.len(), 1);
+    // Only the first of the new series is over, and not all as at 13:00.
+    let nudges = after_moving(&mut mavie, "14:50", "15:02");
+    assert_eq!(nudges, ["14:57", "15:07", "15:17"]);
+}
+
+#[test]
+fn a_late_alarm_brings_nothing_that_was_not_due_before_the_slot_moved() {
+    let mut mavie = lunch_until("12:45");
+    // Its alarm for 12:45 is still to come.
+    let moved = mavie.owner("2026-12-25 12:46", move_slot(Lunch, "12:20"));
+    assert!(moved.pushes.is_empty());
+    let late = mavie.event("2026-12-25 12:46:30", AlarmFired);
+    assert!(late.pushes.is_empty(), "{:?}", late.pushes);
+}
+
 #[test]
 fn a_later_first_nudge_does_not_bring_it_again() {
     let mut mavie = lunch_until("12:46");
@@ -136,7 +267,7 @@ fn a_day_without_an_answer_goes_by_the_moved_slot_too() {
 #[test]
 fn the_question_that_came_does_not_come_again() {
     let mut mavie = Mavie::new();
-    mavie.event("2026-12-24 20:00", AlarmFired);
+    mavie.owner("2026-12-24 20:00", move_slot(BeforeWork, "11:30"));
     let asked = mavie.event("2026-12-25 10:30", AlarmFired).pushes;
     assert_eq!(asked[0].message, Message::Question);
 
@@ -151,6 +282,28 @@ fn the_question_that_came_does_not_come_again() {
     assert!(set.pushes.is_empty());
     let sent = mavie.alarms_until("2026-12-25 12:00", set.next_wake);
     assert!(sent.is_empty());
+}
+
+#[test]
+fn silence_put_back_brings_back_the_meal_question_that_waited() {
+    for silent_from in ["22:11", "22:20"] {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-25 09:01", pick(AfterWork));
+        mavie.event("2026-12-25 21:40", AppOpened);
+        // Its alarm at 22:00 is late, and the meeting ends at 22:40.
+        mavie.owner("2026-12-25 22:10", InMeeting);
+        let set = mavie.owner("2026-12-25 22:12", Set(SilentFrom(clock(silent_from))));
+        assert!(set.pushes.is_empty());
+        let silence = mavie.screen("2026-12-25 22:12").settings.silence;
+        assert_eq!(silence.from, clock(silent_from));
+
+        let back = mavie.owner("2026-12-25 22:14", Set(SilentFrom(clock("00:00"))));
+
+        assert!(back.pushes.is_empty());
+        let sent = mavie.alarms_until("2026-12-25 23:59", back.next_wake);
+        let meals = sent.iter().filter(|(_, it)| it.message == Message::Meals);
+        assert_eq!(meals.count(), 1, "silent from {silent_from}");
+    }
 }
 
 #[test]

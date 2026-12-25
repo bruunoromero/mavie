@@ -257,9 +257,12 @@ fn the_screen_tells_until_which_day_the_test_runs() {
     let started = mavie.owner("2026-12-24 15:00", StartTestWeek);
     let running = mavie.screen("2026-12-24 15:00");
     assert_eq!(running.test_week_ends, Some(date(2026, 12, 31)));
+    assert!(running.has_pushes_in_silence());
 
     sent_on_time(&mut mavie, started.next_wake);
-    assert_eq!(mavie.screen("2026-12-31 15:00").test_week_ends, None);
+    let over = mavie.screen("2026-12-31 15:00");
+    assert_eq!(over.test_week_ends, None);
+    assert!(!over.has_pushes_in_silence());
 }
 
 #[test]

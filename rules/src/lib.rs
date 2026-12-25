@@ -22,6 +22,7 @@ mod meal_push;
 mod meals;
 mod meeting;
 mod morning_push;
+mod moved_slot;
 mod note_of_day;
 mod nudge_notes;
 mod nudges;
@@ -68,6 +69,7 @@ use meals::Meals;
 pub use meals::{MealAnswer, MealView, WayToMeals};
 use meeting::Meeting;
 use morning_push::MorningPush;
+use moved_slot::SetAside;
 use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
 use nudges::Nudges;
@@ -237,6 +239,8 @@ pub struct State {
     answers: Answers,
     set_off: Option<SetOff>,
     meeting: Option<Meeting>,
+    /// What a slot that the owner moved today left behind.
+    set_aside: SetAside,
     /// The last day of Rest.
     resting: Option<Date>,
     /// Those before it, because a Lapse passes over them.

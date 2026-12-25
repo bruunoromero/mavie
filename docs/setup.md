@@ -271,7 +271,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 
 Mavie sends its pushes in two ways. Those of the test week need Mavie to wake up on the iPhone before anything shows. All others, also **Enviar um teste**, are shown by the iPhone itself. If only the first kind comes late, that wake is the likely cause, and going native isn't the only way out.
 
-Only the pushes of the test week are in the list under **Ver cada aviso**. For the others, compare two times yourself, a few times during the week:
+Only the pushes of the test week are in the list under **Ver cada aviso**. For the others, compare two times yourself, a few times during the week. The table has the times that Mavie starts with. If you changed them in **Ajustes**, yours count:
 
 | Push | Planned for |
 | --- | --- |

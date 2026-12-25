@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 const DAY_ENDS_AT: Time = time(4, 0, 0, 0);
-const MINUTES_OF_DAY: i64 = 24 * 60;
+pub(crate) const MINUTES_OF_DAY: i64 = 24 * 60;
 
 /// The hours of each day in which nothing is sent, except what the owner asks for. They contain
 /// the end of the day.

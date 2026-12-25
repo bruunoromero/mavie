@@ -25,7 +25,7 @@ The water that the owner's bottle holds, which they say with one tap that they d
 _Avoid_: Glass, serving, intake
 
 **Behind**:
-Having had no **Bottle** by the first of the three times for Water, fewer than half the target by the second (at least one), or fewer than the target by the third. Unless the owner changes them, that is none by 13:00 or by 17:00, or fewer than two by 21:00. It only decides whether Mavie sends a **Nudge** for Water, and the owner never hears of it.
+Having had no **Bottle** by the first of the three times for Water, fewer than half the target by the second (rounded down, but at least one), or fewer than the target by the third. Unless the owner changes them, that is none by 13:00 or by 17:00, or fewer than two by 21:00. It only decides whether Mavie sends a **Nudge** for Water, and the owner never hears of it.
 _Avoid_: Late, missed, deficit
 
 **Celebration**:
@@ -89,7 +89,7 @@ What keeps the owner from acting on a **Nudge** for the next half hour. The nudg
 _Avoid_: Snooze, delay, postponement
 
 **Meal Question**:
-What Mavie asks each evening, on every kind of day: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
+What Mavie asks once a day, on every kind of day, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
 _Avoid_: Meal log, diet, food tracking
 
 **Fuel**:
@@ -113,11 +113,11 @@ An optional small variation for a fortnight to keep **Movement** from getting bo
 _Avoid_: Challenge, quest, program
 
 **Boredom Question**:
-"What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages, the anime or the activity at once. A response is anything the owner says about **Movement** after the first **Nudge** of the day, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
+"What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages, the anime or the activity at once. A response is always the owner's. It is anything they say about moving, on any day and at any time: a **Check-in**, **Setting Off**, a **Tiny Version**, a **Meeting**, **Rest**, another **Conscious Skip**, or a day that becomes a **Home Day** or an **Office Day**. Once a **Nudge** went out that day, it is also anything else about **Movement**, such as another **Movement Slot**, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
 _Avoid_: Survey, feedback
 
 **Comeback**:
-The app's response to a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
+What Mavie does about a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
 _Avoid_: Restart, reset, penalty
 
 **Absence**:
@@ -127,3 +127,7 @@ _Avoid_: Silence, inactivity, churn
 **Weekly Message**:
 The one push a week in an **Absence**: Mavie is still there, with strong **Fuel** if there is any. It asks for nothing.
 _Avoid_: Reminder, win-back, newsletter
+
+**Silent Hours**:
+The part of the night in which Mavie sends nothing, from 00:00 to 10:30 unless the owner changes it. A test week keeps those two times whatever the owner sets.
+_Avoid_: Quiet hours, do not disturb, bedtime

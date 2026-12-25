@@ -5,10 +5,10 @@
 Before you change something, read what covers it. Each says what the code can't tell you, such as what must never happen.
 
 - What the owner sees or reads: `DESIGN.md`
-- What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day: `docs/home.md`
+- What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals: `docs/home.md`
 - Pushes, notifications, the test week, receipts, alarms, the phone's subscription: `docs/pushes.md`
 - Fuel notes, their editor, drafts: `docs/fuel.md`
-- The build, tools, service worker, updates, login, a new endpoint or setting, secrets, CI, deployment: `docs/building.md`
+- The build, tools, service worker, updates, login, a new endpoint, a setting of the build (not one of the owner's), secrets, CI, deployment: `docs/building.md`
 - Names, in code and text: `GLOSSARY.md`; past decisions: `docs/adr/`. How to use both: `docs/agents/domain.md`
 
 And for a kind of work:

@@ -153,6 +153,27 @@ class Mavie {
     }
   }
 
+  /** How far down the layout puts each of `parts`, also during an entrance. */
+  places = (parts) =>
+    Promise.all(
+      parts.map((part) =>
+        part.evaluate((it) => {
+          let top = 0;
+          for (; it; it = it.offsetParent) top += it.offsetTop;
+          return top;
+        }),
+      ),
+    );
+
+  /** Answers a proposal, whose room Mavie's `reply` takes, and nothing moves under the finger. */
+  async answersInPlace(answer, reply) {
+    const parts = [this.actions.first(), this.actions.last(), this.foot];
+    const before = await this.places(parts);
+    await this.button(answer).evaluate((it) => it.click());
+    await expect(this.proposal).toContainText(reply);
+    expect(await this.places(parts)).toEqual(before);
+  }
+
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();
   says = (title) => expect(this.main.locator("h1").first()).toHaveText(title);

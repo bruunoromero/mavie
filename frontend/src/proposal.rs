@@ -10,6 +10,17 @@ use crate::{
 use leptos::prelude::*;
 use mavie_rules::{Action, Proposal, Setting};
 
+/// What Mavie says by themselves below what matters now: outlined only. The end of its content
+/// brings the room below.
+#[component]
+pub fn QuietCard(children: Children) -> impl IntoView {
+    view! {
+        <section data-proposal class="mt-4 rounded-card border border-line px-4 pt-3">
+            {children()}
+        </section>
+    }
+}
+
 /// There is at most one. Once it has an answer, its room stays for as long as the home says the
 /// same as before, or everything above it would move under the finger.
 #[component]
@@ -24,7 +35,7 @@ where
 {
     let i18n = use_i18n();
     // What Mavie says to the last answer.
-    let response = RwSignal::new("");
+    let reply = RwSignal::new("");
     let room = Memo::new(move |before: Option<&Option<(T, Proposal)>>| {
         let message = message.get();
         match proposal.get() {
@@ -33,14 +44,14 @@ where
             None => before
                 .cloned()
                 .flatten()
-                .filter(|(it, _)| *it == message && !response.get_untracked().is_empty()),
+                .filter(|(it, _)| *it == message && !reply.get_untracked().is_empty()),
         }
     });
     let shown = Memo::new(move |_| room.with(|room| room.as_ref().map(|(_, proposal)| *proposal)));
     let is_answered = Memo::new(move |_| proposal.with(Option::is_none));
     let answer = move |label, action: Action, words| {
         let on_tap = move |_| {
-            response.set(words);
+            reply.set(words);
             backend.act(action.clone());
         };
         view! { <QuietAction label disabled=backend.busy on_tap /> }
@@ -81,20 +92,19 @@ where
                 }
             };
             Some(view! {
-                <section
-                    data-proposal
-                    class="mt-4 grid items-center rounded-card border border-line px-4 pt-3 pb-1 *:col-start-1 *:row-start-1"
-                >
-                    <div class:invisible=is_answered>
-                        {ask.map(|ask| view! { <p class="text-small opacity-85">{ask}</p> })}
-                        <h2 class="mt-0.5 text-lead font-semibold">{name}</h2>
-                        <p class="text-pretty">{about}</p>
-                        <ActionPair>{accept} {decline}</ActionPair>
+                <QuietCard>
+                    <div class="grid items-center pb-1 *:col-start-1 *:row-start-1">
+                        <div class:invisible=is_answered>
+                            {ask.map(|ask| view! { <p class="text-small opacity-85">{ask}</p> })}
+                            <h2 class="mt-0.5 text-lead font-semibold">{name}</h2>
+                            <p class="text-pretty">{about}</p>
+                            <ActionPair>{accept} {decline}</ActionPair>
+                        </div>
+                        <p role="status" class="pb-2 font-medium text-pretty">
+                            {move || is_answered.get().then(|| reply.get())}
+                        </p>
                     </div>
-                    <p role="status" class="pb-2 font-medium text-pretty">
-                        {move || is_answered.get().then(|| response.get())}
-                    </p>
-                </section>
+                </QuietCard>
             })
         })
     }

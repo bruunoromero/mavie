@@ -16,7 +16,9 @@ use mavie_rules::{
     Event::{self, AppOpened, Owner, PhoneGone, PhoneSaved},
     Habit::Movement,
     MovementSlot::AfterWork,
-    Page, Proposal, Screen, SubscriptionFingerprint,
+    Page, Proposal, Screen,
+    Situation::Question,
+    SubscriptionFingerprint,
     Theme::{self, BackAndForth, NewPlaylist, OldFavorite, SavedEpisode},
     TinyVersion::AtHome,
 };
@@ -105,7 +107,49 @@ fn moving_the_slots_is_a_response_too() {
 }
 
 #[test]
-fn what_is_said_before_the_first_nudge_or_about_something_else_is_none() {
+fn a_word_about_movement_counts_at_any_time_of_any_day() {
+    let words: [&[Action]; 7] = [
+        &[CheckIn(Movement)],
+        &[SetOff],
+        &[ShrinkTo(AtHome)],
+        &[InMeeting, EndMeeting],
+        &[Rest, TakeBackSkip],
+        &[answer(Skip), TakeBackSkip],
+        &[set_day("2026-12-31", Home)],
+    ];
+    for actions in words {
+        // Before the first Nudge of a Home Day, and on an Office Day.
+        for day in ["2026-12-27", "2026-12-28"] {
+            let mut life = Life::new();
+            for action in actions {
+                life.then(&format!("{day} 09:00"), Owner(action.clone()));
+            }
+            assert!(!life.asks_on_opening("2026-12-30 09:00"), "{actions:?}");
+        }
+    }
+}
+
+#[test]
+fn a_day_with_a_word_before_its_nudges_is_no_unanswered_one() {
+    let mut life = Life::new();
+    for day in ["25", "26", "27", "29"] {
+        life.then(&format!("2026-12-{day} 18:30"), Owner(SetOff));
+    }
+    assert!(!life.asks_on_opening("2026-12-30 09:00"));
+}
+
+#[test]
+fn picking_a_slot_before_the_first_nudge_answers_the_question_and_no_nudge() {
+    let picks = ["25", "26", "27", "29"].map(|day| format!("2026-12-{day} 09:00"));
+    let picks: Vec<_> = picks
+        .iter()
+        .map(|at| (at.as_str(), Owner(pick(AfterWork))))
+        .collect();
+    assert!(asks_after(&picks));
+}
+
+#[test]
+fn what_is_said_about_something_else_is_none() {
     let day = "2026-12-27".parse().unwrap();
     assert!(asks_after(&[
         ("2026-12-25 12:00", AppOpened),
@@ -184,6 +228,29 @@ fn it_waits_for_a_calm_home_that_is_no_comeback() {
     let mut life = bored();
     assert!(!life.asks_on_opening("2026-12-30 20:00"), "Mavie sleeps");
     assert!(life.asks_on_opening("2026-12-31 09:00"));
+}
+
+#[test]
+fn it_never_covers_the_question_of_the_day() {
+    let mut life = bored();
+    // Ends the Lapse, but Mavie still wants to know.
+    life.then("2026-12-31 21:00", Owner(CheckIn(Movement)));
+    assert!(!life.asks_on_opening("2027-01-01 09:00"));
+    assert_eq!(life.mavie.situation("2027-01-01 09:00"), Question);
+
+    life.then("2027-01-01 09:01", Owner(pick(AfterWork)));
+    assert!(!life.asks("2027-01-01 09:01"));
+    assert!(life.asks_on_opening("2027-01-01 09:10"));
+
+    // Nor if the day brings one while it stands.
+    let mut life = bored();
+    life.then("2026-12-30 09:00", Owner(CheckIn(Movement)));
+    life.then("2026-12-30 09:00", Owner(Action::UndoCheckIn(Movement)));
+    life.then("2026-12-30 21:00", Owner(CheckIn(Movement)));
+    assert!(life.asks_on_opening("2026-12-31 09:00"));
+    life.then("2026-12-31 09:01", Owner(set_day("2026-12-31", Home)));
+    assert!(!life.asks_on_opening("2026-12-31 09:02"));
+    assert_eq!(life.mavie.situation("2026-12-31 09:02"), Question);
 }
 
 #[test]

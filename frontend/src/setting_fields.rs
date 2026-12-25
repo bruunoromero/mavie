@@ -22,6 +22,8 @@ pub struct Changes {
     conflict: RwSignal<Option<(Setting, Conflict)>>,
     /// What the owner wanted last, unless they left it.
     latest: StoredValue<Option<Setting>>,
+    /// Whether a field holds something that they typed and didn't leave yet.
+    is_typed: RwSignal<bool>,
 }
 
 impl Changes {
@@ -32,6 +34,7 @@ impl Changes {
             waiting: RwSignal::new(Vec::new()),
             conflict: RwSignal::new(None),
             latest: StoredValue::new(None),
+            is_typed: RwSignal::new(false),
         };
         Effect::new(move |_| {
             let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());
@@ -73,6 +76,15 @@ impl Changes {
     pub fn leave(self) {
         self.latest.set_value(None);
         self.conflict.set(None);
+        self.is_typed.set(false);
+    }
+
+    /// Whether a reload would lose what the owner typed or wants, or what Mavie says to it.
+    pub fn is_unfinished(self) -> bool {
+        let is_waiting = self.waiting.with(|waiting| !waiting.is_empty());
+        // All of them, so that each is followed.
+        let has_conflict = self.conflict.with(Option::is_some);
+        self.is_typed.get() | is_waiting | has_conflict
     }
 
     /// What is saved, by what `read` makes of the settings. It stays the same until that changes,
@@ -124,8 +136,8 @@ fn Field(
     };
     let explanation = move || {
         let (wanted, Conflict { clash, instead }) = conflict.get()?;
-        let how_about = match instead {
-            Some(instead) => proposal(i18n, instead),
+        let instead_of_it = match instead {
+            Some(instead) => how_about(i18n, instead),
             None => t_string!(i18n, conflict.fine_as_it_is).to_owned(),
         };
         let leave = move |_| {
@@ -140,7 +152,7 @@ fn Field(
             view! { <QuietAction label=t_string!(i18n, conflict.take) on_tap=take /> }
         });
         Some(view! {
-            <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {how_about}</p>
+            <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {instead_of_it}</p>
             <ActionPair>
                 <QuietAction label=t_string!(i18n, conflict.leave) on_tap=leave />
                 {take}
@@ -159,11 +171,7 @@ fn Field(
 }
 
 fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
-    let time = match wanted {
-        Setting::SlotTime { at, .. } | Setting::WaterTime { at, .. } => clock_time(at),
-        Setting::MealsAt(at) | Setting::SilentFrom(at) | Setting::SilentUntil(at) => clock_time(at),
-        _ => String::new(),
-    };
+    let time = wanted.time().map(clock_time).unwrap_or_default();
     let words = match clash {
         Clash::OutOfRange => {
             let (least, most) = Settings::bottle_sizes().into_inner();
@@ -175,32 +183,27 @@ fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
             t_string!(i18n, conflict.first_nudge)
         }
         Clash::CallsTooEarly => t_string!(i18n, conflict.calls_too_early),
+        Clash::AsksFirst => t_string!(i18n, conflict.asks_first),
         Clash::CallsTooLate => t_string!(i18n, conflict.calls_too_late),
         Clash::SlotsTooClose => t_string!(i18n, conflict.slots_too_close),
         Clash::WaterOutOfOrder => t_string!(i18n, conflict.water_out_of_order),
         Clash::MealsTooSoon => t_string!(i18n, conflict.meals_too_soon),
+        Clash::HoldsUpMeals => t_string!(i18n, conflict.holds_up_meals),
         Clash::LeavesOutNight => t_string!(i18n, conflict.leaves_out_night),
         Clash::Silences => t_string!(i18n, conflict.silences),
     };
     words.to_owned()
 }
 
-fn proposal(i18n: I18nContext<Locale>, instead: Setting) -> String {
+fn how_about(i18n: I18nContext<Locale>, instead: Setting) -> String {
+    if let Some(time) = instead.time() {
+        return t_string!(i18n, conflict.how_about_time, time = clock_time(time));
+    }
     match instead {
-        Setting::SlotTime { at, .. }
-        | Setting::WaterTime { at, .. }
-        | Setting::MealsAt(at)
-        | Setting::SilentFrom(at)
-        | Setting::SilentUntil(at) => {
-            t_string!(i18n, conflict.how_about_time, time = clock_time(at))
-        }
         Setting::FirstNudge(minutes) => t_string!(i18n, conflict.how_about_minutes, minutes),
         Setting::BottleMl(ml) => t_string!(i18n, conflict.how_about_ml, ml),
         // The others offer only what works.
-        Setting::Weekday { .. }
-        | Setting::MovementTarget(_)
-        | Setting::WaterTarget(_)
-        | Setting::NoteInEveryNudge(_) => String::new(),
+        _ => String::new(),
     }
 }
 
@@ -228,6 +231,7 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
         }
     };
     let save = move |_| {
+        changes.is_typed.set(false);
         let Some(field) = field.get_untracked() else {
             return;
         };
@@ -255,6 +259,7 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
                     inputmode=unit.map(|_| "numeric")
                     autocomplete="off"
                     prop:value=shown
+                    on:input=move |_| changes.is_typed.set(true)
                     on:blur=save
                     on:keydown=on_key
                 />
@@ -289,36 +294,52 @@ pub fn NumberField(
     view! { <Typed label kind="text" unit changes saved show parse setting example=0 /> }
 }
 
-/// One of a few numbers, each with its words.
+/// One of a few values, each with its words.
 #[component]
-pub fn PickField(
+pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     label: &'static str,
     changes: Changes,
-    saved: Memo<Option<u8>>,
-    choices: Vec<(u8, String)>,
-    setting: impl Fn(u8) -> Setting + Copy + Send + 'static,
+    saved: Memo<Option<T>>,
+    /// At least one.
+    choices: Vec<(T, String)>,
+    setting: impl Fn(T) -> Setting + Copy + Send + 'static,
 ) -> impl IntoView {
     let field = NodeRef::<html::Select>::new();
+    let (values, words): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
+    let about = setting(values[0]);
+    // The page knows each by its place.
+    let values = StoredValue::new(values);
+    let place = move || {
+        let saved = saved.get()?;
+        values.with_value(|values| values.iter().position(|value| *value == saved))
+    };
     let reset = move || {
-        if let (Some(field), Some(saved)) = (field.get_untracked(), saved.get_untracked()) {
-            field.set_value(&saved.to_string());
+        if let (Some(field), Some(place)) = (field.get_untracked(), untrack(place)) {
+            field.set_value(&place.to_string());
         }
     };
     let pick = move |event| {
-        if let Ok(value) = event_target_value(&event).parse() {
+        let place = event_target_value(&event).parse::<usize>();
+        let value = place.map(|place| values.with_value(|values| values.get(place).copied()));
+        if let Ok(Some(value)) = value {
             changes.want(setting(value));
         }
     };
-    let choices = choices.into_iter().map(move |(value, words)| {
+    let choices = words.into_iter().enumerate().map(move |(number, words)| {
         view! {
-            <option value=value.to_string() prop:selected=move || saved.get() == Some(value)>
+            <option value=number.to_string() prop:selected=move || place() == Some(number)>
                 {words}
             </option>
         }
     });
     view! {
-        <Field label about=setting(0) changes reset>
-            <select node_ref=field class=format!("{FIELD} appearance-none") aria-label=label on:change=pick>
+        <Field label about changes reset>
+            <select
+                node_ref=field
+                class=format!("{FIELD} appearance-none")
+                aria-label=label
+                on:change=pick
+            >
                 {choices.collect_view()}
             </select>
         </Field>

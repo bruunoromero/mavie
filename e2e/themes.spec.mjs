@@ -2,7 +2,6 @@
 import { FRIDAY, TEXT_SIZES, expect, test } from "./mavie.mjs";
 
 const OFFER = "Quer variar um pouco?";
-const top = async (it) => (await it.boundingBox()).y;
 
 test("an accepted one goes along when it is time, until the owner ends it", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
@@ -70,16 +69,10 @@ test("a declined one doesn't come back, but another does in the next fortnight",
 for (const size of TEXT_SIZES) {
   test(`nothing moves under the finger that answers, with text at ${size}`, async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 09:00`);
-    const page = await mavie.open();
+    await mavie.open();
     await mavie.useSmallestPhone(size);
     await expect(mavie.proposal).toBeVisible();
     await mavie.fits();
-    // Without what still rises.
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const places = () => Promise.all([mavie.actions.first(), mavie.actions.last(), mavie.foot].map(top));
-    const before = await places();
-    await mavie.button("Prefiro não").evaluate((it) => it.click());
-    await expect(mavie.proposal).toContainText("Tudo bem!");
-    expect(await places()).toEqual(before);
+    await mavie.answersInPlace("Prefiro não", "Tudo bem!");
   });
 }

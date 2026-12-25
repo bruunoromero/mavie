@@ -39,6 +39,7 @@ pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
     if state.answers.on(today).or_else(standing) != Some(answer) || answer == Answer::Skip {
         state.set_off = None;
         state.meeting = None;
+        state.set_aside.forget_meetings();
     }
     skip::end_rest(state, today);
 }

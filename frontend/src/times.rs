@@ -11,7 +11,7 @@ use crate::{
 };
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{MovementSlot, Page, Setting, Settings, WaterTime};
+use mavie_rules::{MovementSlot, Page, Screen, Setting, Settings, WaterTime};
 
 /// The page, with the slots first.
 #[component]
@@ -31,11 +31,7 @@ pub fn Times(backend: Backend, changes: Changes) -> impl IntoView {
         .map(|minutes| (minutes, t_string!(i18n, times.minutes_before, minutes)));
     let is_testing = Memo::new(move |_| {
         let screen = backend.screen;
-        screen.with(|screen| {
-            screen
-                .as_ref()
-                .is_some_and(|it| it.test_week_ends.is_some())
-        })
+        screen.with(|screen| screen.as_ref().is_some_and(Screen::has_pushes_in_silence))
     });
     let silence_intro = move || {
         let text = if is_testing.get() {
@@ -175,7 +171,7 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
                     saved=changes.saved(|settings| settings.bottle_ml)
                     setting=Setting::BottleMl
                 />
-                <p class="py-3.5 text-pretty">{total}</p>
+                <SettingsText text=total />
             </SettingsGroup>
         </SettingsSection>
     }

@@ -2,7 +2,8 @@
 //! response for a while. It is one of the [`Proposal`](crate::Proposal)s.
 
 use crate::{
-    Action, Event, Page, Proposal, Screen, Setting, State, Theme, day_of, proposal, settings,
+    Action, Answer, Event, Page, Proposal, Screen, Setting, State, Theme, day_of, proposal,
+    settings,
 };
 use jiff::{SignedDuration, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -86,7 +87,7 @@ pub(crate) struct Boredom {
     /// The days on which Nudges got no response, since there was one, or since the last question.
     /// No more than it takes.
     unanswered: BTreeSet<Date>,
-    /// The last day with a Nudge.
+    /// The last day with a Nudge or a response.
     nudged: Option<NudgedDay>,
     /// The day of the last question.
     last_asked: Option<Date>,
@@ -159,57 +160,89 @@ pub(crate) fn pushes_got_lost(state: &mut State, now: &Zoned) {
 }
 
 /// Call it for every use of the app. A response begins the count anew, unless it was already full:
-/// then Mavie still asks, once the home is calm.
+/// then Mavie still asks, once the home is calm. The Nudges that follow it on its day don't count
+/// either.
 pub(crate) fn note_use(state: &mut State, event: &Event, now: &Zoned) {
-    let is_word = matches!(event, Event::Owner(action) if is_about_movement(action));
-    if is_word || *event == Event::AppOpened {
-        state.boredom.is_put_off = is_word;
-    }
-    let Some(nudged) = &mut state.boredom.nudged else {
-        return;
+    let today = day_of(now);
+    let word = match event {
+        Event::Owner(action) => word(action),
+        _ => Word::None,
     };
+    if word != Word::None || *event == Event::AppOpened {
+        state.boredom.is_put_off = word != Word::None;
+    }
     let last_nudge = state.nudges.last_sent_at();
     let is_tap =
         last_nudge.is_some_and(|sent| now.timestamp().duration_since(sent) <= TAPPED_WITHIN);
-    if !is_tap && !(is_word && nudged.day == day_of(now)) {
-        return;
-    }
-    nudged.is_settled = true;
-    let day = nudged.day;
-    if state.boredom.is_due(day) {
-        state.boredom.unanswered.remove(&day);
+    let nudged = state.boredom.nudged.map(|it| it.day);
+    let is_response = match word {
+        Word::AboutMoving => true,
+        Word::AboutAsking => nudged == Some(today),
+        Word::None => false,
+    };
+    let responds_to = match nudged {
+        Some(day) if is_tap => day,
+        // Travelling can bring back the day before.
+        _ if is_response => nudged.map_or(today, |day| day.max(today)),
+        _ => return,
+    };
+    state.boredom.nudged = Some(NudgedDay {
+        day: responds_to,
+        is_settled: true,
+    });
+    if state.boredom.is_due(responds_to) {
+        state.boredom.unanswered.remove(&responds_to);
     } else {
         state.boredom.unanswered.clear();
     }
 }
 
-/// Whether that says anything about moving, or about how Mavie asks for it.
-fn is_about_movement(action: &Action) -> bool {
+/// What an action says to Mavie's calls.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Word {
+    /// Whether and how the owner moves, which is a response on any day and at any time.
+    AboutMoving,
+    /// The rest of what is about Movement, such as how Mavie asks for it. It is a response only
+    /// once a Nudge went out that day. A slot is among it, which answers the question of the day.
+    AboutAsking,
+    /// Nothing.
+    None,
+}
+
+fn word(action: &Action) -> Word {
     match action {
         Action::CheckIn(_)
         | Action::UndoCheckIn(_)
         | Action::SetDay { .. }
-        | Action::Answer(_)
+        | Action::Answer(Answer::Skip)
         | Action::Rest
         | Action::TakeBackSkip
         | Action::SetOff
         | Action::ShrinkTo(_)
         | Action::InMeeting
-        | Action::EndMeeting
+        | Action::EndMeeting => Word::AboutMoving,
+        Action::Answer(Answer::Slot(_))
         | Action::SetAnime(_)
         | Action::AcceptTheme(_)
         | Action::DeclineTheme(_)
         | Action::EndTheme(_)
-        | Action::AnswerBoredom(_) => true,
-        Action::Set(setting) => matches!(
-            setting,
+        | Action::AnswerBoredom(_)
+        | Action::Set(
             Setting::SlotTime { .. }
-                | Setting::FirstNudge(_)
-                | Setting::Weekday { .. }
-                | Setting::MovementTarget(_)
-                | Setting::NoteInEveryNudge(_)
-        ),
-        Action::AnswerMeals { .. }
+            | Setting::FirstNudge(_)
+            | Setting::Weekday { .. }
+            | Setting::MovementTarget(_)
+            | Setting::NoteInEveryNudge(_),
+        ) => Word::AboutAsking,
+        Action::Set(
+            Setting::WaterTarget(_)
+            | Setting::BottleMl(_)
+            | Setting::WaterTime { .. }
+            | Setting::MealsAt(_)
+            | Setting::SilentFrom(_)
+            | Setting::SilentUntil(_),
+        )
+        | Action::AnswerMeals { .. }
         | Action::AddBottle { .. }
         | Action::UndoBottle { .. }
         | Action::WriteFuel(_)
@@ -218,6 +251,6 @@ fn is_about_movement(action: &Action) -> bool {
         | Action::RestoreFuel(_)
         | Action::SendTest
         | Action::StartTestWeek
-        | Action::StopTestWeek => false,
+        | Action::StopTestWeek => Word::None,
     }
 }

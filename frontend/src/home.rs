@@ -4,7 +4,7 @@ use crate::{
     anime,
     api::ApiError,
     app::Backend,
-    boredom::{self, BoredomAnswers, BoredomResponse},
+    boredom::{self, BoredomAnswers, BoredomReply},
     celebrations::Celebrations,
     clock::now,
     components::{
@@ -415,7 +415,7 @@ pub fn Home(
             <Sheet>
                 {message}
                 <Show when=move || has_screen.get()>
-                    <BoredomResponse said=said_to_boredom message=said_now />
+                    <BoredomReply said=said_to_boredom message=said_now />
                     <ProposalCard proposal message=topic backend />
                     <Foot backend note way_to_meals is_changing_meals pages />
                 </Show>

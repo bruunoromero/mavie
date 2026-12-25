@@ -2,8 +2,8 @@
 
 use crate::{
     DayKind, HomeWeekdays, MovementSlot, Screen, State, WaterTime, Weekday,
-    clock::{Silence, minutes_into_day},
-    days, meeting, nudges,
+    clock::{MINUTES_OF_DAY, Silence, minutes_into_day},
+    days, giving_way, meal_push, meeting, moved_slot, nudges, water_nudges,
 };
 use jiff::{
     SignedDuration, Zoned,
@@ -24,7 +24,9 @@ const BOTTLE_SIZES: RangeInclusive<u16> = 100..=3000;
 const AN_HOUR: i64 = 60;
 /// Mavie sleeps until the sky of the morning, so silence lasts that long at least.
 const SILENT_AT_LEAST_UNTIL: Time = time(5, 0, 0, 0);
-const MINUTES_OF_DAY: i64 = 24 * 60;
+/// The least time from the question of the day, which comes when silence ends, to the first Nudge,
+/// in minutes. Otherwise it would have nothing left to ask, or its alarm would come too late.
+const QUESTION_STANDS: i64 = 15;
 
 /// When the slots start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,6 +182,23 @@ impl Setting {
     /// What declines it, which nothing asks about again then.
     pub const THREE_DAYS: Self = Self::MovementTarget(MOVEMENT_TARGET);
 
+    /// The time of day that it names, if it is one.
+    pub fn time(self) -> Option<Time> {
+        match self {
+            Self::SlotTime { at, .. }
+            | Self::WaterTime { at, .. }
+            | Self::MealsAt(at)
+            | Self::SilentFrom(at)
+            | Self::SilentUntil(at) => Some(at),
+            Self::FirstNudge(_)
+            | Self::Weekday { .. }
+            | Self::MovementTarget(_)
+            | Self::WaterTarget(_)
+            | Self::BottleMl(_)
+            | Self::NoteInEveryNudge(_) => None,
+        }
+    }
+
     /// Whether both change the same thing, whatever to.
     pub fn is_about_same(self, other: Self) -> bool {
         match (self, other) {
@@ -204,6 +223,8 @@ pub enum Clash {
     SilentAgain,
     /// Its first Nudge would come while Mavie is still silent.
     CallsTooEarly,
+    /// Its first Nudge would leave no room for the question of the day.
+    AsksFirst,
     /// Its last Nudge would come once Mavie is silent again.
     CallsTooLate,
     /// The slots would be less than an hour apart, or in another order.
@@ -212,6 +233,8 @@ pub enum Clash {
     WaterOutOfOrder,
     /// The Meal Question would come less than an hour after the last Nudge for Water.
     MealsTooSoon,
+    /// The Meal Question would wait for the Nudges of a slot until Mavie is silent again.
+    HoldsUpMeals,
     /// The silent hours would leave out some of the night.
     LeavesOutNight,
     /// The silent hours would cover something that Mavie has to say.
@@ -336,12 +359,17 @@ impl Settings {
                 silent(at + first, at + last, early, late)
             })
         };
+        let has_asked = |at: &i64| at + first >= until + QUESTION_STANDS;
+        // Any of them can be the one of a day.
+        let is_held_up = |at: &i64| giving_way::free_from(meals, calls.map(|by| at + by)) >= from;
         itself.or_else(nudges).or_else(|| {
             let least_apart = |all: [i64; 3]| (all[1] - all[0]).min(all[2] - all[1]);
             match () {
+                () if !slots.iter().all(has_asked) => Some(Clash::AsksFirst),
                 () if least_apart(slots) < AN_HOUR => Some(Clash::SlotsTooClose),
                 () if least_apart(water) < 1 => Some(Clash::WaterOutOfOrder),
                 () if meals - water[2] < AN_HOUR => Some(Clash::MealsTooSoon),
+                () if slots.iter().any(is_held_up) => Some(Clash::HoldsUpMeals),
                 () => None,
             }
         })
@@ -392,18 +420,36 @@ pub(crate) fn change(state: &mut State, setting: Setting, now: &Zoned) {
         return;
     }
     let new = state.settings.with(setting);
+    let nudge = nudges::due_now(state, now);
+    let water = water_nudges::due_now(state, now);
+    let asks_about_meals = meal_push::is_due(state, now);
     match setting {
         Setting::Weekday { .. } => days::change_weekdays(state, new.home_weekdays, now),
         Setting::SlotTime { slot, .. } => {
-            state.settings = new;
-            nudges::follow_moved_slot(state, slot, now);
-            meeting::follow_slot(state, now);
+            let was = std::mem::replace(&mut state.settings, new)
+                .slot_times
+                .of(slot);
+            moved_slot::follow(state, slot, was, now);
         }
         Setting::FirstNudge(_) => {
             state.settings = new;
             meeting::follow_slot(state, now);
         }
+        Setting::SilentFrom(_) | Setting::SilentUntil(_) => {
+            state.settings = new;
+            meal_push::follow_silence(state, now);
+        }
         _ => state.settings = new,
+    }
+    // A late alarm must not bring what only the change makes due.
+    if nudges::due_now(state, now) != nudge {
+        state.nudges.forget_planned();
+    }
+    if water_nudges::due_now(state, now) != water {
+        state.water_nudges.forget_planned();
+    }
+    if meal_push::is_due(state, now) && !asks_about_meals {
+        state.meal_push.forget_planned();
     }
 }
 

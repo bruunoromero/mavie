@@ -1,4 +1,4 @@
-//! What the home asks about today's meals, in the evening, and the way there from its foot.
+//! What the home asks about today's meals, once it is time, and the way there from its foot.
 //! [`Page::Meals`] shows the home with this in place of what else it says.
 
 use crate::{

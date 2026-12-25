@@ -1,4 +1,4 @@
-//! Whether the owner ate in a way that did them good, which they say once a day in the evening.
+//! Whether the owner ate in a way that did them good, which they say once a day.
 
 use crate::{
     Screen, Settings, Sky, by_day::ByDay, clock::minutes_into_day, on_day, sky, timestamp,

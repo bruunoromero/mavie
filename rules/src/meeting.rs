@@ -16,7 +16,7 @@ const LASTS: SignedDuration = SignedDuration::from_mins(30);
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Meeting {
     /// The day it counts for, fixed when made so that travelling can't move it.
-    day: Date,
+    pub(crate) day: Date,
     /// The one that the owner was called for. It has nothing to do with any other.
     pub(crate) slot: MovementSlot,
     told_at: Timestamp,
@@ -33,6 +33,10 @@ impl Meeting {
     /// When Mavie comes back.
     pub(crate) fn back_at(&self) -> Timestamp {
         self.told_at + LASTS
+    }
+
+    pub(crate) fn is_running(&self, now: &Zoned) -> bool {
+        !self.ended && self.back_at() > now.timestamp()
     }
 }
 
@@ -84,8 +88,7 @@ pub(crate) fn start(state: &mut State, now: &Zoned) {
     skip::take_back(state, now);
     // Whoever set off on a day that became a Home Day after its last slot has none.
     let slot = nudges::slot_of(state, day).unwrap_or(MovementSlot::AfterWork);
-    let is_running = meeting_on(state, day, slot)
-        .is_some_and(|meeting| !meeting.ended && meeting.back_at() > now.timestamp());
+    let is_running = meeting_on(state, day, slot).is_some_and(|meeting| meeting.is_running(now));
     if is_running {
         return;
     }
@@ -113,40 +116,59 @@ pub(crate) fn silence_begins_and_ends(settings: &Settings) -> [Time; 2] {
     [silence.from, silence.until].map(|time| time.wrapping_sub(LASTS))
 }
 
-/// The owner moved the slot, and its whole series is still ahead, as if they had just picked it. A
-/// meeting that is over no longer matters then. A running one still ends as Mavie said.
-pub(crate) fn begin_series_again(state: &mut State, slot: MovementSlot, now: &Zoned) {
-    let today = day_of(now);
-    let begin = nudges::begin(state, today, slot, now);
-    state.meeting = state.meeting.take().and_then(|mut meeting| {
-        if (meeting.day, meeting.slot) != (today, slot) {
-            return Some(meeting);
+/// Puts back the meeting that there was for `slot` before it was moved away. Whatever the owner
+/// said since then holds.
+pub(crate) fn bring_back(state: &mut State, slot: MovementSlot, before: Option<Meeting>) {
+    let is_newer = |now: Meeting| before.is_none_or(|it| it.told_at != now.told_at);
+    let Some(newer) = state.meeting.filter(|now| is_newer(*now)) else {
+        if let Some(before) = before {
+            state.nudges.count_call_after(before);
         }
-        let is_running = !meeting.ended && meeting.back_at() > now.timestamp();
-        let is_early = begin.is_some_and(|begin| meeting.back_at() < begin);
-        meeting.first_nudge = (!is_early).then_some(0);
-        is_running.then_some(meeting)
-    });
+        state.meeting = before;
+        return;
+    };
+    if newer.slot == slot {
+        // It goes on after the nudges that went out before.
+        let after_sent = nudges::after_sent(state, newer.day, slot);
+        state.meeting = Some(Meeting {
+            first_nudge: newer.first_nudge.map(|first| first.max(after_sent)),
+            ..newer
+        });
+    }
 }
 
-/// After a change of when nudges come. If the series now begins before the end of an early
-/// meeting, it waits for that too.
+/// `slot` begins anew. A meeting that is over no longer matters then.
+pub(crate) fn begin_anew(state: &mut State, slot: MovementSlot, now: &Zoned) {
+    let Some(meeting) = meeting_on(state, day_of(now), slot) else {
+        return;
+    };
+    let meeting = Meeting {
+        first_nudge: Some(0),
+        ..meeting
+    };
+    state.meeting = Some(meeting).filter(|it| it.is_running(now));
+}
+
+/// After a change of when nudges come. A running meeting still ends as Mavie said. The series
+/// waits for that if it begins before, and otherwise comes on its own after it, unless some of it
+/// went out.
 pub(crate) fn follow_slot(state: &mut State, now: &Zoned) {
     let today = day_of(now);
-    let ahead = |it: &Meeting| {
-        it.day == today && it.first_nudge.is_none() && it.back_at() > now.timestamp()
-    };
-    let Some(meeting) = state.meeting.filter(ahead) else {
+    let is_ahead = |it: &Meeting| it.day == today && it.back_at() > now.timestamp();
+    let Some(mut meeting) = state.meeting.filter(is_ahead) else {
         return;
     };
     let begin = nudges::begin(state, today, meeting.slot, now);
-    if begin.is_some_and(|begin| begin <= meeting.back_at()) {
-        let next = nudges::next_number(state, meeting.slot, now);
-        state.meeting = Some(Meeting {
-            first_nudge: Some(next),
-            ..meeting
-        });
+    let is_early = begin.is_some_and(|begin| meeting.back_at() < begin);
+    let has_begun = nudges::after_sent(state, today, meeting.slot) > 0;
+    match meeting.first_nudge {
+        None if !is_early => {
+            meeting.first_nudge = Some(nudges::next_number(state, meeting.slot, now));
+        }
+        Some(_) if is_early && !has_begun => meeting.first_nudge = None,
+        _ => {}
     }
+    state.meeting = Some(meeting);
 }
 
 /// The nudges stay where the meeting moved them.
@@ -155,6 +177,7 @@ pub(crate) fn end(state: &mut State, now: &Zoned) {
     if let Some(meeting) = state.meeting.as_mut().filter(|it| it.day == today) {
         meeting.ended = true;
     }
+    state.set_aside.end_meetings();
 }
 
 /// When the meeting ends that the owner is in at that time, unless they said that it is over.
