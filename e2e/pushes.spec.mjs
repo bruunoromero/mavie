@@ -1,5 +1,6 @@
 // Pushes, from the rules to the notification. Apple's part of the way isn't checked.
 import { FRIDAY, THURSDAY, expect, test } from "./mavie.mjs";
+import { shownByPhone } from "./push-service.mjs";
 
 test.use({ serviceWorkers: "allow", permissions: ["notifications"] });
 
@@ -46,7 +47,12 @@ async function deliver(mavie, push) {
   const registrationId = await registered;
   const data = JSON.stringify(push);
   await browser.send("ServiceWorker.deliverPushMessage", { origin: url, registrationId, data });
+  // Chromium loses a notification if it is asked for them before this one is on the screen.
+  await new Promise((resolve) => setTimeout(resolve, 300));
 }
+
+/** Taps a declarative push on an iPhone, which loads its address and tells nobody. */
+const tapOnPhone = (mavie, text) => mavie.page.goto(shownByPhone(text).navigate);
 
 const worker = ({ context }) => context.serviceWorkers()[0];
 const shown = (mavie) =>
@@ -58,7 +64,7 @@ test("the question comes at 10:30, once, and only without an answer", async ({ m
   await mavie.setUp(`${FRIDAY} 10:29`);
   expect(pushService.pushes).toEqual([]);
   await mavie.setUp(`${FRIDAY} 10:30`);
-  expect(pushService.pushes).toEqual([{ ...QUESTION, ttl: expect.any(Number) }]);
+  expect(pushService.pushes).toMatchObject([{ ...QUESTION, ttl: expect.any(Number) }]);
   // Until 18:45, when the Launch Sequence of the Usual Slot begins.
   expect(pushService.pushes[0].ttl).toBeGreaterThan(8.15 * 3600);
   expect(pushService.pushes[0].ttl).toBeLessThanOrEqual(8.25 * 3600);
@@ -213,6 +219,112 @@ test("Mavie promises to call only while pushes arrive", async ({ mavie, pushServ
   await mavie.tap("Fechar");
   await mavie.says("Combinado: às 13:00");
   await expect(mavie.main.getByText("Até lá, o dia é seu.", { exact: true })).toBeVisible();
+});
+
+test("iPhones can show every push by themselves, except those of a test week", async ({ mavie, pushService }) => {
+  const running = { started: "2026-12-24T15:25:00Z", ends: "2026-12-31T15:25:00Z", next_push: "2026-12-25T13:30:00Z" };
+  await mavie.setUp(`${FRIDAY} 09:00`, { test_weeks: { running, pushes: [] } });
+  // The longest there can be, once as it is and once more in the notification.
+  await mavie.act({ write_fuel: { id: 1, text: "\u0001".repeat(4_000) } });
+  await openSubscribed(mavie, pushService);
+  await mavie.act("send_test");
+  await mavie.setUp(`${FRIDAY} 10:30`);
+  await mavie.act({ answer: { slot: "lunch" } });
+  await mavie.setUp(`${FRIDAY} 12:45`);
+  await mavie.setUp(`${FRIDAY} 12:55`);
+
+  const note = "\u0001".repeat(79) + "…";
+  expect(pushService.texts.map(shownByPhone)).toEqual([
+    {
+      title: "Passei para dar um oi.",
+      body: "É só um teste. Que bom que chegou!",
+      navigate: `${mavie.url}/notifications?tapped`,
+    },
+    // The service worker must report this one.
+    null,
+    {
+      title: "Quando a gente se mexe hoje?",
+      body: "Escolhe um horário e eu te chamo.",
+      navigate: `${mavie.url}/?tapped`,
+    },
+    {
+      title: "Daqui a pouco, a gente vai.",
+      body: "Vai salvando o que está fazendo.",
+      navigate: `${mavie.url}/?tapped`,
+    },
+    {
+      title: `“${note}”`,
+      body: "Bora? Eu já calcei o tênis.",
+      navigate: `${mavie.url}/?tapped`,
+    },
+  ]);
+  expect(pushService.texts[1]).toBe('{"message":"test","opens":"notifications","test_push":1}');
+  // What an older service worker reads.
+  expect(pushService.pushes[0]).toMatchObject({ message: "test", opens: "notifications" });
+  expect(pushService.pushes[4]).toMatchObject({ message: "nudge_before", opens: "home", note });
+});
+
+test("a service worker shows a declarative push once, with the same words", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 10:29`);
+  await openSubscribed(mavie, pushService);
+  await mavie.setUp(`${FRIDAY} 10:30`);
+  await deliver(mavie, JSON.parse(pushService.texts[0]));
+  // Words from a newer backend, and a notification that can't be read.
+  const navigate = `${mavie.url}/?tapped`;
+  const words = { title: "Novo", body: "Outras palavras", navigate };
+  await deliver(mavie, { web_push: 8030, notification: words, message: "newer", opens: "home" });
+  await deliver(mavie, { web_push: 8030, notification: { title: 1 }, message: "test", opens: "home" });
+  const all = () =>
+    worker(mavie).evaluate(async () =>
+      (await registration.getNotifications()).map(({ title, body }) => `${title} ${body}`).sort(),
+    );
+  const { title, body } = shownByPhone(pushService.texts[0]);
+  await expect.poll(all).toEqual(
+    [`${title} ${body}`, "Novo Outras palavras", "Passei para dar um oi. É só um teste. Que bom que chegou!"].sort(),
+  );
+});
+
+test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 18:44`, { answers: { [FRIDAY]: { slot: "after_work" } } });
+  await openSubscribed(mavie, pushService);
+  await mavie.act("send_test");
+  await mavie.passUntil(`${FRIDAY} 18:45`);
+  const [test, nudge] = pushService.texts;
+
+  // The first step, also from its way out and from changing the slot there.
+  await mavie.tap("Não dá agora");
+  await mavie.says("Sem problema. O que houve?");
+  await tapOnPhone(mavie, nudge);
+  await mavie.says("Está quase na hora!");
+  await mavie.tap("Não dá agora");
+  await mavie.tap("Mudar o horário");
+  await expect(mavie.button("Tô indo")).toBeHidden();
+  await tapOnPhone(mavie, nudge);
+  await mavie.says("Está quase na hora!");
+  await expect(mavie.button("Tô indo")).toBeVisible();
+  await expect(mavie.page).toHaveURL(`${mavie.url}/`);
+
+  await tapOnPhone(mavie, test);
+  await expect(mavie.button("Enviar um teste")).toBeVisible();
+  await expect(mavie.page).toHaveURL(`${mavie.url}/notifications`);
+
+  // From the editor too, which would otherwise come back with the note.
+  await mavie.tap("Fechar");
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await mavie.page.locator("#fuel").fill("Quero subir a serra");
+  await tapOnPhone(mavie, nudge);
+  await mavie.says("Está quase na hora!");
+  await mavie.page.reload();
+  await mavie.says("Está quase na hora!");
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await expect(mavie.page.locator("#fuel")).toHaveValue("Quero subir a serra");
+
+  // The app was closed meanwhile.
+  await mavie.page.close();
+  await mavie.open(shownByPhone(nudge).navigate);
+  await mavie.says("Está quase na hora!");
 });
 
 test("a due push goes out by the backend's own alarm", async ({ mavie, pushService }) => {

@@ -1,9 +1,35 @@
 // Stands in for Apple's push service, on this computer. It reads pushes as a phone would.
+import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
 
+/** All that push services have to take, in bytes. */
+const LARGEST_BODY = 4096;
+
+/**
+ * What an iPhone shows by itself for this push, or `null` if it hands the push to the service
+ * worker. It follows `NotificationJSONParser` in WebKit and the parser of the Push API, and
+ * fails for whatever makes WebKit refuse the push or wake the app for it.
+ */
+export function shownByPhone(text) {
+  const push = JSON.parse(text);
+  if (!("web_push" in push)) return null;
+  const { web_push, notification } = push;
+  assert.strictEqual(web_push, 8030);
+  // Among others, `mutable`, `app_badge` and `data` wake the app.
+  assert.deepEqual(Object.keys(notification).sort(), ["body", "navigate", "title"]);
+  for (const name of ["mutable", "app_badge"]) assert(!(name in push), name);
+  for (const value of Object.values(notification)) assert.equal(typeof value, "string");
+  assert.notEqual(notification.title, "");
+  // Without a base, so it must be a whole address.
+  assert.equal(new URL(notification.navigate).href, notification.navigate);
+  return notification;
+}
+
 export class PushService {
   pushes = [];
+  /** The same pushes, as the text that reached the phone. */
+  texts = [];
   #gone = new Set();
   #subscriptions = 0;
   #phone = crypto.createECDH("prime256v1");
@@ -47,10 +73,14 @@ export class PushService {
       response.writeHead(410).end();
       return;
     }
-    this.pushes.push({
-      ...JSON.parse(this.#decrypt(Buffer.concat(chunks))),
-      ttl: Number(request.headers.ttl),
-    });
+    const body = Buffer.concat(chunks);
+    if (body.length > LARGEST_BODY) {
+      response.writeHead(413).end();
+      return;
+    }
+    const text = this.#decrypt(body);
+    this.texts.push(text);
+    this.pushes.push({ ...JSON.parse(text), ttl: Number(request.headers.ttl) });
     response.writeHead(201).end();
   }
 

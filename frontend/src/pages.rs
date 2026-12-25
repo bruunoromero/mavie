@@ -3,13 +3,16 @@
 
 use crate::service_worker::{listen, tell};
 use leptos::{ev, prelude::*, wasm_bindgen::JsValue};
-use mavie_rules::Page;
+use mavie_rules::{FROM_PUSH, Page};
 
 #[derive(Clone, Copy)]
 pub struct Pages {
     current: RwSignal<Page>,
     /// Goes off each time a tapped push opened a page, also the one that was already open.
     pub tapped: Trigger,
+    /// Whether the app was loaded by a tapped push, as iPhones do it: they tell nobody but the
+    /// address, also when the app was open.
+    pub loaded_by_push: bool,
 }
 
 impl Pages {
@@ -18,13 +21,18 @@ impl Pages {
         let pages = Self {
             current: RwSignal::new(in_address()),
             tapped: Trigger::new(),
+            loaded_by_push: window().location().search().as_deref() == Ok(FROM_PUSH),
         };
+        if pages.loaded_by_push {
+            // Said once: a reload isn't another tap.
+            pages.replace(in_address());
+        }
         _ = window_event_listener(ev::popstate, move |_| pages.current.set(in_address()));
         // A tapped push asks for a page (`openPage` in service-worker.js). It is kept there
         // until this app takes it, because a message only reaches a running app.
         listen("open", move |page| {
             if let Some(page) = page.as_string() {
-                pages.open(named(&page));
+                pages.open(Page::at(&format!("/{page}")));
                 pages.tapped.notify();
             }
         });
@@ -49,7 +57,7 @@ impl Pages {
         }
         let history = window().history();
         _ = history
-            .and_then(|history| history.push_state_with_url(&JsValue::NULL, "", Some(path(page))));
+            .and_then(|history| history.push_state_with_url(&JsValue::NULL, "", Some(page.path())));
         self.current.set(page);
     }
 
@@ -57,34 +65,12 @@ impl Pages {
     pub fn replace(self, page: Page) {
         let history = window().history();
         _ = history.and_then(|history| {
-            history.replace_state_with_url(&JsValue::NULL, "", Some(path(page)))
+            history.replace_state_with_url(&JsValue::NULL, "", Some(page.path()))
         });
         self.current.set(page);
     }
 }
 
-/// The service worker opens the same addresses, made from the names that `Page` has in
-/// JSON. It doesn't know them, so a name and its address must stay the same.
-fn path(page: Page) -> &'static str {
-    match page {
-        Page::Home => "/",
-        Page::Notifications => "/notifications",
-        Page::Fuel => "/fuel",
-        Page::WriteFuel => "/write_fuel",
-    }
-}
-
 fn in_address() -> Page {
-    let path = window().location().pathname().unwrap_or_default();
-    named(path.trim_matches('/'))
-}
-
-/// Any other name, such as one from a newer build, is home.
-fn named(name: &str) -> Page {
-    match name {
-        "notifications" => Page::Notifications,
-        "fuel" => Page::Fuel,
-        "write_fuel" => Page::WriteFuel,
-        _ => Page::Home,
-    }
+    Page::at(&window().location().pathname().unwrap_or_default())
 }

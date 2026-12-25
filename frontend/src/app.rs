@@ -55,7 +55,10 @@ fn Root() -> impl IntoView {
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
-    if is_plain_address
+    if pages.loaded_by_push {
+        // It asked for something else. The note stays for the next time.
+        drafts.close();
+    } else if is_plain_address
         && untrack(|| pages.current()) == Page::Home
         && untrack(|| drafts.open()).is_some_and(|draft| draft.is_changed())
     {

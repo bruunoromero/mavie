@@ -267,6 +267,25 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 - Tap a few of them, to see whether opening Mavie that way feels good.
 - **On day 2 or 3, check the CPU time**, as described below. Cloudflare deletes its logs after a few days.
 
+### Compare the two kinds of push
+
+Mavie sends its pushes in two ways. Those of the test week need Mavie to wake up on the iPhone before anything shows. All others, also **Enviar um teste**, are shown by the iPhone itself. If only the first kind comes late, that wake is the likely cause, and going native isn't the only way out.
+
+Only the pushes of the test week are in the list under **Ver cada aviso**. For the others, compare two times yourself, a few times during the week:
+
+| Push | Planned for |
+| --- | --- |
+| **Enviar um teste** | The moment you tap it |
+| The question, on Home Days | 10:30 |
+| The first call for the time you picked | A quarter of an hour before it |
+| The test week's **Passei para dar um oi.** | **Previsto**, under **Ver cada aviso** |
+
+1. Leave the notification in Notification Center, and look at the time the iPhone shows on it. A recent one says how long ago it came, so subtract that from the time now.
+2. Compare that with the planned time. More than 2 minutes later is late.
+3. Write down the late ones, with both times and which kind they were. Note too if one only came together with another push.
+
+**Enviar um teste** alone proves little: the iPhone is awake while you tap. What counts are pushes that come while it has been locked for a while.
+
 ### After the week
 
 1. Connect to the internet and open Mavie on the iPhone. Wait a few seconds: it reports any arrival it couldn't report before.

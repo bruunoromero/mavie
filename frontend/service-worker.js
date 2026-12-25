@@ -74,7 +74,8 @@ async function fromCache(path, request) {
   return (await cache.match(path)) ?? fetch(request);
 }
 
-// The data is a `Push` from the rules. iPhones withdraw the permission from apps that
+// The data is a `Push` from the rules. Newer iPhones show a declarative one by themselves and
+// tell nobody; other phones hand it over here. iPhones withdraw the permission from apps that
 // get a push and show nothing, so this must always show something.
 addEventListener("push", (event) => {
   const received = new Date().toISOString();
@@ -100,8 +101,13 @@ addEventListener("push", (event) => {
   );
 });
 
-// Some pushes carry one of the owner's notes, which stands in for the message's own words.
-function wordsOf({ message, note }) {
+// A declarative push brings its words, which may be newer than this worker's. Without them, some
+// pushes carry one of the owner's notes, which stands in for the message's own words.
+function wordsOf({ notification, message, note }) {
+  const { title, body } = notification ?? {};
+  if (typeof title === "string" && title) {
+    return { title, body: typeof body === "string" ? body : "" };
+  }
   if (typeof note === "string" && note) {
     const { title, body } = MESSAGES.with_note;
     // A function, because a note may contain "$&", which means something in a plain text.

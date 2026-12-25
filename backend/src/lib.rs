@@ -7,6 +7,7 @@
 mod auth;
 #[cfg(debug_assertions)]
 mod debug;
+mod declarative;
 mod object;
 mod push;
 

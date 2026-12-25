@@ -3,6 +3,7 @@
 //! One phone gets the pushes: the one that last opened the app with notifications on.
 //! Both entries are apart from the rules' state, and must stay readable by later versions.
 
+use crate::declarative::declarative;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use mavie_push::{OneTime, ServerKey, Subscription, UnusableKey};
 use mavie_rules::{Push, SubscriptionFingerprint};
@@ -25,7 +26,8 @@ const SIGNATURE_LASTS_SECS: u64 = 12 * 60 * 60;
 #[derive(Serialize, Deserialize)]
 struct Phone {
     subscription: Subscription,
-    /// The app's address when it subscribed. It tells the push service who sends.
+    /// The app's address when it last gave the subscription, which it does each time it opens.
+    /// It tells the push service who sends, and a tapped push what to open.
     app: String,
 }
 
@@ -89,7 +91,14 @@ pub async fn send(storage: &Storage, push: &Push) -> Result<(), NotSent> {
         private_key: random()?,
         salt: random()?,
     };
-    let message = serde_json::to_vec(push).map_err(Error::from)?;
+    let declarative = push
+        .is_declarative()
+        .then(|| declarative(push, &phone.app))
+        .flatten();
+    let message = match declarative {
+        Some(message) => message,
+        None => serde_json::to_vec(push).map_err(Error::from)?,
+    };
     let body = phone
         .subscription
         .encrypt(&message, &one_time)

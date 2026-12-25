@@ -202,7 +202,33 @@ pub enum Page {
     WriteFuel,
 }
 
-/// What a push says. The phone has the words, in `push` in `frontend/locales/`.
+/// What follows the path of a [`Page`] in an address that a tapped push opened. Without it, the
+/// app may go on with an unfinished note instead.
+pub const FROM_PUSH: &str = "?tapped";
+
+impl Page {
+    /// Its path in the app's address. The service worker makes it from the name that the page
+    /// has in JSON, so [`Page::at`] must find the page by that too.
+    pub fn path(self) -> &'static str {
+        match self {
+            Self::Home => "/",
+            Self::Notifications => "/notifications",
+            Self::Fuel => "/fuel",
+            Self::WriteFuel => "/write_fuel",
+        }
+    }
+
+    /// Any other path, such as one from a newer build, is home.
+    pub fn at(path: &str) -> Self {
+        let pages = [Self::Notifications, Self::Fuel, Self::WriteFuel];
+        let page = pages
+            .into_iter()
+            .find(|page| page.path() == path.trim_end_matches('/'));
+        page.unwrap_or(Self::Home)
+    }
+}
+
+/// What a push says. The words are in `push` in `frontend/locales/`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Message {
@@ -224,7 +250,8 @@ pub enum Message {
     NudgeOnTheWay,
 }
 
-/// A push to send. As JSON, it is exactly what the phone receives.
+/// A push to send. As JSON, it is what the phone receives. The backend adds the words and the
+/// address to a declarative one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Push {
     pub message: Message,
@@ -252,6 +279,18 @@ impl Push {
             test_push: None,
             note: None,
         }
+    }
+
+    /// Whether the phone shows it by itself, without waking the app. That is the more reliable
+    /// way (docs/pushes.md), but tells nobody that the push arrived. So those of a test week
+    /// go through the service worker, which reports them.
+    pub fn is_declarative(&self) -> bool {
+        self.test_push.is_none()
+    }
+
+    /// What a tap opens, without the app's own origin.
+    pub fn address(&self) -> String {
+        format!("{}{FROM_PUSH}", self.opens.path())
     }
 
     /// Every push the owner didn't just ask for needs this. Otherwise a phone that was out
