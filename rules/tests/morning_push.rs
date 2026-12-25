@@ -39,8 +39,9 @@ fn questions(mavie: &Mavie, wake: Option<Timestamp>) -> Vec<String> {
     questions.map(|(at, _)| at).collect()
 }
 
+/// Also when a Comeback takes its place, because it goes by the same rules.
 fn is_question(push: &Push) -> bool {
-    push.message == Message::Question
+    matches!(push.message, Message::Question | Message::Comeback)
 }
 
 /// Opens the app on the evening before the 25th, and then lets an alarm fire. Tells what it

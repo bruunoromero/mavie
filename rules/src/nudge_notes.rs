@@ -1,6 +1,6 @@
-//! Which of the owner's notes a Nudge carries.
+//! Which of the owner's notes a Nudge carries, and how a push carries one.
 
-use crate::fuel::{FuelId, Notes};
+use crate::{fuel::Notes, turns::Turns};
 use serde::{Deserialize, Serialize};
 
 /// How many characters of a note fit a lock screen, together with [`MORE`]. It also keeps the
@@ -9,25 +9,22 @@ const LONGEST: usize = 80;
 /// Stands for the rest of a note.
 const MORE: char = '…';
 
-/// The notes that Nudges carried, each once, the latest last.
+/// The turns of the notes in Nudges.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(crate) struct NudgeNotes(Vec<FuelId>);
+pub(crate) struct NudgeNotes(Turns);
 
 impl NudgeNotes {
-    /// The words of the next one, if there is any: the oldest that none carried yet, or else
-    /// the one that was longest ago.
+    /// The words of the next one, if there is any.
     pub(crate) fn take_next(&mut self, notes: &Notes) -> Option<String> {
-        let turn = |id: FuelId| self.0.iter().position(|carried| *carried == id);
-        let (next, _) = notes.live().min_by_key(|(id, _)| turn(*id))?;
-        self.0.retain(|id| *id != next && notes.remembers(*id));
-        self.0.push(next);
+        let next = self.0.next(notes.live().map(|(id, _)| id))?;
+        self.0.take(next, notes);
         notes.text(next).map(shorten)
     }
 }
 
 /// Puts a note on one line and ends a long one after a whole word.
-fn shorten(text: &str) -> String {
+pub(crate) fn shorten(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.chars().count() <= LONGEST {
         return line;

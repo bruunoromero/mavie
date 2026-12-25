@@ -1,8 +1,8 @@
-//! The push that brings the question of a Home Day.
+//! The push that brings the question of a Home Day, or its Comeback.
 
 use crate::{
-    Message, Page, Push, SILENT_UNTIL, State, answer_on, day_of, is_silent, unanswered_slot,
-    wants_movement,
+    Message, Page, Push, SILENT_UNTIL, State, answer_on, comeback, day_of, is_silent,
+    unanswered_slot, wants_movement,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -54,13 +54,19 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     let planned = &mut state.morning_push.planned;
     planned.take_if(|at| *at <= now.timestamp())?;
     let useful_for = useful_for(state, now)?;
-    state.morning_push.last_sent = Some(day_of(now));
+    let today = day_of(now);
+    state.morning_push.last_sent = Some(today);
+    let (message, note) = if comeback::is_due(state, today) {
+        (Message::Comeback, comeback::note_in_push(state, today))
+    } else {
+        (Message::Question, None)
+    };
     let push = Push {
-        message: Message::Question,
+        message,
         opens: Page::Home,
         useful_for,
         test_push: None,
-        note: None,
+        note,
     };
     Some(push.only_before_silence(now))
 }

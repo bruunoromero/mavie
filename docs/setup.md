@@ -257,7 +257,7 @@ This decides whether Mavie stays a Home Screen app or becomes a native one. It t
 ### During the week
 
 - **Use the phone as usual.** Let it lock, and don't keep Mavie open. About 6 pushes come each day, between 10:30 and midnight. You don't have to tap them.
-- **On Home Days, Mavie also asks at 10:30 when you want to move, and calls you a few times around the time you pick, or your usual one if you don't answer.** If you tell Mavie that you are in a meeting, a call also comes after it. None of these pushes are part of the test or count in its result.
+- **On Home Days, Mavie also asks at 10:30 when you want to move, and calls you a few times around the time you pick, or your usual one if you don't answer.** After a few without a check-in, it offers something small instead, at the same times. If you tell Mavie that you are in a meeting, a call also comes after it. None of these pushes are part of the test or count in its result.
 - **Don't open Mavie on another device where you allowed its notifications.** The pushes go to the device that opened it last, so the week would stop measuring your iPhone. If it happens, open Mavie on the iPhone again.
 - **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
 - **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.
@@ -276,7 +276,7 @@ Only the pushes of the test week are in the list under **Ver cada aviso**. For t
 | Push | Planned for |
 | --- | --- |
 | **Enviar um teste** | The moment you tap it |
-| The question, on Home Days | 10:30 |
+| The question, or the offer of something small in its place, on Home Days | 10:30 |
 | The first call for the time you picked | A quarter of an hour before it |
 | The test week's **Passei para dar um oi.** | **Previsto**, under **Ver cada aviso** |
 

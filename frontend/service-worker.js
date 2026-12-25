@@ -111,7 +111,8 @@ function wordsOf({ notification, message, note }) {
   if (typeof note === "string" && note) {
     const { title, body } = MESSAGES.with_note;
     // A function, because a note may contain "$&", which means something in a plain text.
-    return { title: title.replace("{{ note }}", () => note), body };
+    const quote = title.replace("{{ note }}", () => note);
+    return { title: quote, body: MESSAGES[message]?.body_with_note ?? body };
   }
   return MESSAGES[message] ?? MESSAGES.unknown;
 }

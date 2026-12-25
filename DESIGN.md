@@ -27,7 +27,7 @@ Mavie speaks for the app: short, warm, "a gente".
 
 ## Type
 
-One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they are what the screen is about (on the home they only support the action, so there they are `body`), `button` for the main action and the time in a `Choice`, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
+One font, Fredoka: `title` for what a screen says, `fuel` for the owner's words when they are what the screen is about (on the home that is only a Comeback; anywhere else there they support the action and are `body`), `button` for the main action and the time in a `Choice`, `lead` for the line below a title, `body` for the rest, and `small` for what is secondary. Nothing is smaller, and inputs are at least 16px.
 
 Sizes are in rem and boxes have a minimum height, never a fixed one, so that larger text fits. The one exception is the field of the note editor: it scrolls inside, and its height is fixed so that the buttons stay above the keyboard.
 
@@ -44,7 +44,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with three places as the target. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
-| Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else |
+| Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else. A Comeback has the owner's words before the lead |
 | Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
 | Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title and one tap to close it |

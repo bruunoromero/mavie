@@ -8,6 +8,7 @@
 mod anime;
 mod celebration;
 mod chance;
+mod comeback;
 mod days;
 mod fuel;
 mod in_bloom;
@@ -22,9 +23,11 @@ mod situation;
 mod skip;
 mod test_week;
 mod tiny_version;
+mod turns;
 
 pub use anime::Anime;
 pub use celebration::Celebration;
+use comeback::ComebackNotes;
 use days::Days;
 pub use days::{DayKind, PlannedDay};
 use fuel::Notes;
@@ -44,7 +47,7 @@ use question::Answers;
 pub use question::{Answer, MovementSlot};
 use serde::{Deserialize, Serialize};
 pub use situation::Situation;
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 pub use tiny_version::TinyVersion;
@@ -153,6 +156,9 @@ pub enum Event {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
+    /// The first day of which everything is known that a Lapse goes by, which is when a version
+    /// that keeps it first ran.
+    remembers_since: Option<Date>,
     check_ins: Vec<CheckIn>,
     days: Days,
     /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
@@ -164,9 +170,12 @@ pub struct State {
     meeting: Option<Meeting>,
     /// The last day of Rest.
     resting: Option<Date>,
+    /// Those before it, because a Lapse passes over them.
+    rested: BTreeSet<Date>,
     morning_push: MorningPush,
     nudges: Nudges,
     nudge_notes: NudgeNotes,
+    comeback_notes: ComebackNotes,
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
@@ -256,6 +265,8 @@ pub enum Message {
     Test,
     /// When the owner will move today.
     Question,
+    /// The Comeback, in place of the question.
+    Comeback,
     /// The first Nudge of a day, so that the owner can come to an end with their work.
     NudgeFirst,
     /// Another one before the slot.
@@ -271,6 +282,8 @@ pub enum Message {
     NudgeOnTheWay,
     /// Any of them once the owner chose a Tiny Version.
     NudgeTinyVersion,
+    /// Any of them in a Lapse, until the owner chose something.
+    NudgeComeback,
 }
 
 /// A push to send. As JSON, it is what the phone receives. The backend adds the words and the
@@ -286,7 +299,7 @@ pub struct Push {
     /// Which push of a test week it is. No two have the same number.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_push: Option<u32>,
-    /// One of the owner's Fuel notes, which the phone shows in place of the message's own words.
+    /// One of the owner's Fuel notes, which the phone shows in place of the message's own title.
     /// An older one doesn't know it, so the message must do without. It is private: never log
     /// it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -395,6 +408,12 @@ pub struct Screen {
     /// The last meeting, for as long as the Launch Sequence goes by it.
     #[serde(default)]
     meeting: Option<MeetingShown>,
+    /// Whether today is a Home Day in a Lapse. An older app asks as on any other day.
+    #[serde(default)]
+    comeback: bool,
+    /// The one of `fuel` that the Comeback leads with.
+    #[serde(default)]
+    note_of_comeback: Option<FuelId>,
     /// What the owner watches on the treadmill, once they said so.
     #[serde(default)]
     pub anime: Option<Anime>,
@@ -614,12 +633,14 @@ impl Screen {
 /// [`Action::SendTest`] does the same again.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
+    state.remembers_since.get_or_insert(day_of(now));
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
+    comeback::remember_note(&mut state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
-            state.resting = None;
+            skip::end_rest(&mut state, day_of(now));
             meeting::end(&mut state, now);
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
@@ -730,6 +751,8 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         set_off: launch_sequence::is_on_the_way(state, day_of(now)),
         tiny: launch_sequence::tiny_version(state, day_of(now)),
         meeting: meeting::shown(state, gets_pushes, now),
+        comeback: comeback::is_due(state, day_of(now)),
+        note_of_comeback: comeback::note(state, day_of(now)),
         anime: state.anime.clone(),
     }
 }

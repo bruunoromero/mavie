@@ -19,12 +19,14 @@ fn unanswered_slot(mavie: &Mavie, local_time: &str) -> Option<MovementSlot> {
     mavie.screen(local_time).unanswered_slot
 }
 
-/// Mavie after the owner picked these slots, one each day, from the 18th on.
+/// Mavie after the owner picked these slots, one each day, from the 18th on. They moved on the
+/// 24th, so that there is no Comeback on the 25th.
 fn used_to(slots: &[MovementSlot]) -> Mavie {
     let mut mavie = Mavie::new();
     for (day, slot) in (18..).zip(slots) {
         mavie.owner(&format!("2026-12-{day} 10:00"), pick(*slot));
     }
+    mavie.owner("2026-12-24 10:00", CheckIn(Movement));
     mavie
 }
 
@@ -114,6 +116,7 @@ fn a_day_that_became_a_home_day_too_late_for_the_usual_slot_gets_the_next_one() 
     ] {
         let at = format!("2026-12-28 {at}");
         let mut mavie = used_to(&[BeforeWork]);
+        mavie.owner("2026-12-27 10:00", CheckIn(Movement));
         mavie.owner(&at, set_day(day, Home));
         assert_eq!(unanswered_slot(&mavie, &at), slot, "at {at}");
         assert_eq!(mavie.situation(&at), now, "at {at}");
@@ -124,6 +127,7 @@ fn a_day_that_became_a_home_day_too_late_for_the_usual_slot_gets_the_next_one() 
 fn only_the_flip_itself_moves_the_unanswered_slot() {
     let day = "2026-12-28";
     let mut mavie = used_to(&[BeforeWork]);
+    mavie.owner("2026-12-27 10:00", CheckIn(Movement));
     mavie.owner("2026-12-28 09:00", set_day(day, Home));
 
     // A repeated request, and a flip of another day.

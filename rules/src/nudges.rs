@@ -2,7 +2,7 @@
 //! the owner responds or the last one is over.
 
 use crate::{
-    Answer, Message, MovementSlot, Page, Push, State, answer_on, day_of, is_silent,
+    Answer, Message, MovementSlot, Page, Push, State, answer_on, comeback, day_of, is_silent,
     launch_sequence::{is_on_the_way, set_off_at, tiny_version},
     meeting::{Meeting, meeting_on, slot_on},
     unanswered_slot, wants_movement,
@@ -289,6 +289,9 @@ fn message(state: &State, nudge: Nudge) -> Message {
     if is_on_the_way(state, nudge.day) {
         return Message::NudgeOnTheWay;
     }
+    if comeback::is_due(state, nudge.day) {
+        return Message::NudgeComeback;
+    }
     // Whoever ended it has no meeting to be asked about.
     if meeting.is_some_and(|it| !it.ended && state.nudges.is_first_after(it, nudge)) {
         return Message::NudgeAfterMeeting;
@@ -313,7 +316,7 @@ fn message(state: &State, nudge: Nudge) -> Message {
 fn carries_note(message: Message, nudge: Nudge) -> bool {
     let is_about_slot = matches!(
         message,
-        Message::NudgeBefore | Message::NudgeAfter | Message::NudgeLast
+        Message::NudgeBefore | Message::NudgeAfter | Message::NudgeLast | Message::NudgeComeback
     );
     is_about_slot && WITH_NOTE.map(Place::InSeries).contains(&nudge.place)
 }

@@ -117,6 +117,11 @@
     "at_home_step": "10 minutos, aqui mesmo.",
     "at_home_step_lead": "Do jeito que você quiser."
   },
+  "comeback": {
+    "title": "Que bom te ver!",
+    "written": "Foi você quem escreveu isso. Vamos de pouquinho?",
+    "without_note": "Vamos de pouquinho? Conta igualzinho."
+  },
   "anime": {
     "title": "Seu anime",
     "which": "{{ name }}, episódio {{ episode }}",
@@ -261,6 +266,16 @@
     "nudge_tiny_version": {
       "title": "E aí, começou?",
       "body": "Me avisa com um toque."
+    },
+    "comeback": {
+      "title": "Bora recomeçar de pouquinho?",
+      "body": "Dez minutos já contam.",
+      "body_with_note": "Vamos de pouquinho?"
+    },
+    "nudge_comeback": {
+      "title": "Vamos de pouquinho?",
+      "body": "Um episódio ou 10 minutos. Vale igual.",
+      "body_with_note": "Vamos de pouquinho?"
     },
     "nudge_after_meeting": {
       "title": "Acabou a reunião?",

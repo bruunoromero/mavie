@@ -31,9 +31,14 @@ fn with_notes(texts: &[&str]) -> Mavie {
     mavie
 }
 
+/// What an app shows in the evening that loaded its screen at that time. Until then, a Comeback
+/// could have a note of its own.
 fn shown(mavie: &Mavie, local_time: &str) -> Option<String> {
     let screen = mavie.screen(local_time);
-    let note = screen.note_of_day(&mavie.now(local_time));
+    let evening = local_time
+        .replace(" 09:00", " 21:00")
+        .replace(" 12:00", " 21:00");
+    let note = screen.note_of_day(&mavie.now(&evening));
     note.map(str::to_owned)
 }
 

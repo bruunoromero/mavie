@@ -85,6 +85,9 @@ pub fn Dock(children: Children) -> impl IntoView {
 #[component]
 pub fn Message(
     title: impl IntoView + 'static,
+    /// The owner's words, if the screen is about them. They come before the lead.
+    #[prop(optional_no_strip)]
+    quote: Option<String>,
     #[prop(optional_no_strip, into)] lead: Option<AnyView>,
     /// Whether VoiceOver says it at once, because something went wrong.
     #[prop(optional)]
@@ -95,6 +98,14 @@ pub fn Message(
         <div class="grid gap-3.5">
             <div role=is_alert.then_some("alert")>
                 <h1 class="text-title text-balance wrap-anywhere hyphens-auto">{title}</h1>
+                {quote
+                    .map(|text| {
+                        view! {
+                            <div class="mb-2.5">
+                                <Quote text is_lead=true />
+                            </div>
+                        }
+                    })}
                 {lead
                     .map(|lead| {
                         view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
@@ -108,10 +119,15 @@ pub fn Message(
 /// The owner's words, where they come up by themselves. A very long note is shortened here,
 /// so that it fits next to everything else, but never in the list of notes.
 #[component]
-pub fn Quote(text: String) -> impl IntoView {
+pub fn Quote(
+    text: String,
+    /// Whether the screen is about them, and they don't only support an action.
+    #[prop(optional)]
+    is_lead: bool,
+) -> impl IntoView {
     let i18n = use_i18n();
     view! {
-        <p class="mt-3.5 line-clamp-4 wrap-anywhere text-pretty">
+        <p class="mt-3.5 line-clamp-4 wrap-anywhere text-pretty" class:text-fuel=is_lead>
             {t!(i18n, fuel.quote, text)}
         </p>
     }

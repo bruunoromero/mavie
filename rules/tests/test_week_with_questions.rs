@@ -95,7 +95,8 @@ fn whole_week() -> (Mavie, Vec<(String, u32)>, Vec<String>) {
         wake = outcome.next_wake;
         for push in outcome.pushes {
             let Some(number) = push.test_push else {
-                if push.message == Message::Question {
+                // Nobody checks in, so the last one is a Comeback.
+                if matches!(push.message, Message::Question | Message::Comeback) {
                     questions.push(at.clone());
                 } else {
                     nudges += 1;

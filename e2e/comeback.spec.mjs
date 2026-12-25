@@ -1,0 +1,68 @@
+// The Comeback: after three Home Days without a check-in, a note of the owner and something tiny.
+import { FRIDAY, expect, test } from "./mavie.mjs";
+
+const note = (id, text, strong) => ({ id, text, strong });
+/** Friday is the fifth Home Day in a row without a check-in. */
+const lapse = {
+  remembers_since: "2026-12-18",
+  fuel: [note(1, "Dormir bem", false), note(2, "Subir a serra com eles", true)],
+};
+const HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
+const buttons = (mavie) => mavie.main.locator("button:not(nav button)").allInnerTexts();
+
+test("it leads with a strong note, only offers something tiny, and ends with a check-in", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`, lapse);
+  const page = await mavie.open();
+  await mavie.says("Que bom te ver!");
+  await expect(mavie.main.getByText("“Subir a serra com eles”")).toBeVisible();
+  await expect(mavie.main.getByText("Foi você quem escreveu isso. Vamos de pouquinho?")).toBeVisible();
+  // Not beside it.
+  await expect(mavie.main.getByText("Dormir bem")).toHaveCount(0);
+  const offered = [
+    "Um episódio na esteira\nÉ só andar e assistir",
+    "10 minutos em casa\nSem sair, sem trocar de roupa",
+    "Hoje não",
+    "Vou ao escritório",
+  ];
+  expect(await buttons(mavie)).toEqual(offered);
+
+  // A choice that isn't saved is not shown as made, and nothing is lost.
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap(HOME);
+  await mavie.says("Não consegui salvar.");
+  expect(await buttons(mavie)).toEqual(offered);
+  await page.unroute("**/api/actions");
+
+  await mavie.tap(HOME);
+  await mavie.says("10 minutos, aqui mesmo.");
+  await mavie.tap("Não dá agora");
+  await mavie.says("Sem problema. O que houve?");
+  await expect(mavie.button("Mudar o horário")).toBeHidden();
+  await mavie.tap("Voltar");
+  await mavie.tap("Comecei");
+  await expect(mavie.button("Desfazer")).toBeVisible();
+
+  await page.close();
+  await mavie.setUp("2026-12-26 09:00");
+  await mavie.open();
+  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+});
+
+test("it waits through the slot, and a skip can be taken back", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:44`, { ...lapse, fuel: [] });
+  await mavie.open();
+  await mavie.says("Que bom te ver!");
+  await expect(mavie.main.getByText("Vamos de pouquinho? Conta igualzinho.")).toBeVisible();
+  await mavie.passUntil(`${FRIDAY} 19:01`);
+  await mavie.says("Que bom te ver!");
+  await mavie.tap("Hoje não");
+  await mavie.says("Tudo bem, hoje não.");
+  await mavie.tap("Mudei de ideia");
+  await mavie.says("Que bom te ver!");
+  await mavie.tap("Vou ao escritório");
+  await mavie.says("Hoje é dia de escritório.");
+  await mavie.tap("Hoje estou em casa");
+  await mavie.says("Que bom te ver!");
+  await mavie.passUntil(`${FRIDAY} 20:00`);
+  await mavie.says("Boa noite!");
+});

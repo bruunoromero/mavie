@@ -265,6 +265,39 @@ test("iPhones can show every push by themselves, except those of a test week", a
   expect(pushService.pushes[4]).toMatchObject({ message: "nudge_before", opens: "home", note });
 });
 
+test("a Comeback's push has the note of the home, and its nudges offer something small", async ({ mavie, pushService }) => {
+  const fuel = [
+    { id: 1, text: "Dormir bem", strong: false },
+    { id: 2, text: "Subir a serra", strong: true },
+  ];
+  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel });
+  await openSubscribed(mavie, pushService);
+  for (const time of ["10:30", "18:45", "18:55"]) await mavie.setUp(`${FRIDAY} ${time}`);
+  const small = { title: "Vamos de pouquinho?", body: "Um episódio ou 10 minutos. Vale igual." };
+  expect(pushService.texts.map(shownByPhone)).toMatchObject([
+    { title: "“Subir a serra”", body: "Vamos de pouquinho?" },
+    small,
+    { title: "“Dormir bem”", body: "Vamos de pouquinho?" },
+  ]);
+  await tapOnPhone(mavie, pushService.texts[0]);
+  await mavie.says("Que bom te ver!");
+  await expect(mavie.main.getByText("“Subir a serra”")).toBeVisible();
+  // Where only the service worker can choose the words, it chooses the same.
+  const shownBody = () =>
+    worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ body }) => body));
+  await deliver(mavie, { message: "comeback", opens: "home", note: "Subir a serra" });
+  await expect.poll(shownBody).toEqual(["Vamos de pouquinho?"]);
+
+  // Without a note it has words of its own.
+  await mavie.act({ delete_fuel: 1 });
+  await mavie.act({ delete_fuel: 2 });
+  await mavie.setUp("2026-12-26 10:30");
+  expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
+    title: "Bora recomeçar de pouquinho?",
+    body: "Dez minutos já contam.",
+  });
+});
+
 test("a service worker shows a declarative push once, with the same words", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 10:29`);
   await openSubscribed(mavie, pushService);

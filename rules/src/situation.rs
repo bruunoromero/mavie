@@ -1,7 +1,7 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, Mood, MovementSlot, PushTrouble, Screen, Sky, TinyVersion, meeting,
+    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, TinyVersion, meeting,
     meeting::MeetingShown, mood, next_moment, next_of, sky,
 };
 use jiff::{Timestamp, Zoned, civil::Time};
@@ -16,6 +16,9 @@ pub enum Situation {
     OfficeDay,
     /// Mavie asks when the owner will move. There is at least one slot left to pick.
     Question,
+    /// The Comeback, all day until night, in place of the question and all that follows from it:
+    /// Mavie only offers Tiny Versions.
+    Comeback,
     /// The owner picked this slot, and until it comes there is nothing to do.
     Planned(MovementSlot),
     /// The first step of the Launch Sequence, for the slot that the owner picked or the one
@@ -106,13 +109,25 @@ impl Screen {
     }
 
     /// The words of the note to show on the home now, if there is one. On the way, or
-    /// with a Tiny Version, there is one thing to do, and nothing to read.
+    /// with a Tiny Version, there is one thing to do, and nothing to read. A Comeback leads with
+    /// a note of its own.
     pub fn note_of_day(&self, now: &Zoned) -> Option<&str> {
         let situation = self.situation(now);
-        if matches!(situation, Situation::OnTheWay | Situation::Tiny(_)) {
-            return None;
-        }
-        let note = self.notes().find(|note| Some(note.id) == self.note_of_day);
+        let has_none = matches!(
+            situation,
+            Situation::OnTheWay | Situation::Tiny(_) | Situation::Comeback
+        );
+        self.words_of(self.note_of_day.filter(|_| !has_none))
+    }
+
+    /// The words of the note that the Comeback leads with, if it stands now and there is one.
+    pub fn comeback_note(&self, now: &Zoned) -> Option<&str> {
+        let is_due = self.situation(now) == Situation::Comeback;
+        self.words_of(self.note_of_comeback.filter(|_| is_due))
+    }
+
+    fn words_of(&self, note: Option<FuelId>) -> Option<&str> {
+        let note = self.notes().find(|it| Some(it.id) == note);
         note.map(|note| note.text.as_str())
     }
 
@@ -154,18 +169,23 @@ impl Screen {
     }
 
     fn home_day(&self, now: &Zoned) -> Situation {
-        if let Some(meeting) = self.current_meeting(now) {
-            return if meeting.is_running(now) {
-                Situation::InMeeting
-            } else {
-                Situation::GetUp(meeting.slot)
-            };
+        let meeting = self.current_meeting(now);
+        if meeting.is_some_and(|it| it.is_running(now)) {
+            return Situation::InMeeting;
+        }
+        if self.answer == Some(Answer::Skip) {
+            return Situation::Skipped;
+        }
+        if self.comeback {
+            return Situation::Comeback;
+        }
+        if let Some(meeting) = meeting {
+            return Situation::GetUp(meeting.slot);
         }
         match self.answer {
-            Some(Answer::Skip) => Situation::Skipped,
             Some(Answer::Slot(slot)) if !self.is_nudged(slot, now) => Situation::Planned(slot),
             Some(Answer::Slot(slot)) => Situation::GetUp(slot),
-            None => match self.unanswered_slot {
+            Some(Answer::Skip) | None => match self.unanswered_slot {
                 Some(slot) if self.is_nudged(slot, now) => Situation::GetUp(slot),
                 _ if self.slots_left(now).is_empty() => Situation::HomeDay,
                 _ => Situation::Question,
@@ -179,11 +199,12 @@ impl Screen {
         slots.filter(|slot| self.is_ahead(*slot, now)).collect()
     }
 
-    /// Whether there is a plan for today, or its Launch Sequence, and still a slot to pick.
+    /// Whether there is a plan for today, or its Launch Sequence, and still a slot to pick. A
+    /// Comeback asks for none.
     pub fn can_change_slot(&self, now: &Zoned) -> bool {
         let situation = self.situation(now);
         let has_plan = matches!(situation, Situation::Planned(_)) || situation.is_launch_sequence();
-        has_plan && !self.slots_left(now).is_empty()
+        has_plan && !self.comeback && !self.slots_left(now).is_empty()
     }
 
     /// The slot that today goes by, if any. Picking it again changes nothing.

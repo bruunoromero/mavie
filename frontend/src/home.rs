@@ -90,6 +90,8 @@ struct Today {
     slots: Vec<MovementSlot>,
     /// The slot that the question names, which stands if it gets no answer.
     unanswered_slot: Option<MovementSlot>,
+    /// The note that a Comeback leads with.
+    comeback_note: Option<String>,
     /// How the check-in was celebrated, if there is one and it is known.
     celebration: Option<Celebration>,
     /// The flower that it opened, if that is known.
@@ -180,6 +182,7 @@ pub fn Home(
                     can_change_slot: screen.can_change_slot(&now),
                     slots: screen.slots_left(&now),
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
+                    comeback_note: screen.comeback_note(&now).map(str::to_owned),
                     celebration: screen.todays_celebration(),
                     opened: screen.opened_today(),
                     problem,
@@ -235,7 +238,7 @@ pub fn Home(
         match situation {
             Situation::Night | Situation::Resting => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
-            Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
+            Situation::Comeback | Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
             Situation::Tiny(_) => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::OfficeDay
@@ -257,8 +260,10 @@ pub fn Home(
                 Some((title, lead)) => (title.into_any(), Some(lead.into_any())),
                 None => words(i18n, &today, anime),
             };
+            // What went wrong takes the place of all that Mavie says.
+            let quote = today.comeback_note.clone().filter(|_| !is_alert);
             view! {
-                <Message title lead is_alert>
+                <Message title quote lead is_alert>
                     {actions(i18n, today, anime, backend, detour, pages)}
                 </Message>
             }
@@ -348,6 +353,14 @@ fn words(
                 t_string!(i18n, question.planned_lead)
             };
             return (title.into_any(), Some(lead.into_any()));
+        }
+        Situation::Comeback => {
+            let lead = if today.comeback_note.is_some() {
+                t_string!(i18n, comeback.written)
+            } else {
+                t_string!(i18n, comeback.without_note)
+            };
+            (t_string!(i18n, comeback.title), lead)
         }
         Situation::GetUp(_) => {
             let title = if today.slot_came {
@@ -572,6 +585,14 @@ fn actions(
     };
     match situation {
         Situation::Question => view! { {choices()} {start_early()} }.into_any(),
+        Situation::Comeback => {
+            let pick = move |picked| backend.act(Action::ShrinkTo(picked));
+            view! {
+                <TinyVersions anime disabled=busy on_pick=pick />
+                <ActionPair>{not_today()} {to_office()}</ActionPair>
+            }
+            .into_any()
+        }
         Situation::Started => {
             quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
         }

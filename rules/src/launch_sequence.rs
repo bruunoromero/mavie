@@ -40,7 +40,7 @@ pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
         state.set_off = None;
         state.meeting = None;
     }
-    state.resting = None;
+    skip::end_rest(state, today);
 }
 
 /// Also while something else matters more, such as a check-in.

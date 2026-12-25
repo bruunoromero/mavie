@@ -23,6 +23,8 @@ struct Locale {
 struct Words {
     title: String,
     body: String,
+    /// In place of the usual one below a note, which stands in for the title.
+    body_with_note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -46,7 +48,7 @@ struct Notification {
 /// `None` if there are no words for it, or if `app` is no address. It can then still be sent as
 /// an ordinary one.
 pub fn declarative(push: &Push, app: &str) -> Option<Vec<u8>> {
-    let Words { title, body } = words(push)?;
+    let (title, body) = words(push)?;
     let navigate = Url::parse(app).ok()?.join(&push.address()).ok()?;
     let declarative = Declarative {
         web_push: MAGIC,
@@ -61,14 +63,16 @@ pub fn declarative(push: &Push, app: &str) -> Option<Vec<u8>> {
 }
 
 /// The same as `wordsOf` in frontend/service-worker.js chooses.
-fn words(push: &Push) -> Option<Words> {
+fn words(push: &Push) -> Option<(String, String)> {
     let mut all = serde_json::from_str::<Locale>(LOCALE).ok()?.push;
-    if let Some(note) = &push.note {
-        let Words { title, body } = all.remove("with_note")?;
-        let title = title.replace("{{ note }}", note);
-        return Some(Words { title, body });
-    }
     let message = serde_json::to_value(push.message).ok()?;
     let own = all.remove(message.as_str()?);
-    own.or_else(|| all.remove("unknown"))
+    if let Some(note) = &push.note {
+        let with_note = all.remove("with_note")?;
+        let title = with_note.title.replace("{{ note }}", note);
+        let body = own.and_then(|own| own.body_with_note);
+        return Some((title, body.unwrap_or(with_note.body)));
+    }
+    let own = own.or_else(|| all.remove("unknown"))?;
+    Some((own.title, own.body))
 }
