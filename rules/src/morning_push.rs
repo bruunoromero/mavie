@@ -1,8 +1,9 @@
-//! The push that brings the question of a Home Day, or its Comeback.
+//! The push that brings the question of a Home Day, or its Comeback. In an Absence, the Weekly
+//! Message goes out in its place.
 
 use crate::{
-    Message, Page, Push, SILENT_UNTIL, State, answer_on, comeback, day_of, is_silent,
-    unanswered_slot, wants_movement,
+    DayKind, Message, Page, Push, SILENT_UNTIL, State, absence, answer_on, comeback, day_of,
+    is_silent, unanswered_slot, until_silence, wants_movement,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,8 @@ use std::time::Duration;
 /// How far to look for the next Home Day. The owner can only flip the days of one week, and
 /// the week after that has some.
 const DAYS_TO_SEARCH: usize = 14;
+/// The least number of days from one Weekly Message to the next.
+const WEEK: i64 = 7;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -19,6 +22,8 @@ pub(crate) struct MorningPush {
     planned: Option<Timestamp>,
     /// The last day that got one.
     last_sent: Option<Date>,
+    /// The last day that got a Weekly Message.
+    last_weekly: Option<Date>,
 }
 
 impl MorningPush {
@@ -41,7 +46,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     state.morning_push.planned = day_of(now)
         .series(1.day())
         .take(DAYS_TO_SEARCH)
-        .filter(|day| is_open(state, *day))
+        .filter(|day| message(state, *day).is_some())
         .filter_map(|day| {
             let time = day.to_datetime(SILENT_UNTIL);
             Some(time.to_zoned(now.time_zone().clone()).ok()?.timestamp())
@@ -55,11 +60,15 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     planned.take_if(|at| *at <= now.timestamp())?;
     let useful_for = useful_for(state, now)?;
     let today = day_of(now);
+    let message = message(state, today)?;
     state.morning_push.last_sent = Some(today);
-    let (message, note) = if comeback::is_due(state, today) {
-        (Message::Comeback, comeback::note_in_push(state, today))
-    } else {
-        (Message::Question, None)
+    if message == Message::Weekly {
+        state.morning_push.last_weekly = Some(today);
+        comeback::take_note(state, today);
+    }
+    let note = match message {
+        Message::Question => None,
+        _ => comeback::note_in_push(state, today),
     };
     let push = Push {
         message,
@@ -71,17 +80,42 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     Some(push.only_before_silence(now))
 }
 
-/// How long today's question is still worth asking: until the Launch
-/// Sequence begins that the day goes by without an answer. `None` if it isn't at all.
+/// How long today's push is still worth sending. The question is until the Launch Sequence begins
+/// that the day goes by without an answer, and the Weekly Message all day. `None` if there is
+/// none to send.
 fn useful_for(state: &State, now: &Zoned) -> Option<Duration> {
     let today = day_of(now);
-    if is_silent(now) || !is_open(state, today) {
+    if is_silent(now) {
         return None;
+    }
+    if message(state, today)? == Message::Weekly {
+        return Some(until_silence(now));
     }
     let sequence = today.to_datetime(unanswered_slot(state, today)?.nudged_from());
     let begins = sequence.to_zoned(now.time_zone().clone()).ok()?;
     let left = Duration::try_from(begins.duration_since(now)).ok()?;
     (!left.is_zero()).then_some(left)
+}
+
+/// What the push of `day` says, if one is still to come.
+fn message(state: &State, day: Date) -> Option<Message> {
+    if is_weekly_due(state, day) {
+        Some(Message::Weekly)
+    } else if !is_open(state, day) {
+        None
+    } else if comeback::is_due(state, day) {
+        Some(Message::Comeback)
+    } else {
+        Some(Message::Question)
+    }
+}
+
+/// On a Home Day, because the home it opens then offers something tiny.
+fn is_weekly_due(state: &State, day: Date) -> bool {
+    let last = state.morning_push.last_weekly;
+    absence::is_absent(state, day)
+        && state.days.kind(day) == DayKind::Home
+        && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 
 /// Whether there is something to ask about `day` that no push asked yet.

@@ -272,6 +272,11 @@
       "body": "Dez minutos já contam.",
       "body_with_note": "Vamos de pouquinho?"
     },
+    "weekly": {
+      "title": "Oi, estou por aqui.",
+      "body": "Quando quiser, a gente vai de pouquinho.",
+      "body_with_note": "Estou por aqui. Quando quiser, a gente vai de pouquinho."
+    },
     "nudge_comeback": {
       "title": "Vamos de pouquinho?",
       "body": "Um episódio ou 10 minutos. Vale igual.",

@@ -92,7 +92,10 @@ impl Mavie {
         let sent = self.alarms_until(&format!("{day} 23:59"), after.next_wake);
         let nudges = sent.into_iter().filter_map(|(at, push)| {
             let at = at.strip_prefix(day)?.trim().to_owned();
-            let is_nudge = !matches!(push.message, Message::Question | Message::Comeback);
+            let is_nudge = !matches!(
+                push.message,
+                Message::Question | Message::Comeback | Message::Weekly
+            );
             is_nudge.then_some((at, push.message))
         });
         nudges.collect()

@@ -298,6 +298,45 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   });
 });
 
+test("after two weeks one message a week comes, until the app is opened", async ({ mavie, pushService }) => {
+  const fuel = [1, 2].map((id) => ({ id, text: `Serra ${id}`, strong: true }));
+  await mavie.setUp(`${FRIDAY} 09:00`, { fuel });
+  await openSubscribed(mavie, pushService);
+  await expect.poll(async () => (await mavie.state()).last_used).toBe(FRIDAY);
+  await mavie.page.close();
+
+  await mavie.setUp("2027-01-08 10:29");
+  expect(pushService.pushes).toEqual([]);
+  const quiet = ["01-08 10:30", "01-08 18:45", "01-09 10:30", "01-12 10:30", "01-15 10:29", "01-15 10:30"];
+  for (const time of quiet) await mavie.setUp(`2027-${time}`);
+  const shownThen = pushService.texts.map(shownByPhone);
+  const body = "Estou por aqui. Quando quiser, a gente vai de pouquinho.";
+  expect(shownThen).toMatchObject([{ body }, { body }]);
+  expect(shownThen.map(({ title }) => title).sort()).toEqual(["“Serra 1”", "“Serra 2”"]);
+
+  await mavie.setUp("2027-01-15 12:00");
+  await mavie.open(shownThen[1].navigate);
+  await mavie.says("Que bom te ver!");
+  await expect(mavie.main.getByText(shownThen[1].title)).toBeVisible();
+  await mavie.setUp("2027-01-15 18:45");
+  expect(pushService.pushes.slice(2)).toMatchObject([{ message: "nudge_comeback" }]);
+  // Where only the service worker can choose the words, it chooses the same.
+  await deliver(mavie, { message: "weekly", opens: "home", note: "Serra" });
+  const shownBody = () =>
+    worker(mavie).evaluate(async () => (await registration.getNotifications()).map(({ body }) => body));
+  await expect.poll(shownBody).toEqual([body]);
+
+  // Without a note it has words of its own.
+  await mavie.act({ delete_fuel: 1 });
+  await mavie.act({ delete_fuel: 2 });
+  await mavie.page.close();
+  await mavie.setUp("2027-01-29 10:30");
+  expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
+    title: "Oi, estou por aqui.",
+    body: "Quando quiser, a gente vai de pouquinho.",
+  });
+});
+
 test("a service worker shows a declarative push once, with the same words", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 10:29`);
   await openSubscribed(mavie, pushService);

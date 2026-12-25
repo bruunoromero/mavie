@@ -2,7 +2,7 @@
 //! it leads with.
 
 use crate::{
-    CheckIn, DayKind, Habit, State, day_of,
+    CheckIn, DayKind, Habit, State, absence, day_of,
     fuel::{FuelId, Notes},
     nudge_notes::shorten,
     skip,
@@ -46,12 +46,17 @@ pub(crate) fn note_in_push(state: &State, today: Date) -> Option<String> {
     state.fuel.text(note(state, today)?).map(shorten)
 }
 
-/// Must come before any change of the notes, or today's could change too.
+/// Must come before any change of the notes, or today's could change too. In an Absence nobody
+/// sees the note, so its turn waits for the Weekly Message, or for the owner.
 pub(crate) fn remember_note(state: &mut State, now: &Zoned) {
     let today = day_of(now);
-    if !is_due(state, today) {
-        return;
+    if is_due(state, today) && !absence::is_absent(state, today) {
+        take_note(state, today);
     }
+}
+
+/// Keeps the note for `today` and ends its turn.
+pub(crate) fn take_note(state: &mut State, today: Date) {
     if let Some(note) = note(state, today) {
         state.comeback_notes.last = Some((today, note));
         state.comeback_notes.turns.take(note, &state.fuel);

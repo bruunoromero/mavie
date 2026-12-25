@@ -42,6 +42,8 @@ impl DurableObject for Mavie {
 
         let state = match (req.method(), req.path().as_str()) {
             (Method::Get, "/api/screen") => self.load().await?.state,
+            // The same screen, for an owner who just opened the app.
+            (Method::Post, "/api/screen") => self.opened(&now).await?,
             (Method::Post, "/api/actions") => {
                 let Ok(action) = req.json::<Action>().await else {
                     return Response::error("Unknown action", 400);
@@ -168,19 +170,29 @@ impl Mavie {
         })
     }
 
+    /// Opening the app happens often and mostly changes nothing. Then nothing is written, and
+    /// the alarm is still the right one, because it follows from the state.
+    async fn opened(&self, now: &Zoned) -> Result<State> {
+        let before = self.load().await?;
+        let json = serde_json::to_string(&before)?;
+        let outcome = handle(before.state, now, Event::AppOpened);
+        if to_store(&outcome, now)? != json {
+            self.save(&outcome, now).await?;
+        }
+        Ok(outcome.state)
+    }
+
     /// Runs one event through the rules, saves the state and sets the alarm. Sending the
     /// pushes is left to the caller.
     async fn record(&self, state: State, now: &Zoned, event: Event) -> Result<Outcome> {
         let outcome = handle(state, now, event);
-        let storage = self.object.storage();
+        self.save(&outcome, now).await?;
+        Ok(outcome)
+    }
 
-        let stored = Stored {
-            time_zone: now.time_zone().iana_name().unwrap_or("UTC").to_owned(),
-            state: outcome.state.clone(),
-        };
-        storage
-            .put(STORAGE_KEY, serde_json::to_string(&stored)?)
-            .await?;
+    async fn save(&self, outcome: &Outcome, now: &Zoned) -> Result<()> {
+        let storage = self.object.storage();
+        storage.put(STORAGE_KEY, to_store(outcome, now)?).await?;
 
         match outcome.next_wake {
             Some(wake) => {
@@ -189,8 +201,16 @@ impl Mavie {
             }
             None => storage.delete_alarm().await?,
         }
-        Ok(outcome)
+        Ok(())
     }
+}
+
+fn to_store(outcome: &Outcome, now: &Zoned) -> Result<String> {
+    let stored = Stored {
+        time_zone: now.time_zone().iana_name().unwrap_or("UTC").to_owned(),
+        state: outcome.state.clone(),
+    };
+    Ok(serde_json::to_string(&stored)?)
 }
 
 /// What came of an event.

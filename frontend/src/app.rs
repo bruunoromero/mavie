@@ -1,6 +1,6 @@
 use crate::{
     anime::{AnimeEditor, AnimeForm},
-    api::{ApiError, fetch_screen, send_action},
+    api::{ApiError, fetch_screen, open_screen, send_action},
     clock::{now, watch_clock},
     components::{PageBody, PageFrame, StatusBar},
     fuel_drafts::Drafts,
@@ -17,6 +17,7 @@ use crate::{
     scene::Vignette,
     settings::Settings,
     sky::follow_sky,
+    storage::{reload_by_itself, take_reloaded_by_itself},
     updates::watch_for_updates,
 };
 use jiff::Zoned;
@@ -72,6 +73,10 @@ fn Root() -> impl IntoView {
         report();
     };
 
+    // A page can also start unseen. Then it counts once it is shown.
+    if !take_reloaded_by_itself() && !document().hidden() {
+        backend.is_opened.set_value(true);
+    }
     load();
     // Says so as soon as the connection is lost, then keeps trying until it is back.
     let offline = window_event_listener(ev::offline, move |_| load());
@@ -89,6 +94,7 @@ fn Root() -> impl IntoView {
             backend.was_left.set_value(true);
         } else {
             backend.forget_another_day();
+            backend.is_opened.set_value(true);
             load();
         }
     });
@@ -178,7 +184,7 @@ fn Root() -> impl IntoView {
         // Never in the middle of a check-in, of allowing notifications or of typing.
         let is_typing = is_writing.get() || anime_form.is_typed();
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
-            _ = location().reload();
+            reload_by_itself();
         }
     });
 
@@ -280,6 +286,9 @@ pub struct Backend {
     unsure: StoredValue<Option<(Action, Zoned)>>,
     /// Whether the owner left the app since their last action.
     was_left: StoredValue<bool>,
+    /// Whether the owner opened the app, or came back to it, and the backend doesn't know yet.
+    /// What the app loads by itself must not count as using it.
+    is_opened: StoredValue<bool>,
 }
 
 impl Backend {
@@ -292,6 +301,7 @@ impl Backend {
             celebration: RwSignal::new(None),
             unsure: StoredValue::new(None),
             was_left: StoredValue::new(false),
+            is_opened: StoredValue::new(false),
         }
     }
 
@@ -315,11 +325,11 @@ impl Backend {
             let is_test = action == Some(Action::SendTest);
             let answer = match action.clone() {
                 Some(action) => self.save(action, &asked).await,
-                None => fetch_screen().await,
+                None => self.load().await,
             };
             let answer = match answer {
                 // The phone slept until another day before the answer got here.
-                Ok(old) if old.is_for(&asked) && !old.is_for(&now()) => fetch_screen().await,
+                Ok(old) if old.is_for(&asked) && !old.is_for(&now()) => self.load().await,
                 answer => answer,
             };
             self.show(answer, action.map(|action| (action, asked)));
@@ -327,6 +337,17 @@ impl Backend {
             self.test_sent.set(is_fine && is_test);
             self.busy.set(false);
         });
+    }
+
+    async fn load(self) -> Result<Screen, ApiError> {
+        if !self.is_opened.get_value() {
+            return fetch_screen().await;
+        }
+        let answer = open_screen().await;
+        if answer.is_ok() {
+            self.is_opened.set_value(false);
+        }
+        answer
     }
 
     /// When saving fails, only the answer may have got lost. So the old screen goes, and
@@ -337,7 +358,7 @@ impl Backend {
                 self.unsure.set_value(Some((action, asked.clone())));
                 self.screen.set(None);
                 self.problem.set(None);
-                fetch_screen().await
+                self.load().await
             }
             Ok(screen) => {
                 if screen.is_too_late(&action) {

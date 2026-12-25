@@ -5,6 +5,7 @@
 //! about sending it, Cloudflare, HTTP or how a screen is drawn (ADR-0002). Time and random
 //! choices are always passed in, never read here.
 
+mod absence;
 mod anime;
 mod celebration;
 mod chance;
@@ -135,10 +136,13 @@ pub struct SubscriptionFingerprint(pub u64);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     Owner(Action),
+    /// The owner opened the app, or came back to it. Loading by itself doesn't count, and
+    /// neither does anything else that an app nobody looks at can do.
+    AppOpened,
     /// The wake time asked for in [`Outcome::next_wake`] came. It can arrive late or twice.
     AlarmFired,
     /// The phone gave its subscription, which gets the pushes from now on. This happens
-    /// each time the app opens, mostly with the same one.
+    /// each time the app opens or loads by itself, mostly with the same one.
     PhoneSaved(SubscriptionFingerprint),
     /// The push service said that nothing sent to this subscription can arrive any more.
     PhoneGone(SubscriptionFingerprint),
@@ -159,6 +163,9 @@ pub struct State {
     /// The first day of which everything is known that a Lapse goes by, which is when a version
     /// that keeps it first ran.
     remembers_since: Option<Date>,
+    /// The last day on which the owner used the app in any way. From before that was kept, it is
+    /// the day of the first event.
+    last_used: Option<Date>,
     check_ins: Vec<CheckIn>,
     days: Days,
     /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
@@ -267,6 +274,8 @@ pub enum Message {
     Question,
     /// The Comeback, in place of the question.
     Comeback,
+    /// The only one that comes in an Absence, once a week.
+    Weekly,
     /// The first Nudge of a day, so that the owner can come to an end with their work.
     NudgeFirst,
     /// Another one before the slot.
@@ -634,6 +643,10 @@ impl Screen {
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
     state.remembers_since.get_or_insert(day_of(now));
+    state.last_used.get_or_insert(day_of(now));
+    if matches!(event, Event::Owner(_) | Event::AppOpened) {
+        absence::note_use(&mut state, now);
+    }
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
     comeback::remember_note(&mut state, now);
@@ -684,6 +697,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::SetAnime(anime)) => {
             state.anime = anime.tidy().or(state.anime);
         }
+        // Counted above.
+        Event::AppOpened => {}
         Event::AlarmFired => {
             // The test push first, because the test measures how soon it arrives.
             pushes.extend(state.test_weeks.take_due(now));
@@ -766,7 +781,7 @@ fn answer_on(state: &State, day: Date) -> Option<Answer> {
 }
 
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
-/// neither started nor skipped.
+/// neither started nor skipped, and not in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
     let check_in = CheckIn {
         habit: Habit::Movement,
@@ -775,6 +790,7 @@ fn wants_movement(state: &State, day: Date) -> bool {
     state.days.kind(day) == DayKind::Home
         && !state.check_ins.contains(&check_in)
         && answer_on(state, day) != Some(Answer::Skip)
+        && !absence::is_absent(state, day)
 }
 
 /// The slot that `today` goes by without an answer.

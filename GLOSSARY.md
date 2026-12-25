@@ -91,3 +91,11 @@ _Avoid_: Challenge, quest, program
 **Comeback**:
 The app's response to a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
 _Avoid_: Restart, reset, penalty
+
+**Absence**:
+At least 14 days without a **Check-in** or any use of the app. Mavie then stops asking and nudging, and only sends the **Weekly Message**. Any use ends it, and nothing the owner sees tells that there was one.
+_Avoid_: Silence, inactivity, churn
+
+**Weekly Message**:
+The one push a week in an **Absence**: Mavie is still there, with strong **Fuel** if there is any. It asks for nothing.
+_Avoid_: Reminder, win-back, newsletter
