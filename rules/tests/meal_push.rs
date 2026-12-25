@@ -2,8 +2,7 @@
 
 mod common;
 
-use common::{Mavie, set_day};
-use jiff::ToSpan;
+use common::{Mavie, sent_on, set_day};
 use mavie_rules::{
     Action::{self, AnswerMeals, CheckIn, EndMeeting, InMeeting, Rest, TakeBackSkip},
     Answer::Skip,
@@ -38,24 +37,12 @@ fn time_on_friday(mavie: &mut Mavie, after: Outcome) -> Option<String> {
     Some(asked.first()?.0.strip_prefix(FRIDAY)?.trim().to_owned())
 }
 
-/// Friday from this time on, on which each of these happens and every alarm is on time. When
-/// does the question go out?
+/// When it goes out on a Friday on which each of these happens and every alarm is on time.
 fn friday(steps: &[(&str, Action)]) -> Option<String> {
-    let mut mavie = Mavie::new();
-    let mut last = mavie.event("2026-12-25 09:00", AppOpened);
-    let mut sent = Vec::new();
-    for (at, action) in steps {
-        let at = format!("{FRIDAY} {at}");
-        // An alarm of the same minute comes after it.
-        let before = mavie.now(&at) - 1.second();
-        let before = before.strftime("%Y-%m-%d %H:%M:%S").to_string();
-        sent.extend(mavie.alarms_until(&before, last.next_wake));
-        last = mavie.owner(&at, action.clone());
-    }
-    sent.extend(mavie.alarms_until("2026-12-26 12:00", last.next_wake));
+    let mut sent = sent_on(FRIDAY, steps);
     sent.retain(|(_, push)| push.message == Message::Meals);
     assert!(sent.len() <= 1, "{sent:?}");
-    Some(sent.first()?.0.strip_prefix(FRIDAY)?.trim().to_owned())
+    Some(sent.pop()?.0)
 }
 
 #[test]

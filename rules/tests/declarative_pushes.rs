@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Mavie, pick, write_fuel};
+use common::{Mavie, is_apart_from_movement, pick, write_fuel};
 use mavie_rules::{
     Action::{SendTest, SetOff, StartTestWeek},
     Event::AlarmFired,
@@ -17,8 +17,8 @@ fn a_push_of_a_test_week_is_not_declarative_because_the_phone_must_report_it() {
     let started = mavie.owner("2026-12-24 09:00", StartTestWeek);
 
     let mut sent = mavie.alarms_until("2026-12-24 23:59", started.next_wake);
-    // The question about meals comes on every day, and isn't part of the week.
-    sent.retain(|(_, push)| push.message != Message::Meals);
+    // Those about Water and Meals come on every day, and aren't part of the week.
+    sent.retain(|(_, push)| !is_apart_from_movement(push));
 
     assert!(sent.len() >= 5);
     for (at, push) in sent {

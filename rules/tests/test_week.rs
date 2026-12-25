@@ -105,7 +105,8 @@ fn each_push_opens_the_notifications_page_and_has_its_own_number() {
     let first = mavie.owner("2026-12-24 15:00", StartTestWeek).next_wake;
 
     let one = mavie.event(&local(first), AlarmFired);
-    let two = mavie.event(&local(one.next_wake), AlarmFired);
+    let next = mavie.next_test_push(one.next_wake).unwrap();
+    let two = mavie.event(&next.datetime().to_string(), AlarmFired);
 
     assert_eq!(one.pushes[0].message, Message::Test);
     assert_eq!(one.pushes[0].opens, Page::Notifications);
@@ -227,7 +228,8 @@ fn a_new_test_after_stopping_never_reuses_a_number() {
 
     mavie.owner(&later(started.next_wake, 1), StopTestWeek);
     let restarted = mavie.owner(&later(started.next_wake, 2), StartTestWeek);
-    let next = mavie.event(&local(restarted.next_wake), AlarmFired);
+    let next = mavie.next_test_push(restarted.next_wake).unwrap();
+    let next = mavie.event(&next.datetime().to_string(), AlarmFired);
 
     assert_eq!(next.pushes[0].test_push, Some(2));
 }

@@ -151,6 +151,18 @@ pub(crate) fn times_around(state: &State, day: Date, now: &Zoned) -> Vec<Timesta
     sent.into_iter().chain(to_come).collect()
 }
 
+/// When the first and the last nudge for the slot of `day` have their time, whether or not they
+/// went out. The call at the end of an early meeting isn't one of them.
+pub(crate) fn calls_for_slot(
+    state: &State,
+    day: Date,
+    zone: &TimeZone,
+) -> Option<(Timestamp, Timestamp)> {
+    let mut series = series(state, day, zone);
+    series.retain(|it| matches!(it.nudge.place, Place::InSeries(_)));
+    Some((series.first()?.at, series.last()?.at))
+}
+
 /// Whether a nudge is planned for exactly then.
 pub(crate) fn is_planned_at(state: &State, at: Timestamp, now: &Zoned) -> bool {
     let left = left(state, day_of(now), now.time_zone());

@@ -321,6 +321,18 @@
       "title": "Você comeu de um jeito que te fez bem hoje?",
       "body": "Me conta com um toque."
     },
+    "water_midday": {
+      "title": "Bora encher a garrafa?",
+      "body": "Um golinho agora, outro daqui a pouco."
+    },
+    "water_afternoon": {
+      "title": "Pausa para uma água?",
+      "body": "Eu pego a minha e você pega a sua."
+    },
+    "water_evening": {
+      "title": "Um brinde com água?",
+      "body": "Tim-tim! A minha garrafa está aqui."
+    },
     "with_note": {
       "title": "“{{ note }}”",
       "body": "Bora? Eu já calcei o tênis."

@@ -9,7 +9,7 @@ use std::{cmp::Ordering, collections::BTreeMap};
 const MOST_BOTTLES: u8 = 20;
 
 /// How many are good for a day.
-const TARGET: u8 = 2;
+pub(crate) const TARGET: u8 = 2;
 
 pub(crate) fn bounded(bottles: u8) -> u8 {
     bottles.min(MOST_BOTTLES)

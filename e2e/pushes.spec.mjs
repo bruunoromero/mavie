@@ -268,7 +268,9 @@ test("iPhones can show every push by themselves, except those of a test week", a
 });
 
 test("the question about meals comes at 22:00, once, and leads straight to it", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`, { answers: { [FRIDAY]: "skip" } });
+  // With enough water, nothing else comes.
+  const bottles = { [FRIDAY]: 2, "2026-12-26": 2 };
+  await mavie.setUp(`${FRIDAY} 09:00`, { answers: { [FRIDAY]: "skip" }, bottles });
   await openSubscribed(mavie, pushService);
   await mavie.setUp(`${FRIDAY} 21:59`);
   expect(pushService.pushes).toEqual([]);
@@ -323,6 +325,56 @@ test("the question about meals comes at 22:00, once, and leads straight to it", 
   await mavie.act({ answer_meals: { day: "2026-12-26", answer: "no" } });
   await mavie.setUp("2026-12-26 22:30");
   expect(pushService.pushes).toHaveLength(1);
+});
+
+test("water is nudged about only while the owner is behind, and leads to the bottle", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`, { answers: { [FRIDAY]: "skip" } });
+  await openSubscribed(mavie, pushService);
+  const sent = () => pushService.pushes.map(({ message }) => message);
+  await mavie.setUp(`${FRIDAY} 12:59`);
+  expect(sent()).toEqual([]);
+  for (const time of ["13:00", "13:01", "13:30"]) await mavie.passUntil(`${FRIDAY} ${time}`);
+  expect(sent()).toEqual(["water_midday"]);
+  const [push] = pushService.texts;
+  expect(shownByPhone(push)).toEqual({
+    title: "Bora encher a garrafa?",
+    body: "Um golinho agora, outro daqui a pouco.",
+    navigate: `${mavie.url}/?tapped`,
+  });
+
+  await mavie.tap("Ajustes");
+  await tapOnPhone(mavie, push);
+  await mavie.bottle("0 de 2").tap();
+  await expect(mavie.bottle("1 de 2")).toBeVisible();
+  // One is enough until the evening, and two for the whole day.
+  await mavie.passUntil(`${FRIDAY} 17:00`);
+  expect(sent()).toHaveLength(1);
+  await mavie.passUntil(`${FRIDAY} 21:00`);
+  expect(sent()).toEqual(["water_midday", "water_evening"]);
+  await mavie.setUp("2026-12-26 11:00");
+  await mavie.act({ answer: "skip" });
+  await mavie.act({ add_bottle: { day: "2026-12-26", makes: 2 } });
+  const before = sent().length;
+  for (const time of ["13:00", "17:00", "21:00"]) await mavie.setUp(`2026-12-26 ${time}`);
+  expect(sent()).toHaveLength(before);
+});
+
+test("nudges about water give way to Movement, a meeting and rest", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`, { answers: { [FRIDAY]: { slot: "lunch" } } });
+  await openSubscribed(mavie, pushService);
+  const sent = () => pushService.pushes.map(({ message }) => message);
+  for (const time of ["12:45", "12:55", "13:00", "13:05", "13:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
+  expect(sent()).toEqual(["nudge_first", "nudge_before", "nudge_after", "nudge_last"]);
+  await mavie.setUp(`${FRIDAY} 16:50`);
+  await mavie.act("in_meeting");
+  await mavie.act({ set_day: { day: FRIDAY, kind: "office" } });
+  await mavie.setUp(`${FRIDAY} 17:00`);
+  expect(sent()).toHaveLength(4);
+  await mavie.setUp(`${FRIDAY} 17:21`);
+  expect(sent().slice(4)).toEqual(["water_afternoon"]);
+  await mavie.act("rest");
+  await mavie.setUp(`${FRIDAY} 21:00`);
+  expect(sent()).toHaveLength(5);
 });
 
 test("a Comeback's push has the note of the home, and its nudges offer something small", async ({ mavie, pushService }) => {

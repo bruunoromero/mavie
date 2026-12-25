@@ -1,0 +1,176 @@
+//! The Nudges for Water. Each time of the day has at most one, and nothing follows it up.
+
+use crate::{Message, Page, Push, State, day_of, giving_way, is_silent, timestamp, water};
+use jiff::{
+    SignedDuration, Timestamp, ToSpan, Zoned,
+    civil::{Date, Time, time},
+};
+use serde::{Deserialize, Serialize};
+use std::{cmp::Ordering, time::Duration};
+
+/// How long each one is worth sending.
+const USEFUL_FOR: SignedDuration = SignedDuration::from_hours(1);
+const DAYS_TO_SEARCH: usize = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Part {
+    Midday,
+    Afternoon,
+    Evening,
+}
+
+impl Part {
+    /// In the order of the day.
+    const ALL: [Self; 3] = [Self::Midday, Self::Afternoon, Self::Evening];
+
+    fn time(self) -> Time {
+        match self {
+            Self::Midday => time(13, 0, 0, 0),
+            Self::Afternoon => time(17, 0, 0, 0),
+            Self::Evening => time(21, 0, 0, 0),
+        }
+    }
+
+    /// With fewer bottles than that by its time, the owner is behind.
+    fn needs(self) -> u8 {
+        match self {
+            Self::Midday | Self::Afternoon => 1,
+            Self::Evening => water::TARGET,
+        }
+    }
+
+    fn message(self) -> Message {
+        match self {
+            Self::Midday => Message::WaterMidday,
+            Self::Afternoon => Message::WaterAfternoon,
+            Self::Evening => Message::WaterEvening,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+struct Nudge {
+    day: Date,
+    part: Part,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+struct Planned {
+    nudge: Nudge,
+    at: Timestamp,
+    /// Whether it waits for the end of a meeting, which can also have ended early since.
+    was_moved: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct WaterNudges {
+    /// The next one.
+    planned: Option<Planned>,
+    /// The last one that went out. None from before it comes after that.
+    last_sent: Option<Nudge>,
+}
+
+impl WaterNudges {
+    pub(crate) fn next_wake(&self) -> Option<Timestamp> {
+        self.planned.map(|planned| planned.at)
+    }
+}
+
+/// Plans the next one again, because anything may have changed whether and when to nudge. One
+/// whose time has come is left for its alarm. Any other time is in the future.
+pub(crate) fn plan(state: &mut State, now: &Zoned) {
+    if due(state, now).is_some() {
+        return;
+    }
+    state.water_nudges.planned = day_of(now)
+        .series(1.day())
+        .take(DAYS_TO_SEARCH)
+        .flat_map(of_day)
+        .filter(|nudge| is_open(state, *nudge))
+        .find_map(|nudge| {
+            let time = time_of(state, nudge, now)?;
+            let is_worth_it = now.timestamp() < useful_until(nudge, time, now)?;
+            let at = giving_way::after_meeting(state, time.max(now.timestamp()));
+            let is_ahead = at > now.timestamp() && at < over_at(nudge, now)?;
+            let is_free = !giving_way::is_for_movement(state, nudge.day, at, now);
+            let was_moved = at != timestamp(nudge.day, nudge.part.time(), now)?;
+            (is_worth_it && is_ahead && is_free).then_some(Planned {
+                nudge,
+                at,
+                was_moved,
+            })
+        });
+}
+
+/// Returns the push if one is due. Asking again can't send it twice.
+pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
+    let (nudge, useful_for) = due(state, now)?;
+    state.water_nudges.last_sent = Some(nudge);
+    let push = Push {
+        message: nudge.part.message(),
+        opens: Page::Home,
+        useful_for,
+        test_push: None,
+        note: None,
+    };
+    Some(push.only_before_silence(now))
+}
+
+/// The nudge whose time has come, and how long it is still worth sending. After a late alarm
+/// that can be a later one than planned: only the newest matters.
+fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
+    let has_come =
+        |nudge: &Nudge| time_of(state, *nudge, now).is_some_and(|at| at <= now.timestamp());
+    let newest = of_day(day_of(now)).into_iter().rfind(has_come)?;
+    let is_free = giving_way::after_meeting(state, now.timestamp()) == now.timestamp()
+        && !giving_way::is_for_movement(state, newest.day, now.timestamp(), now);
+    if is_silent(now) || !is_open(state, newest) || !is_free {
+        return None;
+    }
+    let ends = useful_until(newest, time_of(state, newest, now)?, now)?;
+    let useful_for = Duration::try_from(ends.duration_since(now.timestamp())).ok()?;
+    (!useful_for.is_zero()).then_some((newest, useful_for))
+}
+
+/// When the time of `nudge` is, or was if its alarm is still to come. A meeting that ended early
+/// leaves it where it moved it.
+fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
+    let usual = timestamp(nudge.day, nudge.part.time(), now)?;
+    if usual > now.timestamp() {
+        return Some(usual);
+    }
+    let planned = state.water_nudges.planned?;
+    let has_come = planned.at <= now.timestamp();
+    match nudge.cmp(&planned.nudge) {
+        Ordering::Equal if has_come || planned.was_moved => Some(planned.at),
+        Ordering::Greater if has_come => Some(usual),
+        _ => None,
+    }
+}
+
+/// Until when `nudge` is worth sending if its time is `at`.
+fn useful_until(nudge: Nudge, at: Timestamp, now: &Zoned) -> Option<Timestamp> {
+    Some(over_at(nudge, now)?.min(at + USEFUL_FOR))
+}
+
+/// When the next one's time is, or the day's end at midnight.
+fn over_at(nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
+    let next = Part::ALL.into_iter().find(|part| *part > nudge.part);
+    match next {
+        Some(next) => timestamp(nudge.day, next.time(), now),
+        None => timestamp(nudge.day.tomorrow().ok()?, Time::midnight(), now),
+    }
+}
+
+fn of_day(day: Date) -> [Nudge; 3] {
+    Part::ALL.map(|part| Nudge { day, part })
+}
+
+/// Whether the owner is behind for it, and neither it nor a later one went out.
+fn is_open(state: &State, nudge: Nudge) -> bool {
+    state.water_nudges.last_sent.is_none_or(|last| nudge > last)
+        && state.bottles.on(nudge.day) < nudge.part.needs()
+        && !giving_way::is_quiet(state, nudge.day)
+}

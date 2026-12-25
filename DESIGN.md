@@ -6,7 +6,7 @@ How Mavie looks and talks, for whoever builds a screen. The values (colours, siz
 
 - At most one main action per screen, in the action colour. Choices of equal weight never use that colour. The way out is always quiet and always there.
 - Trouble is said by Mavie, in place of what the screen says otherwise or in a card, and never as the owner's fault. The picture stays where it is.
-- Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at.
+- Mavie is never sad, hurt or disappointed. Missed days are never shown, counted or hinted at, and neither is water or food: a push about water is an invitation, and says nothing about how much there was.
 - Big movement belongs to check-ins. Everything else is short and never makes the owner wait.
 - No points, streaks, scores or charts.
 

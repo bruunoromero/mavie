@@ -29,6 +29,7 @@ mod test_week;
 mod tiny_version;
 mod turns;
 mod water;
+mod water_nudges;
 
 pub use anime::Anime;
 pub use celebration::Celebration;
@@ -61,6 +62,7 @@ pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 pub use tiny_version::TinyVersion;
 pub use water::BottleResponse;
 use water::Bottles;
+use water_nudges::WaterNudges;
 
 const DAY_ENDS_AT_HOUR: i64 = 4;
 /// No push is sent from midnight until then, except one the owner asks for.
@@ -216,6 +218,7 @@ pub struct State {
     notes_of_days: NotesOfDays,
     anime: Option<Anime>,
     bottles: Bottles,
+    water_nudges: WaterNudges,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -329,6 +332,13 @@ pub enum Message {
     NudgeComeback,
     /// Whether the owner ate in a way that did them good.
     Meals,
+    /// To drink water, around midday. Like the two below, it must never say that the owner is
+    /// behind, and no day gets the same one twice.
+    WaterMidday,
+    /// The same in the afternoon.
+    WaterAfternoon,
+    /// The same in the evening.
+    WaterEvening,
 }
 
 /// A push to send. As JSON, it is what the phone receives. The backend adds the words and the
@@ -756,7 +766,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             pushes.extend(state.test_weeks.take_due(now));
             pushes.extend(morning_push::take_due(&mut state, now));
             pushes.extend(nudges::take_due(&mut state, now));
-            // After those for Movement, which it stays away from.
+            // After those for Movement, which both stay away from.
+            pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
         }
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
@@ -785,11 +796,13 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     morning_push::plan(&mut state, now);
     nudges::plan(&mut state, now);
     meal_push::plan(&mut state, now);
+    water_nudges::plan(&mut state, now);
     let wakes = [
         state.test_weeks.next_wake(),
         state.morning_push.next_wake(),
         state.nudges.next_wake(),
         state.meal_push.next_wake(),
+        state.water_nudges.next_wake(),
     ];
     Outcome {
         next_wake: wakes.into_iter().flatten().min(),

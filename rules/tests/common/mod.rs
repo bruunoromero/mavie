@@ -3,7 +3,7 @@
 // Each test file compiles its own copy and uses only part of it.
 #![allow(dead_code)]
 
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ToSpan, Zoned};
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, Message, MovementSlot, Outcome, Push,
     Screen, Situation, State, handle, screen,
@@ -38,7 +38,39 @@ pub fn mark(id: FuelId, strong: bool) -> Action {
 
 /// Whether it is about another habit than Movement. Tests about Movement leave those out.
 pub fn is_apart_from_movement(push: &Push) -> bool {
-    matches!(push.message, Message::Meals)
+    push.message == Message::Meals || is_about_water(push)
+}
+
+pub fn is_about_water(push: &Push) -> bool {
+    use Message::{WaterAfternoon, WaterEvening, WaterMidday};
+    matches!(push.message, WaterMidday | WaterAfternoon | WaterEvening)
+}
+
+/// A first day with Mavie from 09:00 on, on which each of these happens and every alarm is on
+/// time. Tells what is sent until noon of the day after, with the time of `day`, or the whole
+/// one if it is on the next.
+pub fn sent_on(day: &str, steps: &[(&str, Action)]) -> Vec<(String, Push)> {
+    let mut mavie = Mavie::new();
+    let mut last = mavie.event(&format!("{day} 09:00"), Event::AppOpened);
+    let mut sent = Vec::new();
+    for (at, action) in steps {
+        let at = format!("{day} {at}");
+        // An alarm of the same minute comes after it.
+        let before = mavie.now(&at) - 1.second();
+        let before = before.strftime("%Y-%m-%d %H:%M:%S").to_string();
+        sent.extend(mavie.alarms_until(&before, last.next_wake));
+        last = mavie.owner(&at, action.clone());
+        assert!(last.pushes.is_empty(), "nothing is sent at once");
+    }
+    let noon = mavie.now(&format!("{day} 12:00")) + 1.day();
+    let noon = noon.strftime("%Y-%m-%d %H:%M").to_string();
+    sent.extend(mavie.alarms_until(&noon, last.next_wake));
+    for (at, _) in &mut sent {
+        if let Some(time) = at.strip_prefix(day) {
+            *at = time.trim().to_owned();
+        }
+    }
+    sent
 }
 
 /// Mavie with these notes since the morning of 2026-12-24, of which the ids in `strong` are

@@ -1,7 +1,7 @@
 //! How the pushes about Water and Meals give way: to Movement, to a meeting, and to an owner who
 //! rests or is away. Movement knows nothing of them.
 
-use crate::{State, absence, meeting, nudges, skip};
+use crate::{State, absence, launch_sequence, meeting, nudges, skip};
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 
 /// The least time between such a push and a Nudge for Movement.
@@ -29,6 +29,17 @@ pub(crate) fn close_nudge(
     nudges
         .filter(|nudge| nudge.duration_since(at).abs() < APART)
         .max()
+}
+
+/// Whether `at`, a time on `day`, belongs to Movement: a Nudge for it is close, the owner is just
+/// setting off, or the Launch Sequence is under way. One that merely stands on the home, long
+/// after its last Nudge, is not.
+pub(crate) fn is_for_movement(state: &State, day: Date, at: Timestamp, now: &Zoned) -> bool {
+    let sets_off = launch_sequence::set_off_at(state, day)
+        .is_some_and(|set_off| at.duration_since(set_off).abs() < APART);
+    let is_under_way = nudges::calls_for_slot(state, day, now.time_zone())
+        .is_some_and(|(first, last)| first <= at && at < last + APART);
+    sets_off || is_under_way || close_nudge(state, day, at, now).is_some()
 }
 
 /// The first time from `at` on, a time on `day`, that is in no meeting and far enough from every

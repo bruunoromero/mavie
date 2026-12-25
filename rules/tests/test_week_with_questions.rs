@@ -1,5 +1,5 @@
-//! The questions, the nudges and what is about other habits come while a week of test pushes runs, and must leave it
-//! exactly as it was.
+//! The questions, the nudges and what is about other habits come while a week of test pushes
+//! runs, and must leave it exactly as it was.
 
 mod common;
 
@@ -160,9 +160,10 @@ fn when_both_are_due_at_once_both_go_out_and_the_test_push_goes_first() {
         .map(|push| (push.message, push.test_push))
         .collect();
     assert_eq!(sent, [(Message::Test, Some(6)), (Message::Question, None)]);
-    assert_eq!(local(outcome.next_wake), "2026-12-25 13:10");
     let again = mavie.event("2026-12-25 10:30", AlarmFired);
     assert!(again.pushes.is_empty());
+    let next = mavie.next_test_push(again.next_wake).unwrap();
+    assert_eq!(next, mavie.now("2026-12-25 13:10"));
 }
 
 #[test]
@@ -182,7 +183,8 @@ fn one_late_alarm_for_both_treats_each_by_its_own_rule() {
 
         let sent: Vec<_> = outcome.pushes.iter().map(|push| push.test_push).collect();
         assert_eq!(sent, tests, "at {at}");
-        assert_eq!(local(outcome.next_wake), "2026-12-26 14:22");
+        let next = mavie.clone().next_test_push(outcome.next_wake).unwrap();
+        assert_eq!(next, mavie.now("2026-12-26 14:22"));
         let log = mavie.screen("2026-12-26 11:30").test_logs.remove(0);
         assert_eq!(log.pushes.len(), 12);
         assert_eq!(log.pushes[0].arrival, arrival, "at {at}");
@@ -214,6 +216,7 @@ fn a_question_that_need_not_be_asked_changes_no_test_push_either() {
 
         assert_eq!(outcome.pushes.len(), 1);
         assert_eq!(outcome.pushes[0].test_push, Some(6));
-        assert_eq!(local(outcome.next_wake), "2026-12-25 13:10");
+        let next = mavie.next_test_push(outcome.next_wake).unwrap();
+        assert_eq!(next, mavie.now("2026-12-25 13:10"));
     }
 }

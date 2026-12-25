@@ -210,8 +210,8 @@ fn a_second_absence_is_like_the_first() {
 
 #[test]
 fn opening_the_app_again_the_same_day_changes_nothing_stored() {
-    // Only then can the backend do without writing.
-    for (first, again) in [("09:00", "09:05"), ("10:40", "18:00"), ("19:20", "23:00")] {
+    // Only then can the backend do without writing. No alarm is due in between.
+    for (first, again) in [("09:00", "09:05"), ("10:40", "12:50"), ("19:20", "20:50")] {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-24 09:00", write_fuel(1, "Serra"));
         mavie.owner("2026-12-24 09:00", StartTestWeek);
