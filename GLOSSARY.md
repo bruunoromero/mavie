@@ -105,16 +105,16 @@ The one **Fuel** note the home shows today. It is another one tomorrow, and stro
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
-Something small that Mavie suggests by themselves on a calm home, such as a **Theme** or the **Boredom Question**. There is at most one a day, never by a push, and no answer is fine too.
+Something small that Mavie suggests by themselves on a calm home, such as the **Boredom Question**. There is at most one a day, never by a push, and no answer is fine too.
 _Avoid_: Suggestion, tip, offer (as its name)
 
 **Target Review**:
 The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without **Rest** or an **Absence**. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
 _Avoid_: Assessment, evaluation, progress
 
-**Theme**:
-An optional small variation for a fortnight to keep **Movement** from getting boring. It is a **Proposal**: accepted, it goes along in the **Launch Sequence** until the fortnight ends or the owner ends it. Nothing asks whether they did it. One that needs a **Movement Place** is offered only while that is ticked.
-_Avoid_: Challenge, quest, program
+**Company**:
+Something to enjoy along the way, such as music, an episode, a podcast or an audiobook. Mavie names one in a single line when it is time to move, another one each day, and only what fits the **Movement Places**. There is nothing to answer, and Mavie never asks what the owner likes, or whether they did it.
+_Avoid_: Theme, motivation, reward, challenge
 
 **Boredom Question**:
 "What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages or the activity at once. A response is always the owner's. It is anything they say about moving, on any day and at any time: a **Check-in**, **Setting Off**, a **Tiny Version**, a **Meeting**, **Rest**, another **Conscious Skip**, or a day that becomes a **Home Day** or an **Office Day**. Once a **Nudge** went out that day, it is also anything else about **Movement**, such as another **Movement Slot**, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
