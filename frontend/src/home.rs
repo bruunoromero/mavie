@@ -359,8 +359,10 @@ pub fn Home(
                 Some((title, lead)) => says(title, lead),
                 None => words(i18n, &today),
             };
-            // What went wrong takes the place of all that Mavie says.
-            let quote = today.comeback_note.clone().filter(|_| !is_alert);
+            // What went wrong takes the place of all that Mavie says, and only the Comeback itself
+            // leads with the note.
+            let has_quote = !is_alert && today.topic == Topic::Now(Situation::Comeback);
+            let quote = today.comeback_note.clone().filter(|_| has_quote);
             let lead = lead.map(IntoAny::into_any);
             let actions = actions(i18n, today, backend, detour, is_changing_meals, pages);
             view! {

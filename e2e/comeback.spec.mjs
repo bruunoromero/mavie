@@ -18,6 +18,11 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   await expect(mavie.main.getByText("Dormir bem", { exact: true })).toHaveCount(0);
   const offered = [EPISODE, AT_HOME, "Hoje é diferente"];
   await mavie.offers(offered);
+  await mavie.tap("Hoje é diferente");
+  await mavie.says("Como é hoje?");
+  await expect(mavie.main.getByText("“Subir a serra com eles”")).toHaveCount(0);
+  await mavie.tap("Voltar");
+  await mavie.offers(offered);
 
   // A choice that isn't saved is not shown as made, and nothing is lost.
   await page.route("**/api/actions", (route) => route.abort());

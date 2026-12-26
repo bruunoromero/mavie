@@ -1,4 +1,5 @@
-//! Later: now isn't the moment, and nobody asks why. Mavie calls again after half an hour, and then the Launch Sequence is at its first step.
+//! Later: now isn't the moment, and nobody asks why. Mavie calls again after half an hour, and
+//! then the Launch Sequence is at its first step.
 
 use crate::{MovementSlot, Settings, State, day_of, nudges, skip};
 use jiff::{
