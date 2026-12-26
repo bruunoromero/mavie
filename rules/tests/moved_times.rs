@@ -5,8 +5,9 @@ mod common;
 
 use common::{Mavie, clock, is_about_water, move_slot, pick};
 use mavie_rules::{
-    Action::{EndLater, Later, Set},
+    Action::{CheckIn, Later, Set, UndoCheckIn},
     Event::{AlarmFired, AppOpened},
+    Habit::Movement,
     Message,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     Setting::{FirstNudge, MealsAt, SilentFrom, SilentUntil, WaterTime},
@@ -176,7 +177,8 @@ fn what_the_owner_says_in_between_holds_after_a_slot_is_moved_back() {
 
     // The end of the old one.
     let mut mavie = moved_away(Some("12:50"));
-    mavie.owner("2026-12-25 12:53", EndLater);
+    mavie.owner("2026-12-25 12:53", CheckIn(Movement));
+    mavie.owner("2026-12-25 12:53", UndoCheckIn(Movement));
     after_moving(&mut mavie, "12:54", "13:00");
     assert_eq!(mavie.situation("2026-12-25 12:54"), GetUp(Lunch));
 

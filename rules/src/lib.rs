@@ -139,11 +139,7 @@ pub enum Action {
     ShrinkTo(TinyVersion),
     /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
     /// wait for half an hour, and the Launch Sequence is then at its first step.
-    #[serde(rename = "in_meeting")]
     Later,
-    /// What only an older app still says: the Later is already over. The nudges stay as they are.
-    #[serde(rename = "end_meeting")]
-    EndLater,
     /// Says how the owner ate today. It does nothing if `day` is over, and it is no check-in for
     /// Movement.
     AnswerMeals {
@@ -357,7 +353,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             launch_sequence::set_off(&mut state, Some(tiny), now);
         }
         Event::Owner(Action::Later) => later::start(&mut state, now),
-        Event::Owner(Action::EndLater) => later::end(&mut state, now),
         Event::Owner(Action::Rest) => skip::rest(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => {
             skip::take_back(&mut state, now);

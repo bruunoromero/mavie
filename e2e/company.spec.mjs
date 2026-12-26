@@ -43,18 +43,18 @@ test("the way has one line all day, and another one the next day", async ({ mavi
 
 test("an app left open has another one on the next day", async ({ mavie }) => {
   await setOff(mavie, FRIDAY);
-  await expect(mavie.main.getByText(LINES[FRIDAY])).toBeVisible();
+  await expect(mavie.main.getByText(LINES[FRIDAY], { exact: true })).toBeVisible();
   await mavie.passUntil("2026-12-26 18:50");
   await mavie.tap("Tô indo");
   await mavie.says(ON_THE_WAY);
-  await expect(mavie.main.getByText(LINES["2026-12-26"])).toBeVisible();
-  await expect(mavie.main.getByText(LINES[FRIDAY])).toHaveCount(0);
+  await expect(mavie.main.getByText(LINES["2026-12-26"], { exact: true })).toBeVisible();
+  await expect(mavie.main.getByText(LINES[FRIDAY], { exact: true })).toHaveCount(0);
 });
 
 test("an episode goes when the treadmill does", async ({ mavie }) => {
   // The check-in keeps a Comeback away.
   await setOff(mavie, EPISODE_DAY, { check_ins: [{ habit: "movement", day: "2027-01-02" }] });
-  const line = mavie.main.getByText(EPISODE_LINE);
+  const line = mavie.main.getByText(EPISODE_LINE, { exact: true });
   await expect(line).toBeVisible();
   await mavie.tap("Ajustes");
   await mavie.switch("Esteira").tap();
@@ -62,7 +62,7 @@ test("an episode goes when the treadmill does", async ({ mavie }) => {
   await mavie.tap("Fechar");
   await mavie.says(ON_THE_WAY);
   await expect(line).toHaveCount(0);
-  await expect(mavie.main.getByText("Um podcast engraçado vai bem.")).toBeVisible();
+  await expect(mavie.main.getByText("Um podcast engraçado vai bem.", { exact: true })).toBeVisible();
 });
 
 test("whoever had a Theme or was asked what got boring sees nothing of either", async ({ mavie }) => {

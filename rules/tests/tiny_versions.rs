@@ -5,7 +5,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day, write_fuel};
 use mavie_rules::{
-    Action::{self, CheckIn, EndLater, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -102,7 +102,10 @@ fn what_ends_the_way_there_ends_it_too() {
         (&[&pick(AfterWork)][..], Planned(AfterWork)),
         (&[&answer(Skip)], Skipped),
         (&[&answer(Skip), &TakeBackSkip], Question),
-        (&[&Later, &EndLater], GetUp(Lunch)),
+        (
+            &[&Later, &CheckIn(Movement), &UndoCheckIn(Movement)],
+            GetUp(Lunch),
+        ),
         (&[&SetOff], OnTheWay),
         (&[&ShrinkTo(AtHome)], Situation::Tiny(AtHome)),
         // These only cover it.

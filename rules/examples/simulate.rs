@@ -1,5 +1,5 @@
 //! Lets made-up owners live with Mavie for weeks and checks what must hold on every day,
-//! however events, alarms, meetings and travel fall together. What a push says and when is up
+//! however events, alarms, Laters and travel fall together. What a push says and when is up
 //! to the tests; this finds the combinations that nobody thought of.
 //!
 //! `npm run simulate` runs it, and can compare with an older version (`scripts/simulate.sh`).
@@ -29,7 +29,7 @@ const ZONES: [&str; 5] = [
     "Europe/Lisbon",
     "Pacific/Auckland",
 ];
-/// Half of what owners do is close to these, because pushes, slots and meetings meet there.
+/// Half of what owners do is close to these, because pushes, slots and Laters meet there.
 const BUSY_TIMES: [(i8, i8); 16] = [
     (10, 31),
     (12, 30),
@@ -521,10 +521,9 @@ impl Doing {
             28..=30 => json!({ "answer": "skip" }),
             31..=34 => json!("rest"),
             35..=38 => json!("take_back_skip"),
-            39..=43 => json!("set_off"),
+            39..=43 | 59..=64 => json!("set_off"),
             44..=46 => json!({ "shrink_to": dice.one_of(&["treadmill_episode", "at_home"]) }),
-            47..=58 => json!("in_meeting"),
-            59..=64 => json!("end_meeting"),
+            47..=58 => later(),
             65..=66 => json!("start_test_week"),
             67 if dice.percent(20) => json!("stop_test_week"),
             67..=69 => {
@@ -1017,7 +1016,8 @@ impl<'a> Life<'a> {
         }
         let screen = screen(&self.state, &self.now);
         let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
-        self.record.push(("situation".to_owned(), situation));
+        self.record
+            .push(("situation".to_owned(), with_new_name(&situation)));
     }
 
     /// What if the owner opened the app now and set a time? Changes nothing.
@@ -1306,11 +1306,12 @@ impl<'a> Life<'a> {
         if is_for_movement && (screen["checked_in"] == true || screen["answer"] == "skip") {
             self.problem("Movement after a check-in or a skip");
         }
-        let meeting = &screen["meeting"];
-        let back_at = meeting["back_at"].as_str();
+        // `meeting` is its name on `main`.
+        let later = screen.get("later").unwrap_or(&screen["meeting"]);
+        let back_at = later["back_at"].as_str();
         let back_at = back_at.map(|it| it.parse::<Timestamp>().unwrap());
-        if meeting["ended"] == false && back_at.is_some_and(|back_at| back_at > now) {
-            self.problem("a push in a meeting");
+        if later["ended"] == false && back_at.is_some_and(|back_at| back_at > now) {
+            self.problem("a push during a Later");
         }
         let is_close = self
             .last_nudge
@@ -1434,6 +1435,17 @@ fn screen_json(state: &State, now: &Zoned) -> Value {
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
     name.as_str().unwrap().to_owned()
+}
+
+/// `main` still calls this situation `InMeeting`, so only what really differs is shown. It can go
+/// once `main` has the new name, and so can the old names in `later` and in `check`.
+fn with_new_name(situation: &str) -> String {
+    situation.replace("InMeeting", "Later")
+}
+
+fn later() -> Value {
+    let is_known = serde_json::from_value::<Action>(json!("later")).is_ok();
+    json!(if is_known { "later" } else { "in_meeting" })
 }
 
 /// What the owner measures in a test week.

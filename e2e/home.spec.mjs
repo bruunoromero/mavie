@@ -166,7 +166,7 @@ test("a start counts before the question has an answer, and opens a flower of th
   await flowers("Duas flores abertas nesta semana");
   await mavie.tap("Hoje é diferente");
   await mavie.tap("Já comecei");
-  await expect(mavie.main.getByText("A terceira flor abriu. Semana feita!")).toBeVisible();
+  await expect(mavie.main.getByText("A terceira flor abriu. Semana feita!", { exact: true })).toBeVisible();
   await flowers("Três flores abertas nesta semana. Semana feita!");
   expect((await mavie.screen()).checked_in).toBe(true);
   // Neither the question nor a nudge comes any more that day.

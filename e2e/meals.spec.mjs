@@ -41,9 +41,9 @@ test("it is offered from 20:00 until the day ends, also in an app that stays ope
   await mavie.passUntil(`${FRIDAY} 20:00`);
   await mavie.tap(WAY_IN);
   await mavie.tap("Sim");
-  await expect(mavie.main.getByText("Aproveita a noite.")).toBeVisible();
+  await expect(mavie.main.getByText("Aproveita a noite.", { exact: true })).toBeVisible();
   await mavie.passUntil(`${FRIDAY} 22:00`);
-  await expect(mavie.main.getByText("Dorme bem.")).toBeVisible();
+  await expect(mavie.main.getByText("Dorme bem.", { exact: true })).toBeVisible();
 
   // The next day has nothing to ask yet, whatever the address says.
   await mavie.passUntil("2026-12-26 09:00");
@@ -64,7 +64,7 @@ test("an answer can be changed, and one that isn't saved is told", async ({ mavi
   await mavie.offers([...CHOICES, "Voltar"]);
   await mavie.tap("Não");
   await mavie.says("Valeu por me contar.");
-  await expect(mavie.main.getByText("Amanhã tem café da manhã de novo.")).toBeVisible();
+  await expect(mavie.main.getByText("Amanhã tem café da manhã de novo.", { exact: true })).toBeVisible();
 
   // From the home it leads to the choices at once.
   await mavie.tap("Voltar");
@@ -90,7 +90,7 @@ test("an answer can be changed, and one that isn't saved is told", async ({ mavi
   expect((await mavie.screen()).meal_answer).toBe("yes");
   await page.reload();
   await mavie.says("Boa! Conta para hoje.");
-  await expect(mavie.main.getByText("Dorme bem.")).toBeVisible();
+  await expect(mavie.main.getByText("Dorme bem.", { exact: true })).toBeVisible();
 });
 
 test("the question fits the smallest iPhone, also with large text", async ({ mavie }) => {

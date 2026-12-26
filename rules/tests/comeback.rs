@@ -5,9 +5,7 @@ mod common;
 
 use common::{Mavie, answer, is_about_another_habit, mark, pick, set_day, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{
-        CheckIn, DeleteFuel, EndLater, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn,
-    },
+    Action::{CheckIn, DeleteFuel, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
@@ -143,7 +141,10 @@ fn it_stands_all_day_until_night() {
 fn choosing_a_tiny_version_leads_to_its_step_and_whatever_ends_it_back_here() {
     for (ends, then) in [
         (vec![Later], Situation::Later),
-        (vec![Later, EndLater], Comeback),
+        (
+            vec![Later, CheckIn(Movement), UndoCheckIn(Movement)],
+            Comeback,
+        ),
         (vec![answer(Skip)], Skipped),
         (vec![answer(Skip), TakeBackSkip], Comeback),
         (vec![Rest], Resting),

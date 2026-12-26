@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{self, CheckIn, EndLater, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -275,7 +275,7 @@ fn whoever_already_goes_or_told_about_a_later_is_not_asked() {
         &[SetOff][..],
         &[ShrinkTo(AtHome)],
         &[Later],
-        &[Later, EndLater],
+        &[Later, SetOff],
         &[SetOff, Later],
         // Back at their step, as before.
         &[SetOff, Rest, TakeBackSkip],

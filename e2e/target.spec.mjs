@@ -26,7 +26,7 @@ for (const { answer, reply, target } of [
     await page.route("**/api/actions", (route) => route.abort());
     await mavie.tap(answer);
     await mavie.says("Não consegui salvar.");
-    await expect(mavie.main.getByText(TITLE)).toBeVisible();
+    await expect(mavie.main.getByText(TITLE, { exact: true })).toBeVisible();
     await page.unroute("**/api/actions");
     await mavie.tap(answer);
     await expect(mavie.proposal).toContainText(reply);

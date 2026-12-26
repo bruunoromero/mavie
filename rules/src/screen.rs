@@ -84,7 +84,7 @@ pub struct Screen {
     #[serde(default)]
     pub(crate) newer_tiny: Option<TinyVersion>,
     /// The last Later, for as long as the Launch Sequence goes by it.
-    #[serde(default, rename = "meeting")]
+    #[serde(default)]
     pub(crate) later: Option<LaterShown>,
     /// Whether today is a Home Day in a Lapse. An older app asks as on any other day.
     #[serde(default)]
@@ -257,7 +257,6 @@ impl Screen {
             // These hide a Later, so nothing proves that it is missing.
             Action::Later if self.checked_in || self.is_office_day() => false,
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
-            Action::EndLater => self.later.is_some_and(|later| !later.ended),
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }

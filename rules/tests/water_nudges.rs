@@ -215,14 +215,14 @@ fn in_a_later_it_waits_for_its_end() {
     assert_eq!(told(&[("12:50", MEETING)]), ["13:20", "17:00", "21:00"]);
     assert_eq!(told(&[("12:30", MEETING)]), ["13:00", "17:00", "21:00"]);
     // It ended before anything had to wait.
-    let early = [("12:50", MEETING), ("12:55", Action::EndLater)];
+    let early = [("12:50", MEETING), ("12:55", Action::CheckIn(Movement))];
     assert_eq!(told(&early), ["13:00", "17:00", "21:00"]);
     // Like the Nudges for Movement, it stays where the Later moved it.
-    let ended = [("12:50", MEETING), ("13:05", Action::EndLater)];
+    let ended = [("12:50", MEETING), ("13:05", Action::CheckIn(Movement))];
     assert_eq!(told(&ended), ["13:20", "17:00", "21:00"]);
     let again = [
         ("12:50", MEETING),
-        ("13:05", Action::EndLater),
+        ("13:05", Action::CheckIn(Movement)),
         ("13:10", MEETING),
     ];
     assert_eq!(told(&again), ["13:40", "17:00", "21:00"]);

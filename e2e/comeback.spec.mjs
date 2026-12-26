@@ -13,9 +13,9 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   const page = await mavie.open();
   await mavie.says("Que bom te ver!");
   await expect(mavie.main.getByText("“Subir a serra com eles”")).toBeVisible();
-  await expect(mavie.main.getByText("Foi você quem escreveu isso. Vamos de pouquinho?")).toBeVisible();
+  await expect(mavie.main.getByText("Foi você quem escreveu isso. Vamos de pouquinho?", { exact: true })).toBeVisible();
   // Not beside it.
-  await expect(mavie.main.getByText("Dormir bem")).toHaveCount(0);
+  await expect(mavie.main.getByText("Dormir bem", { exact: true })).toHaveCount(0);
   const offered = [EPISODE, AT_HOME, "Hoje é diferente"];
   await mavie.offers(offered);
 
@@ -34,10 +34,9 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   await mavie.says("Combinado!");
   // It asks for no time.
   await mavie.offers(["Já posso ir"]);
-  await mavie.act("end_meeting");
-  await page.reload();
-  await mavie.tap(AT_HOME);
-  await mavie.tap("Comecei");
+  await mavie.tap("Já posso ir");
+  await mavie.says("Me avisa quando chegar.");
+  await mavie.tap("Cheguei");
   await expect(mavie.button("Desfazer")).toBeVisible();
 
   await page.close();
@@ -50,7 +49,7 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
   await mavie.setUp(`${FRIDAY} 18:44`, { ...lapse, fuel: [] });
   await mavie.open();
   await mavie.says("Que bom te ver!");
-  await expect(mavie.main.getByText("Vamos de pouquinho? Conta igualzinho.")).toBeVisible();
+  await expect(mavie.main.getByText("Vamos de pouquinho? Conta igualzinho.", { exact: true })).toBeVisible();
   await mavie.passUntil(`${FRIDAY} 19:01`);
   await mavie.says("Que bom te ver!");
   await mavie.tap("Hoje é diferente");

@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
-    Action::{CheckIn, EndLater, Later, Rest, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{CheckIn, Later, Rest, SetOff, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
@@ -14,7 +14,7 @@ use mavie_rules::{
     },
     Mood,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
-    PushTrouble, Screen,
+    PushTrouble,
     Situation::{
         self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped,
         Started,
@@ -173,10 +173,10 @@ fn the_home_waits_and_is_then_at_the_first_step() {
 fn a_later_that_ends_early_leaves_the_nudges_as_they_are() {
     let mut mavie = lunch_later("12:46");
 
-    mavie.owner(&on("12:52"), EndLater);
-    mavie.owner(&on("12:52"), EndLater);
+    mavie.owner(&on("12:52"), SetOff);
+    mavie.owner(&on("12:52"), SetOff);
 
-    assert_eq!(mavie.situation(&on("12:52")), GetUp(Lunch));
+    assert_eq!(mavie.situation(&on("12:52")), OnTheWay);
     assert_eq!(times(&mavie, "12:52"), ["13:16", "13:26", "13:36"]);
 
     // The next Later is a new one.
@@ -306,26 +306,32 @@ fn the_call_after_an_early_later_comes_once_and_only_while_it_helps() {
 fn a_later_right_before_the_slot_after_an_early_one_uses_nothing_up() {
     // The first is over by a tap, but its call is still to come.
     let mut mavie = early_later("18:12");
-    mavie.owner(&on("18:14"), EndLater);
+    mavie.owner(&on("18:14"), SetOff);
 
     mavie.owner(&on("18:16"), Later);
 
     assert_eq!(times(&mavie, "18:16"), ["18:46", "18:56", "19:06", "19:16"]);
 }
 
+/// A check-in ends a Later for good, also when the owner takes it back.
+fn end_by_mistake(mavie: &mut Mavie, time: &str) {
+    mavie.owner(&on(time), CheckIn(Movement));
+    mavie.owner(&on(time), UndoCheckIn(Movement));
+}
+
 #[test]
 fn a_nudge_does_not_ask_about_a_later_that_the_owner_ended() {
     let mut mavie = lunch_later("12:46");
-    mavie.owner(&on("12:52"), EndLater);
+    end_by_mistake(&mut mavie, "12:52");
     assert_eq!(rest(&mavie, "12:52")[0], ("13:16".to_owned(), NudgeAfter));
 
     let mut mavie = lunch_until("13:20");
     mavie.owner(&on("13:20"), Later);
-    mavie.owner(&on("13:30"), EndLater);
+    end_by_mistake(&mut mavie, "13:30");
     assert_eq!(rest(&mavie, "13:30"), [("13:50".to_owned(), NudgeLast)]);
 
     let mut mavie = early_later("15:05");
-    mavie.owner(&on("15:10"), EndLater);
+    end_by_mistake(&mut mavie, "15:10");
     assert_eq!(mavie.situation(&on("15:10")), GetUp(AfterWork));
     assert_eq!(rest(&mavie, "15:10")[0], ("15:35".to_owned(), NudgeAfter));
 }
@@ -333,7 +339,7 @@ fn a_nudge_does_not_ask_about_a_later_that_the_owner_ended() {
 #[test]
 fn a_later_that_ends_early_leaves_the_slot_where_it_was() {
     let mut mavie = lunch_later("12:46");
-    mavie.owner(&on("12:50"), EndLater);
+    end_by_mistake(&mut mavie, "12:50");
     let screen = mavie.screen(&on("12:50"));
 
     assert!(!screen.slot_came(&mavie.now(&on("12:50"))));
@@ -506,7 +512,7 @@ fn mavie_stays_up_until_after_the_last_of_several_nudges() {
     mavie.owner(&on("09:00"), pick(AfterWork));
     // Two are still to come, and then wait once more.
     mavie.owner(&on("19:01"), Later);
-    mavie.owner(&on("19:20"), EndLater);
+    mavie.owner(&on("19:20"), SetOff);
     mavie.owner(&on("19:30"), Later);
 
     assert_eq!(times(&mavie, "19:31"), ["20:00", "20:10"]);
@@ -545,7 +551,7 @@ fn nothing_is_moved_into_the_silent_hours() {
     assert_eq!(back(&mavie, "23:41"), None);
     // The owner can still go when it is over.
     assert_eq!(mavie.situation(&on("23:41")), Situation::Later);
-    mavie.owner(&on("23:50"), EndLater);
+    end_by_mistake(&mut mavie, "23:50");
     assert_eq!(mavie.situation(&on("23:50")), GetUp(AfterWork));
     assert_eq!(mavie.situation("2026-12-26 00:39"), GetUp(AfterWork));
     assert_eq!(mavie.situation("2026-12-26 00:40"), Night);
@@ -627,15 +633,12 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     let mut mavie = lunch_until("12:46");
     let tapped = mavie.now(&on("12:46"));
     assert!(mavie.screen(&on("12:46")).lacks(&Later, &tapped));
-    assert!(!mavie.screen(&on("12:46")).lacks(&EndLater, &tapped));
 
     mavie.owner(&on("12:46"), Later);
     assert!(!mavie.screen(&on("12:47")).lacks(&Later, &tapped));
-    assert!(mavie.screen(&on("12:47")).lacks(&EndLater, &tapped));
 
-    mavie.owner(&on("12:47"), EndLater);
+    mavie.owner(&on("12:47"), SetOff);
     assert!(mavie.screen(&on("12:47")).lacks(&Later, &tapped));
-    assert!(!mavie.screen(&on("12:47")).lacks(&EndLater, &tapped));
 
     // One that ran out by the clock is not the next one.
     let mut mavie = lunch_later("12:46");
@@ -656,24 +659,8 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
 }
 
 #[test]
-fn the_screen_of_an_older_backend_knows_no_later() {
-    let mavie = lunch_later("12:46");
-    let mut older = serde_json::to_value(mavie.screen(&on("12:50"))).unwrap();
-    older.as_object_mut().unwrap().remove("meeting").unwrap();
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.situation(&mavie.now(&on("12:50"))), GetUp(Lunch));
-}
-
-#[test]
-fn what_is_stored_and_sent_still_calls_it_a_meeting() {
-    let name = |action| serde_json::to_value(action).unwrap();
-    assert_eq!(name(Later), "in_meeting");
-    assert_eq!(name(EndLater), "end_meeting");
-    let message = serde_json::to_value(NudgeAfterLater).unwrap();
-    assert_eq!(message, "nudge_after_meeting");
-
-    // An early one whose call went out, as an older version stored it.
+fn it_is_stored_as_a_meeting() {
+    // An early one whose call went out.
     let stored = serde_json::json!({
         "answers": { DAY: { "slot": "after_work" } },
         "meeting": {
@@ -687,13 +674,13 @@ fn what_is_stored_and_sent_still_calls_it_a_meeting() {
             "slot": "after_work",
             "place": { "after_early_meeting": "2026-12-25T18:35:00Z" },
         }] },
+        "wordings": { "own": { "nudge_after_meeting": 2 } },
     });
     let mavie = Mavie::stored(&stored.to_string());
     assert_eq!(mavie.situation(&on("15:10")), Situation::Later);
     assert_eq!(rest(&mavie, "15:34"), own_series());
-    let screen = serde_json::to_value(mavie.screen(&on("15:10"))).unwrap();
-    assert_eq!(screen["meeting"]["back_at"], "2026-12-25T18:35:00Z");
     let state = mavie.clone().owner(&on("15:10"), Later).state;
     let state = serde_json::to_value(state).unwrap();
     assert_eq!(state["meeting"]["told_at"], "2026-12-25T18:05:00Z");
+    assert_eq!(state["wordings"]["own"]["nudge_after_meeting"], 2);
 }

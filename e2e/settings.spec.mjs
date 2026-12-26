@@ -181,7 +181,7 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await mavie.tap("Fechar");
   await expect(mavie.bottle("0 de 3")).toBeVisible();
   await mavie.tap("Comecei");
-  await expect(mavie.main.getByText("A segunda flor abriu. Semana feita!")).toBeVisible();
+  await expect(mavie.main.getByText("A segunda flor abriu. Semana feita!", { exact: true })).toBeVisible();
 });
 
 for (const textSize of TEXT_SIZES) {

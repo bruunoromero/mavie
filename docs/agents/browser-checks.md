@@ -37,6 +37,7 @@ test("the last slot comes", async ({ mavie }) => {
 ```
 
 - Set the time with `setUp`; never look for a time zone where the hour fits. The state is any part of the rules' `State` as JSON, and `mavie.state()` gives what is stored now. Setting the time fires the alarm, so what is due by then happens, but only once: to see several pushes, go from one to the next.
+- On the home, look for a text below the title with `{ exact: true }`: once an answer was tapped, title and text also stand together where only VoiceOver finds them.
 - The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
 - `mavie.offers` leaves out the answers to a Proposal (`mavie.proposal`), as it does the foot.
 - `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker. `shownByPhone` gives what an iPhone shows without one.
