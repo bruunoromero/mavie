@@ -544,6 +544,10 @@
       "wording_7": {
         "title": "Vamos nessa?",
         "body": "Põe uma música e vem."
+      },
+      "wording_8": {
+        "title": "Vamos dar uma volta?",
+        "body": "É só abrir a porta e andar."
       }
     },
     "nudge_on_the_way": {
@@ -562,6 +566,10 @@
       "wording_4": {
         "title": "Já está por lá?",
         "body": "Um toque e a gente comemora."
+      },
+      "wording_5": {
+        "title": "Já está lá fora?",
+        "body": "Um toque e já conta."
       }
     },
     "nudge_tiny_version": {
@@ -602,6 +610,11 @@
         "title": "Oi! Vamos no seu ritmo?",
         "body": "Tem um jeitinho fácil te esperando.",
         "title_with_note": "Vamos no seu ritmo?"
+      },
+      "wording_5": {
+        "title": "Que tal uma voltinha hoje?",
+        "body": "Dez minutos na rua já contam.",
+        "title_with_note": "Que tal uma voltinha hoje?"
       }
     },
     "weekly": {
@@ -651,6 +664,11 @@
         "title": "Que tal algo bem fácil?",
         "body": "Escolhe um jeitinho e eu vou junto.",
         "title_with_note": "Que tal algo bem fácil?"
+      },
+      "wording_6": {
+        "title": "Bora dar uma voltinha?",
+        "body": "É só sair e andar. Vale igual.",
+        "title_with_note": "Bora dar uma voltinha?"
       }
     },
     "nudge_after_meeting": {
@@ -691,6 +709,10 @@
       "wording_6": {
         "title": "Não precisa ser perfeito.",
         "body": "É só começar. O resto vem depois."
+      },
+      "wording_7": {
+        "title": "Uma volta no quarteirão?",
+        "body": "Dez minutos lá fora já contam."
       }
     },
     "meals": {

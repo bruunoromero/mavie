@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Mavie, answer, move_slot, pick, set_day, write_fuel};
+use common::{Mavie, all_choices, answer, move_slot, pick, set_day, write_fuel};
 use jiff::Timestamp;
 use mavie_rules::{
     Action::{
@@ -15,13 +15,14 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Event::{self, AppOpened, Owner, PhoneGone, PhoneSaved},
     Habit::Movement,
-    MovementPlace,
+    MovementPlace::{self, Gym, Outside, Treadmill},
     MovementSlot::AfterWork,
     Page, Proposal, Screen, Setting,
     Situation::Question,
     SubscriptionFingerprint,
     Theme::{
         self, BackAndForth, CharacterWorkout, DanceFloor, NewPlaylist, OldFavorite, SavedEpisode,
+        SurpriseMachine, WalkWithStory,
     },
     TinyVersion::AtHome,
 };
@@ -462,6 +463,43 @@ fn a_theme_is_only_to_choose_while_mavie_offers_it() {
     // The app can still show those that an older version had to choose from.
     life.then(AT, say(BoredomAnswer::Theme(CharacterWorkout)));
     assert_eq!(life.mavie.screen(AT).theme, Some(CharacterWorkout));
+}
+
+#[test]
+fn the_themes_to_choose_need_no_place_that_is_not_ticked() {
+    let needs = |theme: Theme| -> &[MovementPlace] {
+        match theme {
+            SavedEpisode => &[Treadmill],
+            OldFavorite | SurpriseMachine => &[Gym],
+            WalkWithStory => &[Treadmill, Outside],
+            DanceFloor => &[MovementPlace::Home],
+            NewPlaylist | BackAndForth | CharacterWorkout => &MovementPlace::ALL,
+        }
+    };
+    for choice in all_choices() {
+        let mut life = Life::new();
+        let chosen = life.mavie.choose_places("2026-12-24 20:30", &choice);
+        life.wake = chosen.next_wake;
+        assert!(life.asks_on_opening("2026-12-30 09:00"));
+        // There are always as many as it has room for.
+        let themes = themes_to_choose(&life);
+        assert_eq!(themes.len(), 3, "{choice:?}");
+        for theme in themes {
+            let can = needs(theme).iter().any(|place| choice.contains(place));
+            assert!(can, "{theme:?} at {choice:?}");
+        }
+    }
+
+    // While the question stands.
+    let mut life = asked_after(&[]);
+    life.mavie.choose_places(AT, &[Outside]);
+    life.then(AT, AppOpened);
+    assert_eq!(
+        themes_to_choose(&life),
+        [NewPlaylist, BackAndForth, WalkWithStory]
+    );
+    life.then(AT, say(BoredomAnswer::Theme(WalkWithStory)));
+    assert_eq!(life.mavie.screen(AT).theme, Some(WalkWithStory));
 }
 
 #[test]

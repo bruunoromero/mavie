@@ -2,13 +2,17 @@
 
 mod common;
 
-use common::{Mavie, pick, with_notes};
+use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, SendTest, StartTestWeek},
-    Event::AlarmFired,
+    Action::{CheckIn, DeleteFuel, SendTest, SetOff, StartTestWeek},
+    Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
-    Message::{self, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast},
+    Message::{
+        self, Comeback, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast,
+        NudgeOnTheWay,
+    },
+    MovementPlace::{self, Gym, Home, Outside, Treadmill},
     MovementSlot::Lunch,
     Push,
 };
@@ -221,4 +225,128 @@ fn no_two_wordings_of_a_message_are_the_same() {
             assert!(!words[..at].contains(one), "{name}");
         }
     }
+}
+
+/// What names a place, or what is done there, and the places of which one must then be ticked.
+const NAMES_A_PLACE: [(&str, &[MovementPlace]); 12] = [
+    ("academia", &[Gym]),
+    ("aparelho", &[Gym]),
+    ("esteira", &[Treadmill]),
+    ("episódio", &[Treadmill]),
+    // Both are offered.
+    ("episódio ou 10 minutos", &[Home, Outside]),
+    ("em casa", &[Home]),
+    ("aqui mesmo", &[Home]),
+    ("na rua", &[Outside]),
+    ("lá fora", &[Outside]),
+    ("quarteirão", &[Outside]),
+    ("sair e andar", &[Outside]),
+    ("a porta e andar", &[Outside]),
+];
+
+/// Which wordings of a message name no place but these, whether or not a note is below them.
+fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
+    let name = serde_json::to_value(message).unwrap();
+    let words = &locale()[name.as_str().unwrap()];
+    let fits = |number: &u8| {
+        let words = words[&format!("wording_{number}")].to_string();
+        let words = words.to_lowercase();
+        let mut named = NAMES_A_PLACE.iter().filter(|(it, _)| words.contains(it));
+        named.all(|(_, places)| places.iter().any(|place| choice.contains(place)))
+    };
+    let count = u8::try_from(words.as_object().unwrap().len()).unwrap();
+    (1..=count).filter(fits).collect()
+}
+
+/// What goes out by itself in weeks at these places, with a note or without any: some in which the
+/// owner moves in the end or sets off first, and as many in a Lapse.
+fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 2] {
+    let mut mavie = with_notes(notes, &[]);
+    mavie.choose_places("2026-12-24 09:00", choice);
+    let mut lapsed = mavie.clone();
+
+    let mut in_time = sent(&mut mavie, &DAYS);
+    in_time.extend(sent(&mut mavie, &["2027-01-05", "2027-01-08"]));
+    for day in ["2027-01-09", "2027-01-10"] {
+        mavie.owner(&format!("{day} 09:00"), pick(Lunch));
+        let set_off = mavie.owner(&format!("{day} 12:44"), SetOff);
+        let of_day = mavie.alarms_until(&format!("{day} 13:30"), set_off.next_wake);
+        in_time.extend(of_day.into_iter().map(|(_, push)| push));
+        mavie.owner(&format!("{day} 13:31"), CheckIn(Movement));
+    }
+
+    // Without any use of the app, it would be an Absence.
+    let mut in_lapse = Vec::new();
+    for (opened, until) in [("2026-12-25", "2027-01-01"), ("2027-01-02", "2027-01-12")] {
+        let opened = lapsed.event(&format!("{opened} 09:00"), AppOpened);
+        let of_weeks = lapsed.alarms_until(&format!("{until} 23:59"), opened.next_wake);
+        in_lapse.extend(of_weeks.into_iter().map(|(_, push)| push));
+    }
+    [in_time, in_lapse]
+}
+
+#[test]
+fn only_words_about_places_that_are_ticked_take_turns() {
+    for choice in all_choices() {
+        for notes in [&[][..], &["Subir a serra"]] {
+            let lives = sent_at(&choice, notes);
+            for message in [
+                NudgeAfter,
+                NudgeOnTheWay,
+                NudgeLast,
+                Comeback,
+                NudgeComeback,
+            ] {
+                let fitting = that_fit(message, &choice);
+                assert!(!fitting.is_empty(), "{message:?} at {choice:?}");
+                let mut most = 0;
+                for sent in &lives {
+                    // Above a note, the others share words that name none.
+                    let has_own = matches!(message, Comeback | NudgeComeback);
+                    let own = sent.iter().filter(|push| has_own || push.note.is_none());
+                    let own: Vec<_> = own.cloned().collect();
+                    let said = wordings(&own, message);
+                    let in_turn = fitting.iter().copied().cycle().take(said.len());
+                    let in_turn: Vec<_> = in_turn.collect();
+                    assert_eq!(said, in_turn, "{message:?} at {choice:?}");
+                    most = most.max(said.len());
+                }
+                let always_has_note = message == NudgeLast && !notes.is_empty();
+                assert!(
+                    most >= fitting.len() || always_has_note,
+                    "{message:?} came only {most} times"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_place_ticked_or_not_later_leaves_out_only_its_own_words() {
+    let mut mavie = Mavie::new();
+    let mut said_on = |day: &str, choice: &[MovementPlace]| {
+        mavie.choose_places(&format!("{day} 08:00"), choice);
+        wordings(&sent(&mut mavie, &[day]), NudgeAfter)
+    };
+    let by_default = [Gym, Treadmill, Home];
+    let outside = [Outside];
+    let said: Vec<_> = [
+        ("2026-12-25", &by_default[..]),
+        ("2026-12-26", &by_default),
+        ("2026-12-27", &by_default),
+        // The fourth names the gym.
+        ("2026-12-29", &outside),
+        ("2027-01-01", &by_default),
+        ("2027-01-02", &by_default),
+        // The eighth names the street, and is not there for the others.
+        ("2027-01-03", &outside),
+        ("2027-01-05", &by_default),
+        ("2027-01-08", &by_default),
+        ("2027-01-09", &by_default),
+        ("2027-01-10", &by_default),
+    ]
+    .into_iter()
+    .flat_map(|(day, choice)| said_on(day, choice))
+    .collect();
+    assert_eq!(said, [1, 2, 3, 5, 6, 7, 8, 1, 2, 3, 4]);
 }

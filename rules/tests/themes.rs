@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day};
+use common::{Mavie, all_choices, answer, moving_at, pick, set_day};
 use mavie_rules::{
     Action::{
         self, AcceptTheme, CheckIn, DeclineTheme, EndMeeting, EndTheme, InMeeting, Rest, SetOff,
@@ -13,13 +13,14 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
+    MovementPlace::{self, Gym, Outside, Treadmill},
     MovementSlot::{AfterWork, Lunch},
     Proposal, Screen,
     Theme::{
         self, BackAndForth, CharacterWorkout, DanceFloor, NewPlaylist, OldFavorite, SavedEpisode,
         SurpriseMachine, WalkWithStory,
     },
-    TinyVersion::{AtHome, TreadmillEpisode},
+    TinyVersion::{self, AtGym, AtHome, TreadmillEpisode, WalkOutside},
 };
 
 // The 24th of December is a Thursday, and so an Office Day: a calm home all day until 20:00. Its
@@ -281,17 +282,17 @@ fn an_accepted_one_goes_along_in_the_launch_sequence() {
 #[test]
 fn a_tiny_version_only_takes_what_fits_it() {
     let fitting = [
-        (NewPlaylist, false, true),
-        (SavedEpisode, true, false),
-        (OldFavorite, false, false),
-        (BackAndForth, true, true),
-        (SurpriseMachine, false, false),
-        (WalkWithStory, false, false),
-        (DanceFloor, false, true),
+        (NewPlaylist, &[AtHome, WalkOutside, AtGym][..]),
+        (SavedEpisode, &[TreadmillEpisode]),
+        (OldFavorite, &[AtGym]),
+        (BackAndForth, &TinyVersion::ALL),
+        (SurpriseMachine, &[AtGym]),
+        (WalkWithStory, &[WalkOutside, AtGym]),
+        (DanceFloor, &[AtHome]),
     ];
     let mut mavie = Mavie::new();
     let first = mavie.now("2026-12-25 12:00");
-    for (fortnight, (theme, on_treadmill, at_home)) in (0..).zip(fitting) {
+    for (fortnight, (theme, fitting)) in (0..).zip(fitting) {
         let at = first.saturating_add(jiff::ToSpan::days(14 * fortnight));
         let at = at.strftime("%Y-%m-%d %H:%M").to_string();
         // It makes the home calm, whatever the days before were.
@@ -300,9 +301,10 @@ fn a_tiny_version_only_takes_what_fits_it() {
         mavie.owner(&at, AcceptTheme(theme));
         mavie.owner(&at, Action::UndoCheckIn(Movement));
 
-        for (tiny, fits) in [(TreadmillEpisode, on_treadmill), (AtHome, at_home)] {
+        for tiny in TinyVersion::ALL {
             mavie.owner(&at, ShrinkTo(tiny));
-            assert_eq!(along(&mavie, &at), fits.then_some(theme), "{tiny:?}");
+            let goes_along = fitting.contains(&tiny).then_some(theme);
+            assert_eq!(along(&mavie, &at), goes_along, "{tiny:?}");
         }
     }
 }
@@ -476,4 +478,103 @@ fn a_round_that_began_before_an_update_leaves_none_out() {
         offered_on_opening(&mut mavie, "2027-01-07 09:00"),
         Some(NewPlaylist)
     );
+}
+
+/// At 09:00 on the first day of each of so many fortnights from 2026-12-25 on.
+fn fortnights(count: i64) -> Vec<String> {
+    let first = Mavie::new().now("2026-12-25 09:00");
+    let days = (0..count).map(|it| first.saturating_add(jiff::ToSpan::days(14 * it)));
+    days.map(|at| at.strftime("%Y-%m-%d %H:%M").to_string())
+        .collect()
+}
+
+/// What can be offered at these places, in order.
+fn that_fit(choice: &[MovementPlace]) -> Vec<Theme> {
+    let has = |place| choice.contains(&place);
+    let all = [
+        (NewPlaylist, true),
+        (SavedEpisode, has(Treadmill)),
+        (OldFavorite, has(Gym)),
+        (BackAndForth, true),
+        (SurpriseMachine, has(Gym)),
+        (WalkWithStory, has(Treadmill) || has(Outside)),
+        (DanceFloor, has(MovementPlace::Home)),
+    ];
+    let fitting = all.into_iter().filter(|(_, fits)| *fits);
+    fitting.map(|(theme, _)| theme).collect()
+}
+
+#[test]
+fn only_those_for_the_places_are_offered_and_all_of_them_before_one_comes_again() {
+    for choice in all_choices() {
+        let mut mavie = moving_at(&choice);
+        let expected = that_fit(&choice);
+        let offered: Vec<_> = fortnights(15)
+            .iter()
+            .map(|at| {
+                mavie.owner(at, CheckIn(Movement));
+                offered_on_opening(&mut mavie, at).unwrap()
+            })
+            .collect();
+        let rounds: Vec<_> = expected.iter().copied().cycle().take(15).collect();
+        assert_eq!(offered, rounds, "{choice:?}");
+    }
+}
+
+#[test]
+fn places_that_change_in_the_middle_of_a_round_leave_it_as_it_is() {
+    let by_default = [Gym, Treadmill, MovementPlace::Home];
+    let mut mavie = Mavie::new();
+    let choices = [
+        (&by_default[..], NewPlaylist),
+        (&by_default, SavedEpisode),
+        (&[Outside], BackAndForth),
+        (&[Outside], WalkWithStory),
+        // All that fit had their turn.
+        (&[Outside], NewPlaylist),
+        (&by_default, OldFavorite),
+        (&by_default, SurpriseMachine),
+        (&by_default, DanceFloor),
+        // Now all had one.
+        (&by_default, NewPlaylist),
+    ];
+    for (at, (choice, expected)) in fortnights(9).iter().zip(choices) {
+        // Too early for an offer, or the first change would bring one.
+        mavie.choose_places(&at.replace("09:00", "04:30"), choice);
+        mavie.owner(at, CheckIn(Movement));
+        assert_eq!(offered_on_opening(&mut mavie, at), Some(expected), "{at}");
+    }
+}
+
+#[test]
+fn an_offer_goes_when_its_place_does_and_an_accepted_one_stays() {
+    // The second fortnight has the episode.
+    let mut mavie = opened("2026-12-24 09:00");
+    assert_eq!(
+        offered_on_opening(&mut mavie, "2027-01-07 09:00"),
+        Some(SavedEpisode)
+    );
+    let mut accepted = mavie.clone();
+    accepted.owner("2027-01-07 09:01", AcceptTheme(SavedEpisode));
+
+    mavie.choose_places("2027-01-07 09:02", &[Gym]);
+    assert_eq!(offered(&mavie, "2027-01-07 09:02"), None);
+    // Such as from an old screen.
+    mavie.owner("2027-01-07 09:03", AcceptTheme(SavedEpisode));
+    assert_eq!(mavie.screen("2027-01-07 09:03").theme, None);
+    for day in ["2027-01-07", "2027-01-08", "2027-01-20"] {
+        let at = format!("{day} 09:04");
+        assert_eq!(offered_on_opening(&mut mavie, &at), None, "{day}");
+    }
+    assert_eq!(
+        offered_on_opening(&mut mavie, "2027-01-21 09:00"),
+        Some(OldFavorite)
+    );
+
+    accepted.owner("2027-01-08 09:00", CheckIn(Movement));
+    accepted.choose_places("2027-01-08 09:02", &[Gym]);
+    let theme = |at: &str| accepted.screen(at).theme;
+    assert_eq!(theme("2027-01-20 23:00"), Some(SavedEpisode));
+    assert_eq!(theme("2027-01-21 09:00"), None);
+    assert_eq!(along(&accepted, "2027-01-09 18:45"), Some(SavedEpisode));
 }

@@ -91,6 +91,22 @@ test("the activity offers three Themes, and one goes along", async ({ mavie }) =
   await expect(mavie.proposal).toHaveCount(0);
 });
 
+test("without the gym, no Theme to choose is about it", async ({ mavie }) => {
+  const off = { set: { movement_place: { place: "gym", is_on: false } } };
+  await openAsked(mavie, off);
+  await mavie.tap("A atividade");
+  await mavie.says("Bora variar?");
+  await mavie.offers([
+    "Playlist nova Cinco músicas que dão vontade de mexer o corpo.",
+    "Episódio reservado Um episódio bom que só passa na esteira.",
+    "Vai e vem Um trecho mais animado, outro bem tranquilo.",
+    "Voltar",
+  ]);
+  await mavie.main.getByRole("button", { name: /^Vai e vem/ }).tap();
+  await expect(mavie.proposal).toContainText("Combinado!");
+  expect((await mavie.screen()).theme).toBe("back_and_forth");
+});
+
 for (const size of TEXT_SIZES) {
   test(`it fits, with text at ${size}`, async ({ mavie }) => {
     await openAsked(mavie);

@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Mavie, pick};
+use common::{Mavie, all_choices, moving_at, pick};
 use mavie_rules::{
     Action::{CheckIn, Rest, Set, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Clash::NoPlaceLeft,
@@ -42,31 +42,6 @@ fn the_three_of_before_are_on_and_each_can_be_changed() {
     turn(&mut mavie, Treadmill, false);
 
     assert_eq!(places(&mavie), [Gym, Home, Outside]);
-}
-
-/// Every choice that the owner can make: each has at least one place.
-fn all_choices() -> Vec<Vec<MovementPlace>> {
-    let choice = |bits: u32| {
-        let places = (0..).zip(MovementPlace::ALL);
-        let ticked = places.filter(|(place, _)| bits & (1 << place) != 0);
-        ticked.map(|(_, place)| place).collect()
-    };
-    (1..16).map(choice).collect()
-}
-
-/// Mavie after the owner made that choice at 09:00.
-fn moving_at(choice: &[MovementPlace]) -> Mavie {
-    let mut mavie = Mavie::new();
-    // The first ones to go must not be the last ones.
-    for is_on in [true, false] {
-        for place in MovementPlace::ALL {
-            if choice.contains(&place) == is_on {
-                turn(&mut mavie, place, is_on);
-            }
-        }
-    }
-    assert_eq!(places(&mavie), choice);
-    mavie
 }
 
 #[test]

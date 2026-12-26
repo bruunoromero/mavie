@@ -304,7 +304,9 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
     let asks_what_got_boring =
         proposal == Some(Proposal::BoredomQuestion) && state.boredom.is_shown();
     let themes_to_choose = if asks_what_got_boring {
-        state.themes.choices(day_of(now))
+        state
+            .themes
+            .choices(day_of(now), state.settings.movement_places)
     } else {
         Vec::new()
     };

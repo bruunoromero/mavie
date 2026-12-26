@@ -66,6 +66,34 @@ test("a declined one doesn't come back, but another does in the next fortnight",
   await expect(mavie.proposal).toContainText("Episódio reservado");
 });
 
+test("one that waits for an answer goes when its place does, and an accepted one stays", async ({ mavie }) => {
+  const themes = { count_from: FRIDAY, had: ["new_playlist", "saved_episode"] };
+  const switchGym = async () => {
+    await mavie.tap("Ajustes");
+    await mavie.main.getByRole("switch", { name: "Academia", exact: true }).tap();
+    await expect.poll(async () => (await mavie.settings()).movement_places.gym).toBe(false);
+  };
+  for (const isAccepted of [false, true]) {
+    const settings = { movement_places: { gym: true } };
+    await mavie.setUp(`${FRIDAY} 09:00`, { themes, settings });
+    const page = await mavie.open();
+    await expect(mavie.proposal).toContainText("Das antigas");
+    if (isAccepted) {
+      await mavie.tap("Quero");
+      await expect(mavie.proposal).toContainText("Combinado!");
+    }
+    await switchGym();
+    await expect(mavie.main.getByText("Das antigas")).toHaveCount(isAccepted ? 1 : 0);
+    await mavie.tap("Fechar");
+    await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+    await page.reload();
+    await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+    await expect(mavie.proposal).toHaveCount(0);
+    expect((await mavie.screen()).theme).toBe(isAccepted ? "old_favorite" : null);
+    await page.close();
+  }
+});
+
 for (const size of TEXT_SIZES) {
   test(`nothing moves under the finger that answers, with text at ${size}`, async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 09:00`);

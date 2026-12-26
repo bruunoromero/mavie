@@ -12,7 +12,7 @@ use jiff::{
     tz::TimeZone,
 };
 use mavie_rules::{
-    Action, Event, Outcome, Push, State, SubscriptionFingerprint, day_of, handle, screen,
+    Action, Event, Outcome, Push, Screen, State, SubscriptionFingerprint, day_of, handle, screen,
 };
 use serde_json::{Value, json};
 use std::{
@@ -59,10 +59,47 @@ const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
 /// Where a screen has the Theme that waits for an answer, and the accepted one.
 const OFFERED_THEME: &str = "offered_theme";
 const THEME: &str = "theme";
-const THEMES: usize = 7;
+/// Those that are offered, and the places of which one must be ticked for it.
+const THEMES: [(&str, &[&str]); 7] = [
+    ("new_playlist", &PLACES),
+    ("saved_episode", &["treadmill"]),
+    ("old_favorite", &["gym"]),
+    ("back_and_forth", &PLACES),
+    ("surprise_machine", &["gym"]),
+    ("walk_with_story", &["treadmill", "outside"]),
+    ("dance_floor", &["home"]),
+];
 /// One more, which only older versions offer.
 const RETIRED_THEME: &str = "character_workout";
 const FORTNIGHT_DAYS: i32 = 14;
+/// Where the owner can move, and where they do until they say something else.
+const PLACES: [&str; 4] = ["gym", "treadmill", "home", "outside"];
+const USUAL_PLACES: [&str; 3] = ["gym", "treadmill", "home"];
+/// What they can do there instead of the way there. An older version knows only the first two.
+const TINY_VERSIONS: [(&str, &str); 4] = [
+    ("treadmill_episode", "treadmill"),
+    ("at_home", "home"),
+    ("walk_outside", "outside"),
+    ("at_gym", "gym"),
+];
+const MOST_TINY_VERSIONS: usize = 3;
+/// What in the words of a push names a place or what is done there, and the places of which one
+/// must be ticked then.
+const NAMES_A_PLACE: [(&str, &[&str]); 12] = [
+    ("academia", &["gym"]),
+    ("aparelho", &["gym"]),
+    ("esteira", &["treadmill"]),
+    ("episódio", &["treadmill"]),
+    // Both are offered.
+    ("episódio ou 10 minutos", &["home", "outside"]),
+    ("em casa", &["home"]),
+    ("aqui mesmo", &["home"]),
+    ("na rua", &["outside"]),
+    ("lá fora", &["outside"]),
+    ("quarteirão", &["outside"]),
+    ("sair e andar", &["outside"]),
+    ("a porta e andar", &["outside"]),
+];
 /// Whether a screen asks what got boring, and the Themes it has to choose from then.
 const BOREDOM: &str = "asks_what_got_boring";
 const CHOICES: &str = "themes_to_choose";
@@ -113,6 +150,33 @@ const HISTORY: usize = 16;
 /// The kinds of lines in a record that must never differ, because the owner is measuring with
 /// them whether pushes arrive.
 const NEVER_DIFFERENT: [&str; 2] = ["test_push", "test_log"];
+
+/// What a version without places offered. Where the [`Screen`] says it itself, that goes first.
+trait BeforePlaces {
+    #[allow(dead_code, reason = "only an older version needs it")]
+    fn tiny_versions(&self) -> [&'static str; 2] {
+        ["treadmill_episode", "at_home"]
+    }
+}
+
+impl BeforePlaces for Screen {}
+
+/// The places that are ticked on a screen, or those that an older version goes by.
+fn places(screen: &Value) -> Vec<&'static str> {
+    match screen["settings"].get("movement_places") {
+        Some(set) => PLACES.into_iter().filter(|it| set[it] == true).collect(),
+        None => USUAL_PLACES.to_vec(),
+    }
+}
+
+fn has_any(places: &[&str], needed: &[&str]) -> bool {
+    needed.iter().any(|place| places.contains(place))
+}
+
+fn theme_fits(theme: &Value, places: &[&str]) -> bool {
+    let known = THEMES.iter().find(|(name, _)| theme == name);
+    known.is_none_or(|(_, needed)| has_any(places, needed))
+}
 
 /// The same numbers for the same seed, on every computer.
 struct Dice(u64);
@@ -222,8 +286,15 @@ impl Owner {
         };
         let end = now.timestamp() + SignedDuration::from_hours(24 * days as i64);
         let mut steps = Vec::new();
+        if sets && dice.percent(60) {
+            steps.extend(choose_places(&mut dice).map(|doing| Step {
+                at: now.clone(),
+                doing,
+            }));
+        }
+        let begins_after = steps.len();
         while now.timestamp() < end {
-            let doing = if ignores && steps.is_empty() {
+            let doing = if ignores && steps.len() == begins_after {
                 Doing::Phone(0)
             } else if sets && dice.percent(15) {
                 Doing::Action(json!({ "set": setting(&mut dice) }))
@@ -234,6 +305,11 @@ impl Owner {
             } else {
                 match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
                     Doing::Action(it) if stays && it == "rest" && dice.percent(80) => Doing::Opened,
+                    // Also one that isn't offered, as from an old screen.
+                    Doing::Action(it) if sets && it.get("shrink_to").is_some() => {
+                        let (tiny, _) = TINY_VERSIONS[dice.below(4) as usize];
+                        Doing::Action(json!({ "shrink_to": tiny }))
+                    }
                     doing => doing,
                 }
             };
@@ -313,13 +389,30 @@ impl Owner {
     }
 }
 
+/// Ticks some places and no others, one after the other.
+fn choose_places(dice: &mut Dice) -> impl Iterator<Item = Doing> + use<> {
+    let choice = 1 + dice.below(15);
+    let mut places = (0..4).map(|it| (choice & (1 << it) != 0, PLACES[it]));
+    let mut places: [_; 4] = std::array::from_fn(|_| places.next().unwrap());
+    // The last one that is on can't be switched off.
+    places.sort_by_key(|(is_on, _)| !is_on);
+    places.into_iter().map(|(is_on, place)| {
+        let place = json!({ "place": place, "is_on": is_on });
+        Doing::Action(json!({ "set": { "movement_place": place } }))
+    })
+}
+
+fn sets_place(action: &Value) -> bool {
+    action["set"].get("movement_place").is_some()
+}
+
 /// Any setting. Many conflict with the others, and then nothing may change.
 fn setting(dice: &mut Dice) -> Value {
     let near = |dice: &mut Dice, hour: i8| {
         let by = 5 * (dice.below(2 * 36 + 1) as i64 - 36);
         time(hour, 0, 0, 0).wrapping_add(by.minutes()).to_string()
     };
-    match dice.below(13) {
+    match dice.below(15) {
         0..=2 => {
             let slot = dice.below(3) as usize;
             let at = near(dice, [11, 13, 19][slot]);
@@ -354,8 +447,13 @@ fn setting(dice: &mut Dice) -> Value {
         9 => json!({ "meals_at": near(dice, 22) }),
         10 => json!({ "silent_from": near(dice, 0) }),
         11 => json!({ "note_in_every_nudge": dice.percent(50) }),
+        12..=13 => place(dice),
         _ => json!({ "silent_until": near(dice, 9) }),
     }
+}
+
+fn place(dice: &mut Dice) -> Value {
+    json!({ "movement_place": { "place": dice.one_of(&PLACES), "is_on": dice.percent(50) } })
 }
 
 fn sets_time(action: &Value) -> bool {
@@ -637,12 +735,21 @@ impl Totals {
     }
 }
 
-/// The words of each message, and which of its wordings had their turn. Those that messages share
-/// with one of the owner's notes take turns of their own.
+/// The words of each message, and when each of its wordings came. Those that messages share with
+/// one of the owner's notes take turns of their own.
 struct Wordings {
     push: Value,
     /// By the name in the locale file.
-    had: BTreeMap<String, BTreeSet<u64>>,
+    turns: BTreeMap<String, WordingTurns>,
+}
+
+#[derive(Default)]
+struct WordingTurns {
+    count: usize,
+    /// The last turn of each wording.
+    last: BTreeMap<u64, usize>,
+    /// Since which turn each fits the places without a break.
+    fits_since: BTreeMap<u64, usize>,
 }
 
 impl Wordings {
@@ -650,23 +757,47 @@ impl Wordings {
         let mut locale: Value = serde_json::from_str(LOCALE).unwrap();
         Self {
             push: locale["push"].take(),
-            had: BTreeMap::new(),
+            turns: BTreeMap::new(),
         }
     }
 
-    /// Whether there are such words, and whether all others had their turn if these had theirs.
-    fn take(&mut self, message: &str, wording: u64, has_note: bool) -> bool {
+    /// What is wrong with these words for an owner who moves at these places, if anything.
+    fn take(
+        &mut self,
+        message: &str,
+        wording: u64,
+        has_note: bool,
+        places: &[&str],
+    ) -> Option<&'static str> {
         let own = &self.push[message];
         let shares = has_note && !own.to_string().contains("_with_note");
         let name = if shares { "with_note" } else { message };
         let wordings = self.push[name].as_object().unwrap();
-        let numbered = wordings.keys().filter(|key| key.starts_with("wording_"));
-        let count = numbered.count().max(1);
-        let had = self.had.entry(name.to_owned()).or_default();
-        if had.len() == count {
-            had.clear();
+        let turns = self.turns.entry(name.to_owned()).or_default();
+        turns.count += 1;
+        let now = turns.count;
+        for (name, words) in wordings {
+            // An older version can have only one, without a number.
+            let number = name
+                .strip_prefix("wording_")
+                .map_or(1, |it| it.parse().unwrap());
+            let words = words.to_string().to_lowercase();
+            let mut named = NAMES_A_PLACE.iter().filter(|(it, _)| words.contains(it));
+            if named.all(|(_, needed)| has_any(places, needed)) {
+                turns.fits_since.entry(number).or_insert(now);
+            } else {
+                turns.fits_since.remove(&number);
+            }
         }
-        (1..=count as u64).contains(&wording) && had.insert(wording)
+        if !turns.fits_since.contains_key(&wording) {
+            return Some("words about a place that isn't ticked, or no words at all");
+        }
+        let last = turns.last.insert(wording, now)?;
+        let is_left_out = |(it, since): (&u64, &usize)| {
+            *since <= last && turns.last.get(it).is_none_or(|turn| *turn < last)
+        };
+        let is_early = turns.fits_since.iter().any(is_left_out);
+        is_early.then_some("a wording that comes again before the others")
     }
 }
 
@@ -675,7 +806,7 @@ struct Themes {
     first_day: Date,
     /// Which one was offered, and on which day.
     offered: BTreeMap<i32, (Date, Value)>,
-    /// Those that were offered or chosen since all of them last were.
+    /// Those that were offered or chosen since all of them last were, the latest last.
     had: Vec<Value>,
     /// What the owner said to it: whether they go by it.
     answered: BTreeMap<i32, bool>,
@@ -688,7 +819,14 @@ impl Themes {
 
     fn had_all(&self) -> bool {
         let offered = self.had.iter().filter(|it| **it != RETIRED_THEME);
-        offered.count() == THEMES
+        offered.count() == THEMES.len()
+    }
+
+    /// Whether another one that can be done at these places should come first.
+    fn is_early(&self, offer: &Value, places: &[&str]) -> bool {
+        let turn = |theme: &Value| self.had.iter().position(|had| had == theme);
+        let mut others = THEMES.iter().map(|(name, _)| json!(name));
+        !self.had_all() && others.any(|it| theme_fits(&it, places) && turn(&it) < turn(offer))
     }
 
     fn take_turn(&mut self, today: Date, theme: Value) {
@@ -722,7 +860,7 @@ impl Themes {
                 Some(_) => {}
                 None if !is_use => return Some("a Theme that no use of the app brought"),
                 None => {
-                    let is_early = !self.had_all() && self.had.contains(offer);
+                    let is_early = self.is_early(offer, &places(screen));
                     self.take_turn(today, offer.clone());
                     if is_early {
                         return Some("a Theme that comes again before the others");
@@ -1114,6 +1252,7 @@ impl<'a> Life<'a> {
     fn alarm(&mut self) {
         self.note("alarm");
         let pushes = self.handle(Event::AlarmFired);
+        self.look_at_places();
         self.look_at_themes(false);
         self.look_at_boredom(false);
         self.look_at_review(false);
@@ -1175,8 +1314,12 @@ impl<'a> Life<'a> {
             boredom.learn(&event, is_asked, &self.now);
         }
         let opens = event == Event::AppOpened;
+        if matches!(&step.doing, Doing::Action(action) if sets_place(action)) {
+            self.check_place(&event);
+        }
         let pushes = self.handle(event);
         self.look_at_boredom(opens);
+        self.look_at_places();
         self.look_at_themes(step.doing.is_use());
         if let (Doing::Bored(answer), false) = (&step.doing, is_asked) {
             let after = screen_json(&self.state, &self.now);
@@ -1194,6 +1337,10 @@ impl<'a> Life<'a> {
         let screen = screen(&self.state, &self.now);
         let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
         self.record.push(("situation".to_owned(), situation));
+        let screen = serde_json::to_value(&screen).unwrap();
+        let themes = [OFFERED_THEME, THEME, CHOICES].map(|field| &screen[field]);
+        let themes = format!("{} {themes:?}", self.now);
+        self.record.push(("themes".to_owned(), themes));
     }
 
     /// What if the owner opened the app now and set a time? Changes nothing.
@@ -1201,6 +1348,10 @@ impl<'a> Life<'a> {
         let mut dice = Dice::new(self.owner.seed ^ self.now.timestamp().as_second() as u64);
         if !dice.percent(TRIES_PERCENT) {
             return;
+        }
+        let place = json!({ "set": place(&mut dice) });
+        if let Ok(place) = serde_json::from_value(place) {
+            self.check_place(&Event::Owner(place));
         }
         let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
         for _ in 0..TRIES {
@@ -1212,6 +1363,18 @@ impl<'a> Life<'a> {
             };
             let (first, second) = (time(), time());
             self.try_time(&opened, &first, &second);
+        }
+    }
+
+    /// Setting a place changes what pushes say, but not which ones come, or when. Changes nothing.
+    fn check_place(&mut self, set: &Event) {
+        let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
+        let after = handle(self.state.clone(), &self.now, set.clone());
+        self.totals.count("places set");
+        self.check_nothing_at_once(&opened, &after);
+        if two_days(opened, &self.now) != two_days(after, &self.now) {
+            self.note(&format!("{set:?}"));
+            self.problem("a place that changes which pushes come, or when");
         }
     }
 
@@ -1323,6 +1486,33 @@ impl<'a> Life<'a> {
             } else {
                 "settings changed"
             });
+    }
+
+    /// Whatever Mavie offers can be done where the owner moves.
+    fn look_at_places(&mut self) {
+        let shown = screen(&self.state, &self.now);
+        let screen = serde_json::to_value(&shown).unwrap();
+        let places = places(&screen);
+        if places.is_empty() {
+            self.problem("no place left");
+        }
+        let tiny = serde_json::to_value(shown.tiny_versions()).unwrap();
+        let tiny = tiny.as_array().unwrap();
+        if tiny.is_empty() || tiny.len() > MOST_TINY_VERSIONS {
+            self.problem("no Tiny Version, or too many");
+        }
+        let is_there = |tiny: &Value| {
+            let mut known = TINY_VERSIONS.iter();
+            known.any(|(name, place)| tiny == name && places.contains(place))
+        };
+        if !tiny.iter().all(is_there) {
+            self.problem("a Tiny Version at a place that isn't ticked");
+        }
+        let choices = screen[CHOICES].as_array().into_iter().flatten();
+        let mut themes = choices.chain([&screen[OFFERED_THEME]]);
+        if themes.any(|theme| !theme_fits(theme, &places)) {
+            self.problem("a Theme for a place that isn't ticked");
+        }
     }
 
     fn look_at_themes(&mut self, is_use: bool) {
@@ -1440,14 +1630,18 @@ impl<'a> Life<'a> {
             self.note(&format!("  sent {kind}"));
             let mut json = serde_json::to_string(push).unwrap();
             if push.test_push.is_none() {
-                // Versions may word a push differently, but never one of a test week.
+                // Another wording is a difference of its own, so that one doesn't hide the other.
                 let mut without_wording = serde_json::to_value(push).unwrap();
                 let wording = without_wording.as_object_mut().unwrap().remove("wording");
                 json = without_wording.to_string();
                 let wording = wording.map_or(1, |it| it.as_u64().unwrap());
-                if !self.wordings.take(&kind, wording, push.note.is_some()) {
-                    self.problem("a wording that comes again before the others");
+                let places = places(&screen_json(&self.state, &self.now));
+                let has_note = push.note.is_some();
+                if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
+                    self.problem(problem);
                 }
+                let line = format!("{} {kind} {wording}", self.now);
+                self.record.push(("wording".to_owned(), line));
             }
             let line = format!("{} {json} {:?}", self.now, push.useful_for);
             self.record.push((kind.clone(), line));

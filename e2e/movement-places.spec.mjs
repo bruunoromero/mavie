@@ -1,5 +1,6 @@
 // Where the owner moves: the switches in the settings, and what the home offers by them.
 import { FRIDAY, TEXT_SIZES, expect, test } from "./mavie.mjs";
+import { shownByPhone } from "./push-service.mjs";
 
 const PLACES = ["Academia", "Esteira", "Em casa", "Na rua"];
 const EPISODE = "Um episódio na esteira É só andar e assistir";
@@ -124,6 +125,44 @@ test("ten minutes at the gym are there if nothing else is", async ({ mavie }) =>
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect((await mavie.screen()).checked_in).toBe(true);
 });
+
+/** As the app does, but also in WebKit, which can't subscribe here. */
+const subscribe = async (mavie, pushService) => {
+  const saved = mavie.page.evaluate(async (subscription) => {
+    const headers = { "Content-Type": "application/json", "Time-Zone": "America/Sao_Paulo" };
+    const body = JSON.stringify(subscription);
+    return (await fetch("/api/push/subscription", { method: "POST", headers, body })).ok;
+  }, pushService.subscribe());
+  expect(await saved).toBe(true);
+};
+
+for (const [name, change, words] of [
+  ["the usual places", [], ["Chegou a nossa hora! Levanta, calça o tênis e vem.", "Bora só um pouquinho? Um episódio na esteira já conta."]],
+  [
+    "only the street",
+    ["Na rua", "Academia", "Esteira", "Em casa"],
+    ["Vamos dar uma volta? É só abrir a porta e andar.", "Dá para ir pequeno hoje. Escolhe o mais fácil e vem."],
+  ],
+]) {
+  test(`pushes speak of ${name}`, async ({ mavie, pushService }) => {
+    // The next ones are about the street and the treadmill.
+    const wordings = { own: { nudge_after: 7, nudge_last: 2 } };
+    const state = { answers: { [FRIDAY]: { slot: "lunch" } }, wordings };
+    await mavie.setUp(`${FRIDAY} 09:00`, state);
+    await mavie.open("/notifications");
+    await subscribe(mavie, pushService);
+    for (const switched of change) await place(mavie, switched).tap();
+    const chosen = change.length ? ["Na rua"] : ["Academia", "Esteira", "Em casa"];
+    await areOn(mavie, chosen);
+    await expect.poll(async () => (await storedPlaces(mavie)).home).toBe(!change.length);
+    expect(pushService.pushes).toEqual([]);
+
+    for (const time of ["12:45", "12:55", "13:05", "13:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
+    const shown = pushService.texts.map(shownByPhone).map(({ title, body }) => `${title} ${body}`);
+    expect(shown).toHaveLength(4);
+    expect(shown.slice(2)).toEqual(words);
+  });
+}
 
 for (const textSize of TEXT_SIZES) {
   test(`three offers and the switches fit the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {

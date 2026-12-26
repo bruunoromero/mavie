@@ -1,7 +1,10 @@
 //! The Theme: a small variation of Movement for a fortnight, if the owner wants it. It is one of
 //! the [`Proposal`](crate::Proposal)s.
 
-use crate::{Screen, Situation, TinyVersion};
+use crate::{
+    MovementPlace::{Gym, Home, Outside, Treadmill},
+    MovementPlaces, Screen, Situation, TinyVersion,
+};
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
@@ -45,9 +48,27 @@ impl Theme {
         Self::DanceFloor,
     ];
 
-    /// Whether the owner can do it while they do that. The others need more than ten minutes at
-    /// home, or something else to listen to than the episode. None goes along with the rest yet.
-    fn fits(self, tiny: TinyVersion) -> bool {
+    /// Those that can be done at these places, in the same order. There are always more than two.
+    fn offered_at(places: MovementPlaces) -> impl Iterator<Item = Self> {
+        Self::OFFERED
+            .into_iter()
+            .filter(move |theme| theme.can_be_done_at(places))
+    }
+
+    /// Whether it names no place but those of the owner.
+    pub(crate) fn can_be_done_at(self, places: MovementPlaces) -> bool {
+        match self {
+            Self::SavedEpisode => places.has(Treadmill),
+            Self::OldFavorite | Self::SurpriseMachine => places.has(Gym),
+            Self::WalkWithStory => places.has(Treadmill) || places.has(Outside),
+            Self::DanceFloor => places.has(Home),
+            Self::NewPlaylist | Self::BackAndForth | Self::CharacterWorkout => true,
+        }
+    }
+
+    /// Whether the owner can do it while they do that. The others need another place, or
+    /// something else to listen to than the episode.
+    fn goes_with(self, tiny: TinyVersion) -> bool {
         match tiny {
             TinyVersion::TreadmillEpisode => {
                 matches!(self, Self::SavedEpisode | Self::BackAndForth)
@@ -56,7 +77,18 @@ impl Theme {
                 self,
                 Self::NewPlaylist | Self::BackAndForth | Self::DanceFloor | Self::CharacterWorkout
             ),
-            TinyVersion::WalkOutside | TinyVersion::AtGym => false,
+            TinyVersion::WalkOutside => matches!(
+                self,
+                Self::NewPlaylist | Self::BackAndForth | Self::WalkWithStory
+            ),
+            TinyVersion::AtGym => matches!(
+                self,
+                Self::NewPlaylist
+                    | Self::BackAndForth
+                    | Self::WalkWithStory
+                    | Self::OldFavorite
+                    | Self::SurpriseMachine
+            ),
         }
     }
 }
@@ -81,41 +113,53 @@ impl Themes {
     }
 
     /// The one to offer in the fortnight of `today`, unless it had one.
-    pub(crate) fn due(&self, today: Date) -> Option<Theme> {
+    pub(crate) fn due(&self, today: Date, places: MovementPlaces) -> Option<Theme> {
         if self.is_same_fortnight(self.last_turn, today) {
             return None;
         }
-        let is_new = |theme: &Theme| !self.had.contains(theme);
-        let next = Theme::OFFERED.into_iter().find(is_new);
-        next.or(Some(Theme::OFFERED[0]))
+        // One without a turn comes first. If there is none at these places, it is the one that had
+        // its turn longest ago, unless all begin anew.
+        let turn = |theme: &Theme| self.turn(*theme).filter(|_| !self.is_round_over());
+        Theme::offered_at(places).min_by_key(turn)
     }
 
     /// The ones to choose from, those that had no turn yet first. The one that the fortnight had is
     /// not among them: the owner didn't want it, or already goes by it.
-    pub(crate) fn choices(&self, today: Date) -> Vec<Theme> {
+    pub(crate) fn choices(&self, today: Date, places: MovementPlaces) -> Vec<Theme> {
         let is_over = !self.is_same_fortnight(self.last_turn, today);
         let of_fortnight = self.had.last().filter(|_| !is_over);
-        let mut themes = Theme::OFFERED.to_vec();
-        themes.retain(|theme| Some(theme) != of_fortnight);
-        themes.sort_by_key(|theme| self.had.iter().position(|had| had == theme));
+        let mut themes: Vec<_> = Theme::offered_at(places)
+            .filter(|theme| Some(theme) != of_fortnight)
+            .collect();
+        themes.sort_by_key(|theme| self.turn(*theme));
         themes.truncate(CHOICES);
         themes
     }
 
     /// Whether the owner could choose it. One that isn't offered any more can only come from a
     /// screen that an older version made.
-    pub(crate) fn can_be_chosen(&self, theme: Theme, today: Date) -> bool {
-        !Theme::OFFERED.contains(&theme) || self.choices(today).contains(&theme)
+    pub(crate) fn can_be_chosen(&self, theme: Theme, today: Date, places: MovementPlaces) -> bool {
+        !Theme::OFFERED.contains(&theme) || self.choices(today, places).contains(&theme)
     }
 
     /// The fortnight of `today` gets no other, whatever the owner says to this one.
     pub(crate) fn take_turn(&mut self, theme: Theme, today: Date) {
-        if Theme::OFFERED.iter().all(|theme| self.had.contains(theme)) {
+        if self.is_round_over() {
             self.had.clear();
         }
         self.had.retain(|it| *it != theme);
         self.had.push(theme);
         self.last_turn = Some(today);
+    }
+
+    /// How many had theirs before it, or `None` if it had none.
+    fn turn(&self, theme: Theme) -> Option<usize> {
+        self.had.iter().position(|had| *had == theme)
+    }
+
+    /// Whether all had their turn, also those that can't be done at the owner's places.
+    fn is_round_over(&self) -> bool {
+        Theme::OFFERED.iter().all(|theme| self.had.contains(theme))
     }
 
     /// From now on until its fortnight ends.
@@ -152,7 +196,7 @@ impl Screen {
         let theme = self.theme?;
         let is_along = match self.situation(now) {
             Situation::GetUp(_) | Situation::OnTheWay => true,
-            Situation::Tiny(tiny) => theme.fits(tiny),
+            Situation::Tiny(tiny) => theme.goes_with(tiny),
             _ => false,
         };
         is_along.then_some(theme)

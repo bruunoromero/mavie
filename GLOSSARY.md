@@ -37,7 +37,7 @@ A prompt to act on a **Habit** now. It stays open until the owner does it, shrin
 _Avoid_: Reminder, alert, notification
 
 **Wording**:
-One of the ways to say the same thing in a push. All of a message take turns, so that none becomes wallpaper, and every one means the same.
+One of the ways to say the same thing in a push. All of a message take turns, so that none becomes wallpaper, and every one means the same. One that names a **Movement Place** comes only while that is ticked.
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
@@ -73,7 +73,7 @@ The rough part of a **Home Day** the owner picks that morning for **Movement**: 
 _Avoid_: Schedule, appointment, workout time
 
 **Movement Place**:
-Where the owner moves: the gym, the treadmill, at home or outside. They tick theirs, at least one, and Mavie only suggests what can be done there. Until they change it, all but outside are ticked. Where Mavie stands in the picture is something else.
+Where the owner moves: the gym, the treadmill, at home or outside. They tick theirs, at least one, and Mavie only suggests what can be done there, and names no other. Until they change it, all but outside are ticked. Where Mavie stands in the picture is something else.
 _Avoid_: Place (alone), location, venue
 
 **Usual Slot**:
@@ -113,7 +113,7 @@ The one time that Mavie looks at the target for **Movement**, after four full we
 _Avoid_: Assessment, evaluation, progress
 
 **Theme**:
-An optional small variation for a fortnight to keep **Movement** from getting boring. It is a **Proposal**: accepted, it goes along in the **Launch Sequence** until the fortnight ends or the owner ends it. Nothing asks whether they did it.
+An optional small variation for a fortnight to keep **Movement** from getting boring. It is a **Proposal**: accepted, it goes along in the **Launch Sequence** until the fortnight ends or the owner ends it. Nothing asks whether they did it. One that needs a **Movement Place** is offered only while that is ticked.
 _Avoid_: Challenge, quest, program
 
 **Boredom Question**:

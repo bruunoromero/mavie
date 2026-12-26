@@ -20,7 +20,8 @@ pub enum Proposal {
     Theme(Theme),
 }
 
-/// The last one that was made. It stands until its day ends or the owner answers.
+/// The last one that was made. It stands until its day ends or the owner answers, and a Theme only
+/// while its place is ticked.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Proposed {
     day: Date,
@@ -66,7 +67,8 @@ fn due(state: &State, today: Date) -> Option<Proposal> {
         .boredom
         .is_due(today)
         .then_some(Proposal::BoredomQuestion);
-    let theme = || state.themes.due(today).map(Proposal::Theme);
+    let places = state.settings.movement_places;
+    let theme = || state.themes.due(today, places).map(Proposal::Theme);
     boredom
         .or_else(|| target_review::due(state, today))
         .or_else(theme)
@@ -75,12 +77,16 @@ fn due(state: &State, today: Date) -> Option<Proposal> {
 /// The one that waits for an answer today, also while something else matters more.
 pub(crate) fn standing(state: &State, today: Date) -> Option<Proposal> {
     let last = state.proposed?;
-    let is_answered = match last.proposal {
+    let is_over = match last.proposal {
         // Any target that the owner sets says it, also in the settings.
         Proposal::TwoDays => state.settings.has_own_movement_target(),
-        Proposal::BoredomQuestion | Proposal::Theme(_) => last.answered,
+        Proposal::BoredomQuestion => last.answered,
+        // The owner may have said since that they don't use its place.
+        Proposal::Theme(theme) => {
+            last.answered || !theme.can_be_done_at(state.settings.movement_places)
+        }
     };
-    (last.day == today && !is_answered).then_some(last.proposal)
+    (last.day == today && !is_over).then_some(last.proposal)
 }
 
 /// Tells whether `proposal` was standing, which it isn't any more. If not, the answer is late or

@@ -48,6 +48,7 @@ impl BoredomAnswer {
 /// Changes nothing if the question doesn't stand any more.
 pub(crate) fn answer(state: &mut State, answer: BoredomAnswer, now: &Zoned) {
     let today = day_of(now);
+    let places = state.settings.movement_places;
     if !proposal::take_answer(state, Proposal::BoredomQuestion, now) {
         return;
     }
@@ -55,7 +56,7 @@ pub(crate) fn answer(state: &mut State, answer: BoredomAnswer, now: &Zoned) {
         BoredomAnswer::NoteInEveryNudge(in_every) => {
             settings::change(state, Setting::NoteInEveryNudge(in_every), now);
         }
-        BoredomAnswer::Theme(theme) if state.themes.can_be_chosen(theme, today) => {
+        BoredomAnswer::Theme(theme) if state.themes.can_be_chosen(theme, today, places) => {
             state.themes.take_turn(theme, today);
             state.themes.accept(theme, today);
         }

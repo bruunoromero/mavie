@@ -395,7 +395,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
             for push in &mut pushes {
-                state.wordings.take_next(push);
+                let places = state.settings.movement_places;
+                state.wordings.take_next(push, places);
             }
         }
         Event::TestPushSent(number) => state.test_weeks.sent(number, now),
