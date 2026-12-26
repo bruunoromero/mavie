@@ -19,9 +19,9 @@ const CELEBRATED_WITHIN: SignedDuration = SignedDuration::from_secs(10);
 pub const BOTTLE_UNDO_OFFERED_FOR: Duration = Duration::from_secs(10);
 
 /// What the owner sees. The backend sends it and the frontend renders it. Either can be the
-/// older one, so a new field needs a default, and must be one that an older app can ignore. None may be
-/// called `theme`, `offered_theme`, `themes_to_choose` or `asks_what_got_boring`: older apps still
-/// read what those once were.
+/// older one, so a new field needs a default, and must be one that an older app can ignore. None
+/// may be called `theme`, `offered_theme`, `themes_to_choose` or `asks_what_got_boring`: older apps
+/// still read what those once were.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
     /// The day it was made for.
@@ -216,8 +216,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a check-in, another day's screen proves nothing. Notes belong to no
-    /// day, and what a day is stays the same whenever it is asked.
+    /// About a check-in, another day's screen proves nothing. Notes belong to no day,
+    /// and what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
