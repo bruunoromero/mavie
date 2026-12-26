@@ -1,6 +1,7 @@
 // What every browser check uses. `mavie` is one owner with data and a clock of their own.
 import { test as base, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import http from "node:http";
 import { PushService } from "./push-service.mjs";
 
 export { expect };
@@ -18,10 +19,13 @@ export const notes = (count) =>
 export const TEXT_SIZES = ["100%", "150%"];
 
 export const test = base.extend({
-  mavie: async ({ context, baseURL }, use) => {
+  mavie: async ({ context, baseURL, browserName }, use) => {
     const mavie = new Mavie(context, baseURL);
     await mavie.signIn();
+    if (browserName === "webkit") await mavie.goThroughDoor();
     await use(mavie);
+    mavie.door?.close();
+    mavie.door?.closeAllConnections();
     expect(mavie.pageErrors).toEqual([]);
   },
   pushService: async ({}, use) => {
@@ -55,6 +59,53 @@ class Mavie {
     await this.context.addCookies(this.cookies);
   }
 
+  /**
+   * WebKit sends no secure cookies to http://localhost. So it gets an address of its own, from
+   * which every request goes on to the server with the cookies that the browser holds.
+   */
+  async goThroughDoor() {
+    const server = new URL(this.url);
+    this.door = http.createServer(async (request, response) => {
+      const lost = () => response.destroy();
+      if (this.isOffline) return lost();
+      try {
+        const cookies = await this.context.cookies("https://localhost");
+        const headers = {
+          ...request.headers,
+          host: server.host,
+          cookie: request.headers.cookie ?? cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
+        };
+        if (headers.origin) headers.origin = server.origin;
+        const { method, url: path } = request;
+        const onward = http.request({ host: server.hostname, port: server.port, method, path, headers }, (answer) => {
+          response.writeHead(answer.statusCode, answer.headers);
+          answer.pipe(response);
+        });
+        onward.on("error", lost);
+        request.pipe(onward);
+      } catch {
+        // The browser is closed already.
+        lost();
+      }
+    });
+    await new Promise((ready) => this.door.listen(0, "localhost", ready));
+    this.url = `http://localhost:${this.door.address().port}`;
+  }
+
+  /** Playwright's own way keeps WebKit's service worker from answering a load. */
+  async setOffline(is) {
+    if (!this.door) return this.context.setOffline(is);
+    this.isOffline = is;
+    if (is) this.door.closeAllConnections();
+    await this.page.evaluate((is) => window.dispatchEvent(new Event(is ? "offline" : "online")), is);
+  }
+
+  async allowClipboard() {
+    const names = ["clipboard-read", "clipboard-write"];
+    // WebKit has only the first, and lets a tap write.
+    await this.context.grantPermissions(this.door ? names.slice(0, 1) : names);
+  }
+
   /** Asks the backend directly, without the app. */
   async ask(path, body) {
     const answer = await fetch(this.url + path, {
@@ -85,15 +136,15 @@ class Mavie {
     return this.ask("/api/debug/setup", { now: this.now, state });
   }
 
-  /** Opens the app at the time last set up. */
+  /** Opens the app at the time last set up. `path` may be a whole address. */
   async open(path = "/") {
     this.page = await this.context.newPage();
     this.page.on("pageerror", ({ message }) => {
-      // Service workers are blocked in most checks.
-      if (!message.includes("reading 'active'")) this.pageErrors.push(message);
+      // Service workers are blocked in most checks. In the words of Chromium and of WebKit.
+      if (!/reading 'active'|evaluating 'arg0\.active'/.test(message)) this.pageErrors.push(message);
     });
     await this.page.clock.install({ time: this.now });
-    await this.page.goto(path);
+    await this.page.goto(new URL(path, this.url).href);
     return this.page;
   }
 

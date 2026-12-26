@@ -12,18 +12,21 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: `http://localhost:${port}`,
-    // The full Chromium, because its small headless version shows no notifications.
-    channel: "chromium",
-    // An iPhone's size, but not its browser: Safari's own behaviour isn't checked.
+    // An iPhone's size.
     viewport: { width: 393, height: 852 },
     hasTouch: true,
-    isMobile: true,
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     // A new build would reload the app at any time. Checks about it allow it again.
     serviceWorkers: "block",
     screenshot: "only-on-failure",
   },
+  projects: [
+    // The full one, because its small headless version shows no notifications.
+    { name: "chromium", use: { channel: "chromium", isMobile: true } },
+    // The engine of iPhones, but without what iOS adds: its gestures, its keyboard, its pushes.
+    { name: "webkit", use: { browserName: "webkit" }, testIgnore: "pushes.spec.mjs" },
+  ],
   webServer: {
     // Another folder than `npm run dev`, so that checks never touch what is saved there.
     command: `npx wrangler dev --port ${port} --inspector-port 0 --persist-to .wrangler/e2e`,

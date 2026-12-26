@@ -3,6 +3,7 @@
 ```sh
 npm run e2e                       # all of it
 npm run e2e -- home -g "skipped"  # one file, one check
+npm run e2e:webkit                # in the engine of iPhones
 ```
 
 It starts its own `wrangler dev` on port 8790, or uses the one already there. The first build takes minutes, so leave a server running while you work:
@@ -10,6 +11,10 @@ It starts its own `wrangler dev` on port 8790, or uses the one already there. Th
 ```sh
 npx wrangler dev --port 8790 --inspector-port 0 --persist-to .wrangler/e2e
 ```
+
+`npm run built` waits until that server has what you saved last, which takes seconds, and fails if the build did. It takes another port as `npm run built -- 8803`.
+
+WebKit needs `npx playwright install --with-deps webkit` once. It is the engine of iPhones without what iOS adds, so it knows their fields, focus, history and service worker, but not their gestures, keyboard or pushes: `pushes.spec.mjs` runs only in Chromium. What it can't do in a check is skipped there with `test.skip(browserName === "webkit", "why")`. What else is known about iPhones is in `docs/iphone.md`.
 
 When others work on the same computer, take another port, for the server and as `E2E_PORT`. Otherwise you would check their build.
 
@@ -31,8 +36,9 @@ test("the last slot comes", async ({ mavie }) => {
 - The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
 - A home without stored Themes offers one (`mavie.proposal`) as soon as it is calm. `mavie.offers` leaves its answers out, as it does the foot.
 - `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker. `shownByPhone` gives what an iPhone shows without one.
-- `putFinger` in `e2e/finger.mjs` is a finger that stays down, to scroll, hold or pull with. Chromium keeps its first 15 pixels or so to itself, unlike an iPhone. For those there is `makeUpTouch`, which tells only the app of a touch: nothing scrolls or taps by itself.
+- `putFinger` in `e2e/finger.mjs` is a finger that stays down, to scroll, hold or pull with. Chromium keeps its first 15 pixels or so to itself, unlike an iPhone. For those there is `makeUpTouch`, which tells only the app of a touch: nothing scrolls or taps by itself. In WebKit every finger is one of those.
 - An open page is in `mavie.frame`, and below an inner one lies the page it was opened from. `mavie.main` is only ever what is within reach. Wait for `mavie.pageRests()` before measuring where something is.
+- In WebKit, each owner has an address of their own (`goThroughDoor`), because it sends no secure cookies to http://localhost. So load `mavie.url + path`, never just a path, and go offline with `mavie.setOffline`.
 - Service workers are blocked unless a file or group allows them with `test.use({ serviceWorkers: "allow" })`.
 - Only `Date` and timers of the page follow the set clock. The service worker, the login and push signatures keep the real time.
 - Prove a new check: break what it guards, and see it fail.

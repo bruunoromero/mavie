@@ -62,17 +62,17 @@ test("retries rebuild nothing on an offline page", async ({ mavie }) => {
 test.describe("installed", () => {
   test.use({ serviceWorkers: "allow" });
 
-  test("opens offline, and goes on once the connection is back", async ({ mavie, context }) => {
+  test("opens offline, and goes on once the connection is back", async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 21:00`);
     const page = await mavie.open();
     await mavie.says("Boa noite!");
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await context.setOffline(true);
+    await mavie.setOffline(true);
     await mavie.says(OFFLINE);
-    const answer = await page.goto("/");
+    const answer = await page.goto(mavie.url);
     expect(answer.fromServiceWorker()).toBe(true);
     await mavie.says(OFFLINE);
-    await context.setOffline(false);
+    await mavie.setOffline(false);
     await page.clock.fastForward(5_100);
     await mavie.says("Boa noite!");
   });

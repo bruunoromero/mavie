@@ -52,7 +52,7 @@ test.describe("signing in", () => {
   let google;
 
   // Stands in for Google's pages: the account, then the password.
-  test.beforeEach(async ({ mavie, context }) => {
+  test.beforeEach(async ({ mavie, context, browserName }) => {
     google = http.createServer((request, response) => {
       const [text, to] =
         request.url === "/account" ? ["Conta", "/password"] : ["Entrar", `${mavie.url}/api/auth/callback`];
@@ -61,7 +61,11 @@ test.describe("signing in", () => {
       response.end(`<a href="${to}">${text}</a> ${failing}`);
     });
     await new Promise((ready) => google.listen(0, "127.0.0.1", ready));
-    const redirect = (route, location) => route.fulfill({ status: 302, headers: { location } });
+    // Playwright can't redirect a route in WebKit. Neither way adds a step.
+    const redirect = (route, location) =>
+      browserName === "webkit"
+        ? route.fulfill({ contentType: "text/html", body: `<script>location.replace("${location}")</script>` })
+        : route.fulfill({ status: 302, headers: { location } });
     await context.route("**/api/auth/login", (route) =>
       redirect(route, `http://127.0.0.1:${google.address().port}/account`),
     );
@@ -154,7 +158,7 @@ test.describe("signing in", () => {
     await page.goBack();
     await mavie.says(WELCOME);
     await context.addCookies(mavie.cookies);
-    await page.goto("/");
+    await page.goto(mavie.url);
     await expect(mavie.button("Ajustes")).toBeVisible();
     expect(new URL(page.url()).origin).toBe(mavie.url);
   });
@@ -177,7 +181,7 @@ test.describe("signing in", () => {
 });
 
 // Chromium selects nothing here for a finger that is held, so a mouse has to try.
-test("only what the owner writes can be selected", async ({ mavie, context }) => {
+test("only what the owner writes can be selected", async ({ mavie }) => {
   const fuel = [{ id: 1, text: LINE, strong: false }];
   await mavie.setUp(`${FRIDAY} 15:00`, { fuel });
   const page = await mavie.open();
@@ -187,7 +191,7 @@ test("only what the owner writes can be selected", async ({ mavie, context }) =>
     page.evaluate(() =>
       [...document.body.querySelectorAll("*")]
         .filter((it) => !it.matches("input, textarea, script, style"))
-        .filter((it) => getComputedStyle(it).userSelect !== "none")
+        .filter((it) => getComputedStyle(it).webkitUserSelect !== "none")
         .map((it) => it.outerHTML),
     );
   await expect(mavie.button("Ajustes")).toBeVisible();
@@ -205,7 +209,7 @@ test("only what the owner writes can be selected", async ({ mavie, context }) =>
   await expect(field).toHaveValue(LINE);
   await field.dblclick({ position: { x: 30, y: 28 } });
   expect(await selected()).toBe("Subir");
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mavie.allowClipboard();
   await field.press("ControlOrMeta+a");
   await field.press("ControlOrMeta+c");
   await field.press("End");

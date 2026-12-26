@@ -2,6 +2,17 @@
 
 The parts of a brief that hold for every ticket. A milestone's own decisions come with its brief, and win over this file.
 
+A brief has only what this file can't know: the ticket, the integration branch, your worktree, a port, a folder for your scripts and screenshots, the lines that end a commit message, and the milestone's decisions. If one is missing, ask for it. Whoever writes a brief puts what holds for every ticket here instead.
+
+## What always holds
+
+- Mavie has no scores, streaks or history. They never show or hint at missed water or meals, and give no diet or medical advice.
+- When pushes come, and which note they carry, changes only if the ticket says so.
+- Nothing about a running push test changes (`docs/pushes.md`).
+- What the owner typed is never lost, whichever way they leave.
+- New visible text is in Mavie's voice (`DESIGN.md`), and listed in your report.
+- Nothing that is committed names an AI model, except the lines that end a commit message, or has a real email address or a secret.
+
 ## Start
 
 In a worktree of your own:
@@ -18,16 +29,19 @@ In a worktree of your own:
 
 ## Check
 
-- Run the app as `docs/agents/browser-checks.md` says. A screen that is new or changed is looked at, not only asserted: in all four skies, at 375px, with text at 150%, with reduced motion, and offline where that matters.
+- Run the app as `docs/agents/browser-checks.md` says, on your own port. `npm run built -- <port>` waits until it has what you saved.
+- Whatever depends on fingers, focus, fields, history or loading is checked in WebKit too: `npm run e2e:webkit -- <file>`. Chromium has let real faults of iPhones pass.
+- Run slow parts that don't depend on each other side by side, but never two browser suites: a busy computer makes them fail.
+- A screen that is new or changed is looked at, not only asserted: in all four skies, at 375px, with text at 150%, with reduced motion, and offline where that matters.
 - Add a check to `e2e/` for what a mistake would make the owner lose. Leave the rest as scripts of your own, outside the repository.
 - To see whether a check is reliable, repeat only the new or changed ones: `npm run e2e -- meals --repeat-each 10`. All of them ten times take ten minutes.
 - If the change is about when a push comes, compare with `npm run simulate` (`AGENTS.md`) and explain each difference in your report. A new kind of push, or a new rule for all of them, gets its check in `rules/examples/simulate.rs`.
-- Real iPhones, VoiceOver and Apple's push service can't be checked here. Name what stays unverified.
+- Real iPhones, their gestures and keyboard, VoiceOver and Apple's push service can't be checked here. Name what stays unverified.
 
 ## Finish
 
 1. Merge the integration branch into yours.
 2. Run what `AGENTS.md` lists under "Before finishing", on the merged code.
 3. Stop the servers you started, by their process id: others may be running theirs.
-4. Commit on your branch. Pushing, issues and pull requests are left to whoever gave you the ticket.
-5. Report each acceptance criterion with how it was verified, what is unverified, and where your screenshots are. What the next developer must know goes into the document of its area, not only into the report.
+4. Commit on your branch. Start no agents of your own. Pushing, issues and pull requests are left to whoever gave you the ticket.
+5. Report in under 40 lines: each acceptance criterion with how it was verified, what is unverified, and where your screenshots are. What the next developer must know goes into the document of its area, not only into the report.

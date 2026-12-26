@@ -74,29 +74,35 @@ test("let go early it springs back, and a flick closes it", async ({ mavie }) =>
   await mavie.isHome();
 });
 
-test("what isn't a pull never closes the page", async ({ mavie }) => {
+const staysFor = async (mavie, place, ...moves) => {
+  const finger = await putFinger(mavie.page, ...place);
+  for (const [across, down] of moves) await finger.move(across, down, 300);
+  expect(await offset(mavie)).toBe(0);
+  await finger.rest(200);
+  await finger.lift();
+  await mavie.says("Suas notas");
+};
+
+test("a finger that scrolls never closes the page", async ({ mavie, browserName }) => {
+  test.skip(browserName === "webkit", "a made-up finger scrolls nothing");
   await mavie.openNotes(notes(20));
   const isScrolledAt = (at) => expect.poll(() => scrolled(mavie)).toBe(at);
-  const does = async (place, ...moves) => {
-    const finger = await putFinger(mavie.page, ...place);
-    for (const [across, down] of moves) await finger.move(across, down, 300);
-    expect(await offset(mavie)).toBe(0);
-    await finger.rest(200);
-    await finger.lift();
-    await mavie.says("Suas notas");
-  };
   // Reading on, and then back to the top and beyond, which begins as a scroll.
-  await does([200, 600], [0, -400]);
+  await staysFor(mavie, [200, 600], [0, -400]);
   await expect.poll(() => scrolled(mavie)).toBeGreaterThan(300);
   // At rest again, or the browser takes the next finger for it anyway.
   await mavie.page.waitForTimeout(500);
-  await does([200, 200], [0, 600]);
+  await staysFor(mavie, [200, 200], [0, 600]);
   await isScrolledAt(0);
   // The same without lifting the finger.
-  await does([200, 400], [0, -100], [0, 500]);
+  await staysFor(mavie, [200, 400], [0, -100], [0, 500]);
   await isScrolledAt(0);
-  await does(CONTENT, [200, 30], [0, 400]);
-  await does(HEADER, [150, 30], [0, 400]);
+});
+
+test("what isn't a pull never closes the page", async ({ mavie }) => {
+  await mavie.openNotes(notes(20));
+  await staysFor(mavie, CONTENT, [200, 30], [0, 400]);
+  await staysFor(mavie, HEADER, [150, 30], [0, 400]);
 
   for (const place of [HEADER, CONTENT]) {
     for (const ending of ["interrupt", "addSecond"]) {
@@ -224,6 +230,7 @@ test("an unfinished note is kept when the page is pulled away, but not by a fing
   await mavie.tap("Escrever uma nota");
   const field = mavie.page.locator("#fuel");
   await field.fill(LINE);
+  await mavie.pageRests();
   const { x, y } = await field.boundingBox();
   let finger = await putFinger(mavie.page, x + 50, y + 20);
   await finger.move(0, 500, 200);

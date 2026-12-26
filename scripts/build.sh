@@ -7,6 +7,13 @@ cd "$(dirname "$0")/.."
 
 tools="$PWD/.tools/bin"
 
+# For scripts/wait-for-build.sh: `built` has the time at which the last good build began.
+marks="$PWD/frontend/target"
+mkdir -p "$marks"
+rm -f "$marks/failed"
+touch "$marks/building"
+trap '[ $? -eq 0 ] && mv "$marks/building" "$marks/built" || touch "$marks/failed"' EXIT
+
 build_frontend() {
   for tool in trunk worker-build; do
     if [ ! -x "$tools/$tool" ]; then
@@ -15,14 +22,19 @@ build_frontend() {
     fi
   done
   npx --no-install tailwindcss --input frontend/style/main.css --output frontend/target/style.css --minify
-  (cd frontend && "$tools/trunk" build)
+  (cd frontend && "$tools/trunk" build "$@")
   node scripts/service-worker.mjs
 }
 
 # Wrangler itself sets WRANGLER_COMMAND, to "dev" only for `wrangler dev`. That is the
-# only debug build, and the local login exists only in debug builds.
+# only debug build, and the local login exists only in debug builds. The app is built for
+# speed there, unless MAVIE_APP_AS_RELEASED=true asks for the one that goes online, as CI does.
 if [ "${WRANGLER_COMMAND:-}" = dev ]; then
-  build_frontend
+  if [ "${MAVIE_APP_AS_RELEASED:-}" = true ]; then
+    build_frontend
+  else
+    build_frontend --release false --cargo-profile app-dev
+  fi
   (cd backend && "$tools/worker-build" --dev)
 else
   if [ "${MAVIE_PREBUILT:-}" = true ]; then

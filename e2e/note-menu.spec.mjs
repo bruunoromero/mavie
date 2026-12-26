@@ -62,7 +62,8 @@ test("holding a note opens the menu, and that finger does nothing else", async (
   await expect(mavie.page.locator("#fuel")).toBeFocused();
 });
 
-test("scrolling, a tap and a second finger never open the menu", async ({ mavie }) => {
+test("scrolling, a tap and a second finger never open the menu", async ({ mavie, browserName }) => {
+  test.skip(browserName === "webkit", "a made-up finger scrolls and taps nothing");
   await openNotes(mavie, MANY);
   const { page } = mavie;
   let [x, y] = await middleOf(written(mavie).nth(4));
@@ -103,8 +104,8 @@ test("scrolling, a tap and a second finger never open the menu", async ({ mavie 
   await (await hold(mavie, written(mavie).nth(4))).lift();
 });
 
-test("a note is copied as it was written, or Mavie says that it didn't work", async ({ mavie, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("a note is copied as it was written, or Mavie says that it didn't work", async ({ mavie }) => {
+  await mavie.allowClipboard();
   await openNotes(mavie);
   const { text } = (await mavie.screen()).fuel[0].note;
   await button(mavie).tap();

@@ -12,7 +12,10 @@ const scrollTop = (mavie) => list(mavie).evaluate((it) => it.scrollTop);
 /** How far each page is from its place, the lowest first, as a part of the width. */
 const offsets = (mavie) =>
   mavie.frame.evaluate((frame) =>
-    [...frame.children].map((page) => new DOMMatrix(getComputedStyle(page).transform).m41 / frame.offsetWidth),
+    [...frame.children].map((page) =>
+      // WebKit's are off by less than a millionth.
+      Number((new DOMMatrix(getComputedStyle(page).transform).m41 / frame.offsetWidth).toFixed(6)),
+    ),
   );
 /** Taps something, and gives where the pages are in each frame until they rest. */
 const offsetsAfter = (mavie, button) =>
@@ -22,7 +25,7 @@ const offsetsAfter = (mavie, button) =>
     button.click();
     do {
       await new Promise(requestAnimationFrame);
-      const of = (page) => new DOMMatrix(getComputedStyle(page).transform).m41 / frame.offsetWidth;
+      const of = (page) => Number((new DOMMatrix(getComputedStyle(page).transform).m41 / frame.offsetWidth).toFixed(6));
       offsets.push([...frame.children].map(of));
     } while (frame.getAnimations({ subtree: true }).length || (frame.children.length > 1 && offsets.length < 10));
     return offsets;
@@ -148,7 +151,7 @@ test("an inner page slides in, and what is typed meanwhile moves nothing", async
     for (const letter of "Subir a serra sem parar") {
       await new Promise(requestAnimationFrame);
       const { id, value } = document.activeElement;
-      const of = (page) => new DOMMatrix(getComputedStyle(page).transform).m41 / frame.offsetWidth;
+      const of = (page) => Number((new DOMMatrix(getComputedStyle(page).transform).m41 / frame.offsetWidth).toFixed(6));
       slide.push({ id, value, offsets: [...frame.children].map(of) });
       // Scrolls to the cursor, as typing and dictating do.
       document.execCommand("insertText", false, letter);

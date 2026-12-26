@@ -24,5 +24,5 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 ## Is it checked where it can break?
 
 - A rule has a test in `rules/tests/` that would fail without it.
-- What only shows in a browser, such as focus, movement around an open editor, a lost answer or being offline, has a check in `e2e/` if a mistake there would cost the owner words, a check-in or a push.
+- What only shows in a browser, such as focus, movement around an open editor, a lost answer or being offline, has a check in `e2e/`, not skipped in WebKit without need, if a mistake there would cost the owner words, a check-in or a push.
 - Helpers that tests repeat go to `rules/tests/common/` or `e2e/mavie.mjs`.

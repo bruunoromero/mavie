@@ -7,6 +7,7 @@ Before you change something, read what covers it. Each says what the code can't 
 - What the owner sees or reads: `DESIGN.md`
 - What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals: `docs/home.md`
 - Pushes, notifications, the test week, receipts, alarms, the phone's subscription: `docs/pushes.md`
+- Fingers, focus, the keyboard, selecting, or going back on an iPhone: `docs/iphone.md`
 - Fuel notes, their editor, drafts: `docs/fuel.md`
 - The build, tools, service worker, updates, addresses and the browser's history, login, a new endpoint, a setting of the build (not one of the owner's), secrets, CI, deployment: `docs/building.md`
 - A new feature or habit, or a fact about the owner's life in code or text: `docs/later.md`
@@ -37,9 +38,10 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - Setup, once per checkout or worktree: `npm ci && npm run setup`. The second part takes several minutes; copying `.tools/` from another checkout replaces it.
 - Run: `npm run dev`, then http://localhost:8787
 - Fast tests: `cargo test -p mavie-rules -p mavie-push`
-- Browser checks: `npm run e2e`
+- Browser checks: `npm run e2e`, and `npm run e2e:webkit` in the engine of iPhones
+- Wait until the running server has what you saved: `npm run built`
 - Rules about when pushes come: `npm run simulate -- 2000 origin/main` lives through weeks with the old and the new version and shows what differs
-- Before finishing: `npm run check`, and `npm run e2e` if the app or the backend changed. CI runs both.
+- Before finishing: `npm run check`, and `npm run e2e` and `npm run e2e:webkit`, one after the other, if the app or the backend changed. CI runs all three.
 
 ## Conventions
 
