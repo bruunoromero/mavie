@@ -8,6 +8,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   timeout: 30_000,
+  // So many mean that the server can't be used, and each of the rest would take its whole time.
+  maxFailures: 10,
   expect: { timeout: 8_000 },
   reporter: "list",
   use: {

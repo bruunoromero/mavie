@@ -206,7 +206,7 @@ You never have to type or remember this one. Mavie uses it to keep you signed in
 2. Click **Run workflow**.
 3. Leave the branch at **main** and click the green **Run workflow** button.
 4. Refresh the page and click the new run at the top.
-5. Wait for **check** and **deploy** to finish. The first time can take 20 minutes, so go do something else.
+5. Wait for **deploy** to finish. The first time can take 20 minutes, so go do something else.
 
 You should see **Deployed** at the bottom of the run's page.
 

@@ -72,10 +72,9 @@ const THEMES: [(&str, &[&str]); 7] = [
 /// One more, which only older versions offer.
 const RETIRED_THEME: &str = "character_workout";
 const FORTNIGHT_DAYS: i32 = 14;
-/// Where the owner can move, and where they do until they say something else.
+/// Where the owner can move.
 const PLACES: [&str; 4] = ["gym", "treadmill", "home", "outside"];
-const USUAL_PLACES: [&str; 3] = ["gym", "treadmill", "home"];
-/// What they can do there instead of the way there. An older version knows only the first two.
+/// What they can do there instead of the way there.
 const TINY_VERSIONS: [(&str, &str); 4] = [
     ("treadmill_episode", "treadmill"),
     ("at_home", "home"),
@@ -151,22 +150,11 @@ const HISTORY: usize = 16;
 /// them whether pushes arrive.
 const NEVER_DIFFERENT: [&str; 2] = ["test_push", "test_log"];
 
-/// What a version without places offered. Where the [`Screen`] says it itself, that goes first.
-trait BeforePlaces {
-    #[allow(dead_code, reason = "only an older version needs it")]
-    fn tiny_versions(&self) -> [&'static str; 2] {
-        ["treadmill_episode", "at_home"]
-    }
-}
-
-impl BeforePlaces for Screen {}
-
-/// The places that are ticked on a screen, or those that an older version goes by.
+/// The places that are ticked on a screen.
 fn places(screen: &Value) -> Vec<&'static str> {
-    match screen["settings"].get("movement_places") {
-        Some(set) => PLACES.into_iter().filter(|it| set[it] == true).collect(),
-        None => USUAL_PLACES.to_vec(),
-    }
+    let ticked = &screen["settings"]["movement_places"];
+    let is_ticked = |place: &&str| ticked[*place] == true;
+    PLACES.into_iter().filter(is_ticked).collect()
 }
 
 fn has_any(places: &[&str], needed: &[&str]) -> bool {

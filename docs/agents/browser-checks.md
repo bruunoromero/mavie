@@ -1,10 +1,12 @@
 # Checking the app in a browser
 
 ```sh
-npm run e2e                       # all of it
-npm run e2e -- home -g "skipped"  # one file, one check
-npm run e2e:webkit                # in the engine of iPhones
+npm run e2e                            # all of it
+npm run e2e -- home.spec -g "skipped"  # one file, one check
+npm run e2e:webkit                     # in the engine of iPhones
 ```
+
+Name a file with its `.spec`: the name is looked for in the whole path, and `home` is in that of every file here. A run ends after ten failures, which mostly mean that the server serves something else.
 
 It starts its own `wrangler dev` on port 8790, or uses the one already there. The first build takes minutes, so leave a server running while you work:
 

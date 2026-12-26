@@ -13,6 +13,9 @@ mkdir -p "$marks"
 rm -f "$marks/failed"
 touch "$marks/building"
 trap '[ $? -eq 0 ] && mv "$marks/building" "$marks/built" || touch "$marks/failed"' EXIT
+# A newer save ends this build and starts another, which makes the marks. Without this, the trap
+# above can take one that was ended for a good one.
+trap 'trap - EXIT; exit 143' TERM
 
 build_frontend() {
   for tool in trunk worker-build; do

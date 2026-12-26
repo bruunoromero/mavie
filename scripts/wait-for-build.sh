@@ -16,7 +16,8 @@ is_built() {
   [ -f "$marks/built" ] && [ -z "$(find "${watched[@]}" -newer "$marks/built" -print -quit)" ]
 }
 is_served() {
-  curl -sf "http://localhost:$port/" | cmp -s - frontend/dist/index.html
+  # The server leaves a request without an answer while its build is broken.
+  curl -sf --max-time 5 "http://localhost:$port/" | cmp -s - frontend/dist/index.html
 }
 
 for _ in $(seq 900); do

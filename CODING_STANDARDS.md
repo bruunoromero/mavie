@@ -25,4 +25,5 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 
 - A rule has a test in `rules/tests/` that would fail without it.
 - What only shows in a browser, such as focus, movement around an open editor, a lost answer or being offline, has a check in `e2e/`, not skipped in WebKit without need, if a mistake there would cost the owner words, a check-in or a push.
+- For each new condition in `handle` that ignores an action, ask which screen could still offer it, and what the app says after that tap. "Combinado!" once followed a Theme that had just been dropped.
 - Helpers that tests repeat go to `rules/tests/common/` or `e2e/mavie.mjs`.
