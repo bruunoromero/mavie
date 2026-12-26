@@ -1,8 +1,10 @@
 //! Which pages are seen, one over the other, and how an inner one comes and goes: from the right,
 //! over the page that it was opened from, which moves along a little.
 //!
-//! What is open changes at once, whatever changed it. Only the picture of the page that was left
-//! stays until it is out of sight, so that nothing can stop half open.
+//! An inner page opens and closes at once, whatever did it. Only the picture of the page that was
+//! left stays until it is out of sight, so that nothing can stop half open. When all pages leave
+//! together, they close only once they are out of sight (`PageGestures::leave`), with nothing in
+//! them within reach until then.
 
 use crate::{
     motion::wants_stillness,
@@ -46,8 +48,8 @@ struct Stack {
     open: Vec<Layer>,
     /// The one that was closed last, on its way out.
     leaving: Option<Layer>,
-    /// How fast the finger that closed it was.
-    speed: f64,
+    /// How fast the finger that closed it was, if one did.
+    speed: Option<f64>,
     next_id: u32,
 }
 
@@ -57,20 +59,20 @@ pub struct Layers {
     /// The id of the last one that is out of sight by now.
     out_of_sight: RwSignal<Option<u32>>,
     /// How fast the finger was that is about to close a page.
-    speed: StoredValue<f64>,
+    speed: StoredValue<Option<f64>>,
 }
 
 impl Layers {
     pub fn new(pages: Pages) -> Self {
         let out_of_sight = RwSignal::new(None);
-        let speed = StoredValue::new(0.);
+        let speed = StoredValue::new(None);
         let stack = Memo::new(move |old: Option<&Stack>| {
             let pages = pages.stack();
             let Some(old) = old else {
-                return Stack::default().followed_by(&pages, 0.);
+                return Stack::default().followed_by(&pages, None);
             };
             let mut stack = old.followed_by(&pages, speed.get_value());
-            speed.set_value(0.);
+            speed.set_value(None);
             let out_of_sight = out_of_sight.get();
             stack.leaving = stack.leaving.filter(|it| Some(it.id) != out_of_sight);
             stack
@@ -108,7 +110,7 @@ impl Layers {
 
     /// Say so before closing the page.
     pub fn was_let_go(self, speed: f64) {
-        self.speed.set_value(speed);
+        self.speed.set_value(Some(speed));
     }
 
     /// Moves the page of `layer` to where its new role belongs.
@@ -131,7 +133,7 @@ impl Layers {
         let speed = self.stack.with_untracked(|stack| stack.speed);
         let lasts = time_for(left, speed);
         // Never slow at first, or it would seem to hesitate.
-        let start = (speed * lasts / left).max(2.);
+        let start = (speed.unwrap_or(0.) * lasts / left).max(2.);
         slide(page, Axis::Across, lasts, start, to.as_deref());
         if is == Role::Gone {
             // The frame may be gone by then.
@@ -142,7 +144,7 @@ impl Layers {
 }
 
 impl Stack {
-    fn followed_by(&self, pages: &[Page], speed: f64) -> Self {
+    fn followed_by(&self, pages: &[Page], speed: Option<f64>) -> Self {
         let both = self.open.iter().zip(pages);
         let same = both
             .take_while(|(layer, page)| layer.page == **page)

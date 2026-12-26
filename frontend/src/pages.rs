@@ -2,8 +2,16 @@
 //! swipe from the edge would go back through those. The address names the page, and the browser
 //! keeps the pages below it with that, so both survive a reload.
 
-use crate::service_worker::{listen, listen_and_answer, tell};
-use leptos::{ev, prelude::*, wasm_bindgen::JsValue};
+use crate::{
+    page_frame::FRAME_ID,
+    service_worker::{listen, listen_and_answer, tell},
+};
+use leptos::{
+    ev,
+    prelude::*,
+    wasm_bindgen::{JsCast, JsValue},
+    web_sys::{Element, HtmlElement},
+};
 use mavie_rules::{FROM_PUSH, Page};
 
 #[derive(Clone, Copy)]
@@ -37,6 +45,7 @@ impl Pages {
         }
         // Mavie adds no steps, but an older build did, and so may the browser.
         _ = window_event_listener(ev::popstate, move |_| {
+            leave_field();
             pages.below.set(kept_below());
             pages.current.set(in_address());
         });
@@ -149,6 +158,7 @@ impl Pages {
     }
 
     fn show(self, page: Page, mut below: Vec<Page>) {
+        leave_field();
         if is_home(page) {
             below.clear();
         }
@@ -164,6 +174,29 @@ impl Pages {
         });
         self.below.set(below);
         self.current.set(page);
+    }
+}
+
+/// Leaves the field that has the focus, if it is in a page. Call it before a page goes: what was
+/// typed into a setting is saved once its field is left, and iPhones don't tell a field so that is
+/// taken out of the document, or when a button is tapped.
+pub fn leave_field() {
+    leave("input, select, textarea");
+}
+
+/// The same before only what the backend said goes. A note that is being written stays then, and
+/// with it the keyboard and dictation.
+pub fn leave_setting() {
+    leave("input, select");
+}
+
+fn leave(kinds: &str) {
+    let is_left = |field: &Element| {
+        let page = field.closest(&format!("#{FRAME_ID}"));
+        page.is_ok_and(|page| page.is_some()) && field.matches(kinds) == Ok(true)
+    };
+    if let Some(field) = document().active_element().filter(is_left) {
+        _ = field.unchecked_into::<HtmlElement>().blur();
     }
 }
 

@@ -5,12 +5,19 @@
 //! A touch does one thing until every finger is up. Which one is decided when it has moved
 //! [`DECIDES_AT`], and never again: iPhones don't let a page take over from a scroll that has
 //! begun, and a list that reaches its top must not start to pull the page.
+//!
+//! An iPhone asks the page only once, with the first move, whether it may scroll. So where a move
+//! may become a gesture, the page takes the touch right then. In WebKit's source that also costs
+//! the tap: from the next event on its touch recognizer counts as the one that won. So a finger
+//! that lifts before the page moved is a tap that the page makes itself ([`Touch::is_tap`]). The
+//! focus and the keyboard follow it as usual, because WebKit counts every touch event as the
+//! user's.
 
 use crate::{
     motion::wants_stillness,
     page_layers::{Layers, place_both, slide_both_back, stop_both},
     page_motion::{Axis, FLICK, SETTLES_IN, once_there, place, slide, stop, time_for},
-    pages::Pages,
+    pages::{Pages, leave_field},
 };
 use leptos::{
     ev, html,
@@ -19,12 +26,13 @@ use leptos::{
     web_sys::{Element, HtmlElement, HtmlInputElement, HtmlTextAreaElement, TouchEvent},
 };
 
-/// In pixels. iPhones begin to scroll at about 10, without waiting for the page, which has to take
-/// the touch before. But a touch that it has taken taps nothing any more, and no finger holds quite
-/// still for a tap.
-const DECIDES_AT: f64 = 6.;
-/// Where nothing scrolls, there is time for as much as an iPhone allows a tap.
-const DECIDES_IN_HEADER_AT: f64 = 10.;
+/// In pixels. No finger holds quite still for a tap or a hold.
+const DECIDES_AT: f64 = 10.;
+/// Only the browser's own tap opens the phone's way to pick a time or a choice. So a touch on a
+/// field is taken late, but before an iPhone begins to scroll, at about 10.
+const TAKES_FIELD_AT: f64 = 6.;
+/// As long as WebKit gives a tap, in milliseconds.
+const TAPS_WITHIN: f64 = 750.;
 
 /// How far from the left edge a swipe back begins, in pixels. A little more than an iPhone's own.
 const EDGE: f64 = 30.;
@@ -56,10 +64,23 @@ enum Touch {
     /// There is none, or it isn't the pages'.
     #[default]
     NotOurs,
-    /// It may still become anything. Holds where it began.
-    Undecided { x: f64, y: f64, decides_at: f64 },
+    /// It may still become anything.
+    Undecided(Start),
     /// Down is a pull, and across a swipe back.
     Drag(Drag),
+}
+
+#[derive(Clone)]
+struct Start {
+    x: f64,
+    y: f64,
+    at: f64,
+    on: Element,
+    /// How far it goes before the browser has to be kept from scrolling. `None` where nothing
+    /// scrolls.
+    takes_at: Option<f64>,
+    /// Whether the browser was. Then it doesn't tap either, and on an iPhone asks no more.
+    is_taken: bool,
 }
 
 #[derive(Clone)]
@@ -69,28 +90,88 @@ struct Drag {
     from: f64,
     /// Let go beyond this, the page leaves.
     leaves_at: f64,
-    /// Where the finger was in its last moments, and when, the newest last.
-    path: Vec<(f64, f64)>,
+    /// The last moments of the finger, the newest last.
+    path: Vec<Moment>,
+}
+
+#[derive(Clone, Copy)]
+struct Moment {
+    /// Where the finger was, along the axis.
+    place: f64,
+    time: f64,
+}
+
+/// What a finger moves along each axis: all pages, or an inner one with the one below.
+impl Axis {
+    /// Stops it, and tells how far from its place it is.
+    fn stop_in(self, frame: &HtmlElement) -> f64 {
+        match self {
+            Self::Down => stop(frame, self),
+            Self::Across => stop_both(frame),
+        }
+    }
+
+    fn place_in(self, frame: &HtmlElement, offset: f64) {
+        match self {
+            Self::Down => place(frame, self, offset),
+            Self::Across => place_both(frame, offset),
+        }
+    }
+
+    fn slide_back_in(self, frame: &HtmlElement, start: f64) {
+        match self {
+            Self::Down => slide(frame, self, SETTLES_IN, start, None),
+            Self::Across => slide_both_back(frame, start),
+        }
+    }
+
+    /// Let go beyond this, it leaves.
+    fn leaves_at_in(self, frame: &HtmlElement) -> f64 {
+        match self {
+            Self::Down => f64::from(frame.offset_height()) / 3.,
+            Self::Across => f64::from(frame.offset_width()) / 2.,
+        }
+    }
+}
+
+impl Start {
+    /// Whether the finger only tapped, and the browser won't do it any more.
+    fn is_tap(&self, now: f64) -> bool {
+        self.is_taken && now - self.at <= TAPS_WITHIN
+    }
+
+    fn tap(&self) {
+        // It may have been drawn anew, or be gone.
+        if self.on.is_connected()
+            && let Ok(Some(button)) = self.on.closest("button, a")
+        {
+            button.unchecked_into::<HtmlElement>().click();
+        }
+    }
 }
 
 impl Drag {
     fn follow(&mut self, at: f64, now: f64) {
-        self.path.retain(|(_, when)| now - when <= SPEED_OVER);
-        self.path.push((at, now));
+        self.path.retain(|moment| now - moment.time <= SPEED_OVER);
+        self.path.push(Moment {
+            place: at,
+            time: now,
+        });
     }
 
     /// How far away the page is. It never goes past its place.
     fn offset(&self) -> f64 {
         let last = self.path.last();
-        last.map_or(0., |(at, _)| at - self.from).max(0.)
+        last.map_or(0., |last| last.place - self.from).max(0.)
     }
 
     /// How fast the finger was when it let go. Away from the page's place is positive.
     fn speed(&self, now: f64) -> f64 {
-        let lately = self.path.iter().find(|(_, when)| now - when <= SPEED_OVER);
-        match (lately, self.path.last()) {
-            (Some((from, began)), Some((to, ended))) if ended > began => {
-                (to - from) / (ended - began)
+        let mut lately = self.path.iter();
+        let first = lately.find(|moment| now - moment.time <= SPEED_OVER);
+        match (first, self.path.last()) {
+            (Some(first), Some(last)) if last.time > first.time => {
+                (last.place - first.place) / (last.time - first.time)
             }
             _ => 0.,
         }
@@ -172,13 +253,22 @@ impl PageGestures {
         if let Some((x, y)) = only_finger(event)
             && let Some(target) = target_of(event)
         {
-            let is_in_header = target.closest("header").is_ok_and(|it| it.is_some());
-            let decides_at = if is_in_header {
-                DECIDES_IN_HEADER_AT
+            let is_in = |what| target.closest(what).is_ok_and(|it| it.is_some());
+            let takes_at = if is_in("header") {
+                None
+            } else if is_in("label, input, select, textarea") {
+                Some(TAKES_FIELD_AT)
             } else {
-                DECIDES_AT
+                Some(0.)
             };
-            self.touch.set_value(Touch::Undecided { x, y, decides_at });
+            self.touch.set_value(Touch::Undecided(Start {
+                x,
+                y,
+                at: event.time_stamp(),
+                on: target.clone(),
+                takes_at,
+                is_taken: false,
+            }));
             self.follow_target(target);
         }
     }
@@ -221,33 +311,35 @@ impl PageGestures {
         };
         match self.touch.get_value() {
             Touch::NotOurs => {}
-            Touch::Undecided {
-                x: from_x,
-                y: from_y,
-                decides_at,
-            } => {
-                let (across, down) = (x - from_x, y - from_y);
-                if across.abs().max(down.abs()) < decides_at {
-                    return;
-                }
-                let is_swipe = across > down.abs() && from_x < EDGE && self.layers.may_go_back();
-                let is_pull = down > across.abs() && self.may_pull(event);
-                if !event.cancelable() || !(is_swipe || is_pull) {
+            Touch::Undecided(mut start) => {
+                let (across, down) = (x - start.x, y - start.y);
+                let distance = across.abs().max(down.abs());
+                let axis = if across > down.abs() && start.x < EDGE && self.layers.may_go_back() {
+                    Some(Axis::Across)
+                } else if down > across.abs() && self.may_pull(event) {
+                    Some(Axis::Down)
+                } else {
+                    None
+                };
+                // The browser is scrolling already.
+                let is_lost = !event.cancelable() && !start.is_taken;
+                if is_lost || (axis.is_none() && distance >= DECIDES_AT) {
                     self.touch.set_value(Touch::NotOurs);
                     return;
                 }
-                event.prevent_default();
-                let (axis, offset, leaves_at) = if is_swipe {
-                    let width = f64::from(frame.offset_width());
-                    (Axis::Across, stop_both(&frame), width / 2.)
-                } else {
-                    let height = f64::from(frame.offset_height());
-                    (Axis::Down, stop(&frame, Axis::Down), height / 3.)
+                let is_due = start.takes_at.is_some_and(|at| distance >= at);
+                if start.is_taken || (axis.is_some() && (is_due || distance >= DECIDES_AT)) {
+                    event.prevent_default();
+                    start.is_taken = true;
+                }
+                let Some(axis) = axis.filter(|_| distance >= DECIDES_AT) else {
+                    self.touch.set_value(Touch::Undecided(start));
+                    return;
                 };
                 let mut drag = Drag {
                     axis,
-                    from: axis.of(x, y) - offset,
-                    leaves_at,
+                    from: axis.of(x, y) - axis.stop_in(&frame),
+                    leaves_at: axis.leaves_at_in(&frame),
                     path: Vec::new(),
                 };
                 drag.follow(axis.of(x, y), event.time_stamp());
@@ -259,37 +351,51 @@ impl PageGestures {
                     event.prevent_default();
                 }
                 drag.follow(drag.axis.of(x, y), event.time_stamp());
-                match drag.axis {
-                    Axis::Down => place(&frame, Axis::Down, drag.offset()),
-                    Axis::Across => place_both(&frame, drag.offset()),
-                }
+                drag.axis.place_in(&frame, drag.offset());
                 self.touch.set_value(Touch::Drag(drag));
             }
         }
     }
 
     pub fn ended(self, event: &TouchEvent) {
-        if let Touch::Drag(drag) = self.touch.get_value() {
-            let speed = drag.speed(event.time_stamp());
-            match drag.axis {
-                axis if !drag.leaves(speed) => self.spring_back(axis, speed),
-                Axis::Down => self.leave(speed),
-                Axis::Across => {
-                    self.layers.was_let_go(speed);
-                    self.pages.close();
+        // Before a tap, which may open another page.
+        let touch = self.touch.get_value();
+        self.touch.set_value(Touch::NotOurs);
+        match touch {
+            Touch::NotOurs => {}
+            Touch::Undecided(start) => {
+                if start.is_tap(event.time_stamp()) {
+                    // Should the browser tap after all.
+                    event.prevent_default();
+                    start.tap();
+                }
+            }
+            Touch::Drag(drag) => {
+                let speed = drag.speed(event.time_stamp());
+                match drag.axis {
+                    axis if !drag.leaves(speed) => self.spring_back(axis, speed),
+                    Axis::Down => self.leave(Some(speed)),
+                    Axis::Across => {
+                        self.layers.was_let_go(speed);
+                        self.pages.close();
+                    }
                 }
             }
         }
-        self.touch.set_value(Touch::NotOurs);
     }
 
     /// The other way to close the upper page: one tap. It goes back to where that was opened from.
     pub fn close(self) {
         if self.pages.lies_over_home() {
-            self.leave(0.);
+            self.close_all();
         } else {
             self.pages.close();
         }
+    }
+
+    /// Goes back to the home from any page, as pulling it down does.
+    pub fn close_all(self) {
+        self.leave(None);
     }
 
     /// Not where the finger scrolls something, or moves the cursor in what is written.
@@ -312,13 +418,14 @@ impl PageGestures {
         true
     }
 
-    /// Slides everything down, at first as fast as the finger did, and then closes it. Nothing in
-    /// the page can be tapped meanwhile.
-    fn leave(self, speed: f64) {
+    /// Slides everything down, at first as fast as the finger did if there was one, and then closes
+    /// it. Nothing in the page can be tapped meanwhile.
+    fn leave(self, speed: Option<f64>) {
         let Some(frame) = self.frame.get_untracked() else {
             return;
         };
-        leave_field(&frame);
+        // Now rather than once it is out of sight: the keyboard goes down with the page.
+        leave_field();
         frame.set_inert(true);
         let height = f64::from(frame.offset_height());
         let left = (height - stop(&frame, Axis::Down)).max(1.);
@@ -329,7 +436,8 @@ impl PageGestures {
         };
         // A little further than its height, because its shadow is seen too.
         let to = Some("calc(100% + 2rem)");
-        slide(&frame, Axis::Down, lasts, speed * lasts / left, to);
+        let start = speed.unwrap_or(0.) * lasts / left;
+        slide(&frame, Axis::Down, lasts, start, to);
         self.is_leaving.set_value(true);
         let close = move || {
             // Unless it came back, or is gone already.
@@ -352,32 +460,16 @@ impl PageGestures {
 
     fn spring_back(self, axis: Axis, speed: f64) {
         if let Some(frame) = self.frame.get_untracked() {
-            let offset = match axis {
-                Axis::Down => stop(&frame, axis),
-                Axis::Across => stop_both(&frame),
-            };
+            let offset = axis.stop_in(&frame);
             // At least so fast that it seems to be pulled back.
             let start = (-speed * SETTLES_IN / offset.max(1.)).max(1.5);
-            match axis {
-                Axis::Down => slide(&frame, axis, SETTLES_IN, start, None),
-                Axis::Across => slide_both_back(&frame, start),
-            }
+            axis.slide_back_in(&frame, start);
         }
     }
 }
 
 /// What a touch does after it began.
 const AFTER_START: [&str; 3] = ["touchmove", "touchend", "touchcancel"];
-
-/// What was typed into a field of the settings is saved once the field is left, and a finger on
-/// something else doesn't do that on an iPhone. Nor does it leave a field in a page that closes.
-pub fn leave_field(page: &HtmlElement) {
-    if let Some(field) = document().active_element()
-        && page.contains(Some(&field))
-    {
-        _ = field.unchecked_into::<HtmlElement>().blur();
-    }
-}
 
 fn target_of(event: &TouchEvent) -> Option<Element> {
     event.target()?.dyn_into().ok()

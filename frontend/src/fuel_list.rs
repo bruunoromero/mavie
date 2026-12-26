@@ -62,8 +62,8 @@ pub fn FuelList(
                     <ul
                         role="list"
                         class="grid shrink-0 gap-3 pb-4"
-                        on:touchmove=move |event| menu.keep_still(&event)
-                        on:touchend=move |event| menu.end_touch(&event)
+                        on:touchmove=move |event| menu.hold.keep_still(&event)
+                        on:touchend=move |event| menu.hold.end_touch(&event)
                     >
                         {entries}
                     </ul>
@@ -103,7 +103,7 @@ fn Note(fuel: Fuel, strong: bool, backend: Backend, menu: NoteMenu) -> impl Into
             id=note_menu::card_id(id)
             class=move || {
                 // So late that a tap or a scroll lifts nothing.
-                let is_held = menu.is_held(id);
+                let is_held = menu.hold.may_be_on(id);
                 let slowly = if is_held { "delay-150 duration-slide" } else { "" };
                 let lifted = if is_held { LIFTED } else { "" };
                 // Its picture lies above the rest then.

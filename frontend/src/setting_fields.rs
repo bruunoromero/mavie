@@ -238,7 +238,8 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
     };
     let save = move |event| {
         changes.is_typed.set(false);
-        // A page that a push replaces takes its fields along before they are left.
+        // Pages leave their field before they go (`leave_field`). Should one ever not, Chromium
+        // still tells the field, but only once the rest is gone.
         let before = saved.try_get_untracked().flatten();
         match parse(&event_target_value(&event)) {
             Some(value) if Some(value) != before => changes.want(setting(value)),

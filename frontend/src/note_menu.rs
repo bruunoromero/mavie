@@ -1,66 +1,42 @@
 //! What can be done with one of the owner's notes: a menu as on an iPhone, opened by holding the
-//! note or with a button on it.
-//!
-//! iPhones don't tell a page about a held finger, so [`NoteMenu`] times it. Its touch goes on
-//! after the menu opened, and must neither choose something in it nor move the page.
+//! note ([`Hold`]) or with a button on it.
 
 use crate::{
     app::Backend,
     fuel_drafts::Drafts,
     fuel_editor::{self, focus},
     i18n::*,
+    note_hold::{Hold, Place, card_of},
     page_frame::FRAME_ID,
-    page_gestures::PageGestures,
     pages::Pages,
 };
 use leptos::{
-    ev, html,
+    html,
     portal::Portal,
     prelude::*,
     task::spawn_local,
-    wasm_bindgen::{JsCast, closure::Closure},
-    web_sys::{Element, Event, HtmlElement, KeyboardEvent, MouseEvent, PointerEvent, TouchEvent},
+    wasm_bindgen::JsCast,
+    web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent, PointerEvent},
 };
 use mavie_rules::{Action, Fuel, FuelEntry, FuelId, Page, Screen};
 use std::time::Duration;
 use wasm_bindgen_futures::JsFuture;
 
-/// As long as on an iPhone.
-const HOLD: Duration = Duration::from_millis(500);
-/// A finger never keeps quite still.
-const MOVES_BY: f64 = 10.;
-/// A finger that comes this soon after the list moved, in ms, only stops it.
-const STILL_MOVES: f64 = 100.;
-/// By then the browser has made a click out of the finger that opened the menu, if it does.
-const CLICKS_WITHIN: Duration = Duration::from_millis(400);
 /// How long the word about a copied note stays.
 const SAID_FOR: Duration = Duration::from_secs(4);
 /// How a note looks once the finger on it is nearly a hold. With reduced motion only the menu
 /// tells.
-pub const LIFTED: &str = "motion-safe:scale-102";
+pub const LIFTED: &str = "motion-safe:scale-lifted";
 
 /// The menu of the list of notes. Only one is open at a time.
 #[derive(Clone, Copy)]
 pub struct NoteMenu {
-    /// The note under a finger that may become a hold.
-    held: RwSignal<Option<FuelId>>,
-    press: StoredValue<Option<Press>>,
+    pub hold: Hold<FuelId>,
     open: RwSignal<Option<Open>>,
     /// The pages under the menu, out of reach while it is open.
     page: StoredValue<Option<Element>, LocalStorage>,
     /// The note as it looked before, to lie above the rest.
     card: StoredValue<Option<Element>, LocalStorage>,
-    /// Whether the finger that opened the menu may still be down, or its click still to come.
-    is_opening: StoredValue<bool>,
-    scrolled_at: StoredValue<f64>,
-    gestures: PageGestures,
-}
-
-struct Press {
-    from: (f64, f64),
-    /// Before the note was lifted.
-    place: Place,
-    timer: Option<TimeoutHandle>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -71,85 +47,17 @@ struct Open {
     is_lifted: bool,
 }
 
-/// Where the note is on the screen.
-#[derive(Clone, Copy, PartialEq)]
-struct Place {
-    top: f64,
-    left: f64,
-    width: f64,
-}
-
-impl Place {
-    fn of(card: &Element) -> Self {
-        let place = card.get_bounding_client_rect();
-        Self {
-            top: place.top(),
-            left: place.left(),
-            width: place.width(),
-        }
-    }
-}
-
 impl NoteMenu {
     /// Call it once in the list, whose life it shares.
     pub fn new() -> Self {
         let menu = Self {
-            held: RwSignal::new(None),
-            press: StoredValue::new(None),
+            hold: Hold::new(),
             open: RwSignal::new(None),
             page: StoredValue::new_local(None),
             card: StoredValue::new_local(None),
-            is_opening: StoredValue::new(false),
-            scrolled_at: StoredValue::new(f64::NEG_INFINITY),
-            gestures: expect_context(),
         };
-        // On the window, because the note may be drawn anew under the finger.
-        // A second finger, wherever it is.
-        let second = window_event_listener(ev::pointerdown, move |event| {
-            if !event.is_primary() {
-                menu.let_go();
-            }
-        });
-        let listeners = [
-            second,
-            window_event_listener(ev::pointermove, move |event| menu.moved(&event)),
-            window_event_listener(ev::pointerup, move |_| menu.released()),
-            // Also when the browser takes the finger for scrolling.
-            window_event_listener(ev::pointercancel, move |_| menu.released()),
-        ];
-        let hidden = window_event_listener(ev::visibilitychange, move |_| menu.let_go());
-        // It doesn't bubble.
-        let scrolled = Closure::<dyn Fn(Event)>::new(move |event: Event| {
-            menu.scrolled_at.set_value(event.time_stamp());
-            menu.let_go();
-        });
-        _ = document().add_event_listener_with_callback_and_bool(
-            "scroll",
-            scrolled.as_ref().unchecked_ref(),
-            true,
-        );
-        let scrolled = StoredValue::new_local(scrolled);
-        on_cleanup(move || {
-            for listener in listeners {
-                listener.remove();
-            }
-            hidden.remove();
-            scrolled.with_value(|scrolled| {
-                _ = document().remove_event_listener_with_callback_and_bool(
-                    "scroll",
-                    scrolled.as_ref().unchecked_ref(),
-                    true,
-                );
-            });
-            menu.let_go();
-            menu.close();
-        });
+        on_cleanup(move || menu.close());
         menu
-    }
-
-    /// Whether the note is under a finger that may become a hold.
-    pub fn is_held(self, id: FuelId) -> bool {
-        self.held.get() == Some(id)
     }
 
     /// Whether the note lies above the rest, with its menu.
@@ -160,19 +68,8 @@ impl NoteMenu {
 
     /// Call it for a finger that comes down on the card of a note.
     pub fn press(self, event: &PointerEvent, id: FuelId) {
-        self.let_go();
-        let is_plain = event.is_primary() && event.button() == 0;
-        let is_still = event.time_stamp() - self.scrolled_at.get_value() > STILL_MOVES;
-        let Some(card) = card_of(event).filter(|_| is_plain && is_still) else {
-            return;
-        };
-        let timer = set_timeout_with_handle(move || self.open_held(id), HOLD);
-        self.press.set_value(Some(Press {
-            from: (event.client_x().into(), event.client_y().into()),
-            place: Place::of(&card),
-            timer: timer.ok(),
-        }));
-        self.held.set(Some(id));
+        self.hold
+            .press(event, id, move |place| self.show(id, place, true));
     }
 
     /// Call it when the browser would open a menu of its own on the card of a note: for the
@@ -182,29 +79,18 @@ impl NoteMenu {
         if card_of(event).is_none() || self.open.with_untracked(Option::is_some) {
             return;
         }
-        if self.press.with_value(Option::is_some) {
-            self.open_held(id);
-        } else {
+        // The browser times it too, and may be earlier.
+        if !self.hold.finish() {
             self.open(id);
         }
     }
 
     /// Opens it from the button on the note.
     pub fn open(self, id: FuelId) {
-        self.let_go();
+        self.hold.let_go();
         if let Some(card) = document().get_element_by_id(&card_id(id)) {
             self.show(id, Place::of(&card), false);
         }
-    }
-
-    fn open_held(self, id: FuelId) {
-        let place = self.press.with_value(|press| Some(press.as_ref()?.place));
-        // The page may be under way with this finger before it moved too far for a hold.
-        if let Some(place) = place.filter(|_| !self.gestures.has_touch()) {
-            self.is_opening.set_value(true);
-            self.show(id, place, true);
-        }
-        self.let_go();
     }
 
     fn show(self, id: FuelId, place: Place, is_lifted: bool) {
@@ -222,58 +108,6 @@ impl NoteMenu {
             place,
             is_lifted,
         }));
-    }
-
-    fn moved(self, event: &PointerEvent) {
-        let is_away = self.press.with_value(|press| {
-            press.as_ref().is_some_and(|Press { from: (x, y), .. }| {
-                let across = f64::from(event.client_x()) - x;
-                let down = f64::from(event.client_y()) - y;
-                across.hypot(down) > MOVES_BY
-            })
-        });
-        if is_away {
-            self.let_go();
-        }
-    }
-
-    fn released(self) {
-        self.let_go();
-        if self.is_opening.get_value() {
-            // The list, and so the menu, may be gone by then.
-            let is_over = move || _ = self.is_opening.try_set_value(false);
-            set_timeout(is_over, CLICKS_WITHIN);
-        }
-    }
-
-    /// The finger is no hold, or no longer one.
-    fn let_go(self) {
-        let press = self.press.try_update_value(Option::take).flatten();
-        if let Some(press) = press {
-            if let Some(timer) = press.timer {
-                timer.clear();
-            }
-            self.held.set(None);
-        }
-    }
-
-    /// Call it for every move of a finger on the list, so that the one that opened the menu
-    /// neither scrolls the list nor moves the page.
-    pub fn keep_still(self, event: &TouchEvent) {
-        if self.is_opening.get_value() {
-            event.stop_propagation();
-            if event.cancelable() {
-                event.prevent_default();
-            }
-        }
-    }
-
-    /// Call it for every finger that leaves the list, so that the one that opened the menu
-    /// taps nothing. The page is still told that it left.
-    pub fn end_touch(self, event: &TouchEvent) {
-        if self.is_opening.get_value() && event.cancelable() {
-            event.prevent_default();
-        }
     }
 
     fn close(self) {
@@ -305,14 +139,6 @@ pub fn card_id(id: FuelId) -> String {
 /// For the button on it that opens the menu.
 pub fn button_id(id: FuelId) -> String {
     format!("note-menu-{}", id.0)
-}
-
-/// The card that `event` is about, unless it is about one of its buttons.
-fn card_of(event: &Event) -> Option<Element> {
-    let on = event.target()?.dyn_into::<Element>().ok()?;
-    let is_button = on.closest("button").ok()?.is_some();
-    let card = event.current_target()?.dyn_into().ok()?;
-    (!is_button).then_some(card)
 }
 
 /// A picture of the card, without the names that only one thing may have.
@@ -437,7 +263,7 @@ pub fn NoteMenuView(
                     .get()
                     .map(|is_copied| {
                         view! {
-                            <p class="animate-rise rounded-card border border-line bg-sheet px-4 py-2.5 text-center font-medium text-balance shadow-lifted">
+                            <p class="rounded-card border border-line bg-sheet px-4 py-2.5 text-center font-medium text-balance shadow-lifted">
                                 {if is_copied {
                                     t_string!(i18n, fuel.copied)
                                 } else {
@@ -499,19 +325,12 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
         }
         event.prevent_default();
     };
-    // The click of the finger that opened the menu. A key or VoiceOver makes one without a
-    // finger, which is always meant.
-    let on_any_click = move |event: MouseEvent| {
-        if menu.is_opening.get_value() && event.detail() != 0 {
-            event.stop_propagation();
-        }
-    };
 
     view! {
         <div
             class="fixed inset-0 z-20 flex touch-none flex-col pb-[max(--spacing(4),env(safe-area-inset-bottom))]"
-            on:pointerdown=move |_| menu.is_opening.set_value(false)
-            on:click:capture=on_any_click
+            on:pointerdown=move |_| menu.hold.forget()
+            on:click:capture=move |event| menu.hold.stop_click(&event)
             on:contextmenu=move |event| event.prevent_default()
             on:keydown=on_key
         >
@@ -529,10 +348,10 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
             ></div>
             <div
                 node_ref=card
-                class="pointer-events-none relative min-h-0 scale-102 animate-lift overflow-hidden rounded-card shadow-lifted"
+                class="pointer-events-none relative min-h-0 scale-lifted animate-lift overflow-hidden rounded-card shadow-lifted"
                 style:margin-left=px(left)
                 style:width=px(width)
-                style=("--lift-scale", if open.is_lifted { "1.02" } else { "1" })
+                style=("--lift-scale", if open.is_lifted { "var(--scale-lifted)" } else { "1" })
                 aria-hidden="true"
             ></div>
             <div

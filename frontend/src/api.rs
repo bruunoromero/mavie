@@ -58,8 +58,14 @@ pub async fn open_screen() -> (Result<Screen, ApiError>, bool) {
 }
 
 pub async fn send_action(action: &Action) -> Result<Screen, ApiError> {
-    let request = prepare(Request::post("/api/actions")).json(action)?;
-    read(request.send().await?).await
+    let request = || prepare(Request::post("/api/actions")).json(action);
+    let response = match action {
+        // The screen that follows tells whether the others were saved, and they can be taken again.
+        // What was typed here is gone with its field, often because a push was tapped.
+        Action::Set(_) => send(request).await?,
+        _ => request()?.send().await?,
+    };
+    read(response).await
 }
 
 /// The key to subscribe to pushes with.

@@ -11,7 +11,7 @@ use crate::{
     notifications::{Notifications, had_pushes},
     notifications_view::PushTroubleView,
     page_frame::{PageBody, PageFrame},
-    pages::Pages,
+    pages::{Pages, leave_setting},
     problem::{Problem, ProblemCard},
     receipts::{report, watch_for_reports},
     scene::Vignette,
@@ -194,7 +194,8 @@ fn Root() -> impl IntoView {
         is_open
     });
     Effect::new(move |_| {
-        if drafts.settle() && untrack(|| pages.current()) == Page::WriteFuel {
+        let is_saved = drafts.settle();
+        if is_saved && untrack(|| pages.current()) == Page::WriteFuel {
             pages.replace(Page::Fuel);
         }
     });
@@ -256,9 +257,11 @@ fn Root() -> impl IntoView {
         // Without a screen, only the editor has something else to show.
         let has_content = move || page == Page::WriteFuel || has_screen.get();
         let problem = Signal::derive(move || problem.get().filter(|_| has_content()));
+        // A new note is at the top of the list.
+        let to_top = (page == Page::Fuel).then_some(drafts.added);
         view! {
             <ProblemCard problem busy retry />
-            <PageBody is_covered has_screen>
+            <PageBody is_covered has_screen to_top>
                 {page_trouble_view}
                 {content}
             </PageBody>
@@ -402,7 +405,7 @@ impl Backend {
         match send_action(&action).await {
             Err(ApiError::Offline | ApiError::Failed) => {
                 self.unsure.set_value(Some((action, asked.clone())));
-                self.screen.set(None);
+                self.drop_screen();
                 self.problem.set(None);
                 self.load().await
             }
@@ -447,10 +450,16 @@ impl Backend {
                 self.screen.set(Some(fresh));
             }
             Err(error) => {
-                self.screen.set(None);
+                self.drop_screen();
                 self.problem.set(Some(Problem::NoScreen(error)));
             }
         }
+    }
+
+    /// What the settings show goes with it.
+    fn drop_screen(self) {
+        leave_setting();
+        self.screen.set(None);
     }
 
     /// Why there is no screen stays, because that is still so.
@@ -467,7 +476,7 @@ impl Backend {
         let is_old = self.screen.with_untracked(is_old);
         if is_old {
             self.bottle_response.set(None);
-            self.screen.set(None);
+            self.drop_screen();
             self.problem.set(None);
         }
         is_old

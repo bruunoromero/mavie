@@ -295,6 +295,9 @@ pub enum Icon {
 pub fn IconButton(
     icon: Icon,
     label: &'static str,
+    /// Where it stands, and when.
+    #[prop(optional)]
+    class: &'static str,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     let lines = match icon {
@@ -314,7 +317,7 @@ pub fn IconButton(
     };
     view! {
         <button
-            class="pressable grid size-11.5 shrink-0 place-items-center rounded-full"
+            class=format!("pressable grid size-11.5 shrink-0 place-items-center rounded-full {class}")
             aria-label=label
             on:click=on_tap
         >

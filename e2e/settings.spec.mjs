@@ -1,12 +1,6 @@
 // What the owner can set: when Mavie speaks, which weekdays are Home Days, and the targets.
 import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
-const openTimes = async (mavie) => {
-  await mavie.tap("Ajustes");
-  await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
-  await mavie.says("Horários");
-};
-
 const field = (mavie, name) => mavie.main.getByLabel(name, { exact: true });
 
 /** As on a phone: the time is saved when its field is left. */
@@ -15,15 +9,13 @@ const enter = async (mavie, name, value) => {
   await field(mavie, name).blur();
 };
 
-const settings = async (mavie) => (await mavie.screen()).settings;
-
 test("a moved slot is where the home and the settings say", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
-  await openTimes(mavie);
+  await mavie.openTimes();
   await expect(field(mavie, "Almoço")).toHaveValue("13:00");
   await enter(mavie, "Almoço", "14:30");
-  await expect.poll(async () => (await settings(mavie)).slot_times.lunch).toBe("14:30:00");
+  await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:30:00");
   await mavie.tap("Voltar");
   await expect(mavie.button("Para se mexer 11:00, 14:30, 19:00")).toBeVisible();
   await mavie.tap("Fechar");
@@ -33,8 +25,8 @@ test("a moved slot is where the home and the settings say", async ({ mavie }) =>
 test("a time that can't be is said kindly, and one tap takes another", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
-  await openTimes(mavie);
-  const before = await settings(mavie);
+  await mavie.openTimes();
+  const before = await mavie.settings();
   const alert = mavie.main.getByRole("alert").filter({ hasText: /./ });
 
   // There is no earlier one, so nothing else is offered.
@@ -44,9 +36,9 @@ test("a time that can't be is said kindly, and one tap takes another", async ({ 
   await mavie.tap("Deixar como está");
   await expect(alert).toHaveCount(0);
   await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
-  expect(await settings(mavie)).toEqual(before);
+  expect(await mavie.settings()).toEqual(before);
 
-  const saved = async () => (await settings(mavie)).slot_times.before_work;
+  const saved = async () => (await mavie.settings()).slot_times.before_work;
   await enter(mavie, "Antes do trabalho", "11:30");
   await expect.poll(saved).toBe("11:30:00");
   await enter(mavie, "Antes do trabalho", "10:50");
@@ -60,33 +52,33 @@ test("a time that can't be is said kindly, and one tap takes another", async ({ 
 test("the question about meals needs room after the calls for a slot", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
-  await openTimes(mavie);
+  await mavie.openTimes();
   await enter(mavie, "Depois do trabalho", "23:30");
-  await expect.poll(async () => (await settings(mavie)).slot_times.after_work).toBe("23:30:00");
+  await expect.poll(async () => (await mavie.settings()).slot_times.after_work).toBe("23:30:00");
   await enter(mavie, "Horário", "23:30");
   const words = "A pergunta da comida precisa de um espaço depois que eu te chamo. Que tal às";
   await expect(mavie.main.getByText(words)).toBeVisible();
   await mavie.tap("Pode ser");
-  await expect.poll(async () => (await settings(mavie)).meals_at).not.toBe("22:00:00");
+  await expect.poll(async () => (await mavie.settings()).meals_at).not.toBe("22:00:00");
 });
 
 test("a time that can't be doesn't stay in its field", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
-  await openTimes(mavie);
+  await mavie.openTimes();
   const way = mavie.button("Deixar como está");
   await enter(mavie, "Antes do trabalho", "10:00");
   await expect(way).toBeVisible();
   await enter(mavie, "Almoço", "14:00");
   await expect(way).toBeHidden();
   await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
-  await expect.poll(async () => (await settings(mavie)).slot_times.lunch).toBe("14:00:00");
+  await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:00:00");
 });
 
 test("changes made faster than they are saved all get there", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();
-  await openTimes(mavie);
+  await mavie.openTimes();
   await page.route("**/api/actions", async (route) => {
     await new Promise((done) => setTimeout(done, 300));
     await route.continue();
@@ -96,7 +88,7 @@ test("changes made faster than they are saved all get there", async ({ mavie }) 
   await field(mavie, "Primeiro aviso").selectOption({ label: "10 minutos antes" });
   await expect
     .poll(async () => {
-      const { slot_times, meals_at, first_nudge } = await settings(mavie);
+      const { slot_times, meals_at, first_nudge } = await mavie.settings();
       return [slot_times.lunch, meals_at, first_nudge];
     })
     .toEqual(["14:00:00", "22:30:00", 10]);
@@ -105,14 +97,14 @@ test("changes made faster than they are saved all get there", async ({ mavie }) 
 test("a setting that isn't saved is not shown as one", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();
-  await openTimes(mavie);
+  await mavie.openTimes();
   await page.route("**/api/actions", (route) => route.abort());
   await enter(mavie, "Almoço", "14:30");
   await expect(mavie.main.getByText("Não consegui salvar.")).toBeVisible();
   await expect(field(mavie, "Almoço")).toHaveValue("13:00");
   await page.unroute("**/api/actions");
   await enter(mavie, "Almoço", "14:30");
-  await expect.poll(async () => (await settings(mavie)).slot_times.lunch).toBe("14:30:00");
+  await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:30:00");
 });
 
 test("a new build waits until nothing typed or said about a setting would get lost", async ({ mavie }) => {
@@ -127,7 +119,7 @@ test("a new build waits until nothing typed or said about a setting would get lo
     };
   });
   const page = await mavie.open();
-  await openTimes(mavie);
+  await mavie.openTimes();
   await page.evaluate(() => (window.isOld = true));
   const isOld = () => page.evaluate(() => window.isOld === true);
 
@@ -142,7 +134,7 @@ test("a new build waits until nothing typed or said about a setting would get lo
   await mavie.tap("Pode ser");
   // Unlike `isOld`, this may be under way while the app reloads.
   await page.waitForFunction(() => window.isOld !== true);
-  expect((await settings(mavie)).slot_times.lunch).toBe("12:00:00");
+  expect((await mavie.settings()).slot_times.lunch).toBe("12:00:00");
 });
 
 test("a weekday becomes a Home Day from now on", async ({ mavie }) => {
@@ -172,7 +164,7 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await mavie.tap("Deixar como está");
   await expect(field(mavie, "Tamanho da garrafa")).toHaveValue("750");
   await field(mavie, "Movimento").selectOption({ label: "2 dias por semana" });
-  await expect.poll(async () => (await settings(mavie)).movement_target).toBe(2);
+  await expect.poll(async () => (await mavie.settings()).movement_target).toBe(2);
   await mavie.tap("Fechar");
   await expect(mavie.bottle("0 de 3")).toBeVisible();
   await mavie.tap("Comecei");

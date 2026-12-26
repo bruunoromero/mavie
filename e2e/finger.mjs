@@ -1,4 +1,4 @@
-// A finger that stays down, which Playwright's `tap` can't do.
+// Fingers that stay down, which Playwright's `tap` can't do.
 
 /**
  * Puts one finger on the screen, which scrolls, taps and pulls as a real one does. How long it takes
@@ -19,7 +19,7 @@ export const putFinger = async (page, x, y) => {
         if (event.type === "touchmove") window.finger.now += Math.hypot(across - x, down - y) / speed;
         Object.assign(window.finger, { x: across, y: down });
       }
-      Object.defineProperty(event, "timeStamp", { value: window.finger.now });
+      Object.defineProperty(event, "timeStamp", { value: window.finger.now, configurable: true });
     };
     for (const type of ["touchstart", "touchmove", "touchend"]) {
       window.addEventListener(type, tellTime, { capture: true, passive: true });
@@ -53,5 +53,36 @@ export const putFinger = async (page, x, y) => {
     lift: () => send("touchEnd", []),
     /** As by a call, or a gesture of the phone's own. */
     interrupt: () => send("touchCancel", []),
+  };
+};
+
+/**
+ * A touch that is only made up: Chromium keeps the first pixels of a real one to itself, unlike an
+ * iPhone. The browser neither scrolls nor taps for it, so what happens is the app's doing.
+ */
+export const makeUpTouch = async (page, x, y) => {
+  const target = await page.evaluateHandle(([x, y]) => document.elementFromPoint(x, y), [x, y]);
+  /** Gives whether the app took it from the browser. */
+  const tell = (moment, across, down, { ms = 0, cancelable = true } = {}) =>
+    target.evaluate(
+      (target, { moment, at, ms, cancelable }) => {
+        const send = (event) => {
+          Object.defineProperty(event, "timeStamp", { value: 1_000 + ms, configurable: true });
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        const touches = moment === "end" ? [] : [new Touch({ identifier: 1, target, ...at })];
+        const kind = { start: "down", move: "move", end: "up" }[moment];
+        const how = { bubbles: true, cancelable };
+        send(new PointerEvent(`pointer${kind}`, { ...how, ...at, isPrimary: true, pointerType: "touch" }));
+        return send(new TouchEvent(`touch${moment}`, { ...how, touches }));
+      },
+      { moment, at: { clientX: x + across, clientY: y + down }, ms, cancelable },
+    );
+  await tell("start", 0, 0);
+  return {
+    /** To so far from where it began, so many milliseconds after that. */
+    moveTo: (across, down, how) => tell("move", across, down, how),
+    lift: (how) => tell("end", 0, 0, how),
   };
 };

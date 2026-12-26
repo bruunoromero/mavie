@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TinyVersion {
-    /// One episode of whatever the owner likes to watch, on the treadmill of the building's gym.
+    /// One episode of whatever the owner likes to watch, on the treadmill.
     TreadmillEpisode,
     /// Ten minutes, without going out.
     AtHome,

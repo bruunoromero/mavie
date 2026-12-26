@@ -1,7 +1,6 @@
 // The owner's own words must never get lost.
-import { FRIDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, LINE, expect, test } from "./mavie.mjs";
 
-const LINE = "Subir a serra sem parar.";
 const written = (mavie) => mavie.main.locator("ul li > p");
 const field = (mavie) => mavie.page.locator("#fuel");
 
@@ -64,4 +63,24 @@ test("a note changed elsewhere is not overwritten unasked", async ({ mavie }) =>
   expect((await mavie.screen()).fuel[0].note.text).toBe("De outro aparelho.");
   await mavie.tap("Salvar mesmo assim");
   await expect(written(mavie)).toHaveText(["Daqui."]);
+});
+
+// Else an iPhone's keyboard would go down, and dictation stop.
+test("a new day or a failed save leaves the cursor in the note", async ({ mavie }) => {
+  await expect(field(mavie)).toBeFocused();
+  await mavie.page.evaluate(() => {
+    window.left = 0;
+    document.querySelector("#fuel").addEventListener("blur", () => (window.left += 1));
+  });
+  await mavie.page.keyboard.type(" Quero ");
+  const newScreen = mavie.page.waitForResponse("**/api/screen");
+  await mavie.passUntil("2026-12-26 04:00:10");
+  await newScreen;
+  await mavie.page.keyboard.type("subir.");
+  await mavie.page.route("**/api/actions", (route) => route.abort());
+  await mavie.button("Salvar").evaluate((save) => save.click());
+  await expect(mavie.main.getByText("Não consegui salvar.")).toBeVisible();
+  await expect(field(mavie)).toBeFocused();
+  await expect(field(mavie)).toHaveValue(`${LINE} Quero subir.`);
+  expect(await mavie.page.evaluate(() => window.left)).toBe(0);
 });

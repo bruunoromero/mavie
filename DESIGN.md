@@ -1,6 +1,6 @@
 # Design
 
-How Mavie looks and talks, for whoever builds a screen. The values (colours, sizes, corners, motion) are only in [`frontend/style/theme.css`](frontend/style/theme.css); this file says how to use them.
+How Mavie looks and talks, for whoever builds a screen. The values (colours, sizes, corners, motion) are only in [`frontend/style/theme.css`](frontend/style/theme.css); this file says how to use them. The one exception is how whole pages move, whose curve and time follow from the finger (see Motion).
 
 ## Rules
 
@@ -52,10 +52,10 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
 | Page | `PageFrame` and `PageBody` in `page_frame.rs` | A place of its own, sliding up over the hill, with a title. One tap on its X closes it, and so does pulling it down (see Gestures). The line and the shadow around it set it apart from the home's sheet, which has the same colour |
-| Inner page | The same | A page that was opened from another page, such as the times from the settings, or a note from the list. It slides in from the right, over that page, and has a back arrow on the left in place of the X. The page below stays where it was left. The same page is an ordinary one, with its X, when it was opened from the home or by a tapped push |
+| Inner page | The same | A page that was opened from another page, such as the times from the settings, or a note from the list. It slides in from the right, over that page, and has a back arrow on the left in place of the X. A "Fechar" after the arrow leads straight home, as pulling the page down does: VoiceOver finds it, and it is only seen while the keyboard is on it. The page below stays where it was left. The same page is an ordinary one, with its X, when it was opened from the home or by a tapped push |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
-| Note menu | `NoteMenu` and `NoteMenuView` in `note_menu.rs` | What can be done with a note, apart from marking it: held, or tapped on its "⋯", the card lifts and the rest dims. The menu stands below the card, which gives way so that both fit, and a tap anywhere else only closes it. What Mavie says after copying stands above the dock for a moment and moves nothing |
+| Note menu | `NoteMenu` and `NoteMenuView` in `note_menu.rs` | What can be done with a note, apart from marking it: held, or tapped on its "⋯", the card lifts and the rest dims. The menu stands below the card, which gives way so that both fit, and a tap anywhere else only closes it. What Mavie says after copying is simply there, above the dock, for a moment, and moves nothing |
 | Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. A very long note is cut off, and shows more of itself where the screen is about it |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Setting fields | `TimeField`, `NumberField` and `PickField` in `setting_fields.rs` | A value to change in place, always in view, with the phone's own way to pick it. Saved at once. If it can't be, Mavie says so right below it, with one tap to take what works and one to leave it |
@@ -64,7 +64,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
 | Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, one below the other: for answers that need a line each, with a second one for what follows if there is something to say, and for three that are too long to stand side by side |
 | Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things. The only one of a sheet is plain and centred below the rest |
-| Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, such as on an Office Day or below a proposal: equal halves with a thin outline, as wide as the card or the choices above them, and one below the other once a label is too long for its half. A way out is never half of a pair: it stays plain and centred below. Not for a banner, the row below the note editor or a note card, which have rows of their own |
+| Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, such as on an Office Day or below a proposal: equal halves with a thin outline, as wide as the card or the choices above them, and one below the other once a label is too long for its half. A way out is never half of a pair: it stays plain and centred below. "Deixar como está", when a time can't be, is no way out but one of two answers, and so may be a half. Not for a banner, the row below the note editor or a note card, which have rows of their own |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
 
 What stands at an edge lines up by what is seen, not by the room to tap: the drawing of an icon, a label without an outline or the circle of a weekday ends where the content does, and the room around it reaches further.
@@ -72,7 +72,7 @@ What stands at an edge lines up by what is seen, not by the room to tap: the dra
 ## Motion
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
-- A page that opens over the home slides up, and an inner one slides in from the right while the page below moves along a little. Each leaves the way it came, whether by a button, by a finger or because a note was saved. When a page takes the place of another, as after a tapped push, it is there at once. Only whole pages move: nothing around an editor may move or fade by itself, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text. The note menu lies over the app and isn't part of a page: its card lifts and the menu rises.
+- A page that opens over the home slides up, and an inner one slides in from the right while the page below moves along a little. One that a finger let go goes on as fast as the finger was, for at most 300 ms, with a curve that begins at that speed: both are in `page_motion.rs`. One that a button moves takes as long as `slide`, with that same curve, because `spring` would go past its place and show a gap. Each leaves the way it came, whether by a button, by a finger or because a note was saved. When a page takes the place of another, as after a tapped push, it is there at once. Only whole pages move: nothing around an editor may move or fade by itself, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text. The note menu lies over the app and isn't part of a page: its card lifts and the menu rises.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves frame by frame must check for itself.
 - Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden or a page covers the home.
 - Celebrations, in `celebrations.rs`, are the only big movement: about a second and a half, over in one tap, and never with reduced motion. What flies in one lies over the scene and never moves anything else.
@@ -85,14 +85,16 @@ They feel like the iPhone's own: what is pulled stays under the finger, and noth
 - **Swiping an inner page back** from the left edge of the screen does what its arrow does. The page follows the finger, and the one below moves along. Let go beyond half of the width, or with a flick, it leaves; otherwise it springs back. Any other page has nothing to go back to, and stays where it is.
 - **What is no pull**: a touch that began as a scroll, even when the list reaches its top, one that went sideways, one with a second finger, and one in a field that has text, where a finger moves the cursor.
 - With reduced motion the page still follows the finger, but then it is gone or back at once.
-- What is open changes the moment a finger or a button decides it, and the slide of an inner page only shows it. So a tapped push, a new day or an answer in the middle of one leaves nothing half open.
+- An inner page opens or closes the moment a finger or a button decides it, and its slide only shows that. When all pages leave for the home, they close once they are out of sight, with nothing in them within reach meanwhile, and a tapped push still brings them back. So a push, a new day or an answer in the middle of either leaves nothing half open.
+
+- A tap or a hold may drift: nothing moves before the finger did by 10 pixels. But the browser is kept from scrolling from the first of them on wherever a pull or a swipe can begin, because an iPhone asks only once. The page then makes the tap itself, except for a field, which needs the browser's own.
 
 They live in `page_gestures.rs`, with the distances and speeds. `page_layers.rs` has which pages are seen and where each belongs, and `page_motion.rs` how they move. Something in a page that takes a finger for itself, such as by being held, stops the touch from reaching the page, and first asks whether the page follows it already.
 
 ## Access
 
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
-- What a gesture does, a button does too: holding a note opens the same menu as its "⋯".
+- What a gesture does, a button does too: holding a note opens the same menu as its "⋯", and pulling a page down is its "Fechar".
 - Only what the owner writes can be selected (`frontend/style/main.css`): holding a finger on anything else does nothing, apart from a note, which opens its menu.
 - Drawings are hidden from VoiceOver (`aria-hidden`). The one that says something of its own, the flowers, has its name in an element over the scene.
 - What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page. iOS draws that clock, always in white, so in the morning and the afternoon its contrast is only about 2.5 to 4 to 1: a shade dark enough for 4.5 lies over those skies like a heavy bar.

@@ -64,6 +64,9 @@
   /* What lies above the rest for a moment. */
   --shadow-lifted: 0 8px 28px rgb(0 0 0 / 0.25);
 
+  /* A note while it is held, and then above its menu. */
+  --scale-lifted: 102%;
+
   --transition-duration-press: 80ms;
   --transition-duration-quick: 180ms;
   --transition-duration-slide: 380ms;

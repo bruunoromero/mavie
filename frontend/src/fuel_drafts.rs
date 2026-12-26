@@ -19,6 +19,8 @@ pub struct Drafts {
     open: RwSignal<Option<FuelDraft>>,
     /// The last one sent to be saved. The owner may go on typing meanwhile.
     sent: StoredValue<Option<FuelDraft>>,
+    /// Goes off each time a new note was saved.
+    pub added: Trigger,
     screen: RwSignal<Option<Screen>>,
 }
 
@@ -28,6 +30,7 @@ impl Drafts {
         Self {
             open: RwSignal::new(open),
             sent: StoredValue::new(None),
+            added: Trigger::new(),
             screen,
         }
     }
@@ -120,6 +123,9 @@ impl Drafts {
             };
             if open.is_changed() && !screen.needs_draft(&open) {
                 self.discard();
+                if open.is_new() {
+                    self.added.notify();
+                }
                 return true;
             }
             let was_sent = |sent: &Option<FuelDraft>| {

@@ -1,11 +1,6 @@
 // A page that was opened from another one slides in over it, and leads back to where it was left.
-import { putFinger } from "./finger.mjs";
-import { FRIDAY, expect, test } from "./mavie.mjs";
-
-const HOME = "Quando a gente se mexe hoje?";
-const LINE = "Subir a serra sem parar.";
-const notes = (count) =>
-  Array.from({ length: count }, (_, id) => ({ id: id + 1, text: `${LINE} ${id + 1}`, strong: false }));
+import { makeUpTouch, putFinger } from "./finger.mjs";
+import { FRIDAY, LINE, expect, notes, test } from "./mavie.mjs";
 
 const EDGE = [12, 500];
 /** Of the page below, as a part of the width. */
@@ -32,17 +27,10 @@ const offsetsAfter = (mavie, button) =>
     } while (frame.getAnimations({ subtree: true }).length || (frame.children.length > 1 && offsets.length < 10));
     return offsets;
   });
-const tapPush = (mavie, open) =>
-  mavie.page.evaluate((open) => {
-    navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open } }));
-  }, open);
 
 /** The list, scrolled somewhere, and over it the editor with a new note. */
 const openEditor = async (mavie, { text = "", ...state } = {}) => {
-  await mavie.setUp(`${FRIDAY} 15:00`, { fuel: notes(20), ...state });
-  await mavie.open();
-  await mavie.tap("Suas notas");
-  await mavie.pageRests();
+  await mavie.openNotes(notes(20), state);
   await list(mavie).evaluate((it) => it.scrollTo(0, 333));
   await mavie.tap("Escrever uma nota");
   await mavie.says("Uma nota para você");
@@ -58,11 +46,6 @@ const isList = async (mavie) => {
   await mavie.says("Suas notas");
   await expect(mavie.frame.locator("main")).toHaveCount(1);
   await expect(mavie.page).toHaveURL(`${mavie.url}/fuel`);
-};
-const isHome = async (mavie) => {
-  await mavie.says(HOME);
-  await expect(mavie.frame).toHaveCount(0);
-  await expect(mavie.page).toHaveURL(`${mavie.url}/`);
 };
 
 test("swiped from the edge, a page follows the finger back to where the one below was left", async ({ mavie }) => {
@@ -196,9 +179,9 @@ test("only the upper page is within reach", async ({ mavie }) => {
   await mavie.main.getByRole("button", { name: /^Para se mexer/ }).evaluate((row) => row.click());
   await mavie.pageRests();
   await mavie.says("Horários");
-  await expect.poll(async () => (await mavie.screen()).settings.bottle_ml).toBe(750);
+  await expect.poll(async () => (await mavie.settings()).bottle_ml).toBe(750);
   await expect(mavie.page.locator("#page-title")).toHaveText("Horários");
-  await expect(mavie.main.locator("header button")).toHaveAccessibleName("Voltar");
+  await expect(mavie.main.locator("header button").first()).toHaveAccessibleName("Voltar");
   for (let i = 0; i < 20; i += 1) {
     await mavie.page.keyboard.press("Tab");
     const isReached = () => document.querySelector("#pages > main:first-child").contains(document.activeElement);
@@ -244,7 +227,82 @@ test("saving and cancelling lead back the same way", async ({ mavie }) => {
   // It keeps its title to the end.
   expect(seen.filter((it) => typeof it === "string")).toEqual(["Uma nota para você"]);
   await isList(mavie);
-  await expect(mavie.main.getByText("Mais uma.")).toHaveCount(1);
+  // The new note is at the top, so the list goes there.
+  await expect(mavie.main.getByText("Mais uma.")).toBeInViewport();
+  expect(await scrollTop(mavie)).toBe(0);
+});
+
+test("an edited note leaves the list where it was, and a new one is shown, also if the answer got lost", async ({ mavie }) => {
+  await mavie.openNotes(notes(20));
+  const saves = async (text) => {
+    await field(mavie).fill(text);
+    await mavie.pageRests();
+    await mavie.tap("Salvar");
+    await isList(mavie);
+    await expect(mavie.main.getByText(text)).toBeInViewport();
+  };
+  const edits = async (text) => {
+    await list(mavie).evaluate((it) => it.scrollTo(0, 333));
+    // One that is in view.
+    await mavie.main.getByRole("button", { name: "Opções da nota" }).nth(5).tap();
+    expect(await scrollTop(mavie)).toBe(333);
+    await mavie.page.getByRole("menuitem", { name: "Editar" }).tap();
+    await saves(text);
+    expect(await scrollTop(mavie)).toBe(333);
+  };
+  const adds = async (text) => {
+    await list(mavie).evaluate((it) => it.scrollTo(0, 333));
+    await mavie.tap("Escrever uma nota");
+    await saves(text);
+    expect(await scrollTop(mavie)).toBe(0);
+  };
+  await edits("Com vento.");
+  await adds("De manhã.");
+  await mavie.page.route("**/api/actions", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await edits("Com chuva.");
+  await adds("De noite.");
+});
+
+test("a button goes straight home from an inner page, for VoiceOver and the keyboard", async ({ mavie }) => {
+  await openEditor(mavie, { text: LINE });
+  const [back, close] = [mavie.button("Voltar"), mavie.button("Fechar")];
+  // Not seen, and nothing else looks different for it.
+  const seen = await mavie.main.locator("header").boundingBox();
+  expect((await close.boundingBox()).width).toBeLessThan(2);
+  await back.focus();
+  await mavie.page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  const { x, width, height } = await close.boundingBox();
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  expect(x + width).toBeLessThanOrEqual(mavie.page.viewportSize().width);
+  expect(await mavie.main.locator("header").boundingBox()).toEqual(seen);
+  await mavie.page.keyboard.press("Enter");
+  await mavie.isHome();
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await expect(field(mavie)).toHaveValue(LINE);
+});
+
+// Chromium keeps the first pixels of a real touch to itself, unlike an iPhone.
+test("at the edge nothing scrolls from the first pixel on, but the page waits for ten", async ({ mavie }) => {
+  await openEditor(mavie);
+  const { width } = mavie.page.viewportSize();
+  const finger = await makeUpTouch(mavie.page, ...EDGE);
+  expect(await finger.moveTo(1, 0)).toBe(true);
+  await finger.moveTo(9, 0, { ms: 100, cancelable: false });
+  expect(await offsets(mavie)).toEqual([-ALONG, 0]);
+  await finger.moveTo(12, 0, { ms: 200, cancelable: false });
+  await finger.moveTo(112, 0, { ms: 1_000, cancelable: false });
+  expect((await offsets(mavie))[1] * width).toBeCloseTo(100, 0);
+  await finger.lift({ ms: 2_000 });
+  await isEditor(mavie);
+  await mavie.tap("Voltar");
+  await isList(mavie);
+  const other = await makeUpTouch(mavie.page, ...EDGE);
+  expect(await other.moveTo(1, 0)).toBe(false);
 });
 
 test("the list stays where it was while a save fails and is found out about", async ({ mavie }) => {
@@ -268,7 +326,7 @@ test("nothing that happens during a swipe or a slide leaves a page half open", a
   };
   // A push for the page below, for this one, and for another.
   let finger = await swipe();
-  await tapPush(mavie, "fuel");
+  await mavie.tapPush("fuel");
   await isList(mavie);
   await finger.move(100, 0, 100);
   await finger.rest(200);
@@ -278,14 +336,14 @@ test("nothing that happens during a swipe or a slide leaves a page half open", a
   await mavie.tap("Escrever uma nota");
   await isEditor(mavie);
   finger = await swipe();
-  await tapPush(mavie, "write_fuel");
+  await mavie.tapPush("write_fuel");
   await isEditor(mavie);
   await finger.rest(200);
   await finger.lift();
   await isEditor(mavie);
 
   finger = await swipe();
-  await tapPush(mavie, "notifications");
+  await mavie.tapPush("notifications");
   await mavie.says("Ajustes");
   await mavie.pageRests();
   await finger.rest(200);
@@ -293,13 +351,13 @@ test("nothing that happens during a swipe or a slide leaves a page half open", a
   await mavie.pageRests();
   // It leads home, and not to what happened to be open.
   await mavie.tap("Fechar");
-  await isHome(mavie);
+  await mavie.isHome();
 
   // While a page comes and while it goes.
   await mavie.tap("Ajustes");
   const open = mavie.main.getByRole("button", { name: /^Para se mexer/ });
   await open.evaluate((it) => it.click());
-  await tapPush(mavie, "notifications");
+  await mavie.tapPush("notifications");
   await mavie.pageRests();
   await mavie.says("Ajustes");
   await open.evaluate((it) => it.click());
@@ -312,8 +370,8 @@ test("nothing that happens during a swipe or a slide leaves a page half open", a
   await mavie.says("Horários");
   await expect(mavie.frame.locator("main")).toHaveCount(2);
   await mavie.button("Voltar").evaluate((it) => it.click());
-  await tapPush(mavie, "home");
-  await isHome(mavie);
+  await mavie.tapPush("home");
+  await mavie.isHome();
 });
 
 test("a day that turns under the finger takes neither the swipe nor the pull along", async ({ mavie }) => {
@@ -365,7 +423,7 @@ test("pulled down, an inner page and the one below leave together", async ({ mav
   expect(await top()).toBeGreaterThan(200);
   await finger.move(0, 200, 400);
   await finger.lift();
-  await isHome(mavie);
+  await mavie.isHome();
 });
 
 test("with reduced motion inner pages come and go at once, but follow a finger", async ({ mavie }) => {

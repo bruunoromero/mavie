@@ -1,6 +1,6 @@
 // The menu of a note: opened by holding it or with its button, and never by accident.
 import { putFinger } from "./finger.mjs";
-import { FRIDAY, TEXT_SIZES, expect, test } from "./mavie.mjs";
+import { TEXT_SIZES, expect, test } from "./mavie.mjs";
 
 const NOTE = "Subir a serra  sem parar.\n\n— Com vento. 💚 ";
 const written = (mavie) => mavie.page.locator("main ul li > p");
@@ -11,14 +11,9 @@ const button = (mavie) => mavie.button("Opções da nota");
 const MANY = Array.from({ length: 12 }, (_, i) => `Nota ${i}\n\nCom mais linhas.`);
 const scrolled = (mavie) => written(mavie).first().evaluate((it) => it.closest("main > div").scrollTop);
 
-const openNotes = async (mavie, notes = [NOTE]) => {
-  await mavie.setUp(`${FRIDAY} 15:00`);
-  for (const [id, text] of notes.entries()) await mavie.act({ write_fuel: { id, text } });
-  await mavie.open();
-  await mavie.tap("Suas notas");
-  await expect(written(mavie)).toHaveCount(notes.length);
-  // The page slides into place.
-  await mavie.pageRests();
+const openNotes = async (mavie, texts = [NOTE]) => {
+  await mavie.openNotes(texts.map((text, id) => ({ id, text, strong: false })));
+  await expect(written(mavie)).toHaveCount(texts.length);
 };
 
 const middleOf = async (part) => {

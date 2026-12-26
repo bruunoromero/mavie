@@ -9,6 +9,11 @@ export { expect };
 export const FRIDAY = "2026-12-25";
 export const THURSDAY = "2026-12-24";
 
+export const LINE = "Subir a serra sem parar.";
+/** As the backend keeps them. */
+export const notes = (count) =>
+  Array.from({ length: count }, (_, id) => ({ id: id + 1, text: `${LINE} ${id + 1}`, strong: false }));
+
 /** The usual one, and the largest that the app is made for. */
 export const TEXT_SIZES = ["100%", "150%"];
 
@@ -67,6 +72,7 @@ class Mavie {
   }
 
   screen = () => this.ask("/api/screen");
+  settings = async () => (await this.screen()).settings;
   state = () => this.ask("/api/debug/state");
   act = (action) => this.ask("/api/actions", action);
 
@@ -89,6 +95,35 @@ class Mavie {
     await this.page.clock.install({ time: this.now });
     await this.page.goto(path);
     return this.page;
+  }
+
+  /** Opens the list of these notes, on a Home Day at 15:00. */
+  async openNotes(fuel, state) {
+    await this.setUp(`${FRIDAY} 15:00`, { fuel, ...state });
+    await this.open();
+    await this.tap("Suas notas");
+    await this.says("Suas notas");
+    await this.pageRests();
+  }
+
+  /** From the home. */
+  async openTimes() {
+    await this.tap("Ajustes");
+    await this.main.getByRole("button", { name: /^Para se mexer/ }).tap();
+    await this.says("Horários");
+  }
+
+  /** A push asks for `page`, as the service worker tells the open app. */
+  tapPush = (page) =>
+    this.page.evaluate((open) => {
+      navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open } }));
+    }, page);
+
+  /** No page is left over the home, which is within reach. */
+  async isHome() {
+    await expect(this.frame).toHaveCount(0);
+    await expect(this.button("Suas notas")).toBeVisible();
+    await expect(this.page).toHaveURL(`${this.url}/`);
   }
 
   /** Time passes for the backend and for the open app, whose timers go off. */
@@ -162,7 +197,8 @@ class Mavie {
   async fits() {
     const { width: room } = this.page.viewportSize();
     expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(room);
-    for (const button of await this.main.getByRole("button").all()) {
+    // Without the one that nobody sees until the keyboard gets there.
+    for (const button of await this.main.locator("button:not([data-unseen])").all()) {
       // The home cuts off what is too wide, so the page stays as wide as the phone.
       const { x, width: across } = await button.boundingBox();
       expect(x, await button.innerText()).toBeGreaterThanOrEqual(0);

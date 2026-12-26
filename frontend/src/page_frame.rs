@@ -3,7 +3,7 @@
 use crate::{
     components::{Icon, IconButton},
     i18n::*,
-    page_gestures::{PageGestures, leave_field},
+    page_gestures::PageGestures,
     page_layers::{Layer, Layers, Role},
     pages::Pages,
 };
@@ -69,9 +69,6 @@ where
         let is = role.get();
         if let Some(page) = page.get_untracked().filter(|_| was != Some(is)) {
             gestures.forget_swipe();
-            if is != Role::Top {
-                leave_field(&page);
-            }
             layers.change(layer, &page, was, is);
         }
         is
@@ -85,21 +82,28 @@ where
         </h1>
     };
     let on_tap = move |_| gestures.close();
-    // The header never scrolls, so no finger on it is the browser's. Its padding lines up the
-    // drawing of the icon with the content, not the room to tap.
+    // Its padding lines up the drawing of the icon with the content, not the room to tap.
     let header = if layer.is_inner {
         view! {
-            <header class="flex shrink-0 touch-none items-center pt-3.5 pr-5 pb-1.5 pl-1.25">
+            <Header class="pr-5 pl-1.25">
                 <IconButton icon=Icon::Back label=t_string!(i18n, back) on_tap />
+                // What pulling the page down does, for VoiceOver and the keyboard.
+                <IconButton
+                    attr:data-unseen="true"
+                    class="order-last -mr-3.75 ml-auto not-focus-visible:sr-only"
+                    icon=Icon::Close
+                    label=t_string!(i18n, close)
+                    on_tap=move |_| gestures.close_all()
+                />
                 {title}
-            </header>
+            </Header>
         }
         .into_any()
     } else {
         view! {
-            <header class="flex shrink-0 touch-none items-center justify-between gap-2 pt-3.5 pr-1.25 pb-1.5 pl-5">
+            <Header class="justify-between gap-2 pr-1.25 pl-5">
                 {title} <IconButton icon=Icon::Close label=t_string!(i18n, close) on_tap />
-            </header>
+            </Header>
         }
         .into_any()
     };
@@ -115,12 +119,24 @@ where
     }
 }
 
+/// It never scrolls, so no finger on it is the browser's.
+#[component]
+fn Header(class: &'static str, children: Children) -> impl IntoView {
+    view! {
+        <header class=format!("flex shrink-0 touch-none items-center pt-3.5 pb-1.5 {class}")>
+            {children()}
+        </header>
+    }
+}
+
 /// The part of a page that scrolls. Below another page it stays where it was, also if what is in it
-/// goes away and comes again, which is what `has_screen` tells.
+/// goes away and comes again, which is what `has_screen` tells. It begins at its top again when
+/// `to_top` goes off.
 #[component]
 pub fn PageBody(
     is_covered: Memo<bool>,
     has_screen: Memo<bool>,
+    to_top: Option<Trigger>,
     children: Children,
 ) -> impl IntoView {
     let body = NodeRef::<html::Div>::new();
@@ -128,15 +144,29 @@ pub fn PageBody(
     Effect::new(move |was_covered: Option<bool>| {
         let is_covered = is_covered.get();
         has_screen.track();
-        if let Some(body) = body.get_untracked().filter(|_| is_covered) {
+        if let Some(body) = body.get_untracked() {
             if was_covered == Some(true) {
-                // Once the content is there too.
-                request_animation_frame(move || body.set_scroll_top(was_at.get_value()));
-            } else {
+                // Once the content is there too, which may come back as the page above goes.
+                request_animation_frame(move || {
+                    if let Some(was_at) = was_at.try_get_value() {
+                        body.set_scroll_top(was_at);
+                    }
+                });
+            } else if is_covered {
                 was_at.set_value(body.scroll_top());
             }
         }
         is_covered
+    });
+    Effect::new(move |was: Option<()>| {
+        let Some(to_top) = to_top else {
+            return;
+        };
+        to_top.track();
+        if let Some(body) = body.get_untracked().filter(|_| was.is_some()) {
+            was_at.set_value(0);
+            body.set_scroll_top(0);
+        }
     });
     view! {
         <div

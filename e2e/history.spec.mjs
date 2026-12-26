@@ -1,10 +1,9 @@
 // An iPhone's swipe from the edge goes back through the browser's history, so Mavie adds nothing
 // to it. And holding a finger on Mavie's own words selects nothing.
 import http from "node:http";
-import { FRIDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, LINE, expect, test } from "./mavie.mjs";
 
 const HOME = "Boa tarde! Quando a gente se mexe?";
-const LINE = "Subir a serra sem parar.";
 
 test("no page adds a step, and each leads back to where it was opened from", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 15:00`);

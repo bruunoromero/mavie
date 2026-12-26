@@ -14,7 +14,8 @@ use std::{
 /// In pixels per millisecond. A finger this fast flicks the page away.
 pub const FLICK: f64 = 0.5;
 
-/// How long a page moves by itself, in milliseconds.
+/// How long a page takes at the most to settle where a finger let it go, in milliseconds. One that
+/// a button moves takes as long as the theme says.
 pub const SETTLES_IN: f64 = 300.;
 const LEAVES_IN_AT_LEAST: f64 = 120.;
 /// So long before a transition would end, it is ended: WebKit was seen to draw one of its first
@@ -74,8 +75,7 @@ pub fn place(it: &HtmlElement, axis: Axis, offset: f64) {
 }
 
 /// Moves `it` by itself, to where `to` says, or to its place. `start` is how fast it begins: 1 is
-/// as fast as it is on average. With reduced motion it is there at once
-/// (`frontend/style/main.css`).
+/// as fast as it is on average. With reduced motion it is there at once.
 pub fn slide(it: &HtmlElement, axis: Axis, lasts: f64, start: f64, to: Option<&str>) {
     let start = 0.3 * start.clamp(0., 3.3);
     let curve = format!("cubic-bezier(0.3, {start:.3}, 0.5, 1)");
@@ -114,10 +114,25 @@ pub fn once_there(lasts: f64) -> Duration {
     Duration::from_millis((lasts + waited) as u64)
 }
 
-/// How long a page takes for the way that is left, at first as fast as the finger was.
-pub fn time_for(left: f64, speed: f64) -> f64 {
+/// How long a page takes for the way that is left: at first as fast as the finger was, if there
+/// was one.
+pub fn time_for(left: f64, speed: Option<f64>) -> f64 {
+    let Some(speed) = speed else {
+        return of_theme("--transition-duration-slide").unwrap_or(SETTLES_IN);
+    };
     let lasts = left / speed.max(FLICK);
     lasts.clamp(LEAVES_IN_AT_LEAST, SETTLES_IN)
+}
+
+/// A duration in milliseconds. The build may write it in seconds.
+fn of_theme(name: &str) -> Option<f64> {
+    let style = window().get_computed_style(&document().document_element()?);
+    let value = style.ok()??.get_property_value(name).ok()?;
+    let value = value.trim();
+    match value.strip_suffix("ms") {
+        Some(ms) => ms.parse().ok(),
+        None => Some(value.strip_suffix('s')?.parse::<f64>().ok()? * 1000.),
+    }
 }
 
 fn set(it: &HtmlElement, property: &str, value: &str) {
