@@ -44,8 +44,8 @@ test("bottles are added and undone, and are gone the day after", async ({ mavie 
 test("the undo stays for ten seconds, and moves nothing above it", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 14:00`, onTheWay);
   const page = await mavie.open();
-  await mavie.says("Me avisa quando chegar.");
   for (const size of TEXT_SIZES) {
+    await mavie.says("Me avisa quando chegar.");
     await mavie.useSmallestPhone(size);
     // From here on only the check moves the clock: a slow computer mustn't use up the ten seconds.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);

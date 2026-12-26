@@ -13,7 +13,7 @@ const offset = (mavie) =>
 const scrolled = (mavie) => mavie.main.locator("> div").last().evaluate((body) => body.scrollTop);
 const bottleMl = async (mavie) => (await mavie.settings()).bottle_ml;
 
-for (const [part, place] of [["header", HEADER], ["content", CONTENT]]) {
+for (const [part, place] of [["header", HEADER], ["content", BESIDE]]) {
   test(`pulled from its ${part}, the page follows the finger, and closes when it is far down`, async ({ mavie }) => {
     await mavie.openNotes(notes(20));
     const steps = await mavie.steps();
@@ -101,10 +101,10 @@ test("a finger that scrolls never closes the page", async ({ mavie, browserName 
 
 test("what isn't a pull never closes the page", async ({ mavie }) => {
   await mavie.openNotes(notes(20));
-  await staysFor(mavie, CONTENT, [200, 30], [0, 400]);
+  await staysFor(mavie, BESIDE, [200, 30], [0, 400]);
   await staysFor(mavie, HEADER, [150, 30], [0, 400]);
 
-  for (const place of [HEADER, CONTENT]) {
+  for (const place of [HEADER, BESIDE]) {
     for (const ending of ["interrupt", "addSecond"]) {
       const finger = await putFinger(mavie.page, ...place);
       await finger.move(0, 400, 200);
@@ -115,7 +115,7 @@ test("what isn't a pull never closes the page", async ({ mavie }) => {
     }
   }
   // None of them left anything behind that keeps the next one from closing it.
-  const finger = await putFinger(mavie.page, ...CONTENT);
+  const finger = await putFinger(mavie.page, ...BESIDE);
   await finger.move(0, 400, 200);
   await finger.lift();
   await mavie.isHome();
