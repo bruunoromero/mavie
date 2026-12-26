@@ -2,9 +2,10 @@
 
 use crate::{
     app::Backend,
-    components::{MainAction, PAGE_TITLE_ID, QuietAction},
+    components::{MainAction, QuietAction},
     fuel_drafts::Drafts,
     i18n::*,
+    page_frame::PAGE_TITLE_ID,
     pages::Pages,
 };
 use leptos::{
@@ -125,11 +126,11 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
                 />
             </div>
         </div>
-        // The text stays: the list leads back here.
+        // The text stays, and so does the way back to it: writing or editing goes on with it.
         <Show when=leads_to_list>
             <QuietAction
                 label=t_string!(i18n, fuel.title)
-                on_tap=move |_| pages.open(Page::Fuel)
+                on_tap=move |_| show_all()
             />
         </Show>
     }

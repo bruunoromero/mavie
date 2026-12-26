@@ -1,7 +1,7 @@
 use crate::{
     api::{ApiError, fetch_screen, open_screen, send_action},
     clock::{now, watch_clock},
-    components::{PageBody, PageFrame, StatusBar},
+    components::StatusBar,
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
     fuel_list::FuelList,
@@ -10,6 +10,7 @@ use crate::{
     no_screen::{NoScreen, waiting_pose},
     notifications::{Notifications, had_pushes},
     notifications_view::PushTroubleView,
+    page_frame::{PageBody, PageFrame},
     pages::Pages,
     problem::{Problem, ProblemCard},
     receipts::{report, watch_for_reports},
@@ -231,7 +232,7 @@ fn Root() -> impl IntoView {
             <NoScreen problem busy retry />
         }
     };
-    let page_view = move || match pages.current() {
+    let page_content = move |page| match page {
         _ if !has_screen.get() => no_screen_view().into_any(),
         Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
@@ -241,43 +242,51 @@ fn Root() -> impl IntoView {
         .into_any(),
         Page::Times => view! { <Times backend changes /> }.into_any(),
     };
-    // Without a screen, only the editor has something else to show.
-    let page_problem = Signal::derive(move || {
-        let problem = problem.get();
-        problem.filter(|_| has_screen.get() || is_writing.get())
-    });
     let page_trouble_view = move || {
         let trouble = shown_trouble.get().is_some();
         trouble.then(|| view! { <div class="mb-3 shrink-0">{trouble_view}</div> })
     };
-    let page_title = move || match pages.current() {
-        // No page lies over the home then.
-        Page::Home | Page::Meals => t_string!(i18n, app_name),
-        Page::Notifications => t_string!(i18n, settings.title),
-        Page::Fuel => t_string!(i18n, fuel.title),
-        Page::WriteFuel if drafts.is_new() => t_string!(i18n, fuel.new_title),
-        Page::WriteFuel => t_string!(i18n, fuel.edit_title),
-        Page::Times => t_string!(i18n, times.title),
+    let page_view = move |page, is_covered| {
+        // The editor is apart from what the backend says.
+        let content = if page == Page::WriteFuel {
+            view! { <FuelEditor drafts backend pages /> }.into_any()
+        } else {
+            (move || page_content(page)).into_any()
+        };
+        // Without a screen, only the editor has something else to show.
+        let has_content = move || page == Page::WriteFuel || has_screen.get();
+        let problem = Signal::derive(move || problem.get().filter(|_| has_content()));
+        view! {
+            <ProblemCard problem busy retry />
+            <PageBody is_covered has_screen>
+                {page_trouble_view}
+                {content}
+            </PageBody>
+        }
+        .into_any()
+    };
+    // It outlives the draft, for as long as the editor is seen to go.
+    let is_new_note = Memo::new(move |was_new: Option<&bool>| match drafts.open() {
+        Some(draft) => draft.is_new(),
+        None => was_new.copied().unwrap_or(true),
+    });
+    let page_title = move |page| {
+        Signal::derive(move || match page {
+            // No page lies over the home then.
+            Page::Home | Page::Meals => t_string!(i18n, app_name),
+            Page::Notifications => t_string!(i18n, settings.title),
+            Page::Fuel => t_string!(i18n, fuel.title),
+            Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
+            Page::WriteFuel => t_string!(i18n, fuel.edit_title),
+            Page::Times => t_string!(i18n, times.title),
+        })
     };
 
     view! {
         <StatusBar />
         <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
-            <PageFrame
-                title=Signal::derive(page_title)
-                close_label=t_string!(i18n, close)
-                pages
-            >
-                <ProblemCard problem=page_problem busy retry />
-                <PageBody page=Signal::derive(move || pages.current())>
-                    {page_trouble_view}
-                    // The editor is apart from what the backend says.
-                    <Show when=move || is_writing.get() fallback=move || page_view>
-                        <FuelEditor drafts backend pages />
-                    </Show>
-                </PageBody>
-            </PageFrame>
+            <PageFrame pages title=page_title view=page_view />
         </Show>
     }
 }

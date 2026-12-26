@@ -11,7 +11,7 @@ pub struct Pages {
     current: RwSignal<Page>,
     /// The pages that the current one was opened over, the lowest first. All of them lie over
     /// the home, which isn't named.
-    below: StoredValue<Vec<Page>>,
+    below: RwSignal<Vec<Page>>,
     /// Goes off each time a tapped push opened a page, also the one that was already open.
     pub tapped: Trigger,
     /// Goes off after `tapped` where an iPhone would have loaded the app again.
@@ -26,7 +26,7 @@ impl Pages {
     pub fn new() -> Self {
         let pages = Self {
             current: RwSignal::new(in_address()),
-            below: StoredValue::new(kept_below()),
+            below: RwSignal::new(kept_below()),
             tapped: Trigger::new(),
             tapped_on_phone: Trigger::new(),
             loaded_by_push: window().location().search().as_deref() == Ok(FROM_PUSH),
@@ -37,7 +37,7 @@ impl Pages {
         }
         // Mavie adds no steps, but an older build did, and so may the browser.
         _ = window_event_listener(ev::popstate, move |_| {
-            pages.below.set_value(kept_below());
+            pages.below.set(kept_below());
             pages.current.set(in_address());
         });
         // A tapped push asks for a page (`openPage` in service-worker.js). It is kept there
@@ -84,13 +84,28 @@ impl Pages {
         _ = window_event_listener(ev::pagehide, move |_| asked.set_value(None));
     }
 
+    /// The page wasn't opened from the one that happens to be open, so it doesn't lead back there.
     fn open_tapped(self, path: &str) {
-        self.open(Page::at(path));
+        let page = Page::at(path);
+        let is_open = self.current.get_untracked() == page;
+        if is_open || self.below.with_untracked(|below| below.contains(&page)) {
+            self.open(page);
+        } else {
+            self.show(page, Vec::new());
+        }
         self.tapped.notify();
     }
 
     pub fn current(self) -> Page {
         self.current.get()
+    }
+
+    /// All that lie over the home, the lowest first. Each but the first was opened from the one
+    /// before it, and so is an inner page.
+    pub fn stack(self) -> Vec<Page> {
+        let mut stack = self.below.get();
+        stack.extend(Some(self.current()).filter(|page| !is_home(*page)));
+        stack
     }
 
     /// Whether the home is in view, which also asks about meals, and no page lies over it.
@@ -104,14 +119,14 @@ impl Pages {
         if current == page {
             return;
         }
-        let mut below = self.below.get_value();
+        let mut below = self.below.get_untracked();
         below.push(current);
         self.show(page, below);
     }
 
     /// Opens a page in place of the current one.
     pub fn replace(self, page: Page) {
-        self.show(page, self.below.get_value());
+        self.show(page, self.below.get_untracked());
     }
 
     /// Goes back to where the current page was opened from. What is being typed stays for the next
@@ -119,13 +134,13 @@ impl Pages {
     pub fn close(self) {
         self.replace(
             self.below
-                .with_value(|below| below.last().copied().unwrap_or(Page::Home)),
+                .with_untracked(|below| below.last().copied().unwrap_or(Page::Home)),
         );
     }
 
     /// Whether the current page was opened straight from the home.
     pub fn lies_over_home(self) -> bool {
-        self.below.with_value(Vec::is_empty)
+        self.below.with_untracked(Vec::is_empty)
     }
 
     /// Goes back to the home. What is being typed stays for the next time.
@@ -137,7 +152,7 @@ impl Pages {
         if is_home(page) {
             below.clear();
         }
-        below.retain(|page| !is_home(*page));
+        below.retain(|page| can_lie_below(*page));
         // Whatever lay over it is closed.
         if let Some(at) = below.iter().position(|it| *it == page) {
             below.truncate(at);
@@ -147,13 +162,18 @@ impl Pages {
         _ = window().history().and_then(|history| {
             history.replace_state_with_url(&paths.join(" ").into(), "", Some(page.path()))
         });
-        self.below.set_value(below);
+        self.below.set(below);
         self.current.set(page);
     }
 }
 
 fn is_home(page: Page) -> bool {
     matches!(page, Page::Home | Page::Meals)
+}
+
+/// Nothing goes back to the editor: a note is opened anew each time, from the list.
+fn can_lie_below(page: Page) -> bool {
+    !is_home(page) && page != Page::WriteFuel
 }
 
 fn in_address() -> Page {
@@ -166,5 +186,5 @@ fn kept_below() -> Vec<Page> {
     let kept = kept.ok().and_then(|kept| kept.as_string());
     let pages = kept.unwrap_or_default();
     let pages = pages.split_whitespace().map(Page::at);
-    pages.filter(|page| !is_home(*page)).collect()
+    pages.filter(|page| can_lie_below(*page)).collect()
 }

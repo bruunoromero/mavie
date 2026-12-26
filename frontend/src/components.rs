@@ -1,8 +1,7 @@
 //! The patterns that every screen is made of. DESIGN.md says when to use which.
 
-use crate::{i18n::*, page_gestures::PageGestures, pages::Pages};
-use leptos::{ev::MouseEvent, html, prelude::*};
-use mavie_rules::Page;
+use crate::i18n::*;
+use leptos::{ev::MouseEvent, prelude::*};
 
 /// Keeps the iPhone's clock and battery, which are white, readable over any page. Takes no
 /// room where the page doesn't reach behind them.
@@ -25,63 +24,8 @@ pub fn Sheet(children: Children) -> impl IntoView {
     }
 }
 
-/// Slides up over the hill, whose sky stays visible above it, and down again when it is pulled or
-/// closed. It stays in place when one page follows another, so that an editor opened from a page
-/// never moves under the keyboard. Inside go a [`PageBody`] and what must stay in view above it.
-/// What takes a finger for itself there tells the [`PageGestures`], which are in the context.
-#[component]
-pub fn PageFrame(
-    #[prop(into)] title: Signal<&'static str>,
-    close_label: &'static str,
-    pages: Pages,
-    children: Children,
-) -> impl IntoView {
-    let page = NodeRef::new();
-    let gestures = PageGestures::new(page, pages);
-    provide_context(gestures);
-    view! {
-        <main
-            node_ref=page
-            class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto flex max-w-app animate-slide-up flex-col rounded-t-sheet bg-sheet shadow-page"
-            on:touchstart=move |event| gestures.began(&event)
-            on:touchmove=move |event| gestures.moved(&event)
-            on:touchend=move |event| gestures.ended(&event)
-            on:touchcancel=move |_| gestures.give_up()
-        >
-            // It never scrolls, so no finger on it is the browser's. Its padding lines up the
-            // drawing of the icon with the content, not the room to tap.
-            <header class="flex shrink-0 touch-none items-center justify-between gap-2 pt-3.5 pr-1.25 pb-1.5 pl-5">
-                <h1 id=PAGE_TITLE_ID class="min-w-0 text-title wrap-anywhere hyphens-auto">
-                    {title}
-                </h1>
-                <IconButton icon=Icon::Close label=close_label on_tap=move |_| gestures.close() />
-            </header>
-            {children()}
-        </main>
-    }
-}
-
-/// For a field that the title of its page already names.
-pub const PAGE_TITLE_ID: &str = "page-title";
-
-/// The part of a page that scrolls. It starts at the top each time another `page` is in it.
-#[component]
-pub fn PageBody(#[prop(into)] page: Signal<Page>, children: Children) -> impl IntoView {
-    let body = NodeRef::<html::Div>::new();
-    Effect::new(move |_| {
-        page.track();
-        if let Some(body) = body.get() {
-            body.set_scroll_top(0);
-        }
-    });
-    view! {
-        <div node_ref=body class="flex min-h-0 grow flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0">
-            {children()}
-        </div>
-    }
-}
-
-/// Keeps the main action of a page in view: the last thing in a [`PageBody`].
+/// Keeps the main action of a page in view: the last thing in a
+/// [`PageBody`](crate::page_frame::PageBody).
 #[component]
 pub fn Dock(children: Children) -> impl IntoView {
     view! {
@@ -341,6 +285,7 @@ pub enum Icon {
     Notes,
     Settings,
     Close,
+    Back,
     /// What else can be done, such as with a note.
     More,
 }
@@ -360,6 +305,7 @@ pub fn IconButton(
              M6.4 16a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"
         }
         Icon::Close => "M6 6l12 12M18 6L6 18",
+        Icon::Back => "M13 5l-7 7 7 7",
         Icon::More => {
             "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\
              M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\

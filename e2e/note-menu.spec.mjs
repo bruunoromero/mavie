@@ -18,7 +18,7 @@ const openNotes = async (mavie, notes = [NOTE]) => {
   await mavie.tap("Suas notas");
   await expect(written(mavie)).toHaveCount(notes.length);
   // The page slides into place.
-  await mavie.main.evaluate((it) => Promise.all(it.getAnimations().map(({ finished }) => finished)));
+  await mavie.pageRests();
 };
 
 const middleOf = async (part) => {
@@ -49,7 +49,7 @@ test("holding a note opens the menu, and that finger does nothing else", async (
   for (let i = 1; i <= 5; i += 1) {
     await finger.moveTo(finger.x + ((x - finger.x) * i) / 5, finger.y + ((y - finger.y) * i) / 5);
   }
-  expect(await mavie.page.locator("main[inert]").last().boundingBox()).toEqual(page);
+  expect(await mavie.frame.locator("main").boundingBox()).toEqual(page);
   expect(await scrolled(mavie)).toBe(0);
   expect(await mavie.page.evaluate(() => window.moves)).toBe(0);
   await finger.lift();
@@ -144,7 +144,7 @@ test("the menu brings up the keyboard, and goes on with an unfinished edit", asy
   await expect(field).toBeFocused();
   expect(await mavie.page.evaluate(() => window.focusedByTap)).toBe("TEXTAREA");
   await mavie.page.keyboard.type("E mais.");
-  await mavie.tap("Fechar");
+  await mavie.tap("Voltar");
   await button(mavie).tap();
   await item(mavie, "Continuar editando").tap();
   await expect(field).toHaveValue(/E mais\.$/);

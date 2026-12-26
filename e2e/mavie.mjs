@@ -106,10 +106,27 @@ class Mavie {
   /** How many steps the browser's history has, with those ahead. */
   steps = () => this.page.evaluate(() => history.length);
 
-  /** The home, or the page over it. */
+  /** The home, or the upper page over it. */
   get main() {
-    return this.page.locator("main:not([inert])");
+    return this.page.locator("main:not([inert], [inert] *)");
   }
+
+  /** What all pages over the home are in. */
+  get frame() {
+    return this.page.locator("#pages");
+  }
+
+  /** Waits until pages are there: their entrance is over, and nothing else moves them. */
+  pageRests = () =>
+    expect
+      .poll(() =>
+        this.frame.evaluate((frame) => {
+          const upper = frame.lastElementChild;
+          const isStill = (it) => getComputedStyle(it).transform === "none";
+          return isStill(frame) && isStill(upper) && !upper.inert && !frame.getAnimations({ subtree: true }).length;
+        }),
+      )
+      .toBe(true);
 
   /** What the home offers now, without the icons over the picture, a proposal and the foot below. */
   get actions() {

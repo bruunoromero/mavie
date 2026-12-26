@@ -9,6 +9,7 @@ use crate::{
     fuel_drafts::Drafts,
     fuel_editor::{self, focus},
     i18n::*,
+    page_frame::FRAME_ID,
     page_gestures::PageGestures,
     pages::Pages,
 };
@@ -45,7 +46,7 @@ pub struct NoteMenu {
     held: RwSignal<Option<FuelId>>,
     press: StoredValue<Option<Press>>,
     open: RwSignal<Option<Open>>,
-    /// The page under the menu, out of reach while it is open.
+    /// The pages under the menu, out of reach while it is open.
     page: StoredValue<Option<Element>, LocalStorage>,
     /// The note as it looked before, to lie above the rest.
     card: StoredValue<Option<Element>, LocalStorage>,
@@ -211,7 +212,7 @@ impl NoteMenu {
             return;
         };
         self.card.set_value(copy_of(&card));
-        let page = card.closest("main").ok().flatten();
+        let page = card.closest(&format!("#{FRAME_ID}")).ok().flatten();
         if let Some(page) = &page {
             _ = page.set_attribute("inert", "");
         }

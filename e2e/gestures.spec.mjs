@@ -10,19 +10,9 @@ const notes = (count) =>
 const HEADER = [120, 80];
 const CONTENT = [200, 300];
 
-/** Counts only once the page is there: its entrance is over, and nothing else moves it. */
-const isInPlace = (mavie) =>
-  expect
-    .poll(() =>
-      mavie.main.evaluate((page) => {
-        const { position, transform } = getComputedStyle(page);
-        return position === "fixed" && transform === "none" && !page.getAnimations().length;
-      }),
-    )
-    .toBe(true);
 /** How far down the page is, at this moment. */
 const offset = (mavie) =>
-  mavie.main.evaluate((page) => new DOMMatrix(getComputedStyle(page).transform).m42);
+  mavie.frame.evaluate((frame) => new DOMMatrix(getComputedStyle(frame).transform).m42);
 const scrolled = (mavie) => mavie.main.locator("> div").last().evaluate((body) => body.scrollTop);
 
 /** As the service worker tells the open app. */
@@ -36,7 +26,7 @@ const openNotes = async (mavie, count = 20) => {
   await mavie.open();
   await mavie.tap("Suas notas");
   await mavie.says("Suas notas");
-  await isInPlace(mavie);
+  await mavie.pageRests();
 };
 const isHome = async (mavie) => {
   await mavie.says(HOME);
@@ -67,7 +57,7 @@ for (const [part, place] of [["header", HEADER], ["content", CONTENT]]) {
     await isHome(mavie);
     expect(await mavie.steps()).toBe(steps);
     await mavie.tap("Suas notas");
-    await isInPlace(mavie);
+    await mavie.pageRests();
   });
 }
 
@@ -82,9 +72,9 @@ test("let go early it springs back, and a flick closes it", async ({ mavie }) =>
     await finger.lift();
   };
   const stays = async () => {
-    await isInPlace(mavie);
+    await mavie.pageRests();
     await mavie.says("Suas notas");
-    await expect(mavie.main).not.toHaveAttribute("inert");
+    await expect(mavie.main.locator("h1")).toHaveCount(1);
   };
   await letsGo([200, 100], [0, 200]);
   await stays();
@@ -135,7 +125,7 @@ test("what isn't a pull never closes the page", async ({ mavie }) => {
       const finger = await putFinger(mavie.page, ...place);
       await finger.move(0, 400, 200);
       await finger[ending](50, 300);
-      await isInPlace(mavie);
+      await mavie.pageRests();
       if (ending === "addSecond") await finger.lift();
       await mavie.says("Suas notas");
     }
@@ -155,12 +145,36 @@ test("a pull taps nothing, and a finger that is not quite still still taps", asy
   await finger.move(0, 60, 100);
   await finger.rest(200);
   await finger.lift();
-  await isInPlace(mavie);
+  await mavie.pageRests();
   await expect(mark).toHaveAttribute("aria-pressed", "false");
   finger = await putFinger(mavie.page, x + 20, y + 20);
   await finger.move(1, 4, 60);
   await finger.lift();
   await expect(mark).toHaveAttribute("aria-pressed", "true");
+});
+
+// Chromium keeps the first pixels to itself, unlike an iPhone, so these touches are made up.
+test("a finger may drift further on the header, where nothing scrolls, than on a list", async ({ mavie }) => {
+  await openNotes(mavie, 1);
+  const isTaken = (button, drift) =>
+    button.evaluate((target, drift) => {
+      const tell = (moment, down) => {
+        const touch = new Touch({ identifier: 1, target, clientX: 100, clientY: 100 + down });
+        const touches = moment === "end" ? [] : [touch];
+        const event = new TouchEvent(`touch${moment}`, { bubbles: true, cancelable: true, touches });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      tell("start", 0);
+      const isTaken = tell("move", drift);
+      tell("end", 0);
+      return isTaken;
+    }, drift);
+  expect(await isTaken(mavie.button("Fechar"), 9)).toBe(false);
+  expect(await isTaken(mavie.button("Fechar"), 11)).toBe(true);
+  // Later, an iPhone would have begun to scroll.
+  expect(await isTaken(mavie.button("Forte"), 5)).toBe(false);
+  expect(await isTaken(mavie.button("Forte"), 7)).toBe(true);
 });
 
 test("an unfinished note is kept when the page is pulled away, but not by a finger in its text", async ({ mavie }) => {
@@ -179,7 +193,7 @@ test("an unfinished note is kept when the page is pulled away, but not by a fing
   finger = await putFinger(mavie.page, ...HEADER);
   await finger.move(0, 100, 1000);
   await finger.lift();
-  await isInPlace(mavie);
+  await mavie.pageRests();
   await expect(field).toBeFocused();
   // It was opened from another page, and leads home all the same.
   finger = await putFinger(mavie.page, ...HEADER);
@@ -197,7 +211,7 @@ test("a value still in its field is saved when the page is pulled away", async (
   await mavie.open();
   await mavie.tap("Ajustes");
   await mavie.main.getByLabel("Tamanho da garrafa").fill("750");
-  await isInPlace(mavie);
+  await mavie.pageRests();
   const finger = await putFinger(mavie.page, ...HEADER);
   await finger.move(0, 400, 200);
   await finger.lift();
@@ -206,18 +220,18 @@ test("a value still in its field is saved when the page is pulled away", async (
 });
 
 // A finger on a button takes no focus from a field on an iPhone, and here neither does this click.
-test("a value still in its field is saved when the X closes the page", async ({ mavie }) => {
+test("a value still in its field is saved when the X or the arrow closes the page", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
   await mavie.tap("Ajustes");
   await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
   await mavie.main.getByLabel("Almoço").fill("14:30");
-  const close = () => mavie.button("Fechar").evaluate((it) => it.click());
-  await close();
+  const close = (label) => mavie.button(label).evaluate((it) => it.click());
+  await close("Voltar");
   await mavie.says("Ajustes");
   await expect.poll(async () => (await mavie.screen()).settings.slot_times.lunch).toBe("14:30:00");
   await mavie.main.getByLabel("Tamanho da garrafa").fill("750");
-  await close();
+  await close("Fechar");
   await expect.poll(async () => (await mavie.screen()).settings.bottle_ml).toBe(750);
 });
 
@@ -234,7 +248,7 @@ test("a value still in its field is saved when a tapped push opens another page"
 test("the X slides the page away, and nothing can be tapped twice", async ({ mavie }) => {
   await openNotes(mavie);
   await mavie.button("Fechar").evaluate((close) => {
-    window.page = close.closest("main");
+    window.page = close.closest("#pages");
     close.click();
   });
   await expect(mavie.main).toHaveCount(0);
@@ -247,7 +261,7 @@ test("a push tapped while the page leaves opens its own", async ({ mavie }) => {
   await mavie.button("Fechar").evaluate((close) => close.click());
   await expect(mavie.main).toHaveCount(0);
   await tapPush(mavie, "fuel");
-  await isInPlace(mavie);
+  await mavie.pageRests();
   // Longer than the page would have taken to leave.
   await mavie.page.waitForTimeout(500);
   await mavie.says("Suas notas");
@@ -268,7 +282,7 @@ test("with reduced motion the page follows the finger, but never moves by itself
   await isHome(mavie);
   await mavie.tap("Suas notas");
   const left = await mavie.button("Fechar").evaluate(async (close) => {
-    const page = close.closest("main");
+    const page = close.closest("#pages");
     close.click();
     const at = [];
     while (page.isConnected) {
@@ -286,7 +300,7 @@ test("with reduced motion the page follows the finger, but never moves by itself
 test("a held note opens its menu and keeps the page still, and a pulled one opens none", async ({ mavie }) => {
   await openNotes(mavie);
   const menu = mavie.page.getByRole("menu");
-  const page = mavie.page.locator("main").last();
+  const page = mavie.frame;
   const isStill = async () => expect(await page.evaluate((page) => getComputedStyle(page).transform)).toBe("none");
   let finger = await putFinger(mavie.page, ...CONTENT);
   await mavie.page.clock.fastForward(600);

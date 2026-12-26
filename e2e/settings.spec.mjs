@@ -24,7 +24,7 @@ test("a moved slot is where the home and the settings say", async ({ mavie }) =>
   await expect(field(mavie, "Almoço")).toHaveValue("13:00");
   await enter(mavie, "Almoço", "14:30");
   await expect.poll(async () => (await settings(mavie)).slot_times.lunch).toBe("14:30:00");
-  await mavie.tap("Fechar");
+  await mavie.tap("Voltar");
   await expect(mavie.button("Para se mexer 11:00, 14:30, 19:00")).toBeVisible();
   await mavie.tap("Fechar");
   await expect(mavie.button("14:30 Almoço")).toBeVisible();
@@ -210,6 +210,7 @@ for (const textSize of TEXT_SIZES) {
     await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
     await enter(mavie, "Almoço", "11:30");
     await expect(mavie.button("Pode ser")).toBeVisible();
+    await mavie.pageRests();
     await mavie.fits();
     await fieldsFit();
   });

@@ -23,7 +23,7 @@ test("no page adds a step, and each leads back to where it was opened from", asy
   await isAt("/times", "Horários");
   await reload();
   await isAt("/times", "Horários");
-  await mavie.tap("Fechar");
+  await mavie.tap("Voltar");
   await isAt("/notifications", "Ajustes");
   await reload();
   await isAt("/notifications", "Ajustes");
@@ -38,7 +38,7 @@ test("no page adds a step, and each leads back to where it was opened from", asy
   await page.locator("#fuel").fill(LINE);
   await reload();
   await isAt("/write_fuel", "Uma nota para você");
-  await mavie.tap("Fechar");
+  await mavie.tap("Voltar");
   await isAt("/fuel", "Suas notas");
   await mavie.tap("Escrever uma nota");
   await mavie.tap("Salvar");

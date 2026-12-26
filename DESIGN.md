@@ -51,7 +51,8 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Bottle | `BottleButton` in `water.rs` | One tap for one bottle, with today's count. It always adds, and the undo is beside it, so that a second tap by accident takes nothing back. Its fill is the only answer that moves. Its outline and the water's surface are `ink`, because the water alone is too pale on the light sheets |
 | Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |
-| Page | `PageFrame` and `PageBody` in `components.rs` | A place of its own, sliding up over the hill, with a title. One tap on its X closes it, and so does pulling it down (see Gestures). The line and the shadow around it set it apart from the home's sheet, which has the same colour |
+| Page | `PageFrame` and `PageBody` in `page_frame.rs` | A place of its own, sliding up over the hill, with a title. One tap on its X closes it, and so does pulling it down (see Gestures). The line and the shadow around it set it apart from the home's sheet, which has the same colour |
+| Inner page | The same | A page that was opened from another page, such as the times from the settings, or a note from the list. It slides in from the right, over that page, and has a back arrow on the left in place of the X. The page below stays where it was left. The same page is an ordinary one, with its X, when it was opened from the home or by a tapped push |
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
 | Note menu | `NoteMenu` and `NoteMenuView` in `note_menu.rs` | What can be done with a note, apart from marking it: held, or tapped on its "⋯", the card lifts and the rest dims. The menu stands below the card, which gives way so that both fit, and a tap anywhere else only closes it. What Mavie says after copying stands above the dock for a moment and moves nothing |
@@ -71,7 +72,7 @@ What stands at an edge lines up by what is seen, not by the room to tap: the dra
 ## Motion
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
-- Only a page that opens over the home slides, and it leaves the way it came, whether by the X or by a finger. When one page follows another, the frame stays and what is inside changes at once: nothing around an editor may move or fade, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text. The note menu lies over the app and isn't part of a page: its card lifts and the menu rises.
+- A page that opens over the home slides up, and an inner one slides in from the right while the page below moves along a little. Each leaves the way it came, whether by a button, by a finger or because a note was saved. When a page takes the place of another, as after a tapped push, it is there at once. Only whole pages move: nothing around an editor may move or fade by itself, because the keyboard and dictation are at work there. So nothing in a page has an entrance of its own. Only a failed save adds its card above the text. The note menu lies over the app and isn't part of a page: its card lifts and the menu rises.
 - With reduced motion, `frontend/style/main.css` switches off every CSS animation and transition. What Rust moves frame by frame must check for itself.
 - Mavie breathes, blinks and springs from pose to pose; with reduced motion they only change pose. In a celebration they also leap. Whatever else moves them goes into `Motion` in `motion.rs`, which draws every frame only while something really moves, ten times a second at rest, and never while the app is hidden or a page covers the home.
 - Celebrations, in `celebrations.rs`, are the only big movement: about a second and a half, over in one tap, and never with reduced motion. What flies in one lies over the scene and never moves anything else.
@@ -81,10 +82,12 @@ What stands at an edge lines up by what is seen, not by the room to tap: the dra
 They feel like the iPhone's own: what is pulled stays under the finger, and nothing is decided until it lets go. Each one has a button that does the same, for VoiceOver and the keyboard.
 
 - **Pulling a page down** closes it, from its header, or from its content when that is scrolled to the top. The page follows the finger, and the home comes into view above it. Let go beyond about a third of its height, or with a flick, it leaves as fast as the finger was. Otherwise, or when the touch is interrupted, it springs back. It always leads to the home, also from a page that was opened from another one. What was typed is kept.
+- **Swiping an inner page back** from the left edge of the screen does what its arrow does. The page follows the finger, and the one below moves along. Let go beyond half of the width, or with a flick, it leaves; otherwise it springs back. Any other page has nothing to go back to, and stays where it is.
 - **What is no pull**: a touch that began as a scroll, even when the list reaches its top, one that went sideways, one with a second finger, and one in a field that has text, where a finger moves the cursor.
 - With reduced motion the page still follows the finger, but then it is gone or back at once.
+- What is open changes the moment a finger or a button decides it, and the slide of an inner page only shows it. So a tapped push, a new day or an answer in the middle of one leaves nothing half open.
 
-They live in `page_gestures.rs`, with the distances and speeds. Something in a page that takes a finger for itself, such as by being held, stops the touch from reaching the page, and first asks whether the page follows it already.
+They live in `page_gestures.rs`, with the distances and speeds. `page_layers.rs` has which pages are seen and where each belongs, and `page_motion.rs` how they move. Something in a page that takes a finger for itself, such as by being held, stops the touch from reaching the page, and first asks whether the page follows it already.
 
 ## Access
 
