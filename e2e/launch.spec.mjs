@@ -1,11 +1,10 @@
 // The Launch Sequence: two steps from a chosen slot to the check-in, and the ways out of them.
-import { FRIDAY, expect, test } from "./mavie.mjs";
+import { AFTER_WORK, FRIDAY, expect, test } from "./mavie.mjs";
 
-const afterWork = { answers: { [FRIDAY]: { slot: "after_work" } } };
 const NOTE = "Quero subir a escada brincando.";
 
 test("two taps lead from the slot to the check-in", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:44`, afterWork);
+  await mavie.setUp(`${FRIDAY} 18:44`, AFTER_WORK);
   await mavie.act({ write_fuel: { id: 1, text: NOTE } });
   const page = await mavie.open();
   await mavie.says("Combinado: às 19:00");
@@ -30,7 +29,7 @@ test("two taps lead from the slot to the check-in", async ({ mavie }) => {
 });
 
 test("it can start early, and goes on where it was, also at night", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 15:00`, afterWork);
+  await mavie.setUp(`${FRIDAY} 15:00`, AFTER_WORK);
   const page = await mavie.open();
   await mavie.tap("Já quero ir");
   await mavie.says("Me avisa quando chegar.");
@@ -43,7 +42,7 @@ test("it can start early, and goes on where it was, also at night", async ({ mav
 });
 
 test("both steps have a way out that leads back to them", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   await mavie.act({ write_fuel: { id: 1, text: NOTE } });
   await mavie.open();
   const note = mavie.main.getByText(NOTE);
@@ -65,7 +64,7 @@ test("both steps have a way out that leads back to them", async ({ mavie }) => {
 });
 
 test("setting off that isn't saved is not shown as done", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Tô indo");
@@ -76,7 +75,7 @@ test("setting off that isn't saved is not shown as done", async ({ mavie }) => {
 });
 
 test("Mavie stays where they are while an answer that got lost is looked up", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...afterWork, set_off: { day: FRIDAY, at: "2026-12-25T21:46:00Z" } });
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T21:46:00Z" } });
   const page = await mavie.open();
   const gym = page.locator("main .fill-treadmill").first();
   const room = page.locator("main .fill-rug");
@@ -148,7 +147,7 @@ test("another slot can be picked from both steps", async ({ mavie }) => {
 });
 
 test("not feeling well ends the day, and can be taken back", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   for (const step of ["Está quase na hora!", "Me avisa quando chegar."]) {
     await mavie.says(step);
@@ -165,7 +164,7 @@ test("not feeling well ends the day, and can be taken back", async ({ mavie }) =
 });
 
 test("a day of rest lasts until it is over, and a new one asks again", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...afterWork, resting: FRIDAY });
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, resting: FRIDAY });
   await mavie.open();
   await mavie.says("Então hoje é descanso.");
   await mavie.passUntil(`${FRIDAY} 22:00`);
@@ -175,7 +174,7 @@ test("a day of rest lasts until it is over, and a new one asks again", async ({ 
 });
 
 test("a meeting only puts the first step off, also into the night", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 19:46`, { ...afterWork, set_off: { day: FRIDAY, at: "2026-12-25T22:40:00Z" } });
+  await mavie.setUp(`${FRIDAY} 19:46`, { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T22:40:00Z" } });
   const page = await mavie.open();
   await mavie.tap("Não dá agora");
   const inMeeting = mavie.main.getByRole("button", { name: "Estou em reunião" });

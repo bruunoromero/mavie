@@ -1,29 +1,18 @@
 // The Tiny Versions: something smaller in place of the way there.
-import { FRIDAY, expect, test } from "./mavie.mjs";
-
-const afterWork = { answers: { [FRIDAY]: { slot: "after_work" } } };
-const EPISODE = "Um episódio na esteira É só andar e assistir";
-const AT_HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
-
-const shrink = async (mavie, choice) => {
-  await mavie.tap("Não dá agora");
-  await mavie.tap("Hoje só algo menor Vale igualzinho");
-  await mavie.says("Vamos de pouquinho?");
-  if (choice) await mavie.tap(choice);
-};
+import { AFTER_WORK, AT_HOME, EPISODE, FRIDAY, expect, test } from "./mavie.mjs";
 
 test("an episode is chosen and checked in, and nobody asks which one", async ({ mavie }) => {
   // What an older version knew stays unsaid.
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...afterWork, anime: { name: "Frieren", next_episode: 5 } });
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, anime: { name: "Frieren", next_episode: 5 } });
   const page = await mavie.open();
-  await shrink(mavie);
+  await mavie.shrink();
   await mavie.offers([EPISODE, AT_HOME, "Voltar"]);
   // Looking at the offer changes nothing.
   await mavie.tap("Voltar");
   await mavie.says("Está quase na hora!");
   expect((await mavie.state()).set_off).toBeNull();
 
-  await shrink(mavie, EPISODE);
+  await mavie.shrink(EPISODE);
   await mavie.says("Um episódio na esteira.");
   // iPhones may close the app on the way down.
   await page.reload();
@@ -39,19 +28,19 @@ test("an episode is chosen and checked in, and nobody asks which one", async ({ 
 });
 
 test("ten minutes at home can be switched to and from", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   await mavie.open();
   // From the second step too.
   await mavie.tap("Tô indo");
-  await shrink(mavie, AT_HOME);
+  await mavie.shrink(AT_HOME);
   await mavie.says("10 minutos, aqui mesmo.");
   // The one that stands already leads back to it.
-  await shrink(mavie, AT_HOME);
+  await mavie.shrink(AT_HOME);
   await mavie.says("10 minutos, aqui mesmo.");
 
-  await shrink(mavie, EPISODE);
+  await mavie.shrink(EPISODE);
   await mavie.says("Um episódio na esteira.");
-  await shrink(mavie, AT_HOME);
+  await mavie.shrink(AT_HOME);
   await mavie.says("10 minutos, aqui mesmo.");
   await mavie.passUntil(`${FRIDAY} 22:00`);
   await mavie.says("10 minutos, aqui mesmo.");
@@ -61,9 +50,9 @@ test("ten minutes at home can be switched to and from", async ({ mavie }) => {
 });
 
 test("a choice that isn't saved is not shown as made", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, afterWork);
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
-  await shrink(mavie);
+  await mavie.shrink();
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap(AT_HOME);
   await mavie.says("Não consegui salvar.");

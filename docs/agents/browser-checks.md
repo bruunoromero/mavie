@@ -14,6 +14,8 @@ npx wrangler dev --port 8790 --inspector-port 0 --persist-to .wrangler/e2e
 
 `npm run built` waits until that server has what you saved last, which takes seconds, and fails if the build did. It takes another port as `npm run built -- 8803`.
 
+`npm run check` fills the folders that the server reads with a release build, in which no browser check can sign in, and puts the server's own build back at the end. So never run the two at once.
+
 WebKit needs `npx playwright install --with-deps webkit` once. It is the engine of iPhones without what iOS adds, so it knows their fields, focus, history and service worker, but not their gestures, keyboard or pushes: `pushes.spec.mjs` runs only in Chromium. What it can't do in a check is skipped there with `test.skip(browserName === "webkit", "why")`. What else is known about iPhones is in `docs/iphone.md`.
 
 When others work on the same computer, take another port, for the server and as `E2E_PORT`. Otherwise you would check their build.

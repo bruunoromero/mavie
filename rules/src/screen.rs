@@ -77,7 +77,8 @@ pub struct Screen {
     /// and its check-in is the same.
     #[serde(default)]
     pub(crate) tiny: Option<TinyVersion>,
-    /// The same, for one that older apps can't read. `tiny` is then empty.
+    /// The same, for one that apps from before this field can't read. `tiny` is then empty. It
+    /// takes no fifth one: see [`TinyVersion`].
     #[serde(default)]
     pub(crate) newer_tiny: Option<TinyVersion>,
     /// The last meeting, for as long as the Launch Sequence goes by it.
@@ -262,10 +263,9 @@ impl Screen {
             Action::InMeeting if self.checked_in || self.is_office_day() => false,
             Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
             Action::EndMeeting => self.meeting.is_some_and(|meeting| !meeting.ended),
-            // Once it is gone, either answer has been given.
-            Action::AcceptTheme(theme) | Action::DeclineTheme(theme) => {
-                self.offered_theme == Some(*theme)
-            }
+            // An offer that is gone proves nothing: its place may have been switched off.
+            Action::AcceptTheme(theme) => self.theme != Some(*theme),
+            Action::DeclineTheme(theme) => self.offered_theme == Some(*theme),
             Action::AnswerBoredom(_) => self.asks_what_got_boring,
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),

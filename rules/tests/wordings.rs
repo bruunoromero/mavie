@@ -4,19 +4,17 @@ mod common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, SendTest, SetOff, StartTestWeek},
+    Action::{CheckIn, DeleteFuel, InMeeting, SendTest, SetOff, ShrinkTo, StartTestWeek},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
-    Message::{
-        self, Comeback, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast,
-        NudgeOnTheWay,
-    },
+    Message::{self, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast},
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     MovementSlot::Lunch,
-    Push,
+    Push, TinyVersion,
 };
 use serde_json::Value;
+use std::sync::LazyLock;
 
 /// Home Days.
 const DAYS: [&str; 7] = [
@@ -155,10 +153,13 @@ fn a_test_push_always_says_the_same() {
 }
 
 /// The words of all pushes, by message.
-fn locale() -> Value {
-    let locale: Value =
-        serde_json::from_str(include_str!("../../frontend/locales/pt-BR.json")).unwrap();
-    locale["push"].clone()
+fn locale() -> &'static Value {
+    static PUSH: LazyLock<Value> = LazyLock::new(|| {
+        let file = include_str!("../../frontend/locales/pt-BR.json");
+        let mut locale: Value = serde_json::from_str(file).unwrap();
+        locale["push"].take()
+    });
+    &PUSH
 }
 
 /// How many wordings there are, counted from 1 without a gap, each with all of `parts`.
@@ -244,6 +245,13 @@ const NAMES_A_PLACE: [(&str, &[MovementPlace]); 12] = [
     ("a porta e andar", &[Outside]),
 ];
 
+/// Whether a message has titles of its own above a note.
+fn has_own(message: Message) -> bool {
+    let name = serde_json::to_value(message).unwrap();
+    let first = &locale()[name.as_str().unwrap()]["wording_1"];
+    first.get("title_with_note").is_some()
+}
+
 /// Which wordings of a message name no place but these, whether or not a note is below them.
 fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
     let name = serde_json::to_value(message).unwrap();
@@ -258,12 +266,14 @@ fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
     (1..=count).filter(fits).collect()
 }
 
-/// What goes out by itself in weeks at these places, with a note or without any: some in which the
-/// owner moves in the end or sets off first, and as many in a Lapse.
-fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 2] {
+/// What goes out by itself in weeks at these places, with a note or without any, each life by
+/// itself: in time, in a Lapse, with something smaller after a meeting, and until an Absence.
+fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
     let mut mavie = with_notes(notes, &[]);
     mavie.choose_places("2026-12-24 09:00", choice);
     let mut lapsed = mavie.clone();
+    let mut smaller = mavie.clone();
+    let mut absent = mavie.clone();
 
     let mut in_time = sent(&mut mavie, &DAYS);
     in_time.extend(sent(&mut mavie, &["2027-01-05", "2027-01-08"]));
@@ -282,28 +292,56 @@ fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 2] {
         let of_weeks = lapsed.alarms_until(&format!("{until} 23:59"), opened.next_wake);
         in_lapse.extend(of_weeks.into_iter().map(|(_, push)| push));
     }
-    [in_time, in_lapse]
+
+    let mut after_meeting = Vec::new();
+    for day in DAYS {
+        let mut wake = smaller.event(&format!("{day} 09:00"), AppOpened).next_wake;
+        for (at, action) in [
+            // After the question, which so comes too.
+            ("10:45", pick(Lunch)),
+            ("12:44", InMeeting),
+            ("13:15", ShrinkTo(TinyVersion::AtHome)),
+            ("13:50", CheckIn(Movement)),
+        ] {
+            let at = format!("{day} {at}");
+            let before = smaller.alarms_until(&at, wake);
+            after_meeting.extend(before.into_iter().map(|(_, push)| push));
+            wake = smaller.owner(&at, action).next_wake;
+        }
+        let rest = smaller.alarms_until(&format!("{day} 23:59"), wake);
+        after_meeting.extend(rest.into_iter().map(|(_, push)| push));
+    }
+
+    let opened = absent.event("2026-12-24 09:00", AppOpened);
+    let until_absent = absent.alarms_until("2027-02-20 23:59", opened.next_wake);
+    let until_absent = until_absent.into_iter().map(|(_, push)| push).collect();
+    [in_time, in_lapse, after_meeting, until_absent]
 }
 
 #[test]
 fn only_words_about_places_that_are_ticked_take_turns() {
+    let locale = locale();
+    let messages: Vec<Message> = locale
+        .as_object()
+        .unwrap()
+        .keys()
+        // Those that messages share are looked at below, and nobody asks for a test push here.
+        .filter(|name| !["with_note", "unknown", "test"].contains(&name.as_str()))
+        .map(|name| serde_json::from_value(name.as_str().into()).unwrap())
+        .collect();
     for choice in all_choices() {
         for notes in [&[][..], &["Subir a serra"]] {
             let lives = sent_at(&choice, notes);
-            for message in [
-                NudgeAfter,
-                NudgeOnTheWay,
-                NudgeLast,
-                Comeback,
-                NudgeComeback,
-            ] {
+            for message in &messages {
+                let message = *message;
                 let fitting = that_fit(message, &choice);
                 assert!(!fitting.is_empty(), "{message:?} at {choice:?}");
                 let mut most = 0;
                 for sent in &lives {
                     // Above a note, the others share words that name none.
-                    let has_own = matches!(message, Comeback | NudgeComeback);
-                    let own = sent.iter().filter(|push| has_own || push.note.is_none());
+                    let own = sent
+                        .iter()
+                        .filter(|push| has_own(message) || push.note.is_none());
                     let own: Vec<_> = own.cloned().collect();
                     let said = wordings(&own, message);
                     let in_turn = fitting.iter().copied().cycle().take(said.len());
@@ -311,13 +349,23 @@ fn only_words_about_places_that_are_ticked_take_turns() {
                     assert_eq!(said, in_turn, "{message:?} at {choice:?}");
                     most = most.max(said.len());
                 }
-                let always_has_note = message == NudgeLast && !notes.is_empty();
+                // A note takes the place of some.
+                let is_whole = most >= fitting.len();
                 assert!(
-                    most >= fitting.len() || always_has_note,
+                    is_whole || !notes.is_empty(),
                     "{message:?} came only {most} times"
                 );
             }
         }
+    }
+}
+
+#[test]
+fn the_words_that_messages_share_and_those_of_a_test_name_no_place() {
+    for name in ["with_note", "unknown", "test"] {
+        let words = locale()[name].to_string().to_lowercase();
+        let named = NAMES_A_PLACE.iter().find(|(it, _)| words.contains(it));
+        assert_eq!(named, None, "{name}");
     }
 }
 

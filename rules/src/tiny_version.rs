@@ -4,8 +4,9 @@
 use crate::{MovementPlace, MovementPlaces, Screen};
 use serde::{Deserialize, Serialize};
 
-/// An app that doesn't know a name can't read the screen it is in, so a new one can't simply be
-/// sent to every app: see [`Screen::newer_tiny`].
+/// An app that doesn't know a name can't read the screen it is in. So the last two have a field of
+/// their own, [`Screen::newer_tiny`], and each later one needs yet another: apps that read this
+/// field know only these four.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TinyVersion {

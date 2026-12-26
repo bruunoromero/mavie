@@ -67,7 +67,8 @@ impl Theme {
     }
 
     /// Whether the owner can do it while they do that. The others need another place, or
-    /// something else to listen to than the episode.
+    /// something else to listen to than the episode. A workout in the style of a character is only
+    /// for ten minutes at home.
     fn goes_with(self, tiny: TinyVersion) -> bool {
         match tiny {
             TinyVersion::TreadmillEpisode => {
@@ -126,20 +127,26 @@ impl Themes {
     /// The ones to choose from, those that had no turn yet first. The one that the fortnight had is
     /// not among them: the owner didn't want it, or already goes by it.
     pub(crate) fn choices(&self, today: Date, places: MovementPlaces) -> Vec<Theme> {
-        let is_over = !self.is_same_fortnight(self.last_turn, today);
-        let of_fortnight = self.had.last().filter(|_| !is_over);
+        let of_fortnight = self.of_fortnight(today);
         let mut themes: Vec<_> = Theme::offered_at(places)
-            .filter(|theme| Some(theme) != of_fortnight)
+            .filter(|theme| Some(*theme) != of_fortnight)
             .collect();
         themes.sort_by_key(|theme| self.turn(*theme));
         themes.truncate(CHOICES);
         themes
     }
 
-    /// Whether the owner could choose it. One that isn't offered any more can only come from a
-    /// screen that an older version made.
-    pub(crate) fn can_be_chosen(&self, theme: Theme, today: Date, places: MovementPlaces) -> bool {
-        !Theme::OFFERED.contains(&theme) || self.choices(today, places).contains(&theme)
+    /// Whether the owner could choose it, wherever they move: the screen they tapped can be from
+    /// before the places changed, which also changes the choices that need none. One that isn't
+    /// offered any more can only come from a screen that an older version made.
+    pub(crate) fn can_be_chosen(&self, theme: Theme, today: Date) -> bool {
+        !Theme::OFFERED.contains(&theme) || self.of_fortnight(today) != Some(theme)
+    }
+
+    /// The one that had its turn in the fortnight of `today`.
+    fn of_fortnight(&self, today: Date) -> Option<Theme> {
+        let is_now = self.is_same_fortnight(self.last_turn, today);
+        self.had.last().copied().filter(|_| is_now)
     }
 
     /// The fortnight of `today` gets no other, whatever the owner says to this one.

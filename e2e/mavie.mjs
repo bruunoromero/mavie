@@ -15,6 +15,24 @@ export const LINE = "Subir a serra sem parar.";
 export const notes = (count) =>
   Array.from({ length: count }, (_, id) => ({ id: id + 1, text: `${LINE} ${id + 1}`, strong: false }));
 
+/** Friday goes by the slot after work, at 19:00. */
+export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };
+
+/** The Tiny Versions, as their buttons say them. */
+export const EPISODE = "Um episódio na esteira É só andar e assistir";
+export const AT_HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
+export const WALK = "10 minutos na rua É só sair e andar";
+export const AT_GYM = "10 minutos na academia Só o que der vontade";
+
+/** The owner moves at these Movement Places and no others, such as "gym". */
+export const movingAt = (...places) => ({
+  settings: {
+    movement_places: Object.fromEntries(
+      ["gym", "treadmill", "home", "outside"].map((place) => [place, places.includes(place)]),
+    ),
+  },
+});
+
 /** The usual one, and the largest that the app is made for. */
 export const TEXT_SIZES = ["100%", "150%"];
 
@@ -164,6 +182,21 @@ class Mavie {
     await this.says("Horários");
   }
 
+  /** From a step of the Launch Sequence to the Tiny Versions, and to the one chosen, if any. */
+  async shrink(choice) {
+    await this.tap("Não dá agora");
+    await this.tap("Hoje só algo menor Vale igualzinho");
+    await this.says("Vamos de pouquinho?");
+    if (choice) await this.tap(choice);
+  }
+
+  /** What the owner does from now on takes a moment to be saved. */
+  savesSlowly = () =>
+    this.page.route("**/api/actions", async (route) => {
+      await new Promise((done) => setTimeout(done, 300));
+      await route.continue();
+    });
+
   /** A push asks for `page`, as the service worker tells the open app. */
   tapPush = (page) =>
     this.page.evaluate((open) => {
@@ -281,6 +314,13 @@ class Mavie {
     expect(await this.places(parts)).toEqual(before);
   }
 
+  /** What Mavie says to a setting that can't be. */
+  get objection() {
+    return this.main.getByRole("alert").filter({ hasText: /./ });
+  }
+
+  /** A setting that is on or off, such as a Movement Place. */
+  switch = (name) => this.main.getByRole("switch", { name, exact: true });
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();
   /** Picks something from the menu of the only note. */

@@ -1,5 +1,5 @@
 // What the owner can set: when Mavie speaks, which weekdays are Home Days, and the targets.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, movingAt, test } from "./mavie.mjs";
 
 const field = (mavie, name) => mavie.main.getByLabel(name, { exact: true });
 
@@ -27,14 +27,13 @@ test("a time that can't be is said kindly, and one tap takes another", async ({ 
   await mavie.open();
   await mavie.openTimes();
   const before = await mavie.settings();
-  const alert = mavie.main.getByRole("alert").filter({ hasText: /./ });
 
   // There is no earlier one, so nothing else is offered.
   await enter(mavie, "Antes do trabalho", "10:00");
-  await expect(alert).toContainText("Às 10:00 eu ainda estou em silêncio. Do jeito que está, dá certo.");
+  await expect(mavie.objection).toContainText("Às 10:00 eu ainda estou em silêncio. Do jeito que está, dá certo.");
   await expect(mavie.button("Pode ser")).toHaveCount(0);
   await mavie.tap("Deixar como está");
-  await expect(alert).toHaveCount(0);
+  await expect(mavie.objection).toHaveCount(0);
   await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
   expect(await mavie.settings()).toEqual(before);
 
@@ -42,9 +41,9 @@ test("a time that can't be is said kindly, and one tap takes another", async ({ 
   await enter(mavie, "Antes do trabalho", "11:30");
   await expect.poll(saved).toBe("11:30:00");
   await enter(mavie, "Antes do trabalho", "10:50");
-  await expect(alert).toContainText("Antes disso, eu pergunto quando a gente se mexe. Que tal às 11:00?");
+  await expect(mavie.objection).toContainText("Antes disso, eu pergunto quando a gente se mexe. Que tal às 11:00?");
   await mavie.tap("Pode ser");
-  await expect(alert).toHaveCount(0);
+  await expect(mavie.objection).toHaveCount(0);
   await expect(field(mavie, "Antes do trabalho")).toHaveValue("11:00");
   await expect.poll(saved).toBe("11:00:00");
 });
@@ -79,10 +78,7 @@ test("changes made faster than they are saved all get there", async ({ mavie }) 
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();
   await mavie.openTimes();
-  await page.route("**/api/actions", async (route) => {
-    await new Promise((done) => setTimeout(done, 300));
-    await route.continue();
-  });
+  await mavie.savesSlowly();
   await enter(mavie, "Almoço", "14:00");
   await enter(mavie, "Horário", "22:30");
   await field(mavie, "Primeiro aviso").selectOption({ label: "10 minutos antes" });
@@ -107,9 +103,8 @@ test("a setting that isn't saved is not shown as one", async ({ mavie }) => {
   await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:30:00");
 });
 
-test("a new build waits until nothing typed or said about a setting would get lost", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
-  // One that takes over when `update` is called.
+/** The app of before, for which a new build takes over when the function given back is called. */
+const openBeforeUpdate = async (mavie, path) => {
   await mavie.context.addInitScript(() => {
     const registration = Object.assign(new EventTarget(), { active: {}, update: async () => {} });
     navigator.serviceWorker.register = async () => registration;
@@ -118,13 +113,22 @@ test("a new build waits until nothing typed or said about a setting would get lo
       registration.dispatchEvent(new Event("updatefound"));
     };
   });
-  const page = await mavie.open();
-  await mavie.openTimes();
+  const page = await mavie.open(path);
   await page.evaluate(() => (window.isOld = true));
+  return () => page.evaluate(() => window.update());
+};
+/** Unlike a look at `isOld`, this may be under way while the app reloads. */
+const isUpdated = (mavie) => mavie.page.waitForFunction(() => window.isOld !== true);
+
+test("a new build waits until nothing typed or said about a setting would get lost", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  const update = await openBeforeUpdate(mavie);
+  const { page } = mavie;
+  await mavie.openTimes();
   const isOld = () => page.evaluate(() => window.isOld === true);
 
   await field(mavie, "Almoço").fill("11:30");
-  await page.evaluate(() => window.update());
+  await update();
   await page.clock.fastForward(1_000);
   expect(await isOld()).toBe(true);
   await field(mavie, "Almoço").blur();
@@ -132,9 +136,18 @@ test("a new build waits until nothing typed or said about a setting would get lo
   await page.clock.fastForward(1_000);
   expect(await isOld()).toBe(true);
   await mavie.tap("Pode ser");
-  // Unlike `isOld`, this may be under way while the app reloads.
-  await page.waitForFunction(() => window.isOld !== true);
+  await isUpdated(mavie);
   expect((await mavie.settings()).slot_times.lunch).toBe("12:00:00");
+});
+
+test("what Mavie says below the last switch holds off no new build", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`, movingAt("gym"));
+  const update = await openBeforeUpdate(mavie, "/notifications");
+  await mavie.switch("Academia").tap();
+  await expect(mavie.objection).toBeVisible();
+  await update();
+  await isUpdated(mavie);
+  await expect(mavie.switch("Academia")).toHaveAttribute("aria-checked", "true");
 });
 
 test("a weekday becomes a Home Day from now on", async ({ mavie }) => {

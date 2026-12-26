@@ -1,5 +1,5 @@
 // The Comeback: after three Home Days without a check-in, a note of the owner and something tiny.
-import { FRIDAY, expect, test } from "./mavie.mjs";
+import { AT_HOME, EPISODE, FRIDAY, TEXT_SIZES, WALK, expect, movingAt, test } from "./mavie.mjs";
 
 const note = (id, text, strong) => ({ id, text, strong });
 /** Friday is the fifth Home Day in a row without a check-in. */
@@ -7,7 +7,6 @@ const lapse = {
   remembers_since: "2026-12-18",
   fuel: [note(1, "Dormir bem", false), note(2, "Subir a serra com eles", true)],
 };
-const HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
 
 test("it leads with a strong note, only offers something tiny, and ends with a check-in", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`, lapse);
@@ -17,22 +16,17 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   await expect(mavie.main.getByText("Foi você quem escreveu isso. Vamos de pouquinho?")).toBeVisible();
   // Not beside it.
   await expect(mavie.main.getByText("Dormir bem")).toHaveCount(0);
-  const offered = [
-    "Um episódio na esteira É só andar e assistir",
-    HOME,
-    "Hoje não",
-    "Vou ao escritório",
-  ];
+  const offered = [EPISODE, AT_HOME, "Hoje não", "Vou ao escritório"];
   await mavie.offers(offered);
 
   // A choice that isn't saved is not shown as made, and nothing is lost.
   await page.route("**/api/actions", (route) => route.abort());
-  await mavie.tap(HOME);
+  await mavie.tap(AT_HOME);
   await mavie.says("Não consegui salvar.");
   await mavie.offers(offered);
   await page.unroute("**/api/actions");
 
-  await mavie.tap(HOME);
+  await mavie.tap(AT_HOME);
   await mavie.says("10 minutos, aqui mesmo.");
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema. O que houve?");
@@ -65,3 +59,26 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
   await mavie.passUntil(`${FRIDAY} 20:00`);
   await mavie.says("Boa noite!");
 });
+
+for (const textSize of TEXT_SIZES) {
+  test(`it can offer three, all within reach on the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
+    await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home", "outside") });
+    const page = await mavie.open();
+    await mavie.useSmallestPhone(textSize);
+    await mavie.says("Que bom te ver!");
+    await mavie.offers([EPISODE, AT_HOME, WALK, "Hoje não", "Vou ao escritório"]);
+    await mavie.fits();
+    for (const button of [...(await mavie.actions.all()), mavie.foot]) {
+      await button.scrollIntoViewIfNeeded();
+      // Browsers scroll to whole pixels, and leave out the last part of one.
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+    }
+
+    await mavie.tap(WALK);
+    await mavie.says("10 minutos lá fora.");
+    await expect(page.locator("main .fill-trail")).toHaveCount(1);
+    await mavie.tap("Comecei");
+    await expect(mavie.button("Desfazer")).toBeVisible();
+    expect(await mavie.screen()).toMatchObject({ checked_in: true, days_moved: 1 });
+  });
+}

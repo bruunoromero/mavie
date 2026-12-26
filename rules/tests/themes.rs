@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Mavie, all_choices, answer, moving_at, pick, set_day};
+use common::{Mavie, all_choices, answer, moving_at, pick, set_day, themes_at};
 use mavie_rules::{
     Action::{
         self, AcceptTheme, CheckIn, DeclineTheme, EndMeeting, EndTheme, InMeeting, Rest, SetOff,
@@ -488,27 +488,11 @@ fn fortnights(count: i64) -> Vec<String> {
         .collect()
 }
 
-/// What can be offered at these places, in order.
-fn that_fit(choice: &[MovementPlace]) -> Vec<Theme> {
-    let has = |place| choice.contains(&place);
-    let all = [
-        (NewPlaylist, true),
-        (SavedEpisode, has(Treadmill)),
-        (OldFavorite, has(Gym)),
-        (BackAndForth, true),
-        (SurpriseMachine, has(Gym)),
-        (WalkWithStory, has(Treadmill) || has(Outside)),
-        (DanceFloor, has(MovementPlace::Home)),
-    ];
-    let fitting = all.into_iter().filter(|(_, fits)| *fits);
-    fitting.map(|(theme, _)| theme).collect()
-}
-
 #[test]
 fn only_those_for_the_places_are_offered_and_all_of_them_before_one_comes_again() {
     for choice in all_choices() {
         let mut mavie = moving_at(&choice);
-        let expected = that_fit(&choice);
+        let expected = themes_at(&choice);
         let offered: Vec<_> = fortnights(15)
             .iter()
             .map(|at| {
@@ -559,9 +543,6 @@ fn an_offer_goes_when_its_place_does_and_an_accepted_one_stays() {
 
     mavie.choose_places("2027-01-07 09:02", &[Gym]);
     assert_eq!(offered(&mavie, "2027-01-07 09:02"), None);
-    // Such as from an old screen.
-    mavie.owner("2027-01-07 09:03", AcceptTheme(SavedEpisode));
-    assert_eq!(mavie.screen("2027-01-07 09:03").theme, None);
     for day in ["2027-01-07", "2027-01-08", "2027-01-20"] {
         let at = format!("{day} 09:04");
         assert_eq!(offered_on_opening(&mut mavie, &at), None, "{day}");
@@ -577,4 +558,53 @@ fn an_offer_goes_when_its_place_does_and_an_accepted_one_stays() {
     assert_eq!(theme("2027-01-20 23:00"), Some(SavedEpisode));
     assert_eq!(theme("2027-01-21 09:00"), None);
     assert_eq!(along(&accepted, "2027-01-09 18:45"), Some(SavedEpisode));
+}
+
+/// Mavie on the first day of the second fortnight, which offers the episode, whose place the owner
+/// then switches off at 09:01.
+fn offer_without_its_place() -> Mavie {
+    let mut mavie = opened("2026-12-24 09:00");
+    let offered = offered_on_opening(&mut mavie, "2027-01-07 09:00");
+    assert_eq!(offered, Some(SavedEpisode));
+    mavie.choose_places("2027-01-07 09:01", &[Gym]);
+    mavie
+}
+
+#[test]
+fn an_answer_to_an_offer_counts_also_if_its_place_was_switched_off_meanwhile() {
+    // Such as in an app that is open on another device.
+    let at = "2027-01-07 09:02";
+    let mut mavie = offer_without_its_place();
+    // Neither another one nor on another day.
+    mavie.owner(at, AcceptTheme(OldFavorite));
+    assert_eq!(mavie.screen(at).theme, None);
+    let mut late = mavie.clone();
+    late.owner("2027-01-08 09:00", AcceptTheme(SavedEpisode));
+    assert_eq!(late.screen("2027-01-08 09:00").theme, None);
+
+    let mut declined = mavie.clone();
+    mavie.owner(at, AcceptTheme(SavedEpisode));
+    mavie.owner(at, DeclineTheme(SavedEpisode));
+    assert_eq!(mavie.screen(at).theme, Some(SavedEpisode));
+    assert_eq!(mavie.screen("2027-01-20 23:00").theme, Some(SavedEpisode));
+
+    // Declining stays final, also if its place comes back.
+    declined.owner(at, DeclineTheme(SavedEpisode));
+    declined.owner(at, AcceptTheme(SavedEpisode));
+    declined.choose_places("2027-01-07 09:03", &MovementPlace::ALL);
+    assert_eq!(offered(&declined, "2027-01-07 09:03"), None);
+    assert_eq!(declined.screen("2027-01-07 09:03").theme, None);
+}
+
+#[test]
+fn an_offer_that_went_with_its_place_does_not_prove_that_the_answer_was_saved() {
+    let mut mavie = offer_without_its_place();
+    let at = "2027-01-07 09:02";
+    let lacks = |mavie: &Mavie, theme| {
+        let screen = mavie.screen(at);
+        screen.lacks(&AcceptTheme(theme), &mavie.now(at))
+    };
+    assert!(lacks(&mavie, SavedEpisode));
+    mavie.owner(at, AcceptTheme(SavedEpisode));
+    assert!(!lacks(&mavie, SavedEpisode));
 }

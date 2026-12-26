@@ -80,11 +80,15 @@ impl Changes {
         self.is_typed.set(false);
     }
 
-    /// Whether a reload would lose what the owner typed or wants, or what Mavie says to it.
+    /// Whether a reload would lose what the owner typed or wants, or what Mavie asks about it.
     pub fn is_unfinished(self) -> bool {
         let is_waiting = self.waiting.with(|waiting| !waiting.is_empty());
         // All of them, so that each is followed.
-        let has_conflict = self.conflict.with(Option::is_some);
+        let has_conflict = self.conflict.with(|conflict| {
+            let clash = conflict.as_ref().map(|(_, conflict)| conflict.clash);
+            // Below a switch there is nothing to answer, and nothing was typed.
+            clash.is_some_and(|clash| clash != Clash::NoPlaceLeft)
+        });
         self.is_typed.get() | is_waiting | has_conflict
     }
 

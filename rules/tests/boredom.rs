@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Mavie, all_choices, answer, move_slot, pick, set_day, write_fuel};
+use common::{Mavie, all_choices, answer, move_slot, pick, set_day, themes_at, write_fuel};
 use jiff::Timestamp;
 use mavie_rules::{
     Action::{
@@ -15,14 +15,14 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Event::{self, AppOpened, Owner, PhoneGone, PhoneSaved},
     Habit::Movement,
-    MovementPlace::{self, Gym, Outside, Treadmill},
+    MovementPlace::{self, Outside},
     MovementSlot::AfterWork,
     Page, Proposal, Screen, Setting,
     Situation::Question,
     SubscriptionFingerprint,
     Theme::{
         self, BackAndForth, CharacterWorkout, DanceFloor, NewPlaylist, OldFavorite, SavedEpisode,
-        SurpriseMachine, WalkWithStory,
+        WalkWithStory,
     },
     TinyVersion::AtHome,
 };
@@ -467,27 +467,13 @@ fn a_theme_is_only_to_choose_while_mavie_offers_it() {
 
 #[test]
 fn the_themes_to_choose_need_no_place_that_is_not_ticked() {
-    let needs = |theme: Theme| -> &[MovementPlace] {
-        match theme {
-            SavedEpisode => &[Treadmill],
-            OldFavorite | SurpriseMachine => &[Gym],
-            WalkWithStory => &[Treadmill, Outside],
-            DanceFloor => &[MovementPlace::Home],
-            NewPlaylist | BackAndForth | CharacterWorkout => &MovementPlace::ALL,
-        }
-    };
     for choice in all_choices() {
         let mut life = Life::new();
         let chosen = life.mavie.choose_places("2026-12-24 20:30", &choice);
         life.wake = chosen.next_wake;
         assert!(life.asks_on_opening("2026-12-30 09:00"));
-        // There are always as many as it has room for.
-        let themes = themes_to_choose(&life);
-        assert_eq!(themes.len(), 3, "{choice:?}");
-        for theme in themes {
-            let can = needs(theme).iter().any(|place| choice.contains(place));
-            assert!(can, "{theme:?} at {choice:?}");
-        }
+        let fitting = themes_at(&choice);
+        assert_eq!(themes_to_choose(&life), fitting[..3], "{choice:?}");
     }
 
     // While the question stands.
@@ -500,6 +486,48 @@ fn the_themes_to_choose_need_no_place_that_is_not_ticked() {
     );
     life.then(AT, say(BoredomAnswer::Theme(WalkWithStory)));
     assert_eq!(life.mavie.screen(AT).theme, Some(WalkWithStory));
+}
+
+#[test]
+fn two_are_to_choose_if_the_fortnight_had_one_of_only_three() {
+    for choice in all_choices() {
+        let mut life = Life::new();
+        life.mavie.choose_places("2026-12-24 20:30", &choice);
+        assert_eq!(offered(&mut life, "2026-12-25 09:00"), Some(NewPlaylist));
+        assert!(life.asks_on_opening("2026-12-30 09:00"));
+        let mut left = themes_at(&choice);
+        left.retain(|theme| *theme != NewPlaylist);
+        left.truncate(3);
+        assert_eq!(themes_to_choose(&life), left, "{choice:?}");
+        let is_small = [&[MovementPlace::Home][..], &[Outside]].contains(&&choice[..]);
+        assert_eq!(left.len(), if is_small { 2 } else { 3 }, "{choice:?}");
+    }
+}
+
+#[test]
+fn a_tapped_theme_counts_also_if_the_places_changed_meanwhile() {
+    // An app that is still open on another device shows what there was to choose before.
+    for had in [false, true] {
+        for before in all_choices() {
+            let mut asked = Life::new();
+            asked.mavie.choose_places("2026-12-24 20:30", &before);
+            if had {
+                assert_eq!(offered(&mut asked, "2026-12-25 09:00"), Some(NewPlaylist));
+            }
+            assert!(asked.asks_on_opening("2026-12-30 09:00"));
+            for theme in themes_to_choose(&asked) {
+                for after in all_choices() {
+                    let mut mavie = asked.mavie.clone();
+                    mavie.choose_places(AT, &after);
+                    mavie.event(AT, say(BoredomAnswer::Theme(theme)));
+                    let screen = mavie.screen(AT);
+                    let words = format!("{theme:?} from {before:?} at {after:?}");
+                    assert_eq!(screen.theme, Some(theme), "{words}");
+                    assert_eq!(screen.proposal(&mavie.now(AT)), None);
+                }
+            }
+        }
+    }
 }
 
 #[test]

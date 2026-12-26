@@ -10,11 +10,12 @@ pub enum Place {
     Hill,
     /// At home, before setting off.
     Room,
-    /// Where the owner is going, with shoes on.
+    /// Where the owner is going, with shoes on. Also for a Tiny Version there or on the treadmill.
     Gym,
     /// The same, in the open.
     Trail,
-    /// At home, on a mat, where ten minutes are enough.
+    /// At home, on a mat, where ten minutes are enough. Also for the way there, if the owner
+    /// moves nowhere else.
     Mat,
 }
 

@@ -70,7 +70,7 @@ test("one that waits for an answer goes when its place does, and an accepted one
   const themes = { count_from: FRIDAY, had: ["new_playlist", "saved_episode"] };
   const switchGym = async () => {
     await mavie.tap("Ajustes");
-    await mavie.main.getByRole("switch", { name: "Academia", exact: true }).tap();
+    await mavie.switch("Academia").tap();
     await expect.poll(async () => (await mavie.settings()).movement_places.gym).toBe(false);
   };
   for (const isAccepted of [false, true]) {
@@ -92,6 +92,20 @@ test("one that waits for an answer goes when its place does, and an accepted one
     expect((await mavie.screen()).theme).toBe(isAccepted ? "old_favorite" : null);
     await page.close();
   }
+});
+
+test("a tapped one counts also if its place was switched off on another device", async ({ mavie }) => {
+  const themes = { count_from: FRIDAY, had: ["new_playlist", "saved_episode"] };
+  await mavie.setUp(`${FRIDAY} 09:00`, { themes });
+  const page = await mavie.open();
+  await expect(mavie.proposal).toContainText("Das antigas");
+  await mavie.act({ set: { movement_place: { place: "gym", is_on: false } } });
+  await mavie.tap("Quero");
+  await expect(mavie.proposal).toContainText("Combinado!");
+  await mavie.tap("Ajustes");
+  await expect(mavie.main.getByText("Das antigas")).toBeVisible();
+  await page.reload();
+  await expect(mavie.main.getByText("Das antigas")).toBeVisible();
 });
 
 for (const size of TEXT_SIZES) {

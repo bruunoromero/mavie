@@ -20,8 +20,8 @@ pub enum Proposal {
     Theme(Theme),
 }
 
-/// The last one that was made. It stands until its day ends or the owner answers, and a Theme only
-/// while its place is ticked.
+/// The last one that was made. It waits until its day ends or the owner answers, and the home shows
+/// a Theme only while its place is ticked.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Proposed {
     day: Date,
@@ -74,29 +74,36 @@ fn due(state: &State, today: Date) -> Option<Proposal> {
         .or_else(theme)
 }
 
-/// The one that waits for an answer today, also while something else matters more.
+/// The one that the home shows today, also while something else matters more.
 pub(crate) fn standing(state: &State, today: Date) -> Option<Proposal> {
+    let places = state.settings.movement_places;
+    unanswered(state, today).filter(|proposal| match proposal {
+        // The owner may have said since that they don't use its place.
+        Proposal::Theme(theme) => theme.can_be_done_at(places),
+        Proposal::BoredomQuestion | Proposal::TwoDays => true,
+    })
+}
+
+/// The one of today that can still be answered, whether or not the home shows it.
+fn unanswered(state: &State, today: Date) -> Option<Proposal> {
     let last = state.proposed?;
     let is_over = match last.proposal {
         // Any target that the owner sets says it, also in the settings.
         Proposal::TwoDays => state.settings.has_own_movement_target(),
-        Proposal::BoredomQuestion => last.answered,
-        // The owner may have said since that they don't use its place.
-        Proposal::Theme(theme) => {
-            last.answered || !theme.can_be_done_at(state.settings.movement_places)
-        }
+        Proposal::BoredomQuestion | Proposal::Theme(_) => last.answered,
     };
     (last.day == today && !is_over).then_some(last.proposal)
 }
 
-/// Tells whether `proposal` was standing, which it isn't any more. If not, the answer is late or
-/// repeated, and must change nothing.
+/// Tells whether `proposal` waited for an answer, which it doesn't any more. If not, the answer is
+/// late or repeated, and must change nothing. An offered Theme waits also without its place: an app
+/// that is still open on another device shows it.
 pub(crate) fn take_answer(state: &mut State, proposal: Proposal, now: &Zoned) -> bool {
-    let is_standing = standing(state, day_of(now)) == Some(proposal);
-    if let Some(last) = state.proposed.as_mut().filter(|_| is_standing) {
+    let is_waiting = unanswered(state, day_of(now)) == Some(proposal);
+    if let Some(last) = state.proposed.as_mut().filter(|_| is_waiting) {
         last.answered = true;
     }
-    is_standing
+    is_waiting
 }
 
 impl Screen {

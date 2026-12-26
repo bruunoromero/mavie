@@ -30,4 +30,20 @@ echo "== What must hold on every day of made-up owners"
 cargo run --quiet --locked -p mavie-rules --example simulate -- 200
 
 echo "== WebAssembly builds and Worker size"
+# A running `wrangler dev` serves these folders, and this fills them with a release build, which
+# has no local login and no setup for the browser checks. So a debug build is put back afterwards.
+built=(backend/build frontend/dist frontend/target)
+if grep -rqsF mavie-debug-setup backend/build --include='*.wasm'; then
+  before=$(mktemp -d)
+  put_back() {
+    for folder in "${built[@]}"; do
+      # The server watches the folders themselves.
+      find "$folder" -mindepth 1 -delete
+      cp -a "$before/$folder/." "$folder/"
+    done
+    rm -rf "$before"
+  }
+  cp -a --parents "${built[@]}" "$before/"
+  trap put_back EXIT
+fi
 npx wrangler deploy --dry-run
