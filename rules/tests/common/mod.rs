@@ -6,7 +6,7 @@
 use jiff::{Timestamp, ToSpan, Zoned, civil::Time};
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
-    MovementSlot, Outcome, Push, Screen, Setting, Situation, State, Theme, handle, screen,
+    MovementSlot, Outcome, Push, Screen, Setting, Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -61,27 +61,6 @@ pub fn all_choices() -> Vec<Vec<MovementPlace>> {
         ticked.map(|(_, place)| place).collect()
     };
     (1..16).map(choice).collect()
-}
-
-/// The Themes that are offered, in order, and the places of which one must be ticked for each.
-const THEMES: [(Theme, &[MovementPlace]); 7] = {
-    use MovementPlace::{Gym, Home, Outside, Treadmill};
-    [
-        (Theme::NewPlaylist, &MovementPlace::ALL),
-        (Theme::SavedEpisode, &[Treadmill]),
-        (Theme::OldFavorite, &[Gym]),
-        (Theme::BackAndForth, &MovementPlace::ALL),
-        (Theme::SurpriseMachine, &[Gym]),
-        (Theme::WalkWithStory, &[Treadmill, Outside]),
-        (Theme::DanceFloor, &[Home]),
-    ]
-};
-
-/// The Themes that can be offered at these places, in order.
-pub fn themes_at(choice: &[MovementPlace]) -> Vec<Theme> {
-    let fits = |places: &[MovementPlace]| places.iter().any(|place| choice.contains(place));
-    let fitting = THEMES.iter().filter(|(_, places)| fits(places));
-    fitting.map(|(theme, _)| *theme).collect()
 }
 
 /// Mavie after the owner made that choice on 2026-12-25 at 09:00.

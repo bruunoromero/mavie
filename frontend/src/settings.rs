@@ -11,7 +11,6 @@ use crate::{
     push_log::PushLog,
     setting_fields::Changes,
     test_week::TestWeek,
-    theme::ThemeSetting,
     times::TimesAndTargets,
 };
 use leptos::prelude::*;
@@ -48,7 +47,6 @@ pub fn Settings(
             <MovementPlacesSetting changes />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
-            <ThemeSetting backend />
         </div>
     }
 }

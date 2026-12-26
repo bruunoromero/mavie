@@ -15,6 +15,7 @@ How Mavie looks and talks, for whoever builds a screen. The values (colours, siz
 Mavie speaks for the app: short, warm, "a gente".
 
 - No orders and no scolding. Not every line gets an exclamation mark.
+- Company is one line below the title on the way: something to enjoy, never an exercise. It names no title, artist or app, asks nothing, and never sounds as if Mavie had prepared something.
 - Mavie has no stated gender, so their words about themselves avoid it: "Valeu", not "Obrigado". The owner's gender isn't assumed either.
 
 ## Colours
@@ -46,8 +47,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
 | Message | `Message` in `components.rs` | Title, lead and actions of a sheet, or of a page that has nothing else. A Comeback has the owner's words before the lead |
 | Foot | `Foot` in `foot.rs` | Below what matters now, the same in every situation: the bottle on the left, and beside it a place for something quiet, which is the note of the day where there is one, and, once it is time, the way to the question about meals (`meals.rs`), with the note back above it once that has an answer. What else needs a way in on every home goes into that place. Mavie's words about a bottle cover it for ten seconds, and it always has room for them, so that nothing above moves |
-| Proposal | `ProposalCard` in `proposal.rs` | What Mavie suggests on a calm home, such as a Theme or two days a week: outlined only, between what matters now and the foot, with two answers of equal weight. After one, Mavie says a few words in the same room, so that nothing moves |
-| Boredom Question | `BoredomAnswers` and `BoredomReply` in `boredom.rs` | The one proposal in place of what the home says, with the way out below its answers. What Mavie says to an answer stands where a proposal does, until the home says something else |
+| Proposal | `ProposalCard` in `proposal.rs` | What Mavie suggests on a calm home, such as two days a week: outlined only, between what matters now and the foot, with two answers of equal weight. After one, Mavie says a few words in the same room, so that nothing moves |
 | Bottle | `BottleButton` in `water.rs` | One tap for one bottle, with today's count. It always adds, and the undo is beside it, so that a second tap by accident takes nothing back. Its fill is the only answer that moves. Its outline and the water's surface are `ink`, because the water alone is too pale on the light sheets |
 | Banner | `Banner` and `BannerAction` in `components.rs` | What matters whatever the owner came for, such as pushes that stopped: over the scene, or above a page's content. Its action isn't in the action colour, because the screen has its own. Over the scene it rises, on a page it is simply there |
 | Small scene | `Vignette` in `scene.rs` | Mavie on a page that has little else to show |

@@ -38,7 +38,7 @@ test("the last slot comes", async ({ mavie }) => {
 
 - Set the time with `setUp`; never look for a time zone where the hour fits. The state is any part of the rules' `State` as JSON, and `mavie.state()` gives what is stored now. Setting the time fires the alarm, so what is due by then happens, but only once: to see several pushes, go from one to the next.
 - The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
-- A home without stored Themes offers one (`mavie.proposal`) as soon as it is calm. `mavie.offers` leaves its answers out, as it does the foot.
+- `mavie.offers` leaves out the answers to a Proposal (`mavie.proposal`), as it does the foot.
 - `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker. `shownByPhone` gives what an iPhone shows without one.
 - `putFinger` in `e2e/finger.mjs` is a finger that stays down, to scroll, hold or pull with. Chromium keeps its first 15 pixels or so to itself, unlike an iPhone. For those there is `makeUpTouch`, which tells only the app of a touch: nothing scrolls or taps by itself. In WebKit every finger is one of those.
 - An open page is in `mavie.frame`, and below an inner one lies the page it was opened from. `mavie.main` is only ever what is within reach. Wait for `mavie.pageRests()` before measuring where something is.

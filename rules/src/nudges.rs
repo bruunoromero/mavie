@@ -75,11 +75,6 @@ impl Nudges {
         self.planned.map(|planned| planned.at)
     }
 
-    /// When the last one that went out did, on any day.
-    pub(crate) fn last_sent_at(&self) -> Option<Timestamp> {
-        self.last_sent_at
-    }
-
     /// Those of the series for `slot` on `day`, which count no longer.
     pub(crate) fn take_sent(&mut self, day: Date, slot: MovementSlot) -> Vec<Nudge> {
         let of_slot =

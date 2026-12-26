@@ -32,13 +32,13 @@ for (const { answer, reply, target } of [
     await expect(mavie.proposal).toContainText(reply);
     expect(await saved(mavie)).toBe(target);
 
-    // Calm days, which have a Theme at most.
+    // Calm days.
     for (const day of [MONDAY, "2027-01-27", "2027-01-28"]) {
       await page.close();
       await mavie.setUp(`${day} 09:30`);
       page = await mavie.open();
       await expect(mavie.foot).toBeVisible();
-      await expect(mavie.main.getByText(TITLE)).toHaveCount(0);
+      await expect(mavie.proposal).toHaveCount(0);
     }
   });
 }

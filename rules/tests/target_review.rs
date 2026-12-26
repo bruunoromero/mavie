@@ -2,16 +2,21 @@
 
 mod common;
 
-use common::Mavie;
+use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, AcceptTheme, CheckIn, InMeeting, Rest, TakeBackSkip},
+    Action::{self, CheckIn, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Answer::Skip,
+    DayKind::Office,
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
+    MovementSlot::AfterWork,
     Proposal::{self, TwoDays},
     Screen, Setting,
     Setting::MovementTarget,
+    TinyVersion::AtHome,
 };
+use serde_json::json;
 
 // The 24th of December is a Thursday, so the first full week begins with Monday the 28th, and the
 // fourth ends with the 24th of January. Mondays are Office Days, and so calm.
@@ -192,33 +197,95 @@ fn it_stands_on_three_days_at_most() {
 }
 
 #[test]
-fn a_theme_waits_for_it() {
-    let mut mavie = lived(&[0, 0, 0, 0]);
-    // A Comeback, as on any Home Day after that. A new fortnight for Themes begins on Thursday.
-    assert_eq!(proposed_on(&mut mavie, "2027-01-31"), None);
-    for day in ["2027-02-04", "2027-02-08"] {
-        assert_eq!(proposed_on(&mut mavie, day), Some(TwoDays));
-    }
-    answered(&mut mavie, "2027-02-08 09:00", Setting::THREE_DAYS);
-    assert_eq!(proposed_on(&mut mavie, "2027-02-08"), None);
-    let theme = proposed_on(&mut mavie, "2027-02-10");
-    assert!(matches!(theme, Some(Proposal::Theme(_))));
+fn a_day_that_had_another_proposal_before_an_update_gets_none() {
+    let mavie = lived(&[0, 0, 0, 0]);
+    let proposed = |day: &str| {
+        let theme = json!({ "day": day, "proposal": { "theme": "old_favorite" } });
+        let state = mavie.clone().event("2027-01-24 12:00", AlarmFired).state;
+        let mut state = serde_json::to_value(state).unwrap();
+        state["proposed"] = theme;
+        proposed_on(&mut Mavie::stored(&state.to_string()), REVIEW)
+    };
+    assert_eq!(proposed(REVIEW), None);
+    assert_eq!(proposed("2027-01-24"), Some(TwoDays));
 }
 
 #[test]
 fn it_needs_a_calm_home_and_the_owner() {
-    let mut mavie = lived(&[0, 0, 0, 0]);
     let at = &format!("{REVIEW} 09:00");
+    let mut mavie = lived(&[0, 0, 0, 0]);
     mavie.event(at, AlarmFired);
     assert_eq!(proposed(&mavie, at), None);
 
     assert_eq!(proposed_on(&mut mavie, REVIEW), Some(TwoDays));
     // Mavie sleeps.
     assert_eq!(proposed(&mavie, &format!("{REVIEW} 20:00")), None);
+
+    // The 30th is a Saturday, and so a Home Day. The check-in the day before keeps a Comeback away.
+    let day = "2027-01-30";
+    let mut lapsed = lived(&[0, 0, 0, 0]);
+    assert_eq!(proposed_on(&mut lapsed, day), None, "a Comeback");
     let mut mavie = lived(&[0, 0, 0, 0]);
-    mavie.owner("2027-01-29 12:00", CheckIn(Movement));
-    mavie.owner("2027-01-30 12:00", InMeeting);
-    assert_eq!(proposed(&mavie, "2027-01-30 12:00"), None);
+    mavie.owner("2027-01-29 21:00", CheckIn(Movement));
+    let opened_after = |time: &str, actions: &[Action]| {
+        let at = format!("{day} {time}");
+        let mut mavie = mavie.clone();
+        for action in actions {
+            mavie.owner(&at, action.clone());
+        }
+        mavie.event(&at, AppOpened);
+        proposed(&mavie, &at)
+    };
+    let busy: [(&str, &[Action]); 8] = [
+        ("04:30", &[]),
+        ("18:45", &[]),
+        ("20:00", &[]),
+        ("20:01", &[CheckIn(Movement)]),
+        ("12:00", &[SetOff]),
+        ("12:00", &[ShrinkTo(AtHome)]),
+        ("12:00", &[InMeeting]),
+        ("12:00", &[Rest]),
+    ];
+    for (time, actions) in busy {
+        assert_eq!(opened_after(time, actions), None, "{time} {actions:?}");
+    }
+    let calm: [&[Action]; 5] = [
+        &[],
+        &[pick(AfterWork)],
+        &[answer(Skip)],
+        &[CheckIn(Movement)],
+        &[set_day(day, Office)],
+    ];
+    for actions in calm {
+        assert_eq!(opened_after("12:00", actions), Some(TwoDays), "{actions:?}");
+    }
+}
+
+#[test]
+fn an_answer_that_brings_a_calm_home_brings_it_too_and_what_matters_more_hides_it() {
+    let mut mavie = lived(&[0, 0, 0, 0]);
+    mavie.owner("2027-01-29 21:00", CheckIn(Movement));
+    mavie.event("2027-01-30 18:50", AppOpened);
+    assert_eq!(proposed(&mavie, "2027-01-30 18:50"), None);
+    mavie.owner("2027-01-30 18:51", CheckIn(Movement));
+    assert_eq!(proposed(&mavie, "2027-01-30 18:51"), Some(TwoDays));
+
+    mavie.owner("2027-01-30 18:52", UndoCheckIn(Movement));
+    assert_eq!(proposed(&mavie, "2027-01-30 18:52"), None);
+    mavie.owner("2027-01-30 18:53", CheckIn(Movement));
+    assert_eq!(proposed(&mavie, "2027-01-30 18:53"), Some(TwoDays));
+}
+
+#[test]
+fn travelling_back_a_day_brings_no_other() {
+    let mut mavie = lived(&[0, 0, 0, 0]);
+    mavie.travel_to("Asia/Tokyo");
+    assert_eq!(proposed_on(&mut mavie, "2027-01-26"), None, "a Comeback");
+    assert_eq!(proposed_on(&mut mavie, "2027-01-27"), Some(TwoDays));
+    mavie.travel_to(common::SAO_PAULO);
+    // The 25th would have had one, if the 27th hadn't.
+    assert_eq!(proposed_on(&mut mavie, REVIEW), None);
+    assert_eq!(proposed_on(&mut mavie, "2027-01-28"), Some(TwoDays));
 }
 
 #[test]
@@ -278,8 +345,4 @@ fn an_older_screen_has_none() {
     assert_eq!(field, Some(true.into()));
     let older: Screen = serde_json::from_value(older).unwrap();
     assert_eq!(older.proposal(&mavie.now(at)), None);
-    // An answer to something else changes nothing about it.
-    let theme = mavie_rules::Theme::NewPlaylist;
-    mavie.owner(at, AcceptTheme(theme));
-    assert_eq!(proposed(&mavie, at), Some(TwoDays));
 }

@@ -5,55 +5,58 @@ use crate::{Screen, Situation, Sky, State, Theme, day_of, screen, sky, target_re
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Proposal {
-    /// To say what got boring, so that Mavie changes it. It takes the place of what the home says.
-    BoredomQuestion,
     /// To move on two days a week from now on. The answers are [`Setting::TWO_DAYS`] and
     /// [`Setting::THREE_DAYS`].
     ///
     /// [`Setting::TWO_DAYS`]: crate::Setting::TWO_DAYS
     /// [`Setting::THREE_DAYS`]: crate::Setting::THREE_DAYS
     TwoDays,
-    /// To go by this Theme until the fortnight ends.
+}
+
+/// As it is stored. It outlives the ones that Mavie doesn't make any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Known {
+    /// Only from an older version.
+    BoredomQuestion,
+    TwoDays,
+    /// Only from an older version.
     Theme(Theme),
 }
 
-/// The last one that was made. It waits until its day ends or the owner answers, and the home shows
-/// a Theme only while its place is ticked.
+/// The last one that was made. It waits until its day ends or the owner answers.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Proposed {
     day: Date,
-    proposal: Proposal,
+    proposal: Known,
+    /// Only for one from an older version.
     #[serde(default)]
     answered: bool,
 }
 
 /// Call it once the owner did something or opened the app, after that changed everything else.
 /// A day that had one gets no other, also if that was answered, so that no new one comes up under
-/// the finger that answered. `is_opening` is whether they just opened the app.
-pub(crate) fn make(state: &mut State, is_opening: bool, now: &Zoned) {
+/// the finger that answered.
+pub(crate) fn make(state: &mut State, now: &Zoned) {
     let today = day_of(now);
     // Travelling can bring back the day before.
     if state.proposed.is_some_and(|last| last.day >= today) {
         return;
     }
-    let Some(proposal) = due(state, today) else {
+    let Some(proposal) = target_review::due(state, today) else {
         return;
     };
-    // It takes the place of what the home says, so it never comes up as the answer to a tap.
-    if proposal == Proposal::BoredomQuestion && !is_opening {
+    if !screen(state, now).is_calm(now) {
         return;
     }
-    if !screen(state, now).has_room_for(proposal, now) {
-        return;
-    }
-    match proposal {
-        Proposal::BoredomQuestion => state.boredom.asked(today),
-        Proposal::TwoDays => state.days_proposing_two += 1,
-        Proposal::Theme(theme) => state.themes.take_turn(theme, today),
-    }
+    let proposal = match proposal {
+        Proposal::TwoDays => {
+            state.days_proposing_two += 1;
+            Known::TwoDays
+        }
+    };
     state.proposed = Some(Proposed {
         day: today,
         proposal,
@@ -61,68 +64,31 @@ pub(crate) fn make(state: &mut State, is_opening: bool, now: &Zoned) {
     });
 }
 
-/// The one that matters most, if there are several.
-fn due(state: &State, today: Date) -> Option<Proposal> {
-    let boredom = state
-        .boredom
-        .is_due(today)
-        .then_some(Proposal::BoredomQuestion);
-    let places = state.settings.movement_places;
-    let theme = || state.themes.due(today, places).map(Proposal::Theme);
-    boredom
-        .or_else(|| target_review::due(state, today))
-        .or_else(theme)
-}
-
-/// The one that the home shows today, also while something else matters more.
+/// The one that waits for an answer today, also while something else matters more.
 pub(crate) fn standing(state: &State, today: Date) -> Option<Proposal> {
-    let places = state.settings.movement_places;
-    unanswered(state, today).filter(|proposal| match proposal {
-        // The owner may have said since that they don't use its place.
-        Proposal::Theme(theme) => theme.can_be_done_at(places),
-        Proposal::BoredomQuestion | Proposal::TwoDays => true,
-    })
-}
-
-/// The one of today that can still be answered, whether or not the home shows it.
-fn unanswered(state: &State, today: Date) -> Option<Proposal> {
-    let last = state.proposed?;
-    let is_over = match last.proposal {
+    let last = state.proposed.filter(|last| last.day == today)?;
+    match last.proposal {
         // Any target that the owner sets says it, also in the settings.
-        Proposal::TwoDays => state.settings.has_own_movement_target(),
-        Proposal::BoredomQuestion | Proposal::Theme(_) => last.answered,
-    };
-    (last.day == today && !is_over).then_some(last.proposal)
+        Known::TwoDays => (!state.settings.has_own_movement_target()).then_some(Proposal::TwoDays),
+        Known::BoredomQuestion | Known::Theme(_) => None,
+    }
 }
 
-/// Tells whether `proposal` waited for an answer, which it doesn't any more. If not, the answer is
-/// late or repeated, and must change nothing. An offered Theme waits also without its place: an app
-/// that is still open on another device shows it.
-pub(crate) fn take_answer(state: &mut State, proposal: Proposal, now: &Zoned) -> bool {
-    let is_waiting = unanswered(state, day_of(now)) == Some(proposal);
-    if let Some(last) = state.proposed.as_mut().filter(|_| is_waiting) {
-        last.answered = true;
-    }
-    is_waiting
+/// Tells whether an older version asked what got boring today, and nobody answered yet. From now
+/// on it is answered.
+pub(crate) fn take_answer_to_boredom(state: &mut State, now: &Zoned) -> bool {
+    let today = day_of(now);
+    let waiting = state.proposed.as_mut().filter(|last| {
+        last.day == today && last.proposal == Known::BoredomQuestion && !last.answered
+    });
+    waiting.map(|last| last.answered = true).is_some()
 }
 
 impl Screen {
     /// What to propose now, if anything. Only one can stand at a time.
     pub fn proposal(&self, now: &Zoned) -> Option<Proposal> {
-        let boredom = self
-            .asks_what_got_boring
-            .then_some(Proposal::BoredomQuestion);
-        let two_days = self.proposes_two_days.then_some(Proposal::TwoDays);
-        let theme = self.offered_theme.map(Proposal::Theme);
-        let proposal = boredom.or(two_days).or(theme)?;
-        self.has_room_for(proposal, now).then_some(proposal)
-    }
-
-    /// The Boredom Question would cover the one that asks when the owner moves, which comes first.
-    fn has_room_for(&self, proposal: Proposal, now: &Zoned) -> bool {
-        let is_covering =
-            proposal == Proposal::BoredomQuestion && self.situation(now) == Situation::Question;
-        self.is_calm(now) && !is_covering
+        let is_there = self.proposes_two_days && self.is_calm(now);
+        is_there.then_some(Proposal::TwoDays)
     }
 
     /// Whether nothing on the home needs the owner now, so that there is room for a proposal.
