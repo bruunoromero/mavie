@@ -18,6 +18,12 @@ export const notes = (count) =>
 /** Friday goes by the slot after work, at 19:00. */
 export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };
 
+/** The ways out of the Launch Sequence, where no phone gets pushes and where one does. */
+export const LATER = "Mais tarde sem pressa";
+export const LATER_CALLED = "Mais tarde em 30 min";
+export const SMALLER = "Algo menor vale igual";
+export const SKIP = "Hoje não tudo bem";
+
 /** The Tiny Versions, as their buttons say them. */
 export const EPISODE = "Um episódio na esteira É só andar e assistir";
 export const AT_HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
@@ -185,7 +191,7 @@ class Mavie {
   /** From a step of the Launch Sequence to the Tiny Versions, and to the one chosen, if any. */
   async shrink(choice) {
     await this.tap("Não dá agora");
-    await this.tap("Hoje só algo menor Vale igualzinho");
+    await this.tap(SMALLER);
     await this.says("Vamos de pouquinho?");
     if (choice) await this.tap(choice);
   }

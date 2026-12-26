@@ -6,8 +6,7 @@ mod common;
 use common::{Mavie, answer, is_about_another_habit, mark, pick, set_day, with_notes, write_fuel};
 use mavie_rules::{
     Action::{
-        CheckIn, DeleteFuel, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip,
-        UndoCheckIn,
+        CheckIn, DeleteFuel, EndLater, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn,
     },
     Answer::Skip,
     DayKind::{Home, Office},
@@ -143,8 +142,8 @@ fn it_stands_all_day_until_night() {
 #[test]
 fn choosing_a_tiny_version_leads_to_its_step_and_whatever_ends_it_back_here() {
     for (ends, then) in [
-        (vec![InMeeting], Situation::InMeeting),
-        (vec![InMeeting, EndMeeting], Comeback),
+        (vec![Later], Situation::Later),
+        (vec![Later, EndLater], Comeback),
         (vec![answer(Skip)], Skipped),
         (vec![answer(Skip), TakeBackSkip], Comeback),
         (vec![Rest], Resting),
@@ -168,26 +167,31 @@ fn choosing_a_tiny_version_leads_to_its_step_and_whatever_ends_it_back_here() {
 }
 
 #[test]
-fn a_meeting_that_runs_out_leads_back_to_it_also_in_the_evening() {
+fn a_later_that_runs_out_leads_back_to_it_also_in_the_evening() {
     let mut mavie = new();
-    mavie.owner("2026-12-29 19:40", InMeeting);
+    mavie.owner("2026-12-29 19:40", Later);
 
-    assert_eq!(mavie.situation("2026-12-29 20:09"), Situation::InMeeting);
+    assert_eq!(mavie.situation("2026-12-29 20:09"), Situation::Later);
     assert_eq!(mavie.situation("2026-12-29 20:10"), Comeback);
 }
 
 #[test]
-fn it_offers_no_slot_not_even_from_a_tiny_version() {
+fn it_offers_no_slot_not_even_later() {
     let mut mavie = new();
     let now = mavie.now("2026-12-29 09:00");
-    assert!(!mavie.screen("2026-12-29 09:00").can_change_slot(&now));
+    let others = |mavie: &Mavie, now| mavie.screen("2026-12-29 09:00").slots_to_change_to(now);
+    assert_eq!(others(&mavie, &now), []);
     assert!(!mavie.screen("2026-12-29 09:00").says_good_morning(&now));
 
     mavie.owner("2026-12-29 09:00", ShrinkTo(AtHome));
 
     let screen = mavie.screen("2026-12-29 09:00");
     assert!(screen.situation(&now).is_launch_sequence());
-    assert!(!screen.can_change_slot(&now));
+    assert_eq!(others(&mavie, &now), []);
+
+    mavie.owner("2026-12-29 09:00", Later);
+    assert_eq!(mavie.situation("2026-12-29 09:00"), Situation::Later);
+    assert_eq!(others(&mavie, &now), []);
 }
 
 #[test]
@@ -359,14 +363,14 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
 }
 
 #[test]
-fn nudges_after_a_choice_ask_about_starting_and_after_a_meeting_offer_little() {
+fn nudges_after_a_choice_ask_about_starting_and_after_a_later_offer_little() {
     let mut mavie = new();
     let chosen = mavie.owner("2026-12-29 18:50", ShrinkTo(AtHome));
     let nudges = mavie.clone().nudges_of("2026-12-29", chosen);
     assert_eq!(nudges.len(), 3);
     assert!(nudges.iter().all(|it| it.1 == Message::NudgeTinyVersion));
 
-    let told = mavie.owner("2026-12-29 18:51", InMeeting);
+    let told = mavie.owner("2026-12-29 18:51", Later);
     let nudges = mavie.nudges_of("2026-12-29", told);
     assert_eq!(nudges[0], ("19:21".to_owned(), Message::NudgeComeback));
     assert!(nudges.iter().all(|it| it.1 == Message::NudgeComeback));

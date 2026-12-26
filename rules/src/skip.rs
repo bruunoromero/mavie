@@ -4,7 +4,7 @@
 use crate::{State, day_of};
 use jiff::{Zoned, civil::Date};
 
-/// Covers the owner's answer, their way there and a meeting instead of replacing them, so that
+/// Covers the owner's answer, their way there and a Later instead of replacing them, so that
 /// taking it back finds all of it again.
 pub(crate) fn rest(state: &mut State, now: &Zoned) {
     let today = day_of(now);

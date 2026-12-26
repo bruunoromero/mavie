@@ -20,7 +20,7 @@ impl Message {
         }
         match self {
             Self::Test => 1,
-            Self::NudgeAfterMeeting
+            Self::NudgeAfterLater
             | Self::WaterMidday
             | Self::WaterAfternoon
             | Self::WaterEvening => 3,

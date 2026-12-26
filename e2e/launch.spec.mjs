@@ -1,5 +1,5 @@
 // The Launch Sequence: two steps from a chosen slot to the check-in, and the ways out of them.
-import { AFTER_WORK, FRIDAY, expect, test } from "./mavie.mjs";
+import { AFTER_WORK, FRIDAY, LATER, LATER_CALLED, SKIP, SMALLER, expect, test } from "./mavie.mjs";
 
 const NOTE = "Quero subir a escada brincando.";
 
@@ -48,17 +48,17 @@ test("both steps have a way out that leads back to them", async ({ mavie }) => {
   const note = mavie.main.getByText(NOTE);
   await expect(note).toBeVisible();
   await mavie.tap("Não dá agora");
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
   await expect(note).toBeHidden();
   // The slot itself doesn't interrupt the owner here.
   await mavie.passInApp(`${FRIDAY} 19:00`);
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
   await mavie.tap("Voltar");
   await mavie.says("Chegou a nossa hora!");
 
   await mavie.tap("Tô indo");
   await mavie.tap("Não dá agora");
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
   await mavie.tap("Voltar");
   await mavie.says("Me avisa quando chegar.");
 });
@@ -100,67 +100,74 @@ test("Mavie stays where they are while an answer that got lost is looked up", as
   await failsIn(gym, () => mavie.tap("Cheguei"));
   await mavie.tap("Não dá agora");
   await expect(room).toBeVisible();
-  const inMeeting = mavie.main.getByRole("button", { name: "Estou em reunião" });
-  await failsIn(room, () => inMeeting.tap());
+  await failsIn(room, () => mavie.tap(LATER));
   // The choice is still there to try again.
   await page.unroute("**/api/actions");
-  await inMeeting.tap();
-  await mavie.says("Boa reunião!");
+  await mavie.tap(LATER);
+  await mavie.says("Combinado!");
 });
 
-test("another slot can be picked from both steps", async ({ mavie }) => {
+test("another slot can be picked after later, but not the one that waits", async ({ mavie }) => {
   // Nobody answered, and the slot that stands is at 11:00.
   await mavie.setUp(`${FRIDAY} 10:46`, { answers: { "2026-12-22": { slot: "before_work" } } });
-  await mavie.open();
+  const page = await mavie.open();
   await mavie.says("Está quase na hora!");
   await mavie.tap("Não dá agora");
+  await mavie.offers([LATER, SMALLER, SKIP, "Voltar"]);
+  await mavie.tap(LATER);
+  await mavie.says("Combinado!");
+  await mavie.offers(["Mudar o horário", "Já posso ir"]);
   await mavie.tap("Mudar o horário");
   await mavie.says("Qual horário fica melhor?");
-  await expect(mavie.button("Hoje não")).toBeVisible();
-  // Neither the way back nor the same slot changes the plan.
+  const times = ["13:00 Almoço", "19:00 Depois", "Hoje é diferente", "Deixar como está"];
+  await mavie.offers(times);
+  await mavie.tap("Hoje é diferente");
+  await mavie.offers(["Hoje não", "Escritório", "Já comecei", "Voltar"]);
+  // Each way back leads one step back, and changes nothing.
+  await mavie.tap("Voltar");
+  await mavie.offers(times);
   await mavie.tap("Deixar como está");
-  await mavie.says("Está quase na hora!");
-  await mavie.tap("Não dá agora");
-  await mavie.tap("Mudar o horário");
-  await mavie.tap("11:00 Antes");
-  await mavie.says("Está quase na hora!");
+  await mavie.says("Combinado!");
   expect((await mavie.screen()).answer).toBeNull();
 
-  await mavie.tap("Tô indo");
-  await mavie.tap("Não dá agora");
+  // An answer that isn't saved is still there to try again.
   await mavie.tap("Mudar o horário");
-  await mavie.tap("Deixar como está");
-  await mavie.says("Me avisa quando chegar.");
-  await mavie.tap("Não dá agora");
-  await mavie.tap("Mudar o horário");
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("13:00 Almoço");
+  await mavie.says("Não consegui salvar.");
+  await page.unroute("**/api/actions");
   await mavie.tap("13:00 Almoço");
   await mavie.says("Combinado: às 13:00");
-  expect(await mavie.state()).toMatchObject({ set_off: null, answers: { [FRIDAY]: { slot: "lunch" } } });
+  expect(await mavie.state()).toMatchObject({ meeting: null, answers: { [FRIDAY]: { slot: "lunch" } } });
 
-  // Without a slot ahead there is nothing to change to.
+  // Without another slot ahead there is nothing to change to.
   await mavie.passUntil(`${FRIDAY} 18:59`);
   await mavie.tap("Não dá agora");
-  await expect(mavie.button("Mudar o horário")).toBeVisible();
+  await mavie.tap(LATER);
+  await mavie.offers(["Mudar o horário", "Já posso ir"]);
+  await mavie.tap("Mudar o horário");
   await mavie.passInApp(`${FRIDAY} 19:00`);
-  await expect(mavie.button("Mudar o horário")).toBeHidden();
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.offers(["Já posso ir"]);
+  await mavie.tap("Já posso ir");
+  await mavie.says("Me avisa quando chegar.");
+  expect((await mavie.state()).meeting.ended).toBe(true);
 });
 
-test("not feeling well ends the day, and can be taken back", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+test("not today can become a rest, and both can be taken back", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 13:01`, { answers: { [FRIDAY]: { slot: "lunch" } } });
   const page = await mavie.open();
-  for (const step of ["Está quase na hora!", "Me avisa quando chegar."]) {
-    await mavie.says(step);
-    await mavie.tap("Não dá agora");
-    await mavie.main.getByRole("button", { name: "Não estou me sentindo bem" }).tap();
-    await mavie.says("Então hoje é descanso.");
-    await page.reload();
-    await mavie.says("Então hoje é descanso.");
-    expect((await mavie.screen()).answer).toBe("skip");
-    await mavie.tap("Desfazer");
-    await mavie.says(step);
-    if (step.startsWith("Está")) await mavie.tap("Tô indo");
-  }
+  await mavie.tap("Não dá agora");
+  await mavie.tap(SKIP);
+  await mavie.says("Tudo bem, hoje não.");
+  await mavie.offers(["Mudei de ideia", "Já comecei", "Não estou bem"]);
+  await mavie.tap("Não estou bem");
+  await mavie.says("Então hoje é descanso.");
+  await page.reload();
+  await mavie.says("Então hoje é descanso.");
+  expect(await mavie.screen()).toMatchObject({ answer: "skip", resting: true });
+  await mavie.tap("Desfazer");
+  await mavie.says("Quando a gente se mexe hoje?");
+  expect(await mavie.screen()).toMatchObject({ answer: null, resting: false });
 });
 
 test("a day of rest lasts until it is over, and a new one asks again", async ({ mavie }) => {
@@ -173,29 +180,35 @@ test("a day of rest lasts until it is over, and a new one asks again", async ({ 
   await mavie.says("Bom dia! Quando a gente se mexe hoje?");
 });
 
-test("a meeting only puts the first step off, also into the night", async ({ mavie }) => {
+test("later only puts the first step off, also into the night", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 19:46`, { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T22:40:00Z" } });
   const page = await mavie.open();
   await mavie.tap("Não dá agora");
-  const inMeeting = mavie.main.getByRole("button", { name: "Estou em reunião" });
   // No phone gets pushes here, so Mavie doesn't promise to come back.
-  await expect(inMeeting).toContainText("Depois a gente vai");
-  await inMeeting.tap();
-  await mavie.says("Boa reunião!");
-  await expect(mavie.main.getByText("Volto às")).toBeHidden();
+  await expect(mavie.button(LATER_CALLED)).toHaveCount(0);
+  await mavie.tap(LATER);
+  await mavie.says("Combinado!");
+  await expect(mavie.main.locator("h1 + p")).toHaveText("Quando der, me avisa aqui.");
   await page.reload();
-  await mavie.says("Boa reunião!");
-
-  await mavie.tap("Já terminou");
-  await mavie.says("Chegou a nossa hora!");
-  await mavie.tap("Não dá agora");
-  await inMeeting.tap();
-  await mavie.says("Boa reunião!");
+  await mavie.says("Combinado!");
   // The open app moves on by itself, at times that only its screen knows.
   await mavie.passInApp(`${FRIDAY} 20:15`);
-  await mavie.says("Boa reunião!");
+  await mavie.says("Combinado!");
   await mavie.passInApp(`${FRIDAY} 20:17`);
   await mavie.says("Chegou a nossa hora!");
   await mavie.passInApp(`${FRIDAY} 21:30`);
   await mavie.says("Boa noite!");
+});
+
+test("the three ways out are side by side on the smallest iPhone, and wrap when the text is large", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+  await mavie.open();
+  const lines = async () => new Set(await mavie.places((await mavie.actions.all()).slice(0, 3))).size;
+  await mavie.tap("Não dá agora");
+  await mavie.useSmallestPhone("100%");
+  await mavie.fits();
+  expect(await lines()).toBe(1);
+  await mavie.useSmallestPhone("150%");
+  await mavie.fits();
+  expect(await lines()).toBeGreaterThan(1);
 });

@@ -160,6 +160,17 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
+/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap.
+#[component]
+pub fn ShortChoices(children: Children) -> impl IntoView {
+    view! {
+        // A hair less than a third each, so that rounding never parts them.
+        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
+            {children()}
+        </div>
+    }
+}
+
 /// Answers of equal weight that need a line each, one below the other.
 #[component]
 pub fn ChoiceList(children: Children) -> impl IntoView {
@@ -169,6 +180,9 @@ pub fn ChoiceList(children: Children) -> impl IntoView {
 /// One of the answers. None of them is the loud one.
 #[component]
 pub fn Choice(
+    /// Of a word or two, in smaller letters, so that three fit side by side.
+    #[prop(optional)]
+    is_short: bool,
     #[prop(into)] label: String,
     /// What it means, or what follows.
     detail: impl IntoView + 'static,
@@ -177,11 +191,19 @@ pub fn Choice(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable min-h-14.5 min-w-0 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere"
+            class=if is_short {
+                "pressable min-h-14.5 grow rounded-action bg-card px-1 py-2 text-center text-small font-medium"
+            } else {
+                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere"
+            }
             disabled=disabled
             on:click=on_tap
         >
-            <span class="block text-button">{label}</span>
+            <span class=if is_short {
+                "block text-lead font-semibold"
+            } else {
+                "block text-button"
+            }>{label}</span>
             " "
             {detail}
         </button>

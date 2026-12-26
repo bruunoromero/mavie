@@ -52,7 +52,7 @@ pub(crate) struct Nudge {
 struct Planned {
     nudge: Nudge,
     at: Timestamp,
-    /// Whether it waits for the end of a meeting, which can also have ended early since.
+    /// Whether it waits for the end of a Later, which can also have ended early since.
     was_moved: bool,
 }
 
@@ -90,7 +90,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
         .find_map(|nudge| {
             let time = time_of(state, nudge, now)?;
             let is_worth_it = now.timestamp() < useful_until(state, nudge, time, now)?;
-            let at = giving_way::after_meeting(state, time.max(now.timestamp()));
+            let at = giving_way::after_later(state, time.max(now.timestamp()));
             let is_ahead = at > now.timestamp() && at < over_at(state, nudge, now)?;
             let is_free = !giving_way::is_for_movement(state, nudge.day, at, now);
             let was_moved = at != usual_time(state, nudge, now)?;
@@ -128,7 +128,7 @@ fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
     let has_come =
         |nudge: &Nudge| time_of(state, *nudge, now).is_some_and(|at| at <= now.timestamp());
     let newest = of_day(day_of(now)).into_iter().rfind(has_come)?;
-    let is_free = giving_way::after_meeting(state, now.timestamp()) == now.timestamp()
+    let is_free = giving_way::after_later(state, now.timestamp()) == now.timestamp()
         && !giving_way::is_for_movement(state, newest.day, now.timestamp(), now);
     if state.settings.silence.is_at(now) || !is_open(state, newest) || !is_free {
         return None;
@@ -143,7 +143,7 @@ fn usual_time(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     timestamp(nudge.day, state.settings.water_times.of(nudge.part), now)
 }
 
-/// When the time of `nudge` is, or was if its alarm is still to come. A meeting that ended early
+/// When the time of `nudge` is, or was if its alarm is still to come. A Later that ended early
 /// leaves it where it moved it.
 fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     let usual = usual_time(state, nudge, now)?;

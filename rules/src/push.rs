@@ -23,12 +23,13 @@ pub enum Message {
     NudgeFirst,
     /// Another one before the slot.
     NudgeBefore,
-    /// Another one once it is time to go, because the slot started or because of a meeting.
+    /// Another one once it is time to go, because the slot started or because of a Later.
     NudgeAfter,
-    /// The first one after a meeting that the owner didn't end.
-    NudgeAfterMeeting,
-    /// The last one of the series. More come for this slot only if the owner asks, by telling
-    /// about a meeting.
+    /// The first one after a Later that the owner didn't end.
+    #[serde(rename = "nudge_after_meeting")]
+    NudgeAfterLater,
+    /// The last one of the series. More come for this slot only if the owner asks, by asking
+    /// for a Later.
     NudgeLast,
     /// Any of them once the owner set off.
     NudgeOnTheWay,

@@ -5,9 +5,7 @@ mod common;
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{
-        self, CheckIn, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn,
-    },
+    Action::{self, CheckIn, EndLater, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -272,13 +270,13 @@ fn left_on_the_25th(mavie: &mut Mavie, actions: &[Action]) -> Vec<(String, Messa
 }
 
 #[test]
-fn whoever_already_goes_or_told_about_a_meeting_is_not_asked() {
+fn whoever_already_goes_or_told_about_a_later_is_not_asked() {
     for actions in [
         &[SetOff][..],
         &[ShrinkTo(AtHome)],
-        &[InMeeting],
-        &[InMeeting, EndMeeting],
-        &[SetOff, InMeeting],
+        &[Later],
+        &[Later, EndLater],
+        &[SetOff, Later],
         // Back at their step, as before.
         &[SetOff, Rest, TakeBackSkip],
         &[SetOff, CheckIn(Movement), UndoCheckIn(Movement)],
@@ -316,7 +314,7 @@ fn taking_that_back_brings_only_what_is_still_ahead() {
 
 #[test]
 fn a_late_alarm_does_not_ask_whoever_went_meanwhile() {
-    for action in [SetOff, ShrinkTo(AtHome), InMeeting] {
+    for action in [SetOff, ShrinkTo(AtHome), Later] {
         let mut mavie = Mavie::new();
         planned(&mut mavie, "2026-12-24 20:00");
         mavie.owner("2026-12-25 10:31", action.clone());

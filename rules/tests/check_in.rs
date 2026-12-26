@@ -2,7 +2,7 @@ mod common;
 
 use common::{Mavie, SAO_PAULO, answer, is_about_another_habit, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, InMeeting, Rest, SetOff, ShrinkTo, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, UndoCheckIn},
     Answer::Skip,
     DayKind::Home,
     Event,
@@ -151,7 +151,7 @@ fn a_check_in_ends_the_pushes_of_the_day_whatever_was_shown() {
     let thursday = "2026-12-24";
     let lunch = ("09:00", pick(Lunch));
     let set_off = ("12:50", SetOff);
-    let meeting = ("12:50", InMeeting);
+    let later = ("12:50", Later);
     let evening = ["18:45", "18:55", "19:05", "19:15"];
     // Undone, it leaves only what is still to come.
     #[rustfmt::skip]
@@ -165,7 +165,7 @@ fn a_check_in_ends_the_pushes_of_the_day_whatever_was_shown() {
         (friday, std::slice::from_ref(&lunch), GetUp(Lunch), "12:50", "13:10", &["13:15"]),
         (friday, &[lunch.clone(), set_off], OnTheWay, "12:55", "13:05", &["13:10", "13:20"]),
         (friday, &[lunch.clone(), ("12:50", ShrinkTo(AtHome))], Tiny(AtHome), "12:55", "13:05", &["13:10", "13:20"]),
-        (friday, &[lunch.clone(), meeting], Situation::InMeeting, "13:00", "13:25", &["13:30", "13:40"]),
+        (friday, &[lunch.clone(), later], Situation::Later, "13:00", "13:25", &["13:30", "13:40"]),
         (friday, &[("09:00", answer(Skip))], Skipped, "15:00", "15:01", &[]),
         (friday, &[lunch.clone(), ("12:50", Rest)], Resting, "13:00", "13:10", &["13:15"]),
         (thursday, &[], OfficeDay, "12:00", "12:01", &[]),

@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, ate, sent_on, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, EndMeeting, InMeeting, Rest, TakeBackSkip},
+    Action::{self, CheckIn, EndLater, Later, Rest, TakeBackSkip},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
@@ -101,24 +101,24 @@ fn it_stops_in_an_absence() {
 }
 
 #[test]
-fn in_a_meeting_it_waits_for_its_end() {
-    let told = friday(&[("21:40", InMeeting), ("21:41", CheckIn(Movement))]);
-    // The check-in ended the meeting before its time came.
+fn in_a_later_it_waits_for_its_end() {
+    let told = friday(&[("21:40", Later), ("21:41", CheckIn(Movement))]);
+    // The check-in ended the Later before its time came.
     assert_eq!(told.as_deref(), Some("22:00"));
     // Mavie calls for Movement at the end, and that comes first.
-    let told = friday(&[("21:40", InMeeting)]);
+    let told = friday(&[("21:40", Later)]);
     assert_eq!(told.as_deref(), Some("22:40"));
     // Not on what became an Office Day.
-    let office = [("21:40", InMeeting), ("21:41", set_day(FRIDAY, Office))];
+    let office = [("21:40", Later), ("21:41", set_day(FRIDAY, Office))];
     assert_eq!(friday(&office).as_deref(), Some("22:10"));
 }
 
 #[test]
-fn ending_the_meeting_leaves_it_where_the_meeting_moved_it() {
-    let office = [("21:40", InMeeting), ("21:41", set_day(FRIDAY, Office))];
+fn ending_a_later_leaves_it_where_that_moved_it() {
+    let office = [("21:40", Later), ("21:41", set_day(FRIDAY, Office))];
     let ended = |at| {
         let mut steps = office.to_vec();
-        steps.push((at, EndMeeting));
+        steps.push((at, EndLater));
         friday(&steps)
     };
     assert_eq!(ended("22:05").as_deref(), Some("22:10"));
@@ -128,49 +128,45 @@ fn ending_the_meeting_leaves_it_where_the_meeting_moved_it() {
 
 #[test]
 fn it_stays_half_an_hour_away_from_movement() {
-    let meeting = ("21:15", InMeeting);
+    let later = ("21:15", Later);
     // Mavie calls once more at 21:45.
-    let nudged = friday(std::slice::from_ref(&meeting));
+    let nudged = friday(std::slice::from_ref(&later));
     assert_eq!(nudged.as_deref(), Some("22:15"));
 
     // One that went out counts also once the owner moved.
-    let moved = [meeting, ("21:46", CheckIn(Movement))];
+    let moved = [later, ("21:46", CheckIn(Movement))];
     assert_eq!(friday(&moved).as_deref(), Some("22:15"));
     // One that will not come any more doesn't move it.
-    let moved = [("21:15", InMeeting), ("21:40", CheckIn(Movement))];
+    let moved = [("21:15", Later), ("21:40", CheckIn(Movement))];
     assert_eq!(friday(&moved).as_deref(), Some("22:00"));
     // At 22:00 the one at 21:30 was half an hour ago.
-    assert_eq!(friday(&[("21:00", InMeeting)]).as_deref(), Some("22:00"));
+    assert_eq!(friday(&[("21:00", Later)]).as_deref(), Some("22:00"));
 }
 
 #[test]
 fn what_no_longer_keeps_it_away_doesnt_lose_it() {
     // It waits until 22:40, and at 22:20 nothing is left to wait for.
-    let steps = [("21:40", InMeeting), ("22:20", CheckIn(Movement))];
+    let steps = [("21:40", Later), ("22:20", CheckIn(Movement))];
     assert_eq!(friday(&steps).as_deref(), Some("22:40"));
-    let steps = [("21:40", InMeeting), ("22:05", Action::Answer(Skip))];
+    let steps = [("21:40", Later), ("22:05", Action::Answer(Skip))];
     assert_eq!(friday(&steps).as_deref(), Some("22:40"));
 }
 
 #[test]
-fn a_second_meeting_moves_it_again() {
+fn a_second_later_moves_it_again() {
     // Mavie calls for Movement at 22:36.
-    let steps = [
-        ("21:40", InMeeting),
-        ("22:05", EndMeeting),
-        ("22:06", InMeeting),
-    ];
+    let steps = [("21:40", Later), ("22:05", EndLater), ("22:06", Later)];
     assert_eq!(friday(&steps).as_deref(), Some("23:06"));
 }
 
 #[test]
 fn past_midnight_it_doesnt_come() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 21:59", InMeeting);
+    mavie.owner("2026-12-25 21:59", Later);
     mavie.event("2026-12-25 22:29", AlarmFired);
-    mavie.owner("2026-12-25 22:40", InMeeting);
+    mavie.owner("2026-12-25 22:40", Later);
     mavie.event("2026-12-25 23:10", AlarmFired);
-    let told = mavie.owner("2026-12-25 23:15", InMeeting);
+    let told = mavie.owner("2026-12-25 23:15", Later);
     let called = mavie.clone().event("2026-12-25 23:45", AlarmFired);
     assert_eq!(mavie.local(called.next_wake), "2026-12-26 10:30");
     assert_eq!(time_on_friday(&mut mavie, told), None);
@@ -202,12 +198,12 @@ fn a_late_alarm_still_brings_it_until_midnight_and_only_once() {
 }
 
 #[test]
-fn a_late_alarm_waits_for_the_meeting_that_runs_by_then() {
+fn a_late_alarm_waits_for_the_later_that_runs_by_then() {
     let mut mavie = Mavie::new();
     mavie.event("2026-12-24 21:00", AppOpened);
     // Its alarm hasn't fired yet. Mavie would call for Movement at 22:32.
     mavie.owner("2026-12-24 22:01", set_day("2026-12-24", Home));
-    mavie.owner("2026-12-24 22:02", InMeeting);
+    mavie.owner("2026-12-24 22:02", Later);
     let office = mavie.owner("2026-12-24 22:03", set_day("2026-12-24", Office));
     assert_eq!(mavie.local(office.next_wake), "2026-12-24 23:02");
 }

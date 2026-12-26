@@ -53,7 +53,7 @@ The owner's explicit choice not to act on a **Nudge**, not to move today when Ma
 _Avoid_: Fail, miss, dismiss
 
 **Rest**:
-The **Conscious Skip** of an owner who isn't feeling well. Mavie rests too until the day ends, and taking it back leads to where the owner was.
+The **Conscious Skip** of an owner who isn't feeling well. It can follow "not today". Mavie rests too until the day ends, and taking it back takes back both.
 _Avoid_: Sick day, not well, break
 
 **Lapse**:

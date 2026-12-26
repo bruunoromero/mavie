@@ -15,13 +15,14 @@ mod clock;
 mod comeback;
 mod company;
 mod days;
+mod different_day;
 mod fuel;
 mod giving_way;
 mod in_bloom;
+mod later;
 mod launch_sequence;
 mod meal_push;
 mod meals;
-mod meeting;
 mod morning_push;
 mod moved_slot;
 mod movement_place;
@@ -59,6 +60,7 @@ use comeback::ComebackNotes;
 pub use company::Company;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
+pub use different_day::DifferentDay;
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
@@ -66,11 +68,11 @@ use jiff::{
     Timestamp, Zoned,
     civil::{Date, DateTime},
 };
+use later::Later;
 use launch_sequence::SetOff;
 use meal_push::MealPush;
 use meals::Meals;
 pub use meals::{MealAnswer, MealView, WayToMeals};
-use meeting::Meeting;
 use morning_push::MorningPush;
 use moved_slot::SetAside;
 pub use movement_place::{MovementPlace, MovementPlaces};
@@ -135,11 +137,13 @@ pub enum Action {
     /// Says that the owner does this Tiny Version instead. It takes the place of the second
     /// step, and stands and ends as that does.
     ShrinkTo(TinyVersion),
-    /// Says that the owner is in a meeting. It isn't a skip: the nudges that are still to come
+    /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
     /// wait for half an hour, and the Launch Sequence is then at its first step.
-    InMeeting,
-    /// Says that the meeting is already over. The nudges stay as they are.
-    EndMeeting,
+    #[serde(rename = "in_meeting")]
+    Later,
+    /// What only an older app still says: the Later is already over. The nudges stay as they are.
+    #[serde(rename = "end_meeting")]
+    EndLater,
     /// Says how the owner ate today. It does nothing if `day` is over, and it is no check-in for
     /// Movement.
     AnswerMeals {
@@ -241,7 +245,8 @@ pub struct State {
     skip_taken_back: Option<DateTime>,
     answers: Answers,
     set_off: Option<SetOff>,
-    meeting: Option<Meeting>,
+    #[serde(rename = "meeting")]
+    later: Option<Later>,
     /// What a slot that the owner moved today left behind.
     set_aside: SetAside,
     /// The last day of Rest.
@@ -329,7 +334,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
             skip::end_rest(&mut state, day_of(now));
-            meeting::end(&mut state, now);
+            later::end(&mut state, now);
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
                 let celebration = Celebration::draw(now, state.last_celebration);
@@ -351,8 +356,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::ShrinkTo(tiny)) => {
             launch_sequence::set_off(&mut state, Some(tiny), now);
         }
-        Event::Owner(Action::InMeeting) => meeting::start(&mut state, now),
-        Event::Owner(Action::EndMeeting) => meeting::end(&mut state, now),
+        Event::Owner(Action::Later) => later::start(&mut state, now),
+        Event::Owner(Action::EndLater) => later::end(&mut state, now),
         Event::Owner(Action::Rest) => skip::rest(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => {
             skip::take_back(&mut state, now);

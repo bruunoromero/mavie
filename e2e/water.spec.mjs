@@ -76,10 +76,10 @@ test("a bottle leaves the owner where they are, also when it isn't saved", async
   await mavie.setUp(`${FRIDAY} 14:00`, onTheWay);
   const page = await mavie.open();
   await mavie.tap("Não dá agora");
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
   await mavie.bottle("0 de 2").tap();
   await expect(mavie.bottle("1 de 2")).toBeVisible();
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
 
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.bottle("1 de 2").tap();
@@ -89,7 +89,7 @@ test("a bottle leaves the owner where they are, also when it isn't saved", async
   await page.unroute("**/api/actions");
   await mavie.bottle("1 de 2").tap();
   await expect(mavie.bottle("2 de 2")).toBeVisible();
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
 
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Desfazer a garrafa");
@@ -97,7 +97,7 @@ test("a bottle leaves the owner where they are, also when it isn't saved", async
   await page.unroute("**/api/actions");
   await mavie.tap("Desfazer a garrafa");
   await expect(mavie.bottle("1 de 2")).toBeVisible();
-  await mavie.says("Sem problema. O que houve?");
+  await mavie.says("Sem problema.");
   expect((await mavie.screen()).bottles).toBe(1);
 });
 

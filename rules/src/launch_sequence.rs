@@ -1,7 +1,7 @@
 //! The two short steps from what the owner is absorbed in to the check-in. Which one is shown
 //! is up to [`Screen::situation`](crate::Screen::situation).
 
-use crate::{Answer, State, TinyVersion, day_of, meeting, skip, unanswered_slot};
+use crate::{Answer, State, TinyVersion, day_of, later, skip, unanswered_slot};
 use jiff::{Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
@@ -28,18 +28,18 @@ pub(crate) fn set_off(state: &mut State, tiny: Option<TinyVersion>, now: &Zoned)
             tiny,
         });
     }
-    meeting::end(state, now);
+    later::end(state, now);
 }
 
 /// Call it before `answer` is saved. A skip or another slot ends the way there, but not the
-/// slot that the day already goes by. Both end a meeting too.
+/// slot that the day already goes by. Both end a Later too.
 pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
     let today = day_of(now);
     let standing = || unanswered_slot(state, today).map(Answer::Slot);
     if state.answers.on(today).or_else(standing) != Some(answer) || answer == Answer::Skip {
         state.set_off = None;
-        state.meeting = None;
-        state.set_aside.forget_meetings();
+        state.later = None;
+        state.set_aside.forget_laters();
     }
     skip::end_rest(state, today);
 }

@@ -1,13 +1,13 @@
 // What the home says and offers in each situation, from what is stored to the screen.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
 const tiny = (tiny) => ({ ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z", tiny } });
 const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
-  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório", "Já comecei"]],
-  ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje não", "Vou ao escritório", "Já comecei"]],
+  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"]],
+  ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje é diferente"]],
   ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já quero ir"]],
   ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"]],
   ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
@@ -15,9 +15,9 @@ const SITUATIONS = [
   ["episode", `${FRIDAY} 14:00`, tiny("treadmill_episode"), "Um episódio na esteira.", ["Comecei", "Não dá agora"]],
   ["ten minutes at home", `${FRIDAY} 22:00`, tiny("at_home"), "10 minutos, aqui mesmo.", ["Comecei", "Não dá agora"]],
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
-  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
+  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei", "Não estou bem"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
-  ["in a meeting", `${FRIDAY} 14:00`, { ...slot("lunch"), meeting: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Boa reunião!", ["Já terminou", "Já comecei"]],
+  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), meeting: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],
   ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
 ];
@@ -39,6 +39,89 @@ for (const [name, time, state, title, actions] of SITUATIONS) {
   });
 }
 
+// Every situation from which the owner can start, and the taps that lead there.
+const STARTS = [
+  ["question in the morning", ["Hoje é diferente", "Já comecei"]],
+  ["slot ahead", ["Já quero ir", "Cheguei"]],
+  ["slot about to come", ["Tô indo", "Cheguei"]],
+  ["on the way", ["Cheguei"]],
+  ["episode", ["Comecei"]],
+  ["Home Day without a slot", ["Comecei"]],
+  ["skipped", ["Já comecei"]],
+  ["Office Day", ["Já comecei"]],
+  ["later", ["Já posso ir", "Cheguei"]],
+  ["night", ["Comecei"]],
+];
+
+for (const [name, taps] of STARTS) {
+  test(`a check-in is at most two taps away: ${name}`, async ({ mavie }) => {
+    const [, time, state] = SITUATIONS.find(([it]) => it === name);
+    await mavie.setUp(time, state);
+    await mavie.open();
+    expect(taps.length).toBeLessThanOrEqual(2);
+    for (const tap of taps) await mavie.tap(tap);
+    await expect(mavie.button("Desfazer")).toBeVisible();
+    expect((await mavie.screen()).checked_in).toBe(true);
+  });
+}
+
+test("a different day sends nothing by itself, and leads back or to an answer", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  const page = await mavie.open();
+  const question = "Bom dia! Quando a gente se mexe hoje?";
+  await mavie.says(question);
+  let sent = 0;
+  await page.route("**/api/actions", (route) => ((sent += 1), route.continue()));
+  await mavie.tap("Hoje é diferente");
+  await mavie.says("Como é hoje?");
+  await mavie.offers(["Hoje não", "Escritório", "Já comecei", "Voltar"]);
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    await mavie.fits();
+  }
+  await mavie.tap("Voltar");
+  await mavie.says(question);
+  expect(sent).toBe(0);
+
+  // A tapped push leads to the question itself.
+  await mavie.tap("Hoje é diferente");
+  await mavie.tapPush("home");
+  await mavie.says(question);
+  // So does another situation.
+  await mavie.tap("Hoje é diferente");
+  await mavie.passUntil(`${FRIDAY} 18:46`);
+  await mavie.says("Está quase na hora!");
+});
+
+test("VoiceOver hears what takes the place of a tapped answer", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:46`, slot("lunch"));
+  const page = await mavie.open();
+  const hears = (words) => expect(mavie.main.getByRole("status").first()).toHaveText(words);
+  await mavie.says("Está quase na hora!");
+  // That was there from the start.
+  await hears("");
+  await mavie.tap("Não dá agora");
+  await hears("Sem problema. O que fica melhor?");
+  await mavie.tap("Voltar");
+  await hears("Está quase na hora! Levanta, calça o tênis e vem.");
+  await mavie.tap("Não dá agora");
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap(LATER);
+  await mavie.says("Não consegui salvar.");
+  // As an alert, and only once.
+  await expect(mavie.main.getByRole("alert")).toContainText("Não consegui salvar.");
+  await hears("");
+  await page.unroute("**/api/actions");
+  await mavie.tap(LATER);
+  await hears("Combinado! Quando der, me avisa aqui.");
+  await mavie.tap("Mudar o horário");
+  await hears("Qual horário fica melhor? Dá para mudar depois.");
+  await mavie.tap("Hoje é diferente");
+  await hears("Como é hoje? Eu me ajeito.");
+  await mavie.tap("Hoje não");
+  await hears("Tudo bem, hoje não. Amanhã é outro dia.");
+});
+
 test("a day is planned, changed, skipped and started", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();
@@ -54,12 +137,14 @@ test("a day is planned, changed, skipped and started", async ({ mavie }) => {
   await mavie.says("Combinado: às 19:00");
 
   await mavie.tap("Mudar o horário");
-  await mavie.tap("Vou ao escritório");
+  await mavie.tap("Hoje é diferente");
+  await mavie.tap("Escritório");
   await mavie.says("Hoje é dia de escritório.");
   await mavie.tap("Hoje estou em casa");
   await mavie.says("Combinado: às 19:00");
 
   await mavie.tap("Mudar o horário");
+  await mavie.tap("Hoje é diferente");
   await mavie.tap("Hoje não");
   await mavie.says("Tudo bem, hoje não.");
   await mavie.tap("Já comecei");
@@ -79,6 +164,7 @@ test("a start counts before the question has an answer, and opens a flower of th
   const page = await mavie.open();
   const flowers = (name) => expect(mavie.main.getByRole("img", { name, exact: true })).toBeVisible();
   await flowers("Duas flores abertas nesta semana");
+  await mavie.tap("Hoje é diferente");
   await mavie.tap("Já comecei");
   await expect(mavie.main.getByText("A terceira flor abriu. Semana feita!")).toBeVisible();
   await flowers("Três flores abertas nesta semana. Semana feita!");

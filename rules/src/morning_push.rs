@@ -2,9 +2,8 @@
 //! Message goes out in its place.
 
 use crate::{
-    DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days,
-    launch_sequence::is_at_second_step, meeting, timestamp, unanswered_slot, wants_movement,
-    wordings,
+    DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days, later,
+    launch_sequence::is_at_second_step, timestamp, unanswered_slot, wants_movement, wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -113,11 +112,11 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
 }
 
 /// Whether there is something to ask about `day` that no push asked yet. Whoever is at the
-/// second step, or told about a meeting, already said that they will move.
+/// second step, or asked for Later, already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
         && answer_on(state, day).is_none()
         && !is_at_second_step(state, day)
-        && meeting::slot_on(state, day).is_none()
+        && later::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

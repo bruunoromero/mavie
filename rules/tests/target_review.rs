@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -243,7 +243,7 @@ fn it_needs_a_calm_home_and_the_owner() {
         ("20:01", &[CheckIn(Movement)]),
         ("12:00", &[SetOff]),
         ("12:00", &[ShrinkTo(AtHome)]),
-        ("12:00", &[InMeeting]),
+        ("12:00", &[Later]),
         ("12:00", &[Rest]),
     ];
     for (time, actions) in busy {

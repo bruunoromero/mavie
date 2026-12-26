@@ -207,22 +207,22 @@ fn travelling_brings_each_at_most_once_a_day_by_the_phones_clock() {
     assert_eq!(sent, ["2026-12-24 21:00"]);
 }
 
-const MEETING: Action = Action::InMeeting;
+const MEETING: Action = Action::Later;
 
 #[test]
-fn in_a_meeting_it_waits_for_its_end() {
+fn in_a_later_it_waits_for_its_end() {
     let told = |steps: &[_]| times(THURSDAY, steps);
     assert_eq!(told(&[("12:50", MEETING)]), ["13:20", "17:00", "21:00"]);
     assert_eq!(told(&[("12:30", MEETING)]), ["13:00", "17:00", "21:00"]);
     // It ended before anything had to wait.
-    let early = [("12:50", MEETING), ("12:55", Action::EndMeeting)];
+    let early = [("12:50", MEETING), ("12:55", Action::EndLater)];
     assert_eq!(told(&early), ["13:00", "17:00", "21:00"]);
-    // Like the Nudges for Movement, it stays where the meeting moved it.
-    let ended = [("12:50", MEETING), ("13:05", Action::EndMeeting)];
+    // Like the Nudges for Movement, it stays where the Later moved it.
+    let ended = [("12:50", MEETING), ("13:05", Action::EndLater)];
     assert_eq!(told(&ended), ["13:20", "17:00", "21:00"]);
     let again = [
         ("12:50", MEETING),
-        ("13:05", Action::EndMeeting),
+        ("13:05", Action::EndLater),
         ("13:10", MEETING),
     ];
     assert_eq!(told(&again), ["13:40", "17:00", "21:00"]);
@@ -232,7 +232,7 @@ fn in_a_meeting_it_waits_for_its_end() {
 }
 
 #[test]
-fn a_meeting_that_goes_on_never_moves_it_to_a_later_ones_time() {
+fn a_later_that_goes_on_never_moves_it_to_a_later_ones_time() {
     let steps = [("16:50", MEETING), ("17:20", MEETING), ("17:50", MEETING)];
     assert_eq!(times(THURSDAY, &steps), ["13:00", "18:20", "21:00"]);
     let all_afternoon = [
@@ -254,7 +254,7 @@ fn the_evenings_one_never_comes_once_the_meal_question_may() {
     let steps = [("20:45", MEETING), ("21:15", MEETING), ("21:45", MEETING)];
     assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00"]);
 
-    // A meeting moved it to 21:20.
+    // A Later moved it to 21:20.
     let mut mavie = Mavie::new();
     mavie.event("2026-12-24 20:00", AppOpened);
     mavie.owner("2026-12-24 20:50", MEETING);
@@ -267,7 +267,7 @@ fn the_evenings_one_never_comes_once_the_meal_question_may() {
 }
 
 #[test]
-fn a_late_alarm_waits_for_the_meeting_that_runs_by_then() {
+fn a_late_alarm_waits_for_the_later_that_runs_by_then() {
     let after = |began: &str, at: &str| {
         let mut mavie = Mavie::new();
         mavie.event("2026-12-24 12:00", AppOpened);
@@ -302,7 +302,7 @@ fn close_to_a_nudge_for_movement_it_is_dropped() {
     // One that will not come doesn't.
     let moved = [("10:00", pick(Lunch)), ("12:44", CheckIn(Movement))];
     assert_eq!(times(FRIDAY, &moved), ["13:00", "17:00", "21:00"]);
-    // A meeting makes both wait for its end, or moves Movement next to it.
+    // A Later makes both wait for its end, or moves Movement next to it.
     let after = |at| times(FRIDAY, &[("10:00", pick(AfterWork)), (at, MEETING)]);
     assert_eq!(after("16:50"), ["13:00", "21:00"]);
     assert_eq!(after("16:10"), ["13:00", "21:00"]);

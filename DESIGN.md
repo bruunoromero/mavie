@@ -41,7 +41,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Pattern | Component | For |
 | --- | --- | --- |
 | Scene | `Scene` in `scene.rs` | The picture, filling what the sheet leaves free |
-| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go or picks another slot instead, `Gym` with shoes on, for a Tiny Version there or on the treadmill; `Mat` for ten minutes at home; `Trail`, a path through flat land under the open sky, with shoes on, for a walk outside. While the owner is on their way, and already while they choose something smaller, it is where the way leads (`Screen::way_leads_to`). The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
+| Places | `places.rs` | Where Mavie is in the scene when not on the hill: `Room` while the owner can't go and picks what to do instead, `Gym` with shoes on, for a Tiny Version there or on the treadmill; `Mat` for ten minutes at home; `Trail`, a path through flat land under the open sky, with shoes on, for a walk outside. While the owner is on their way, and already while they choose something smaller, it is where the way leads (`Screen::way_leads_to`). The window has the sky of the moment. What must be seen stays between 80 and 320 of the square's width, or a tall phone cuts it off |
 | Flowers | `Flowers` and `FlowersInWords` in `flowers.rs` | This week: the days the owner moved, as `Screen::flowers` says, with as many places as the target, three unless the owner changed it. Its words are for VoiceOver, and like those of a check-in they are only ever about what has bloomed. None while there is no screen, because fewer than before would look like a loss |
 | Mavie | `Mavie` in `mavie.rs` | The one drawing of them. Give it another `Pose` (`motion.rs`) and they move there |
 | Sheet | `Sheet` in `components.rs` | What there is to say and do, over the lower edge of the scene. What comes into it rises |
@@ -62,8 +62,9 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Weekdays | `HomeWeekdaysSetting` in `days.rs` | Seven switches in a row, wrapping when the text is large. What is on is filled with `ink`, never the action colour |
 | Main action | `MainAction` in `components.rs`, or `MainLink` where it leaves the app | The one thing a screen is for |
 | Choices | `Choices` and `Choice` in `components.rs` | Answers of equal weight to what a screen asks, side by side, such as the Movement Slots. Never in the action colour |
+| Short choices | `ShortChoices` in `components.rs`, with a short `Choice` for each | Three answers of a word or two, in smaller letters so that they stand side by side from 375px on. They wrap when the text is large |
 | Choice list | `ChoiceList` in `components.rs`, with a `Choice` for each | The same, one below the other: for answers that need a line each, with a second one for what follows if there is something to say, and for three that are too long to stand side by side |
-| Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things. The only one of a sheet is plain and centred below the rest |
+| Quiet action | `QuietAction` in `components.rs` | The way out, or back; also what can be done with one of many things. In a sheet it is plain and centred below the rest, and so is "Hoje é diferente" above the way out, because it only leads on |
 | Pair | `ActionPair` in `components.rs` | Two quiet actions of equal weight, such as on an Office Day or below a proposal: equal halves with a thin outline, as wide as the card or the choices above them, and one below the other once a label is too long for its half. A way out is never half of a pair: it stays plain and centred below. "Deixar como está", when a time can't be, is no way out but one of two answers, and so may be a half. Not for a banner, the row below the note editor or a note card, which have rows of their own |
 | Icon button | `IconButton` in `components.rs` | A place to go, over the scene or in a page's header |
 
@@ -96,5 +97,6 @@ They live in `page_gestures.rs`, with the distances and speeds. `page_layers.rs`
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
 - What a gesture does, a button does too: holding a note opens the same menu as its "⋯", and pulling a page down is its "Fechar".
 - Only what the owner writes can be selected (`frontend/style/main.css`): holding a finger on anything else does nothing, apart from a note, which opens its menu.
+- An answer goes away under the finger, so VoiceOver says what the home says in its place, by itself (`Spoken` in `home.rs`). What was there when the app opened isn't said, and what went wrong is said as an alert instead.
 - Drawings are hidden from VoiceOver (`aria-hidden`). The one that says something of its own, the flowers, has its name in an element over the scene.
 - What touches the edges of the screen keeps clear of the iPhone's safe areas. `StatusBar` keeps the clock readable over any page. iOS draws that clock, always in white, so in the morning and the afternoon its contrast is only about 2.5 to 4 to 1: a shade dark enough for 4.5 lies over those skies like a heavy bar.

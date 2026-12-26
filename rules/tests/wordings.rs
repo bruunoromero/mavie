@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, InMeeting, SendTest, SetOff, ShrinkTo, StartTestWeek},
+    Action::{CheckIn, DeleteFuel, Later, SendTest, SetOff, ShrinkTo, StartTestWeek},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
@@ -162,6 +162,13 @@ fn locale() -> &'static Value {
     &PUSH
 }
 
+#[test]
+fn no_text_and_no_push_names_a_meeting() {
+    let file = include_str!("../../frontend/locales/pt-BR.json").to_lowercase();
+
+    assert!(!file.contains("reuni"));
+}
+
 /// How many wordings there are, counted from 1 without a gap, each with all of `parts`.
 fn written(words: &Value, parts: &[&str]) -> usize {
     let words = words.as_object().unwrap();
@@ -267,7 +274,7 @@ fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
 }
 
 /// What goes out by itself in weeks at these places, with a note or without any, each life by
-/// itself: in time, in a Lapse, with something smaller after a meeting, and until an Absence.
+/// itself: in time, in a Lapse, with something smaller after Later, and until an Absence.
 fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
     let mut mavie = with_notes(notes, &[]);
     mavie.choose_places("2026-12-24 09:00", choice);
@@ -293,29 +300,29 @@ fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
         in_lapse.extend(of_weeks.into_iter().map(|(_, push)| push));
     }
 
-    let mut after_meeting = Vec::new();
+    let mut after_later = Vec::new();
     for day in DAYS {
         let mut wake = smaller.event(&format!("{day} 09:00"), AppOpened).next_wake;
         for (at, action) in [
             // After the question, which so comes too.
             ("10:45", pick(Lunch)),
-            ("12:44", InMeeting),
+            ("12:44", Later),
             ("13:15", ShrinkTo(TinyVersion::AtHome)),
             ("13:50", CheckIn(Movement)),
         ] {
             let at = format!("{day} {at}");
             let before = smaller.alarms_until(&at, wake);
-            after_meeting.extend(before.into_iter().map(|(_, push)| push));
+            after_later.extend(before.into_iter().map(|(_, push)| push));
             wake = smaller.owner(&at, action).next_wake;
         }
         let rest = smaller.alarms_until(&format!("{day} 23:59"), wake);
-        after_meeting.extend(rest.into_iter().map(|(_, push)| push));
+        after_later.extend(rest.into_iter().map(|(_, push)| push));
     }
 
     let opened = absent.event("2026-12-24 09:00", AppOpened);
     let until_absent = absent.alarms_until("2027-02-20 23:59", opened.next_wake);
     let until_absent = until_absent.into_iter().map(|(_, push)| push).collect();
-    [in_time, in_lapse, after_meeting, until_absent]
+    [in_time, in_lapse, after_later, until_absent]
 }
 
 #[test]

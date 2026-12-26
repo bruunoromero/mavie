@@ -4,7 +4,7 @@ use crate::{
     DayKind, HomeWeekdays, MovementPlace, MovementPlaces, MovementSlot, Screen, State, WaterTime,
     Weekday,
     clock::{MINUTES_OF_DAY, Silence, minutes_into_day},
-    days, giving_way, meal_push, meeting, moved_slot, nudges, water_nudges,
+    days, giving_way, later, meal_push, moved_slot, nudges, water_nudges,
 };
 use jiff::{
     SignedDuration, Zoned,
@@ -453,7 +453,7 @@ pub(crate) fn change(state: &mut State, setting: Setting, now: &Zoned) {
         }
         Setting::FirstNudge(_) => {
             state.settings = new;
-            meeting::follow_slot(state, now);
+            later::follow_slot(state, now);
         }
         Setting::SilentFrom(_) | Setting::SilentUntil(_) => {
             state.settings = new;

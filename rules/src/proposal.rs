@@ -105,11 +105,11 @@ impl Screen {
             | Situation::GetUp(_)
             | Situation::OnTheWay
             | Situation::Tiny(_)
-            | Situation::InMeeting
+            | Situation::Later
             | Situation::Resting
             | Situation::Unplanned => false,
         };
-        // A check-in, or a late meeting, keeps Mavie up.
+        // A check-in, or a late Later, keeps Mavie up.
         is_quiet && sky(now) != Sky::Night
     }
 }

@@ -6,11 +6,11 @@ mod common;
 use common::{Mavie, answer, move_slot, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, InMeeting, Rest, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
-    MovementSlot::{AfterWork, BeforeWork, Lunch},
+    MovementSlot::{self, AfterWork, BeforeWork, Lunch},
     Screen,
     Situation::{
         self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started, Unplanned,
@@ -23,10 +23,10 @@ fn after(mavie: &mut Mavie, local_time: &str, action: Action) -> Situation {
     mavie.situation(local_time)
 }
 
-fn can_change(mavie: &Mavie, local_time: &str) -> bool {
-    mavie
-        .screen(local_time)
-        .can_change_slot(&mavie.now(local_time))
+/// What the owner can still change the slot to.
+fn others(mavie: &Mavie, local_time: &str) -> Vec<MovementSlot> {
+    let now = mavie.now(local_time);
+    mavie.screen(local_time).slots_to_change_to(&now)
 }
 
 fn says_good_morning(mavie: &Mavie, local_time: &str) -> bool {
@@ -198,7 +198,7 @@ fn an_app_without_days_still_offers_to_start_and_sleeps() {
         fields.remove("answer");
         let screen: Screen = serde_json::from_value(screen).unwrap();
         let now = mavie.now(local_time);
-        assert!(!screen.can_change_slot(&now));
+        assert_eq!(screen.slots_to_change_to(&now), []);
         assert!(!screen.says_good_morning(&now));
         screen.situation(&now)
     };
@@ -210,31 +210,47 @@ fn an_app_without_days_still_offers_to_start_and_sleeps() {
 }
 
 #[test]
-fn a_slot_can_change_while_any_is_ahead_also_from_both_steps() {
+fn a_planned_slot_can_change_until_its_launch_sequence() {
     let mut mavie = Mavie::new();
-    assert!(!can_change(&mavie, "2026-12-25 09:00"), "still asked");
-    // The slot that stands without an answer.
-    assert!(can_change(&mavie, "2026-12-25 18:45"));
-    assert!(!can_change(&mavie, "2026-12-25 19:00"));
+    assert_eq!(others(&mavie, "2026-12-25 09:00"), [], "still asked");
 
-    mavie.owner("2026-12-25 09:00", pick(BeforeWork));
-    assert!(can_change(&mavie, "2026-12-25 09:00"));
-    assert!(can_change(&mavie, "2026-12-25 10:44"));
-    assert!(can_change(&mavie, "2026-12-25 10:45"));
-    assert!(can_change(&mavie, "2026-12-25 11:00"));
-
-    mavie.owner("2026-12-25 11:00", SetOff);
-    assert!(can_change(&mavie, "2026-12-25 18:59"));
-    assert!(!can_change(&mavie, "2026-12-25 19:00"));
+    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    let all = [BeforeWork, Lunch, AfterWork];
+    assert_eq!(others(&mavie, "2026-12-25 09:00"), all);
+    assert_eq!(others(&mavie, "2026-12-25 11:00"), [Lunch, AfterWork]);
+    // From here on, "later" comes first.
+    assert_eq!(others(&mavie, "2026-12-25 12:45"), []);
+    mavie.owner("2026-12-25 12:46", SetOff);
+    assert_eq!(others(&mavie, "2026-12-25 12:46"), []);
 }
 
 #[test]
-fn a_day_without_an_answer_can_take_another_slot_at_its_first_step() {
+fn whoever_said_later_can_change_to_any_slot_but_the_one_that_waits() {
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 12:46", Later);
+    assert_eq!(others(&mavie, "2026-12-25 12:46"), [AfterWork]);
+    // It is over, and the first step stands again.
+    assert_eq!(others(&mavie, "2026-12-25 13:16"), []);
+
+    mavie.owner("2026-12-25 12:47", pick(AfterWork));
+    assert_eq!(mavie.situation("2026-12-25 12:47"), Planned(AfterWork));
+
+    // No other is left, also where nobody answered.
+    for picked in [Some(pick(AfterWork)), None] {
+        let mut mavie = Mavie::new();
+        picked.map(|picked| mavie.owner("2026-12-25 09:00", picked));
+        mavie.owner("2026-12-25 18:46", Later);
+        assert_eq!(others(&mavie, "2026-12-25 18:46"), []);
+    }
+}
+
+#[test]
+fn a_day_without_an_answer_takes_another_slot_also_at_its_first_step() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-22 09:00", pick(BeforeWork));
     let at = "2026-12-25 10:46";
     assert_eq!(mavie.situation(at), GetUp(BeforeWork));
-    assert!(can_change(&mavie, at));
     assert_eq!(mavie.screen(at).slot(), Some(BeforeWork));
 
     let picked = mavie.owner(at, pick(Lunch));
@@ -259,7 +275,7 @@ fn a_slot_cannot_change_while_something_else_matters_more() {
         mavie.owner("2026-12-25 09:00", pick(AfterWork));
         mavie.owner(at, action.clone());
 
-        assert!(!can_change(&mavie, at), "after {action:?}");
+        assert_eq!(others(&mavie, at), [], "after {action:?}");
     }
 }
 
@@ -284,7 +300,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         (
             screen.situation(&now),
             screen.slots_left(&now),
-            screen.can_change_slot(&now),
+            screen.slots_to_change_to(&now),
             screen.says_good_morning(&now),
             screen.slot_came(&now),
         )
@@ -300,7 +316,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[pick(Lunch), SetOff],
         &[pick(Lunch), Rest],
         &[move_slot(AfterWork, "22:10")],
-        &[move_slot(AfterWork, "20:10"), InMeeting],
+        &[move_slot(AfterWork, "20:10"), Later],
         &[move_slot(BeforeWork, "11:20"), move_slot(Lunch, "14:05")],
     ];
     // The Usual Slot is another one with the pick of an earlier day.

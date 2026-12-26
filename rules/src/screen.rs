@@ -4,8 +4,8 @@ use crate::{
     Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
     Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
     Settings, State, TestLog, TinyVersion, answer_on, comeback, day_of, days, days_moved, fuel,
-    launch_sequence, meeting, meeting::MeetingShown, nudges, proposal, skip, sky::NIGHT_FROM,
-    timestamp, unanswered_slot, water,
+    later, later::LaterShown, launch_sequence, nudges, proposal, skip, sky::NIGHT_FROM, timestamp,
+    unanswered_slot, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -83,9 +83,9 @@ pub struct Screen {
     /// takes no fifth one: see [`TinyVersion`].
     #[serde(default)]
     pub(crate) newer_tiny: Option<TinyVersion>,
-    /// The last meeting, for as long as the Launch Sequence goes by it.
-    #[serde(default)]
-    pub(crate) meeting: Option<MeetingShown>,
+    /// The last Later, for as long as the Launch Sequence goes by it.
+    #[serde(default, rename = "meeting")]
+    pub(crate) later: Option<LaterShown>,
     /// Whether today is a Home Day in a Lapse. An older app asks as on any other day.
     #[serde(default)]
     pub(crate) comeback: bool,
@@ -254,10 +254,10 @@ impl Screen {
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
             Action::SetOff => !self.set_off || self.chosen_tiny().is_some() || self.resting,
             Action::ShrinkTo(tiny) => self.chosen_tiny() != Some(*tiny) || self.resting,
-            // These hide a meeting, so nothing proves that it is missing.
-            Action::InMeeting if self.checked_in || self.is_office_day() => false,
-            Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
-            Action::EndMeeting => self.meeting.is_some_and(|meeting| !meeting.ended),
+            // These hide a Later, so nothing proves that it is missing.
+            Action::Later if self.checked_in || self.is_office_day() => false,
+            Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
+            Action::EndLater => self.later.is_some_and(|later| !later.ended),
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -312,7 +312,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         set_off: launch_sequence::is_at_second_step(state, day_of(now)),
         tiny: tiny.filter(|tiny| tiny.is_known_to_every_app()),
         newer_tiny: tiny.filter(|tiny| !tiny.is_known_to_every_app()),
-        meeting: meeting::shown(state, gets_pushes, now),
+        later: later::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),
         bottles: state.bottles.on(day_of(now)),

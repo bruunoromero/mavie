@@ -5,9 +5,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day, write_fuel};
 use mavie_rules::{
-    Action::{
-        self, CheckIn, EndMeeting, InMeeting, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn,
-    },
+    Action::{self, CheckIn, EndLater, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -104,7 +102,7 @@ fn what_ends_the_way_there_ends_it_too() {
         (&[&pick(AfterWork)][..], Planned(AfterWork)),
         (&[&answer(Skip)], Skipped),
         (&[&answer(Skip), &TakeBackSkip], Question),
-        (&[&InMeeting, &EndMeeting], GetUp(Lunch)),
+        (&[&Later, &EndLater], GetUp(Lunch)),
         (&[&SetOff], OnTheWay),
         (&[&ShrinkTo(AtHome)], Situation::Tiny(AtHome)),
         // These only cover it.
@@ -146,8 +144,6 @@ fn it_is_a_step_of_the_launch_sequence_with_nothing_to_read() {
     let screen = mavie.screen("2026-12-25 12:50");
     assert_eq!(screen.note_of_day(&now), None);
     assert!(screen.situation(&now).is_launch_sequence());
-    // So "can't right now" still offers another slot.
-    assert!(screen.can_change_slot(&now));
 }
 
 type Sent = Vec<(String, Message)>;

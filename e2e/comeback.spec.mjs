@@ -1,5 +1,5 @@
 // The Comeback: after three Home Days without a check-in, a note of the owner and something tiny.
-import { AT_HOME, EPISODE, FRIDAY, TEXT_SIZES, WALK, expect, movingAt, test } from "./mavie.mjs";
+import { AT_HOME, EPISODE, FRIDAY, LATER, TEXT_SIZES, WALK, expect, movingAt, test } from "./mavie.mjs";
 
 const note = (id, text, strong) => ({ id, text, strong });
 /** Friday is the fifth Home Day in a row without a check-in. */
@@ -16,7 +16,7 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   await expect(mavie.main.getByText("Foi você quem escreveu isso. Vamos de pouquinho?")).toBeVisible();
   // Not beside it.
   await expect(mavie.main.getByText("Dormir bem")).toHaveCount(0);
-  const offered = [EPISODE, AT_HOME, "Hoje não", "Vou ao escritório"];
+  const offered = [EPISODE, AT_HOME, "Hoje é diferente"];
   await mavie.offers(offered);
 
   // A choice that isn't saved is not shown as made, and nothing is lost.
@@ -29,9 +29,14 @@ test("it leads with a strong note, only offers something tiny, and ends with a c
   await mavie.tap(AT_HOME);
   await mavie.says("10 minutos, aqui mesmo.");
   await mavie.tap("Não dá agora");
-  await mavie.says("Sem problema. O que houve?");
-  await expect(mavie.button("Mudar o horário")).toBeHidden();
-  await mavie.tap("Voltar");
+  await mavie.says("Sem problema.");
+  await mavie.tap(LATER);
+  await mavie.says("Combinado!");
+  // It asks for no time.
+  await mavie.offers(["Já posso ir"]);
+  await mavie.act("end_meeting");
+  await page.reload();
+  await mavie.tap(AT_HOME);
   await mavie.tap("Comecei");
   await expect(mavie.button("Desfazer")).toBeVisible();
 
@@ -48,11 +53,18 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
   await expect(mavie.main.getByText("Vamos de pouquinho? Conta igualzinho.")).toBeVisible();
   await mavie.passUntil(`${FRIDAY} 19:01`);
   await mavie.says("Que bom te ver!");
+  await mavie.tap("Hoje é diferente");
+  // How to start is what it already offers.
+  await mavie.offers(["Hoje não", "Escritório", "Voltar"]);
+  await mavie.tap("Voltar");
+  await mavie.says("Que bom te ver!");
+  await mavie.tap("Hoje é diferente");
   await mavie.tap("Hoje não");
   await mavie.says("Tudo bem, hoje não.");
   await mavie.tap("Mudei de ideia");
   await mavie.says("Que bom te ver!");
-  await mavie.tap("Vou ao escritório");
+  await mavie.tap("Hoje é diferente");
+  await mavie.tap("Escritório");
   await mavie.says("Hoje é dia de escritório.");
   await mavie.tap("Hoje estou em casa");
   await mavie.says("Que bom te ver!");
@@ -66,7 +78,7 @@ for (const textSize of TEXT_SIZES) {
     const page = await mavie.open();
     await mavie.useSmallestPhone(textSize);
     await mavie.says("Que bom te ver!");
-    await mavie.offers([EPISODE, AT_HOME, WALK, "Hoje não", "Vou ao escritório"]);
+    await mavie.offers([EPISODE, AT_HOME, WALK, "Hoje é diferente"]);
     await mavie.fits();
     for (const button of [...(await mavie.actions.all()), mavie.foot]) {
       await button.scrollIntoViewIfNeeded();
