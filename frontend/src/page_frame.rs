@@ -15,10 +15,10 @@ pub const FRAME_ID: &str = "pages";
 /// For a field that the title of its page already names.
 pub const PAGE_TITLE_ID: &str = "page-title";
 
-/// Slides up over the hill, whose sky stays visible above it only if the iPhone draws the app behind
-/// its clock (`--inset-page` in style/theme.css), and down again when it is pulled or
-/// closed. An inner page slides in from the right, within it. A page that takes the place of
-/// another one is there at once.
+/// Slides up over the hill, and down again when it is pulled or closed. Some sky stays visible
+/// above it only if the iPhone draws the app behind its clock (`--inset-page` in style/theme.css).
+/// An inner page slides in from the right, within it. A page that takes the place of another one
+/// is there at once.
 ///
 /// `view` gives what is in a page, and gets whether that lies below another one: a [`PageBody`],
 /// and what must stay in view above it. What takes a finger for itself there tells the
