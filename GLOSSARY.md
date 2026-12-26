@@ -41,11 +41,11 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**, such as one **Treadmill Episode**, ten minutes at home or a short walk outside. Those offered follow the **Movement Places**, three at most and always at least one. It counts as a full success, and nothing tells afterwards which one it was.
+A deliberately small way of doing a **Habit**. For **Movement** Mavie suggests it in one sentence, with nothing to choose: ten minutes, or one **Treadmill Episode**, naming only the **Movement Places**. It counts as a full success, and nobody asks or remembers what it was.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
-One episode of whatever the owner likes to watch, seen while walking on the treadmill. It is the first **Tiny Version** offered for **Movement**, if the treadmill is one of the **Movement Places**. Mavie never asks what they watch, or remembers it.
+One episode of whatever the owner likes to watch, seen while walking on the treadmill. It is part of the **Tiny Version** for **Movement** if the treadmill is one of the **Movement Places**. Mavie never asks what they watch, or remembers it.
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
@@ -88,9 +88,9 @@ _Avoid_: Checklist, routine, warm-up
 The owner's one tap that they are on their way. It leads to the second step of the **Launch Sequence**, also before its time, and is not a **Check-in**.
 _Avoid_: Start, departure, leaving
 
-**Meeting**:
-What keeps the owner from acting on a **Nudge** for the next half hour. The nudges still to come wait until after it, and it is not a **Conscious Skip**.
-_Avoid_: Snooze, delay, postponement
+**Later**:
+The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** still to come wait until then. Mavie never asks why, and it is not a **Conscious Skip**.
+_Avoid_: Meeting, snooze, delay, postponement
 
 **Meal Question**:
 What Mavie asks once a day, on every kind of day, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
@@ -105,7 +105,7 @@ The one **Fuel** note the home shows today. It is another one tomorrow, and stro
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
-Something small that Mavie suggests by themselves on a calm home, such as the **Boredom Question**. There is at most one a day, never by a push, and no answer is fine too.
+Something small that Mavie suggests by themselves on a calm home. The only one is that of the **Target Review**. There is at most one a day, never by a push, and no answer is fine too.
 _Avoid_: Suggestion, tip, offer (as its name)
 
 **Target Review**:
@@ -115,10 +115,6 @@ _Avoid_: Assessment, evaluation, progress
 **Company**:
 Something to enjoy along the way, such as music, an episode, a podcast or an audiobook. Mavie names one in a single line when it is time to move, another one each day, and only what fits the **Movement Places**. There is nothing to answer, and Mavie never asks what the owner likes, or whether they did it.
 _Avoid_: Theme, motivation, reward, challenge
-
-**Boredom Question**:
-"What got boring?", a **Proposal** after four days in a row on which the **Nudges** for **Movement** got no response. The answer changes the time, the messages or the activity at once. A response is always the owner's. It is anything they say about moving, on any day and at any time: a **Check-in**, **Setting Off**, a **Tiny Version**, a **Meeting**, **Rest**, another **Conscious Skip**, or a day that becomes a **Home Day** or an **Office Day**. Once a **Nudge** went out that day, it is also anything else about **Movement**, such as another **Movement Slot**, or using the app within an hour of one. Nothing the owner sees tells why Mavie asks.
-_Avoid_: Survey, feedback
 
 **Comeback**:
 What Mavie does about a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
