@@ -5,7 +5,6 @@ include!(concat!(env!("OUT_DIR"), "/i18n/mod.rs"));
 
 mod api;
 mod app;
-mod boredom;
 mod celebrations;
 mod clock;
 mod components;
@@ -45,7 +44,6 @@ mod slots;
 mod status_bar;
 mod storage;
 mod test_week;
-mod theme;
 mod times;
 mod tiny_versions;
 mod updates;

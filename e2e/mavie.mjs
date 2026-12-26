@@ -252,7 +252,7 @@ class Mavie {
     return this.main.locator("button:not(nav button, [data-proposal] button, [data-foot] button)");
   }
 
-  /** What Mavie proposes by themselves on a calm home, such as a Theme. */
+  /** What Mavie proposes by themselves on a calm home, such as two days a week. */
   get proposal() {
     return this.main.locator("[data-proposal]");
   }

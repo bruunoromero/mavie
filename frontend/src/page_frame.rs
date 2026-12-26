@@ -15,10 +15,9 @@ pub const FRAME_ID: &str = "pages";
 /// For a field that the title of its page already names.
 pub const PAGE_TITLE_ID: &str = "page-title";
 
-/// Slides up over the hill, and down again when it is pulled or closed. Some sky stays visible
-/// above it only if the iPhone draws the app behind its clock (`--inset-page` in style/theme.css).
-/// An inner page slides in from the right, within it. A page that takes the place of another one
-/// is there at once.
+/// Slides up over the hill to right below the iPhone's clock, and down again when it is pulled or
+/// closed. Its corners are only round while it is away from there. An inner page slides in from the
+/// right, within it. A page that takes the place of another one is there at once.
 ///
 /// `view` gives what is in a page, and gets whether that lies below another one: a [`PageBody`],
 /// and what must stay in view above it. What takes a finger for itself there tells the
@@ -40,7 +39,7 @@ where
             id=FRAME_ID
             node_ref=frame
             data-is-away=move || edge.shows_home.get().to_string()
-            class="fixed z-10 inset-x-0 top-page bottom-0 mx-auto max-w-app animate-slide-up overflow-clip rounded-t-page bg-sheet shadow-page data-[is-away=true]:[--radius-page:var(--radius-sheet)]"
+            class="fixed z-10 inset-x-0 top-[env(safe-area-inset-top)] bottom-0 mx-auto max-w-app animate-slide-up overflow-clip bg-sheet shadow-page data-[is-away=true]:rounded-t-sheet"
             on:touchstart=move |event| gestures.began(&event)
             on:touchmove=move |event| gestures.moved(&event)
             on:touchend=move |event| gestures.ended(&event)
@@ -115,7 +114,7 @@ where
         <main
             node_ref=page
             inert=is_covered
-            class="absolute inset-0 flex flex-col rounded-t-page bg-sheet shadow-page"
+            class="absolute inset-0 flex flex-col bg-sheet shadow-page"
         >
             {header}
             {view(layer.page, is_covered)}

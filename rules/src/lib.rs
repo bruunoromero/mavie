@@ -13,6 +13,7 @@ mod celebration;
 mod chance;
 mod clock;
 mod comeback;
+mod company;
 mod days;
 mod fuel;
 mod giving_way;
@@ -55,6 +56,7 @@ pub use clock::Silence;
 pub use clock::day_of;
 use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
+pub use company::Company;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
 use fuel::Notes;
@@ -180,14 +182,13 @@ pub enum Action {
     /// Changes one of the settings from now on. It changes nothing if there is a
     /// [`Settings::conflict`].
     Set(Setting),
-    /// Accepts the Theme that Mavie offers today, until its fortnight ends. It names the Theme, so
-    /// that a late request accepts no other.
+    /// What only an older app still says, about a Theme that an older version offered. It changes
+    /// nothing, and neither do the next two.
     AcceptTheme(Theme),
-    /// Declines it, which is final for the fortnight.
     DeclineTheme(Theme),
-    /// Ends an accepted Theme before its fortnight does.
     EndTheme(Theme),
-    /// Answers the Boredom Question, or closes it. It does nothing if that doesn't stand today.
+    /// What only an older app still says, to a question that an older version asked. It does
+    /// nothing if that doesn't stand today.
     AnswerBoredom(BoredomAnswer),
 }
 
@@ -261,8 +262,10 @@ pub struct State {
     bottles: Bottles,
     water_nudges: WaterNudges,
     wordings: Wordings,
+    /// Only kept, because an older version stored it.
     themes: Themes,
     proposed: Option<Proposed>,
+    /// The same.
     boredom: Boredom,
     absences: Absences,
     /// On how many days Mavie proposed to move on two days a week.
@@ -314,13 +317,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
-    state.themes.begin(day_of(now));
     absence::begin(&mut state);
     let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
-    let is_opening = event == Event::AppOpened;
     if is_use {
         absence::note_use(&mut state, now);
-        boredom::note_use(&mut state, &event, now);
     }
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
@@ -365,20 +365,16 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
-        Event::Owner(Action::SetAnime(_)) => {}
+        Event::Owner(
+            Action::SetAnime(_)
+            | Action::AcceptTheme(_)
+            | Action::DeclineTheme(_)
+            | Action::EndTheme(_),
+        ) => {}
         Event::Owner(
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
         Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
-        Event::Owner(Action::AcceptTheme(theme)) => {
-            if proposal::take_answer(&mut state, Proposal::Theme(theme), now) {
-                state.themes.accept(theme, day_of(now));
-            }
-        }
-        Event::Owner(Action::DeclineTheme(theme)) => {
-            proposal::take_answer(&mut state, Proposal::Theme(theme), now);
-        }
-        Event::Owner(Action::EndTheme(theme)) => state.themes.end(theme),
         Event::Owner(Action::AnswerBoredom(answer)) => boredom::answer(&mut state, answer, now),
         // Counted above.
         Event::AppOpened => {}
@@ -386,11 +382,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             // The test push first, because the test measures how soon it arrives.
             pushes.extend(state.test_weeks.take_due(now));
             pushes.extend(morning_push::take_due(&mut state, now));
-            let nudge = nudges::take_due(&mut state, now);
-            if nudge.is_some() {
-                boredom::nudged(&mut state, now);
-            }
-            pushes.extend(nudge);
+            pushes.extend(nudges::take_due(&mut state, now));
             // After those for Movement, which both stay away from.
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
@@ -418,7 +410,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             });
             if current.subscription == subscription {
                 current.gone = true;
-                boredom::pushes_got_lost(&mut state, now);
             }
         }
     }
@@ -428,7 +419,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     meal_push::plan(&mut state, now);
     water_nudges::plan(&mut state, now);
     if is_use {
-        proposal::make(&mut state, is_opening, now);
+        proposal::make(&mut state, now);
     }
     let wakes = [
         state.test_weeks.next_wake(),

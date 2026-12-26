@@ -2,17 +2,9 @@
 // that nobody sees, and only when that is a new one (docs/iphone.md). What iOS then makes of it can't
 // be checked here.
 import { makeUpTouch } from "./finger.mjs";
-import { FRIDAY, LINE, expect, movingAt, notes, test } from "./mavie.mjs";
+import { FRIDAY, expect, movingAt, notes, test } from "./mavie.mjs";
 
 const SKIES = ["08:00", "14:00", "18:30", "22:00"];
-/** As on an iPhone that draws the app behind its clock, which is one that got it before December 2026. */
-const BEHIND_CLOCK = { top: 62, bottom: 34 };
-
-const drawBehindClock = async (mavie) => {
-  const browser = await mavie.context.newCDPSession(mavie.page);
-  await browser.send("Emulation.setSafeAreaInsetsOverride", { insets: BEHIND_CLOCK });
-};
-
 /** What WebKit looks for: what lies above everything else in the middle, 4 pixels from the top. */
 const strip = (page) =>
   page.evaluate(() => {
@@ -142,29 +134,15 @@ test("the strip gets dark with the page below the menu of a note", async ({ mavi
   await expect(async () => stripFits(mavie, "without")).toPass();
 });
 
-test("what is at the top keeps its distance, drawn behind the clock or not", async ({ mavie, browserName }) => {
-  test.skip(browserName === "webkit", "it can't pretend to have a safe area");
+test("a page begins right at the strip, and the icons keep clear of it", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 15:00`, { fuel: notes(3) });
-  const page = await mavie.open();
-  await expect(mavie.button("Suas notas")).toBeVisible();
-  const top = async (part) => (await part.boundingBox()).y;
-  const icons = mavie.button("Suas notas");
-  const measure = async () => {
-    const iconsAt = await top(icons);
-    const shade = await page.locator("[data-clock-shade]").evaluate((it) => it.offsetHeight);
-    await mavie.tap("Suas notas");
-    await mavie.pageRests();
-    const pageAt = await top(mavie.frame);
-    await expect(mavie.main.getByText(`${LINE} 1`)).toBeVisible();
-    await mavie.tap("Fechar");
-    await mavie.isHome();
-    return { iconsAt, pageAt, shade };
-  };
-  // The page takes all the room there is, right below the strip of its own colour.
-  expect(await measure()).toEqual({ iconsAt: 10, pageAt: 0, shade: 0 });
-  // As before: some sky stays above the page, and a shade behind the white clock.
-  await drawBehindClock(mavie);
-  expect(await measure()).toEqual({ iconsAt: 72, pageAt: 78, shade: 93 });
+  await mavie.open();
+  const icon = mavie.button("Suas notas");
+  await expect(icon).toBeVisible();
+  expect((await icon.boundingBox()).y).toBe(10);
+  await icon.tap();
+  await mavie.pageRests();
+  expect((await mavie.frame.boundingBox()).y).toBe(0);
 });
 
 test("the app asks iOS for no place behind the clock", async ({ mavie }) => {

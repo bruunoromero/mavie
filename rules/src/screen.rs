@@ -1,9 +1,9 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal, Habit,
-    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings,
-    State, TestLog, Theme, TinyVersion, answer_on, comeback, day_of, days, days_moved, fuel,
+    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
+    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
+    Settings, State, TestLog, TinyVersion, answer_on, comeback, day_of, days, days_moved, fuel,
     launch_sequence, meeting, meeting::MeetingShown, nudges, proposal, skip, sky::NIGHT_FROM,
     timestamp, unanswered_slot, water,
 };
@@ -19,7 +19,9 @@ const CELEBRATED_WITHIN: SignedDuration = SignedDuration::from_secs(10);
 pub const BOTTLE_UNDO_OFFERED_FOR: Duration = Duration::from_secs(10);
 
 /// What the owner sees. The backend sends it and the frontend renders it. Either can be the
-/// older one, so a new field needs a default, and must be one that an older app can ignore.
+/// older one, so a new field needs a default, and must be one that an older app can ignore. None
+/// may be called `theme`, `offered_theme`, `themes_to_choose` or `asks_what_got_boring`: older apps
+/// still read what those once were.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
     /// The day it was made for.
@@ -107,19 +109,9 @@ pub struct Screen {
     /// to [`Screen::proposal`].
     #[serde(default)]
     pub(crate) proposes_two_days: bool,
-    /// The Theme that waits for an answer today. When to show it is up to [`Screen::proposal`].
+    /// The Company of today. When to name it is up to [`Screen::company`].
     #[serde(default)]
-    pub(crate) offered_theme: Option<Theme>,
-    /// The Theme that the owner accepted, until its fortnight ends.
-    #[serde(default)]
-    pub theme: Option<Theme>,
-    /// Whether the Boredom Question waits for an answer today. When to show it is up to
-    /// [`Screen::proposal`].
-    #[serde(default)]
-    pub(crate) asks_what_got_boring: bool,
-    /// The Themes that the owner can choose from if that is the activity.
-    #[serde(default)]
-    pub themes_to_choose: Vec<Theme>,
+    pub(crate) company: Option<Company>,
 }
 
 impl Screen {
@@ -224,8 +216,8 @@ impl Screen {
     }
 
     /// Whether this newer screen proves that `action`, taken at `at`, was not saved.
-    /// About a check-in, another day's screen proves nothing. Notes and an accepted Theme
-    /// belong to no day, and what a day is stays the same whenever it is asked.
+    /// About a check-in, another day's screen proves nothing. Notes belong to no day,
+    /// and what a day is stays the same whenever it is asked.
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
@@ -243,11 +235,14 @@ impl Screen {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
             Action::Set(setting) => !self.settings.has(*setting),
-            Action::EndTheme(theme) => self.theme == Some(*theme),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
-            // Only an older app sends it, and it changes nothing.
-            Action::SetAnime(_) => false,
+            // Only an older app sends them, and no screen shows them.
+            Action::SetAnime(_)
+            | Action::AcceptTheme(_)
+            | Action::DeclineTheme(_)
+            | Action::EndTheme(_)
+            | Action::AnswerBoredom(_) => false,
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
             }
@@ -263,10 +258,6 @@ impl Screen {
             Action::InMeeting if self.checked_in || self.is_office_day() => false,
             Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
             Action::EndMeeting => self.meeting.is_some_and(|meeting| !meeting.ended),
-            // An offer that is gone proves nothing: its place may have been switched off.
-            Action::AcceptTheme(theme) => self.theme != Some(*theme),
-            Action::DeclineTheme(theme) => self.offered_theme == Some(*theme),
-            Action::AnswerBoredom(_) => self.asks_what_got_boring,
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
         }
@@ -301,15 +292,6 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
     let proposal = proposal::standing(state, day_of(now));
     let tiny = launch_sequence::tiny_version(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
-    let asks_what_got_boring =
-        proposal == Some(Proposal::BoredomQuestion) && state.boredom.is_shown();
-    let themes_to_choose = if asks_what_got_boring {
-        state
-            .themes
-            .choices(day_of(now), state.settings.movement_places)
-    } else {
-        Vec::new()
-    };
     Screen {
         day: day_of(now),
         habit,
@@ -338,12 +320,6 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         settings: state.settings.clone(),
         up_until: up_until(state, now),
         proposes_two_days: proposal == Some(Proposal::TwoDays),
-        offered_theme: match proposal {
-            Some(Proposal::Theme(theme)) => Some(theme),
-            _ => None,
-        },
-        theme: state.themes.current(day_of(now)),
-        asks_what_got_boring,
-        themes_to_choose,
+        company: Company::of_day(day_of(now), state.settings.movement_places),
     }
 }
