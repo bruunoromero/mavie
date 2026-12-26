@@ -42,6 +42,7 @@ mod settings;
 mod sign_in;
 mod sky;
 mod slots;
+mod status_bar;
 mod storage;
 mod test_week;
 mod theme;

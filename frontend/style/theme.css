@@ -54,6 +54,15 @@
   --text-small--line-height: 1.3;
 
   --radius-sheet: 30px;
+  /* A page over the home begins right below the iPhone's clock and has the strip there in its own
+     colour. Where the app is drawn behind the clock, as when it was added to the Home Screen before
+     December 2026, the safe area isn't 0: some sky then stays above the page, and its corners are
+     round. Elsewhere they are only round while the page is away from its place (page_frame.rs). */
+  --inset-page: min(
+    100 * env(safe-area-inset-top),
+    max(--spacing(13.5), env(safe-area-inset-top) + --spacing(4))
+  );
+  --radius-page: min(100 * env(safe-area-inset-top), var(--radius-sheet));
   --radius-action: 20px;
   --radius-card: 18px;
 
@@ -158,6 +167,8 @@
   --color-treadmill: #22303a;
   --color-treadmill-screen: #ffd34d;
   --color-dim: rgb(0 0 0 / 0.4);
+  /* The sheet below it. */
+  --color-sheet-dimmed: color-mix(in srgb, var(--color-sheet), #000 40%);
 
   /* These follow the sky. The afternoon is here and the others are below. */
   --color-sky-top: #8fd3ee;
@@ -175,7 +186,7 @@
   --color-floor: #c39468;
   --color-wood: #86583c;
   --color-trail: #f0dcb4;
-  /* Behind the iPhone's clock, which is always white there. */
+  /* Behind the iPhone's clock where the app is drawn there, which makes the clock white. */
   --color-status-bar: #3585ad;
 }
 

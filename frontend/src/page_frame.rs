@@ -6,6 +6,7 @@ use crate::{
     page_gestures::PageGestures,
     page_layers::{Layer, Layers, Role},
     pages::Pages,
+    status_bar::TopEdge,
 };
 use leptos::{html, prelude::*};
 use mavie_rules::Page;
@@ -14,7 +15,8 @@ pub const FRAME_ID: &str = "pages";
 /// For a field that the title of its page already names.
 pub const PAGE_TITLE_ID: &str = "page-title";
 
-/// Slides up over the hill, whose sky stays visible above it, and down again when it is pulled or
+/// Slides up over the hill, whose sky stays visible above it only if the iPhone draws the app behind
+/// its clock (`--inset-page` in style/theme.css), and down again when it is pulled or
 /// closed. An inner page slides in from the right, within it. A page that takes the place of
 /// another one is there at once.
 ///
@@ -29,14 +31,16 @@ where
 {
     let frame = NodeRef::new();
     let layers = Layers::new(pages);
-    let gestures = PageGestures::new(frame, layers, pages);
+    let edge = expect_context::<TopEdge>();
+    let gestures = PageGestures::new(frame, layers, pages, edge.shows_home);
     provide_context(gestures);
     view! {
         // Clipped rather than hidden: typing can't scroll what is clipped.
         <div
             id=FRAME_ID
             node_ref=frame
-            class="fixed z-10 inset-x-0 top-[max(--spacing(13.5),calc(env(safe-area-inset-top)+--spacing(4)))] bottom-0 mx-auto max-w-app animate-slide-up overflow-clip rounded-t-sheet bg-sheet shadow-page"
+            data-is-away=move || edge.shows_home.get().to_string()
+            class="fixed z-10 inset-x-0 top-page bottom-0 mx-auto max-w-app animate-slide-up overflow-clip rounded-t-page bg-sheet shadow-page data-[is-away=true]:[--radius-page:var(--radius-sheet)]"
             on:touchstart=move |event| gestures.began(&event)
             on:touchmove=move |event| gestures.moved(&event)
             on:touchend=move |event| gestures.ended(&event)
@@ -111,7 +115,7 @@ where
         <main
             node_ref=page
             inert=is_covered
-            class="absolute inset-0 flex flex-col rounded-t-sheet bg-sheet shadow-page"
+            class="absolute inset-0 flex flex-col rounded-t-page bg-sheet shadow-page"
         >
             {header}
             {view(layer.page, is_covered)}

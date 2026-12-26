@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- frontend/src/sky.rs changes it with the sky. -->
+    <!-- frontend/src/status_bar.rs changes it with what is at the top. -->
     <meta name="theme-color" content="#17453b" />
-    <!-- Lets the picture reach behind the iPhone's status bar. -->
+    <!-- Never add `apple-mobile-web-app-status-bar-style` with `black-translucent`: iOS then blurs
+         the top of the app (docs/iphone.md), and remembers it until the app is added again. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />

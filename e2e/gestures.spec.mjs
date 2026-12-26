@@ -2,7 +2,7 @@
 import { makeUpTouch, putFinger } from "./finger.mjs";
 import { FRIDAY, LINE, expect, notes, test } from "./mavie.mjs";
 
-const HEADER = [120, 80];
+const HEADER = [120, 30];
 const CONTENT = [200, 300];
 /** In the content, but on no note, which could count a finger there as held. */
 const BESIDE = [385, 300];

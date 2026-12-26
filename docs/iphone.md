@@ -4,7 +4,7 @@ What the owner's iPhone does with a web app on its Home Screen, where it surpris
 
 How sure each point is:
 
-- **[source]** read in WebKit's source, at commit `c519ce88`. Paths are below its `Source/`.
+- **[source]** read in WebKit's source, at commit `c519ce88`, or `2b0a065b` for the strip behind the clock. Paths are below its `Source/`.
 - **[tried]** seen in Playwright's WebKit on Linux: the same engine, without what iOS adds.
 - **[reported]** by others, or by WebKit's bug tracker.
 - **[guess]** ours.
@@ -58,3 +58,21 @@ Nobody outside Apple can read the app that hosts Home Screen web apps. Whatever 
 - WebKit may draw an early frame again right before an animation from `element.animate()` ends [tried]. So `page_motion.rs` avoids ends that fall on a frame.
 - What is transformed becomes what `position: fixed` inside it goes by, so take the transform off at rest.
 - An animation in a hidden app may never finish. Don't rely on `finish` alone.
+
+## Behind the clock
+
+Researched on 26 December 2026. Nobody has seen Mavie's own strip on an iPhone yet.
+
+- Since iOS 26 the top of a Home Screen app is blurred, down to about 105 pixels, unless WebKit has a colour for the strip behind the clock (`_shouldHideTopScrollPocket` in `WKWebViewIOS.mm`) [source, reported].
+- With `apple-mobile-web-app-status-bar-style` set to `black-translucent` the app is drawn behind the clock, there is no such strip, and the blur stays whatever the page does [reported]. Apple calls that style deprecated and asks to remove it ([bug 317153](https://bugs.webkit.org/show_bug.cgi?id=317153)). WebKit's source doesn't have the name: the host reads it.
+- The host reads it when the app is added to the Home Screen, and never again [reported by many]. Everything else here follows the page, so the strip's colour can change with any update.
+- Without the style, the app begins below the clock: on a screen of 402 by 874 the page has 402 by 812 and `env(safe-area-inset-top)` is 0. With it, that is 62 [reported, on devices and in the Simulator]. So the safe area tells the two apart, also in styles.
+- Leaving the style out isn't enough: without a fixed element that qualifies, the blur stays [source, one report from an iPhone]. Some report that it was enough, and may have had such an element.
+- **WebKit takes the colour from one element**: the one above everything else in the middle, 4 pixels from the top, also if it takes no taps. It, or what it is in, must be `fixed` or `sticky`, at least 90% as wide as the screen, not hidden and not nearly transparent. If it is more than 10 pixels high and wide, its `background-color` counts, without looking at what is drawn (`LocalFrameView::fixedContainerEdges`) [source]. So one with `background-clip: text` gives its colour and draws nothing, which worked on two iPhones, with iOS 26 and 27 [reported].
+- What fills the screen above it, such as the dark layer behind a menu, keeps the colour from before (`preferExistingColor`) [source]. So the strip is above that too, and gets the darker colour itself.
+- **It looks again when a fixed element comes or goes**, or one with a layer of its own is drawn anew (`didAddOrRemoveViewportConstrainedObjects`, `setNeedsFixedContainerEdgesUpdateIfNeeded`) [source]. One that only changed its colour kept the old one on an iPhone with iOS 27.2 ([open-webui 36024](https://github.com/open-webui/open-webui/pull/36024)) [reported]. So `StatusBar` puts a new element there for each colour. An iPad looks only until the first tap [source].
+- iOS fades from one colour to the next within 0.1 seconds (`WKColorExtensionView.mm`) [source], and makes the clock dark or white to fit [reported, in the Simulator].
+- `theme-color` has no part in this in the source. Some report that the strip follows it, and iOS 18 went by it [reported], so it always gets the same colour.
+- The best collection of all this, with pictures: [ios-pwa-top-blur](https://github.com/rexdotsh/ios-pwa-top-blur).
+
+If the haze is still there after Mavie was added again, or the strip has the wrong colour, try in this order, each with an ordinary update: let the element draw its colour (without `bg-clip-text`), make it higher, take it away for two frames at each change.
