@@ -12,7 +12,7 @@ use jiff::{
     tz::TimeZone,
 };
 use mavie_rules::{
-    Action, Event, Outcome, Push, Screen, State, SubscriptionFingerprint, day_of, handle, screen,
+    Action, Event, Outcome, Push, State, SubscriptionFingerprint, day_of, handle, screen,
 };
 use serde_json::{Value, json};
 use std::{
