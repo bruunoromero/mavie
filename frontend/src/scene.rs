@@ -5,7 +5,7 @@ use crate::{
     flowers::Flowers,
     mavie::Mavie,
     motion::Pose,
-    places::{Gym, Mat, Place, Room},
+    places::{Gym, Mat, Place, Room, Trail},
 };
 use leptos::prelude::*;
 use mavie_rules::{Celebration, Sky};
@@ -33,15 +33,16 @@ pub fn Scene(
         .into_any(),
         Place::Room => view! { <Room sky /> }.into_any(),
         Place::Gym => view! { <Gym sky /> }.into_any(),
+        Place::Trail => view! { <Trail /> }.into_any(),
         Place::Mat => view! { <Mat sky /> }.into_any(),
     };
-    let has_shoes = Signal::derive(move || place.get() == Place::Gym);
+    let has_shoes = Signal::derive(move || place.get().has_shoes());
     let x = Signal::derive(move || place.get().of_mavie().0);
     let y = Signal::derive(move || place.get().of_mavie().1);
     view! {
         <div class="relative shrink-0 grow basis-52.5 bg-linear-to-b/srgb from-sky-top to-sky-low">
             <svg class="absolute inset-0 size-full" aria-hidden="true">
-                <Show when=move || place.get() == Place::Hill>
+                <Show when=move || place.get().is_outdoors()>
                     {move || view! { <Heavens sky=sky.get() /> }}
                 </Show>
                 <Layer>

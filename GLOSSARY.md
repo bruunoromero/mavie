@@ -41,11 +41,11 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**, such as one **Treadmill Episode** or ten minutes at home. It counts as a full success, and nothing tells afterwards which one it was.
+A deliberately small way of doing a **Habit**, such as one **Treadmill Episode**, ten minutes at home or a short walk outside. Those offered follow the **Movement Places**, three at most and always at least one. It counts as a full success, and nothing tells afterwards which one it was.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
-One episode of whatever the owner likes to watch, seen while walking on the treadmill. It is the first **Tiny Version** offered for **Movement**. Mavie never asks what they watch, or remembers it.
+One episode of whatever the owner likes to watch, seen while walking on the treadmill. It is the first **Tiny Version** offered for **Movement**, if the treadmill is one of the **Movement Places**. Mavie never asks what they watch, or remembers it.
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
@@ -71,6 +71,10 @@ _Avoid_: Workday, rest day
 **Movement Slot**:
 The rough part of a **Home Day** the owner picks that morning for **Movement**: before work, lunch or after work.
 _Avoid_: Schedule, appointment, workout time
+
+**Movement Place**:
+Where the owner moves: the gym, the treadmill, at home or outside. They tick theirs, at least one, and Mavie only suggests what can be done there. Until they change it, all but outside are ticked. Where Mavie stands in the picture is something else.
+_Avoid_: Place (alone), location, venue
 
 **Usual Slot**:
 The **Movement Slot** the owner picked on most days, or after work until they picked one. It stands when Mavie's question gets no answer.

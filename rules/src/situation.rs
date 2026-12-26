@@ -61,7 +61,8 @@ impl Screen {
             Mood::Happy => Situation::Started,
             Mood::Asleep if self.is_resting() => Situation::Resting,
             Mood::Asleep | Mood::Ready if self.is_at_second_step(today) => {
-                self.tiny.map_or(Situation::OnTheWay, Situation::Tiny)
+                let tiny = self.chosen_tiny();
+                tiny.map_or(Situation::OnTheWay, Situation::Tiny)
             }
             Mood::Asleep => Situation::Night,
             Mood::Ready => match today {

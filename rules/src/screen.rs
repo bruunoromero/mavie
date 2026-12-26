@@ -77,6 +77,9 @@ pub struct Screen {
     /// and its check-in is the same.
     #[serde(default)]
     pub(crate) tiny: Option<TinyVersion>,
+    /// The same, for one that older apps can't read. `tiny` is then empty.
+    #[serde(default)]
+    pub(crate) newer_tiny: Option<TinyVersion>,
     /// The last meeting, for as long as the Launch Sequence goes by it.
     #[serde(default)]
     pub(crate) meeting: Option<MeetingShown>,
@@ -253,8 +256,8 @@ impl Screen {
             Action::Answer(answer) => self.answer != Some(*answer) || self.resting,
             Action::Rest => !self.resting,
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.tiny.is_some() || self.resting,
-            Action::ShrinkTo(tiny) => self.tiny != Some(*tiny) || self.resting,
+            Action::SetOff => !self.set_off || self.chosen_tiny().is_some() || self.resting,
+            Action::ShrinkTo(tiny) => self.chosen_tiny() != Some(*tiny) || self.resting,
             // These hide a meeting, so nothing proves that it is missing.
             Action::InMeeting if self.checked_in || self.is_office_day() => false,
             Action::InMeeting => self.meeting.is_none_or(|meeting| !meeting.is_running(at)),
@@ -296,6 +299,7 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
     let proposal = proposal::standing(state, day_of(now));
+    let tiny = launch_sequence::tiny_version(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     let asks_what_got_boring =
         proposal == Some(Proposal::BoredomQuestion) && state.boredom.is_shown();
@@ -322,7 +326,8 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
         set_off: launch_sequence::is_at_second_step(state, day_of(now)),
-        tiny: launch_sequence::tiny_version(state, day_of(now)),
+        tiny: tiny.filter(|tiny| tiny.is_known_to_every_app()),
+        newer_tiny: tiny.filter(|tiny| !tiny.is_known_to_every_app()),
         meeting: meeting::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),

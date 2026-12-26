@@ -15,8 +15,9 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Event::{self, AppOpened, Owner, PhoneGone, PhoneSaved},
     Habit::Movement,
+    MovementPlace,
     MovementSlot::AfterWork,
-    Page, Proposal, Screen,
+    Page, Proposal, Screen, Setting,
     Situation::Question,
     SubscriptionFingerprint,
     Theme::{
@@ -106,6 +107,16 @@ fn any_word_about_movement_after_the_first_nudge_is_a_response() {
 fn moving_the_slots_is_a_response_too() {
     let moved = move_slot(AfterWork, "18:30");
     assert!(!asks_after(&[("2026-12-29 21:00", Owner(moved))]));
+}
+
+#[test]
+fn choosing_where_to_move_is_one_only_once_a_nudge_went_out() {
+    let place = MovementPlace::Outside;
+    let turned_on = Action::Set(Setting::MovementPlace { place, is_on: true });
+    let answered = [("2026-12-29 21:00", Owner(turned_on.clone()))];
+    assert!(!asks_after(&answered));
+    let too_early = [("2026-12-29 09:00", Owner(turned_on))];
+    assert!(asks_after(&too_early));
 }
 
 #[test]

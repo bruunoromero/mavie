@@ -4,6 +4,7 @@ use crate::{
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
+    movement_places::MovementPlacesSetting,
     notifications::{Notifications, Status},
     notifications_view::NotificationsView,
     pages::Pages,
@@ -44,6 +45,7 @@ pub fn Settings(
             <PushLog logs />
             <HomeWeekdaysSetting backend changes />
             <Days backend />
+            <MovementPlacesSetting changes />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
             <ThemeSetting backend />

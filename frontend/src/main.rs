@@ -19,6 +19,7 @@ mod home;
 mod mavie;
 mod meals;
 mod motion;
+mod movement_places;
 mod no_screen;
 mod note_hold;
 mod note_menu;

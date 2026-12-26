@@ -229,6 +229,7 @@ fn word(action: &Action) -> Word {
             Setting::SlotTime { .. }
             | Setting::FirstNudge(_)
             | Setting::Weekday { .. }
+            | Setting::MovementPlace { .. }
             | Setting::MovementTarget(_)
             | Setting::NoteInEveryNudge(_),
         ) => Word::AboutAsking,

@@ -1,4 +1,5 @@
-//! Rows of the settings that hold a value to change in place: a time, a number, or one of a few.
+//! Rows of the settings that hold a value to change in place: a time, a number, one of a few, or
+//! on and off.
 //! Each change is saved at once. If it doesn't go together with the rest, Mavie says so below it.
 
 use crate::{
@@ -87,6 +88,14 @@ impl Changes {
         self.is_typed.get() | is_waiting | has_conflict
     }
 
+    /// What couldn't be, if it is about the same as `about`, whose value doesn't matter.
+    fn conflict_about(self, about: Setting) -> Memo<Option<(Setting, Conflict)>> {
+        Memo::new(move |_| {
+            let conflict = self.conflict.get();
+            conflict.filter(|(wanted, _)| wanted.is_about_same(about))
+        })
+    }
+
     /// What is saved, by what `read` makes of the settings. It stays the same until that changes,
     /// so a screen that is loaded again never touches a field.
     pub fn saved<T: Clone + PartialEq + Send + Sync + 'static>(
@@ -112,10 +121,7 @@ fn Field(
     children: Children,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let conflict = Memo::new(move |_| {
-        let conflict = changes.conflict.get();
-        conflict.filter(|(wanted, _)| wanted.is_about_same(about))
-    });
+    let conflict = changes.conflict_about(about);
     let place = NodeRef::<html::Div>::new();
     // What couldn't be must not stay in the field as if it were saved, also when the owner simply
     // goes on with another one.
@@ -179,6 +185,7 @@ fn Field(
 fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
     let time = wanted.time().map(clock_time).unwrap_or_default();
     let words = match clash {
+        Clash::NoPlaceLeft => t_string!(i18n, conflict.no_place_left),
         Clash::OutOfRange => {
             let (least, most) = Settings::bottle_sizes().into_inner();
             return t_string!(i18n, conflict.out_of_range, least, most);
@@ -349,5 +356,64 @@ pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
                 {choices.collect_view()}
             </select>
         </Field>
+    }
+}
+
+/// On or off, with one tap. If it can't be, it stays as it is, and there is nothing to answer.
+#[component]
+pub fn SwitchField(
+    label: &'static str,
+    changes: Changes,
+    saved: Memo<Option<bool>>,
+    setting: impl Fn(bool) -> Setting + Copy + Send + 'static,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    // It doesn't flicker while the screen is loaded again.
+    let is_on = Memo::new(move |was: Option<&bool>| {
+        let was = was.copied().unwrap_or_default();
+        saved.get().unwrap_or(was)
+    });
+    let switch = move |_| {
+        if let Some(is_on) = saved.get_untracked() {
+            changes.want(setting(!is_on));
+        }
+    };
+    let conflict = changes.conflict_about(setting(false));
+    let explanation = move || {
+        let (wanted, Conflict { clash, .. }) = conflict.get()?;
+        Some(view! { <p class="pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
+    };
+    let track = move || {
+        if is_on.get() {
+            "flex h-7 w-12 shrink-0 items-center justify-end rounded-full border-2 border-ink bg-ink px-1"
+        } else {
+            "flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-ink px-1"
+        }
+    };
+    let knob = move || {
+        if is_on.get() {
+            "size-4 rounded-full bg-card"
+        } else {
+            "size-4 rounded-full bg-ink"
+        }
+    };
+    // Each tap would take the focus from a button that is really disabled.
+    let is_waiting = move || changes.backend.busy.get().to_string();
+    view! {
+        <div>
+            <button
+                class="pressable flex min-h-14 w-full items-center justify-between gap-x-3 py-2 text-left font-medium"
+                role="switch"
+                aria-checked=move || is_on.get().to_string()
+                aria-disabled=is_waiting
+                on:click=switch
+            >
+                <span class="wrap-anywhere">{label}</span>
+                <span class=track>
+                    <span class=knob />
+                </span>
+            </button>
+            <div role="alert">{explanation}</div>
+        </div>
     }
 }

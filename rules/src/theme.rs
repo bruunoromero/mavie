@@ -46,7 +46,7 @@ impl Theme {
     ];
 
     /// Whether the owner can do it while they do that. The others need more than ten minutes at
-    /// home, or something else to listen to than the episode.
+    /// home, or something else to listen to than the episode. None goes along with the rest yet.
     fn fits(self, tiny: TinyVersion) -> bool {
         match tiny {
             TinyVersion::TreadmillEpisode => {
@@ -56,6 +56,7 @@ impl Theme {
                 self,
                 Self::NewPlaylist | Self::BackAndForth | Self::DanceFloor | Self::CharacterWorkout
             ),
+            TinyVersion::WalkOutside | TinyVersion::AtGym => false,
         }
     }
 }

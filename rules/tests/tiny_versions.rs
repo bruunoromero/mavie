@@ -1,5 +1,5 @@
-//! "Only something smaller today": an episode on the treadmill or ten minutes at home, in place
-//! of the way there.
+//! "Only something smaller today", in place of the way there. Which ones are offered is in
+//! `movement_places.rs`.
 
 mod common;
 
@@ -35,11 +35,6 @@ fn episode_and_then(actions: &[&Action]) -> Situation {
         mavie.owner("2026-12-25 13:10", (*action).clone());
     }
     mavie.situation("2026-12-25 13:10")
-}
-
-#[test]
-fn the_treadmill_episode_is_offered_first() {
-    assert_eq!(TinyVersion::ALL, [TreadmillEpisode, AtHome]);
 }
 
 #[test]

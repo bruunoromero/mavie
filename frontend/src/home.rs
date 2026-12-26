@@ -33,8 +33,9 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementSlot, Page, Proposal,
-    PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals, day_of,
+    Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, MovementPlace, MovementSlot,
+    Page, Proposal, PushTrouble, Screen, Situation, Sky, SlotTimes, Theme, TinyVersion, WayToMeals,
+    day_of,
 };
 
 /// What the sheet is about.
@@ -103,6 +104,9 @@ struct Today {
     unanswered_slot: Option<MovementSlot>,
     /// The note that a Comeback leads with.
     comeback_note: Option<String>,
+    /// What Mavie offers when it is to be something smaller.
+    tiny_versions: Vec<TinyVersion>,
+    way_leads_to: MovementPlace,
     /// The Theme that goes along with what there is to do now.
     theme: Option<Theme>,
     /// How the check-in was celebrated, if there is one and it is known.
@@ -220,6 +224,8 @@ pub fn Home(
                     slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
+                    tiny_versions: screen.tiny_versions(),
+                    way_leads_to: screen.way_leads_to(),
                     theme: screen.theme_to_go_with(&now).filter(|_| !is_detour),
                     celebration: screen.todays_celebration(),
                     opened: screen.opened_today(),
@@ -261,11 +267,10 @@ pub fn Home(
         Subject::Today(today) => match today.topic {
             Topic::CannotNow => Place::Room,
             Topic::ChangeSlot(from) if from.is_launch_sequence() => Place::Room,
-            Topic::Shrink(_)
-            | Topic::Now(Situation::OnTheWay | Situation::Tiny(TinyVersion::TreadmillEpisode)) => {
-                Place::Gym
+            Topic::Shrink(_) | Topic::Now(Situation::OnTheWay) => {
+                Place::to_move(today.way_leads_to)
             }
-            Topic::Now(Situation::Tiny(TinyVersion::AtHome)) => Place::Mat,
+            Topic::Now(Situation::Tiny(tiny)) => Place::to_move(tiny.place()),
             Topic::ChangeSlot(_)
             | Topic::Now(_)
             | Topic::Boredom
@@ -488,6 +493,14 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (AnyView, Option<AnyView>)
             t_string!(i18n, tiny.at_home_step),
             t_string!(i18n, tiny.at_home_step_lead),
         ),
+        Situation::Tiny(TinyVersion::WalkOutside) => (
+            t_string!(i18n, tiny.walk_step),
+            t_string!(i18n, tiny.walk_step_lead),
+        ),
+        Situation::Tiny(TinyVersion::AtGym) => (
+            t_string!(i18n, tiny.at_gym_step),
+            t_string!(i18n, tiny.at_gym_step_lead),
+        ),
         Situation::InMeeting => {
             let lead = match today.back_from_meeting {
                 Some(back) => t!(i18n, launch.meeting_back, time = clock_time(back)).into_any(),
@@ -552,6 +565,7 @@ fn actions(
         can_change_slot,
         slots,
         slot_times,
+        tiny_versions,
         ..
     } = today;
     let busy = backend.busy;
@@ -638,7 +652,7 @@ fn actions(
             {go_back(t_string!(i18n, launch.back))}
         }
     };
-    let shrink = move |from| {
+    let shrink = move |from, offered| {
         let pick = move |picked| {
             if from == Situation::Tiny(picked) {
                 detour.set(None);
@@ -647,7 +661,7 @@ fn actions(
             }
         };
         view! {
-            <TinyVersions disabled=busy on_pick=pick />
+            <TinyVersions offered disabled=busy on_pick=pick />
             {go_back(t_string!(i18n, launch.back))}
         }
     };
@@ -657,7 +671,7 @@ fn actions(
             return view! { {choices()} {go_back(t_string!(i18n, question.keep))} }.into_any();
         }
         Topic::CannotNow => return ways_out().into_any(),
-        Topic::Shrink(from) => return shrink(from).into_any(),
+        Topic::Shrink(from) => return shrink(from, tiny_versions).into_any(),
         // They have answers of their own.
         Topic::Boredom | Topic::PickTheme => return ().into_any(),
         Topic::Meals(view) => {
@@ -670,7 +684,7 @@ fn actions(
         Situation::Comeback => {
             let pick = move |picked| backend.act(Action::ShrinkTo(picked));
             view! {
-                <TinyVersions disabled=busy on_pick=pick />
+                <TinyVersions offered=tiny_versions disabled=busy on_pick=pick />
                 <ActionPair>{not_today()} {to_office()}</ActionPair>
             }
             .into_any()

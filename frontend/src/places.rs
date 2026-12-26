@@ -2,7 +2,7 @@
 //! phone shows only the middle.
 
 use leptos::prelude::*;
-use mavie_rules::Sky;
+use mavie_rules::{MovementPlace, Sky};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Place {
@@ -12,17 +12,37 @@ pub enum Place {
     Room,
     /// Where the owner is going, with shoes on.
     Gym,
+    /// The same, in the open.
+    Trail,
     /// At home, on a mat, where ten minutes are enough.
     Mat,
 }
 
 impl Place {
+    /// Where the owner moves. The treadmill is in the picture of the gym.
+    pub fn to_move(place: MovementPlace) -> Self {
+        match place {
+            MovementPlace::Gym | MovementPlace::Treadmill => Self::Gym,
+            MovementPlace::Home => Self::Mat,
+            MovementPlace::Outside => Self::Trail,
+        }
+    }
+
+    pub fn is_outdoors(self) -> bool {
+        matches!(self, Self::Hill | Self::Trail)
+    }
+
+    pub fn has_shoes(self) -> bool {
+        matches!(self, Self::Gym | Self::Trail)
+    }
+
     /// The left top corner of Mavie, so that they stand on the floor or the hill.
     pub fn of_mavie(self) -> (f64, f64) {
         match self {
             Self::Hill => (112., 150.),
             Self::Room => (112., 168.),
             Self::Gym => (98., 180.),
+            Self::Trail => (106., 186.),
             Self::Mat => (112., 174.),
         }
     }
@@ -55,6 +75,31 @@ pub fn Mat(sky: Signal<Sky>) -> impl IntoView {
     view! {
         <Indoors sky />
         <path class="fill-mat" d="M102 316h196l22 30H80z" />
+    }
+}
+
+/// Flat land with a path through it, so that it isn't taken for the hill. The sky is behind it.
+#[component]
+pub fn Trail() -> impl IntoView {
+    let tree = |x: u32, y: u32, size: f64| {
+        view! {
+            <g transform=format!("translate({x} {y}) scale({size})")>
+                <path class="stroke-wood" d="M0 2V-52" stroke-width="10" stroke-linecap="round" />
+                <circle class="fill-hill-near" cx="-17" cy="-62" r="24" />
+                <circle class="fill-hill-near" cx="18" cy="-66" r="26" />
+                <circle class="fill-hill-near" cx="0" cy="-90" r="28" />
+            </g>
+        }
+    };
+    view! {
+        <path class="fill-hill-far" d="M0 262Q70 240 160 258T400 246V400H0z" />
+        <path class="fill-hill-mid" d="M0 280Q200 268 400 280V400H0z" />
+        {tree(100, 292, 0.8)}
+        <path
+            class="fill-trail"
+            d="M10 400C50 330 110 312 190 306C250 301 266 293 248 285C240 281 243 277 250 274H258C254 280 262 283 278 288C324 304 352 350 362 400z"
+        />
+        {tree(330, 316, 1.25)}
     }
 }
 
