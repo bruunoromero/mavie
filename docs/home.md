@@ -35,7 +35,7 @@ What binds changes to what the home shows: skies, days, the question, the Launch
 
 ## Settings
 
-- What the owner can set is `Settings` in `rules/src/settings.rs`, and `Action::Set` changes one thing. Nothing else in `rules/` may name one of those times or targets: read them from `state.settings`, or from `Screen::settings`. The test week is the exception, and keeps its own (`docs/pushes.md`).
+- What the owner can set is `Settings` in `rules/src/settings.rs`, and `Action::Set` changes one thing. Nothing else in `rules/` may name one of those times or targets: read them from `state.settings`, or from `Screen::settings`.
 - A changed setting holds from now on. It never sends anything at once, not even with an alarm that comes late, changes a past day, reopens a celebration or brings a Comeback. The simulation checks that with owners who set things at random.
 - `Settings::conflict` says why something can't be set, and the nearest value that can. The app asks it before it saves; `handle` does nothing for a setting that conflicts. A new setting that depends on others needs its case in `clash`, or the pushes of two settings may meet. Two of them keep pushes from getting lost: the first Nudge leaves the question 15 minutes after the silent hours, and the Meal Question must still find room before them when it waits for a slot's last Nudge.
 - The day back from a Vacation is no `Setting`, but goes through `Changes` too. The app asks `Screen::days_back` for the limits, because an iPhone's field may offer any day, and `handle` ignores one outside them. A day that can't be stays in the field until the owner changes it: a tap on the start right after it would otherwise go by the suggested one.

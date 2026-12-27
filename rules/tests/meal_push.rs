@@ -59,7 +59,6 @@ fn it_goes_out_at_22_00_on_every_day_and_leads_to_the_question() {
     );
     let push = &asked[0].1;
     assert_eq!(push.opens, Page::Meals);
-    assert!(push.is_declarative());
     assert_eq!(push.address(), "/meals?tapped");
     assert_eq!(push.useful_for, Duration::from_secs(2 * 60 * 60));
     let json = r#"{"message":"meals","opens":"meals"}"#;

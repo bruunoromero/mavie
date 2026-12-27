@@ -208,7 +208,6 @@ fn pushes_of(mavie: &mut Mavie, day: &str) -> Vec<(String, Message, Option<Strin
         .into_iter()
         .filter(|(_, it)| !is_about_another_habit(it));
     let sent = about_movement.map(|(at, push)| {
-        assert!(push.is_declarative());
         assert_eq!(push.opens, Page::Home);
         let at = at.strip_prefix(day).unwrap().trim().to_owned();
         (at, push.message, push.note)

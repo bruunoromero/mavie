@@ -39,7 +39,6 @@ mod skip;
 mod sky;
 mod stored_names;
 mod target_review;
-mod test_week;
 mod tiny_version;
 mod turns;
 mod vacation;
@@ -88,8 +87,6 @@ pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
 pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
-use test_week::TestWeeks;
-pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 pub use tiny_version::TinyVersion;
 use vacation::Vacations;
 pub use water::BottleResponse;
@@ -147,13 +144,6 @@ pub enum Action {
     },
     /// Says that the owner is back early.
     EndVacation,
-    /// Asks for one push right now, to see whether it arrives. Each time sends another, on
-    /// purpose: a repeated test is harmless, and one that got lost can be tried again.
-    SendTest,
-    /// Starts a week of test pushes. While one runs, it changes nothing.
-    StartTestWeek,
-    /// Ends the running test early, if there is one.
-    StopTestWeek,
     /// Adds a note, or changes the one with the same id if it still has the text that the
     /// draft started from. If not, it changes nothing.
     WriteFuel(FuelDraft),
@@ -201,11 +191,6 @@ pub enum Event {
     PhoneSaved(SubscriptionFingerprint),
     /// The push service said that nothing sent to this subscription can arrive any more.
     PhoneGone(SubscriptionFingerprint),
-    /// The push service took the push of a test week with this number.
-    TestPushSent(u32),
-    /// The phone tells when a push of a test week arrived. That can be days later, more
-    /// than once, and before it is known that the push was sent.
-    TestPushReceived(Receipt),
 }
 
 /// Everything Mavie remembers. Callers store it as they get it and never look inside.
@@ -242,7 +227,6 @@ pub struct State {
     nudges: Nudges,
     nudge_notes: NudgeNotes,
     comeback_notes: ComebackNotes,
-    test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
     bottles: Bottles,
@@ -293,8 +277,7 @@ pub struct Outcome {
 
 /// Applies one event. `now` carries the owner's time zone.
 ///
-/// Repeating an event is harmless: requests are retried and alarms can fire twice. Only
-/// [`Action::SendTest`] does the same again.
+/// Repeating an event is harmless: requests are retried and alarms can fire twice.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
     state.remembers_since.get_or_insert(day_of(now));
@@ -339,9 +322,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
         Event::Owner(Action::GoOnVacation { back }) => vacation::go(&mut state, back, now),
         Event::Owner(Action::EndVacation) => vacation::end(&mut state, now),
-        Event::Owner(Action::SendTest) => pushes.push(Push::test()),
-        Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
-        Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
         Event::Owner(Action::WriteFuel(draft)) => state.fuel.write(draft, now),
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
@@ -353,10 +333,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
-            // The test push first, because the test measures how soon it arrives.
-            let test_push = state.test_weeks.take_due(now);
-            // In a Vacation it stays in the log as one that wasn't sent.
-            pushes.extend(test_push.filter(|_| !vacation::is_away(&state, day_of(now))));
             pushes.extend(morning_push::take_due(&mut state, now));
             pushes.extend(nudges::take_due(&mut state, now));
             // After those for Movement, which both stay away from.
@@ -367,8 +343,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
                 state.wordings.take_next(push, places);
             }
         }
-        Event::TestPushSent(number) => state.test_weeks.sent(number, now),
-        Event::TestPushReceived(receipt) => state.test_weeks.received(receipt, now),
         Event::PhoneSaved(subscription) => {
             // Only a new subscription can work again after the old one is gone.
             if state.phone.map(|phone| phone.subscription) != Some(subscription) {
@@ -389,7 +363,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             }
         }
     }
-    state.test_weeks.follow_phone(now);
     morning_push::plan(&mut state, now);
     nudges::plan(&mut state, now);
     meal_push::plan(&mut state, now);
@@ -399,7 +372,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         proposal::make(&mut state, now);
     }
     let wakes = [
-        state.test_weeks.next_wake(),
         state.morning_push.next_wake(),
         state.nudges.next_wake(),
         state.meal_push.next_wake(),

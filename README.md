@@ -64,13 +64,13 @@ Pushes use standard Web Push, with no account or setting to add: the backend mak
 
 iPhones offer pushes only to the app on the Home Screen, so a development server can't push to one. Locally, Chrome and Firefox use their own push services over the internet. A debug build also accepts a subscription whose endpoint is on `http://localhost`, for a fake push service. When a push can't be sent, the Worker's log says why.
 
-[`docs/setup.md`](docs/setup.md#week-long-push-test) explains the week of test pushes and how to read its result.
+[`docs/setup.md`](docs/setup.md#see-that-pushes-arrive) says how to know that they arrive.
 
 ### CPU time
 
 The Worker can't measure its own CPU time, so Cloudflare does: `wrangler.toml` turns on its logs, where each alarm that sends a push has a `cpuTimeMs`. [`docs/setup.md`](docs/setup.md#check-the-cpu-time) says where to look, and what a run stopped by the limit looks like. What applies to alarms on the free plan is still to be observed there.
 
-Measured only on a development computer (release build, local `workerd`, the whole process, so rather too high): about 2.3 ms for a request that sends a push, 1.5 ms for one that only loads the screen, and 5 ms for the first one after a start. Cloudflare's own computers may differ.
+Measured only on a development computer (release build, local `workerd`, the whole process, so rather too high): about 2.3 ms for a run that sends a push, 1.5 ms for one that only loads the screen, and 5 ms for the first one after a start. Cloudflare's own computers may differ.
 
 ## Updates on the phone
 

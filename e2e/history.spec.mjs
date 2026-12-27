@@ -17,15 +17,15 @@ test("no page adds a step, and each leads back to where it was opened from", asy
   const reload = () => page.reload();
 
   await mavie.tap("Ajustes");
-  await isAt("/notifications", "Ajustes");
+  await isAt("/settings", "Ajustes");
   await mavie.main.getByRole("button", { name: "Para se mexer" }).tap();
   await isAt("/times", "Horários");
   await reload();
   await isAt("/times", "Horários");
   await mavie.tap("Voltar");
-  await isAt("/notifications", "Ajustes");
+  await isAt("/settings", "Ajustes");
   await reload();
-  await isAt("/notifications", "Ajustes");
+  await isAt("/settings", "Ajustes");
   await mavie.tap("Fechar");
   await expect(mavie.button("Fechar")).toBeHidden();
   await expect(page).toHaveURL(`${mavie.url}/`);

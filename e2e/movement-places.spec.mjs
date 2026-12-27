@@ -38,7 +38,7 @@ test("the switches say where, and the home suggests what fits", async ({ mavie }
 
 test("the last place stays on, and Mavie says why", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
-  await mavie.open("/notifications");
+  await mavie.open("/settings");
   // All at once: the last of them finds none beside it.
   for (const name of ["Academia", "Esteira", "Em casa"]) await mavie.switch(name).tap();
   await expect(mavie.objection).toHaveText(LAST_ONE);
@@ -54,7 +54,7 @@ test("the last place stays on, and Mavie says why", async ({ mavie }) => {
 
 test("a place that isn't saved is not shown as on", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
-  const page = await mavie.open("/notifications");
+  const page = await mavie.open("/settings");
   await areOn(mavie, ["Academia", "Esteira", "Em casa"]);
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.switch("Na rua").tap();
@@ -103,7 +103,7 @@ for (const [name, change, words] of [
     const wordings = { own: { nudge_after: 7, nudge_last: 2 } };
     const state = { answers: { [FRIDAY]: { slot: "lunch" } }, wordings };
     await mavie.setUp(`${FRIDAY} 09:00`, state);
-    await mavie.open("/notifications");
+    await mavie.open("/settings");
     await subscribe(mavie, pushService);
     for (const switched of change) await mavie.switch(switched).tap();
     const chosen = change.length ? ["Na rua"] : ["Academia", "Esteira", "Em casa"];

@@ -4,9 +4,7 @@ mod common;
 
 use common::Mavie;
 use mavie_rules::{
-    Action::{CheckIn, SendTest, StartTestWeek, StopTestWeek},
     Event::{PhoneGone, PhoneSaved},
-    Habit::Movement,
     Permission, PushRepair, PushTrouble, Screen, SubscriptionFingerprint,
 };
 
@@ -149,24 +147,4 @@ fn a_subscription_that_is_gone_must_be_replaced_whatever_else_is_wrong() {
         mavie.screen("2026-12-24 13:01").push_repair(),
         PushRepair::Subscribe
     );
-}
-
-#[test]
-fn a_lost_test_is_explained_by_a_subscription_that_is_gone() {
-    let mut mavie = Mavie::new();
-    mavie.event("2026-12-24 11:00", PhoneSaved(FIRST));
-    assert!(mavie.screen("2026-12-24 11:01").cannot_tell(&SendTest));
-
-    mavie.event("2026-12-24 11:01", PhoneGone(FIRST));
-
-    assert!(!mavie.screen("2026-12-24 11:02").cannot_tell(&SendTest));
-}
-
-#[test]
-fn a_screen_tells_what_became_of_every_other_action() {
-    let screen = Mavie::new().screen("2026-12-24 11:00");
-
-    for action in [CheckIn(Movement), StartTestWeek, StopTestWeek] {
-        assert!(!screen.cannot_tell(&action));
-    }
 }

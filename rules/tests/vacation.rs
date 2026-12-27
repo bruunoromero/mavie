@@ -6,8 +6,7 @@ use common::{Mavie, SAO_PAULO, answer, ate, pick, set_day, write_fuel};
 use jiff::{Timestamp, ToSpan, civil::Date};
 use mavie_rules::{
     Action::{
-        self, AddBottle, CheckIn, EndVacation, GoOnVacation, Later, SetOff, Shrink, StartTestWeek,
-        UndoCheckIn,
+        self, AddBottle, CheckIn, EndVacation, GoOnVacation, Later, SetOff, Shrink, UndoCheckIn,
     },
     Answer::Skip,
     BottleResponse::{First, More},
@@ -62,13 +61,11 @@ fn nothing_is_sent_from_turning_it_on_until_the_day_back() {
 
 #[test]
 fn neither_late_or_repeated_alarms_nor_another_time_zone_bring_anything() {
-    let mut before = Mavie::new();
-    before.owner("2026-12-24 11:00", StartTestWeek);
     // All of it is planned, or due already.
     for going in [
         "10:00", "12:44", "12:45", "13:16", "17:01", "21:59", "22:20",
     ] {
-        let mut mavie = before.clone();
+        let mut mavie = Mavie::new();
         mavie.owner("2026-12-25 09:00", pick(Lunch));
         let going = format!("2026-12-25 {going}");
         let away = mavie.owner(&going, go_until("2026-12-28"));

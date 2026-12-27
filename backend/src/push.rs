@@ -18,7 +18,7 @@ const PHONE: &str = "push_phone";
 /// The private half never leaves this module, nor reaches a log.
 const SERVER_KEY: &str = "push_server_key";
 
-/// Shorter than the app waits, so that it hears about a push service that hangs.
+/// So that a push service that hangs doesn't hold up the next push for long.
 const TIMEOUT_MS: u32 = 10_000;
 /// Push services accept at most a day.
 const SIGNATURE_LASTS_SECS: u64 = 12 * 60 * 60;
@@ -91,11 +91,7 @@ pub async fn send(storage: &Storage, push: &Push) -> Result<(), NotSent> {
         private_key: random()?,
         salt: random()?,
     };
-    let declarative = push
-        .is_declarative()
-        .then(|| declarative(push, &phone.app))
-        .flatten();
-    let message = match declarative {
+    let message = match declarative(push, &phone.app) {
         Some(message) => message,
         None => serde_json::to_vec(push).map_err(Error::from)?,
     };

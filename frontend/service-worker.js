@@ -12,15 +12,11 @@ const PAGE = "/";
 // What the address of a declarative push ends with: `FROM_PUSH` in the rules.
 const FROM_PUSH = "?tapped";
 const cacheName = `mavie-${FILES[PAGE]}`;
-// Outlives every build: when each push arrived, until the backend knows.
-const RECEIPTS = "receipts";
 // Outlives a restart of this worker: the page a tapped notification asked for, until the
 // app takes it.
 const TAPPED = "tapped";
 // Long enough for the app to load. Later, it would only take the owner by surprise.
 const TAP_LASTS_MS = 60_000;
-// Well within the time a closed app gets to handle a push.
-const REPORT_TIMEOUT_MS = 10_000;
 // Enough for an app that has to wake up first. Without an answer the owner waits this long.
 const ANSWER_TIMEOUT_MS = 1_000;
 
@@ -37,7 +33,7 @@ addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => names.filter((name) => ![cacheName, RECEIPTS, TAPPED].includes(name)))
+      .then((names) => names.filter((name) => ![cacheName, TAPPED].includes(name)))
       .then((old) => Promise.all(old.map((name) => caches.delete(name)))),
   );
 });
@@ -47,11 +43,8 @@ addEventListener("message", (event) => {
   if (event.data === "take-over") {
     // Asked once the page has loaded, so it never loses files halfway.
     event.waitUntil(skipWaiting());
-  } else if (event.data === "report") {
-    // The app asks each time it opens or resumes.
-    event.waitUntil(reportReceipts());
   } else if (event.data === "take-page") {
-    // Each time it opens or resumes too, and after `page_waiting`.
+    // The app asks each time it opens or resumes, and after `page_waiting`.
     event.waitUntil(givePage(event.source));
   }
 });
@@ -118,11 +111,11 @@ async function isTaken(path, loading) {
   }
 }
 
-// The data is a `Push` from the rules. iPhones show a declarative one by themselves and
-// tell nobody; other phones hand it over here. iPhones withdraw the permission from apps that
-// get a push and show nothing, so this must always show something.
+// iPhones show a declarative push by themselves and tell nobody; other phones hand it over here.
+// One that couldn't be made declarative is a `Push` from the rules, on every phone. iPhones
+// withdraw the permission from apps that get a push and show nothing, so this must always show
+// something.
 addEventListener("push", (event) => {
-  const received = new Date().toISOString();
   let push = {};
   try {
     push = event.data.json() ?? {};
@@ -137,71 +130,12 @@ addEventListener("push", (event) => {
       data: { opens: push.opens ?? "home" },
     }),
   );
-  // Apart from the notification, which must not wait for this or fail with it.
-  event.waitUntil(
-    keepReceipt(push.test_push, received)
-      .then(reportReceipts)
-      .catch((error) => console.error("Receipt not reported", error)),
-  );
 });
 
 // A declarative push brings its words. One that couldn't be made declarative says its first
 // wording, and one that can't be read says that something is there.
 function wordsOf({ notification, message }) {
   return notification ?? MESSAGES[message] ?? MESSAGES.unknown;
-}
-
-// Only the pushes of a test week have a number. Each receipt is an entry of its own, so
-// that pushes arriving together can't overwrite each other's.
-async function keepReceipt(number, received) {
-  if (!Number.isInteger(number)) {
-    return;
-  }
-  const receipts = await caches.open(RECEIPTS);
-  // A push that arrives again arrived the first time.
-  if (!(await receipts.match(`/${number}`))) {
-    await receipts.put(`/${number}`, Response.json({ number, received }));
-  }
-}
-
-// Reports every receipt still kept. One the backend didn't accept, for example without a
-// connection or while signed out, waits for the next push or the next opening of the app.
-async function reportReceipts() {
-  const receipts = await caches.open(RECEIPTS);
-  let anyReported = false;
-  for (const key of await receipts.keys()) {
-    try {
-      const kept = await receipts.match(key);
-      // Another push or the app may have reported it meanwhile.
-      if (kept && (await report(await kept.json()))) {
-        await receipts.delete(key);
-        anyReported = true;
-      }
-    } catch {
-      // No connection: the others would fail too, and time is short.
-      break;
-    }
-  }
-  if (anyReported) {
-    // An open app may be showing the log without them.
-    const apps = await clients.matchAll({ type: "window", includeUncontrolled: true });
-    apps.forEach((app) => app.postMessage({ reported: true }));
-  }
-}
-
-// Sends a `Receipt` of the rules. It says how long ago the push arrived rather than when,
-// because this phone's clock may be wrong.
-async function report({ number, received }) {
-  const { ok } = await fetch("/api/push/receipt", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone,
-    },
-    body: JSON.stringify({ number, arrived_ms_ago: Date.now() - Date.parse(received) }),
-    signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
-  });
-  return ok;
 }
 
 addEventListener("notificationclick", (event) => {

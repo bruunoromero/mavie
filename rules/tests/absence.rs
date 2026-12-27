@@ -5,13 +5,13 @@ mod common;
 
 use common::{Mavie, answer, is_about_another_habit, set_day, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{self, CheckIn, SendTest, StartTestWeek, StopTestWeek},
+    Action::{self, CheckIn},
     Answer::Skip,
     DayKind::Office,
-    Event::{AlarmFired, AppOpened, Owner, PhoneGone, PhoneSaved, TestPushReceived},
+    Event::{AlarmFired, AppOpened, Owner, PhoneGone, PhoneSaved},
     Habit::Movement,
     Message::{self, Weekly},
-    Outcome, Page, Receipt,
+    Outcome, Page,
     Situation::Comeback,
     SubscriptionFingerprint,
 };
@@ -78,13 +78,12 @@ fn it_begins_with_the_first_home_day_from_the_14th_day_on() {
 }
 
 #[test]
-fn it_opens_the_home_is_declarative_and_never_comes_in_the_silent_hours() {
+fn it_opens_the_home_and_never_comes_in_the_silent_hours() {
     let (mut mavie, open) = opened("2026-12-24 09:00");
     let pushes = mavie.alarms_until(WEEKLY[0], open.next_wake);
     let push = &pushes.last().unwrap().1;
 
     assert_eq!((push.message, push.opens), (Weekly, Page::Home));
-    assert!(push.is_declarative());
     assert_eq!(
         serde_json::to_string(push).unwrap(),
         r#"{"message":"weekly","opens":"home"}"#
@@ -115,10 +114,9 @@ fn a_late_alarm_sends_it_once_and_waits_for_the_end_of_the_silent_hours() {
 
 #[test]
 fn any_use_of_the_app_puts_it_off() {
-    let of_the_owner: [Action; 5] = [
+    let of_the_owner: [Action; 4] = [
         CheckIn(Movement),
         answer(Skip),
-        SendTest,
         write_fuel(1, "Serra"),
         set_day("2026-12-28", Office),
     ];
@@ -134,15 +132,10 @@ fn any_use_of_the_app_puts_it_off() {
 
 #[test]
 fn what_the_app_or_the_phone_does_by_itself_is_no_use() {
-    let receipt = Receipt {
-        number: 1,
-        arrived_ms_ago: 0,
-    };
     for event in [
         PhoneSaved(PHONE),
         PhoneSaved(SubscriptionFingerprint(2)),
         PhoneGone(PHONE),
-        TestPushReceived(receipt),
         AlarmFired,
     ] {
         let (mut mavie, _) = opened("2026-12-24 09:00");
@@ -197,8 +190,6 @@ fn opening_the_app_again_the_same_day_changes_nothing_stored() {
     for (first, again) in [("09:00", "09:05"), ("10:40", "12:50"), ("19:20", "20:50")] {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-24 09:00", write_fuel(1, "Serra"));
-        mavie.owner("2026-12-24 09:00", StartTestWeek);
-        mavie.owner("2026-12-24 09:01", StopTestWeek);
         let open = |mavie: &mut Mavie, at: &str| {
             let opened = mavie.event(&format!("2027-01-01 {at}"), AppOpened);
             serde_json::to_string(&opened.state).unwrap()

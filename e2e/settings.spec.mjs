@@ -125,7 +125,7 @@ test("a new build waits until nothing typed or said about a setting would get lo
 
 test("what Mavie says below the last switch holds off no new build", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`, movingAt("gym"));
-  const update = await openBeforeUpdate(mavie, "/notifications");
+  const update = await openBeforeUpdate(mavie, "/settings");
   await mavie.switch("Academia").tap();
   await expect(mavie.objection).toBeVisible();
   await update();

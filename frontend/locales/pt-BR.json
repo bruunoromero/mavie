@@ -266,7 +266,6 @@
     "minutes_before": "{{ minutes }} minutos antes",
     "silence": "Silêncio",
     "silence_intro": "Nessas horas, eu não mando nada.",
-    "silence_in_test_week": "Nessas horas, eu não mando nada. Só a semana de teste segue com os horários dela.",
     "from": "Começa",
     "until": "Termina",
     "from_until": "{{ from }} às {{ until }}",
@@ -369,47 +368,9 @@
     "gone": "As notificações pararam de chegar neste aparelho.",
     "repair": "Consertar",
     "withdrawn": "As notificações foram desligadas, e eu não consigo mais te chamar.",
-    "turn_on_again": "Ligar de novo",
-    "test": "Enviar um teste",
-    "sent": "Teste enviado. Quando chegar, é só tocar nele.",
-    "not_sent": {
-      "title": "Não sei se o teste foi enviado.",
-      "lead": "Se ele não chegar, dá para tentar de novo."
-    }
-  },
-  "test_week": {
-    "title": "Semana de teste",
-    "intro": "Posso testar por uma semana: uns 6 avisos por dia, em horários variados, sempre entre 10:30 e meia-noite.",
-    "start": "Começar a semana de teste",
-    "running": "Em andamento",
-    "until": "até {{ day }}/{{ month }}",
-    "stop": "Parar a semana de teste"
-  },
-  "push_log": {
-    "title": "Resultado do teste",
-    "measured": "Cada tempo conta da hora prevista até o aviso chegar ao aparelho, mesmo sem você tocar nele.",
-    "week": "De {{ first_day }}/{{ first_month }} a {{ last_day }}/{{ last_month }}",
-    "day": "{{ day }}/{{ month }}",
-    "share": "{{ percent }}%",
-    "in_time": "em até 2 minutos: {{ in_time }} de {{ judged }} avisos chegaram a tempo.",
-    "others": "Atrasados: {{ late }}. Não recebidos: {{ not_received }}. Não enviados: {{ not_sent }}.",
-    "too_early": "Um aviso só entra na conta 2 minutos depois da hora prevista.",
-    "each": "Ver cada aviso",
-    "planned": "Previsto",
-    "sent": "Enviado",
-    "received": "Recebido",
-    "late": "atrasado",
-    "not_received": "não recebido",
-    "not_sent": "não enviado",
-    "waiting": "aguardando"
+    "turn_on_again": "Ligar de novo"
   },
   "push": {
-    "test": {
-      "wording_1": {
-        "title": "Passei para dar um oi.",
-        "body": "É só um teste. Que bom que chegou!"
-      }
-    },
     "question": {
       "wording_1": {
         "title": "Quando a gente se mexe hoje?",
