@@ -1,5 +1,5 @@
 // Pushes, from the rules to the notification. Apple's part of the way isn't checked.
-import { FRIDAY, LATER_CALLED, SKIP, THURSDAY, expect, test } from "./mavie.mjs";
+import { EPISODE_OR_AT_HOME, FRIDAY, LATER_CALLED, SKIP, THURSDAY, expect, test } from "./mavie.mjs";
 import { shownByPhone } from "./push-service.mjs";
 
 test.use({ serviceWorkers: "allow", permissions: ["notifications"] });
@@ -524,11 +524,12 @@ test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ ma
   await mavie.says("Sem problema.");
   await tapOnPhone(mavie, nudge);
   await mavie.says("Está quase na hora!");
+  // Something smaller is saved, so the push finds it.
   await mavie.shrink();
-  await expect(mavie.button("Tô indo")).toBeHidden();
   await tapOnPhone(mavie, nudge);
+  await mavie.suggests(EPISODE_OR_AT_HOME);
+  await mavie.tap("Voltar");
   await mavie.says("Está quase na hora!");
-  await expect(mavie.button("Tô indo")).toBeVisible();
   await expect(mavie.page).toHaveURL(`${mavie.url}/`);
 
   await tapOnPhone(mavie, test);
