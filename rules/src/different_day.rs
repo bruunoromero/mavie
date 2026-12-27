@@ -14,17 +14,16 @@ pub enum DifferentDay {
 }
 
 impl Screen {
-    /// What Mavie offers behind it, in order. Empty where they ask for no time, and so don't
-    /// offer it at all.
+    /// What Mavie offers behind it, in order. Empty where they don't offer it at all: where they
+    /// ask for no time, and after a Later, where the way back stands in its place.
     pub fn different_days(&self, now: &Zoned) -> Vec<DifferentDay> {
         use DifferentDay::{AlreadyStarted, AtOffice, NotToday};
-        let situation = self.situation(now);
-        let picks_slot =
-            situation == Situation::Question || !self.slots_to_change_to(now).is_empty();
-        match situation {
+        match self.situation(now) {
             // Its own offer is already how to start.
             Situation::Comeback => vec![NotToday, AtOffice],
-            _ if picks_slot => vec![NotToday, AtOffice, AlreadyStarted],
+            Situation::Question | Situation::Planned(_) => {
+                vec![NotToday, AtOffice, AlreadyStarted]
+            }
             _ => Vec::new(),
         }
     }
