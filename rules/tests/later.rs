@@ -2,9 +2,9 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day};
+use common::{Mavie, answer, clock, pick, set_day};
 use mavie_rules::{
-    Action::{CheckIn, Later, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, SetOff, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
@@ -14,7 +14,7 @@ use mavie_rules::{
     },
     Mood,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
-    PushTrouble,
+    PushTrouble, Setting,
     Situation::{
         self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Skipped, Started,
     },
@@ -562,6 +562,24 @@ fn nothing_is_moved_into_the_silent_hours() {
         ]
     );
     assert_eq!(mavie.situation(&on("10:15")), GetUp(BeforeWork));
+}
+
+/// New York lives the hour from 01:00 twice that night.
+#[test]
+fn the_silent_hours_do_not_end_when_the_clocks_go_back() {
+    let mut mavie = Mavie::new();
+    mavie.travel_to("America/New_York");
+    let silent_from = Action::Set(Setting::SilentFrom(clock("01:30")));
+    mavie.owner("2026-10-31 12:00", silent_from);
+    // It ends at 01:11, for the second time.
+    let later = mavie.clone().owner("2026-11-01 01:41-04:00", Later);
+    assert_eq!(mavie.local(later.next_wake), "2026-11-01 10:30");
+
+    // Nor does a late alarm find them over then: the question about meals waited for it.
+    let before = mavie.clone().event("2026-11-01 01:25-04:00", AlarmFired);
+    assert_eq!(before.pushes.len(), 1);
+    let late = mavie.event("2026-11-01 01:05-05:00", AlarmFired);
+    assert_eq!(late.pushes, []);
 }
 
 #[test]

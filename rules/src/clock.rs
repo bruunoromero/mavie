@@ -40,8 +40,10 @@ impl Silence {
 
     pub(crate) fn is_at(self, now: &Zoned) -> bool {
         let (until, from) = self.around_day();
-        let now = minutes_into_day(now.time());
-        now < until || now >= from
+        let minutes = minutes_into_day(now.time());
+        // When the clocks go back, a time from before they began comes again.
+        let have_begun = minutes >= from || self.begins_in(now).is_zero();
+        minutes < until || have_begun
     }
 
     /// When they begin on `day`, which can be after midnight.
