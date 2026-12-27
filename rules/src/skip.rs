@@ -5,7 +5,9 @@ use crate::{State, day_of};
 use jiff::{Zoned, civil::Date};
 
 /// Covers the owner's answer, their way there and a Later instead of replacing them, so that
-/// taking it back finds all of it again.
+/// taking it back finds all of it again. The app offers Rest only after "not today", which has
+/// already replaced them. So this matters where the owner answered again on another device
+/// meanwhile, and then taps Rest on a screen that doesn't know it.
 pub(crate) fn rest(state: &mut State, now: &Zoned) {
     state.rested.insert(day_of(now));
 }

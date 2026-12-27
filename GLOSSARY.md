@@ -41,7 +41,7 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**. For **Movement** Mavie suggests it in one sentence, with nothing to choose: ten minutes, or one **Treadmill Episode**, naming only the **Movement Places**. It counts as a full success, and nobody asks or remembers what it was.
+A deliberately small way of doing a **Habit**. For **Movement** Mavie suggests it in one sentence, with nothing to choose: ten minutes, on the treadmill with an episode if that is ticked. It names only the **Movement Places**. It counts as a full success, and nobody asks or remembers what it was.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
@@ -71,6 +71,10 @@ _Avoid_: Workday, rest day
 **Movement Slot**:
 The rough part of a **Home Day** the owner picks that morning for **Movement**: before work, lunch or after work.
 _Avoid_: Schedule, appointment, workout time
+
+**Different Day**:
+What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already started. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
+_Avoid_: Exception, special day, more options
 
 **Movement Place**:
 Where the owner moves: the gym, the treadmill, at home or outside. They tick theirs, at least one, and Mavie only suggests what can be done there, and names no other. Until they change it, all but outside are ticked. Where Mavie stands in the picture is something else.
@@ -113,7 +117,7 @@ The one time that Mavie looks at the target for **Movement**, after four full we
 _Avoid_: Assessment, evaluation, progress
 
 **Company**:
-Something to enjoy along the way, such as music, an episode, a podcast or an audiobook. Mavie names one in a single line when it is time to move, another one each day, and only what fits the **Movement Places**. There is nothing to answer, and Mavie never asks what the owner likes, or whether they did it.
+Something to enjoy along the way, such as music, an episode, a podcast or an audiobook. Mavie names one in a single line once the owner is on their way, another one each day, and only what fits the **Movement Places**. There is nothing to answer, and Mavie never asks what the owner likes, or whether they did it.
 _Avoid_: Theme, motivation, reward, challenge
 
 **Comeback**:

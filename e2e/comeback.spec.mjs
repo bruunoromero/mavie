@@ -82,3 +82,53 @@ for (const textSize of TEXT_SIZES) {
     }
   });
 }
+
+// Those of whole iPhones, and what is left of them between the clock and the line at the bottom.
+const PHONES = [[375, 812], [402, 874], [375, 748], [402, 798], [440, 880]];
+
+for (const [width, height] of PHONES) {
+  test(`a long note leaves everything in its place, ${width} by ${height}`, async ({ mavie }) => {
+    const text = "Subir a serra com eles sem parar no caminho, e chegar lá em cima com fôlego para rir de tudo. ".repeat(5);
+    // These come with the longest words of Mavie.
+    await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home"), fuel: [note(1, text, true)] });
+    const page = await mavie.open();
+    await page.setViewportSize({ width, height });
+    await mavie.says("Que bom te ver!");
+    await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
+    // The glide may still be under way.
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector("[data-picture]")).transform)).toBe("none");
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+
+    const waves = await page.evaluate(seeWaving);
+    const icons = await Promise.all(["Suas notas", "Ajustes"].map((name) => mavie.button(name).boundingBox()));
+    // Above that, the picture fades into the colour behind the clock.
+    expect(Math.min(waves.head, waves.arm)).toBeGreaterThan(24);
+    for (const icon of icons) {
+      expect(waves.right < icon.x || Math.min(waves.head, waves.arm) > icon.y + icon.height, JSON.stringify([waves, icon])).toBe(true);
+    }
+
+    const bottle = async () => (await mavie.foot.getByRole("button").first().boundingBox()).y;
+    const beside = await bottle();
+    await mavie.tap("Hoje é diferente");
+    await mavie.says("Como é hoje?");
+    expect(await bottle()).toBeCloseTo(beside, 0);
+  });
+}
+
+/** How far up and to the right Mavie reaches while waving, with the thickness of their arm. */
+const seeWaving = async () => {
+  const seen = { head: Infinity, arm: Infinity, right: 0 };
+  const from = performance.now();
+  while (performance.now() - from < 1500) {
+    await new Promise(requestAnimationFrame);
+    const head = document.querySelector("[data-mavie] circle").getBoundingClientRect();
+    const body = document.querySelector("[data-mavie] path");
+    const { a: scale, e: left, f: top } = body.getScreenCTM();
+    const { x, y, width } = body.getBBox();
+    const half = (parseFloat(getComputedStyle(body).strokeWidth) / 2) * scale;
+    seen.head = Math.min(seen.head, head.top);
+    seen.arm = Math.min(seen.arm, top + y * scale - half);
+    seen.right = Math.max(seen.right, head.right, left + (x + width) * scale + half);
+  }
+  return seen;
+};

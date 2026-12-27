@@ -16,7 +16,7 @@ Mavie speaks for the app: short, warm, "a gente".
 
 - No orders and no scolding. Not every line gets an exclamation mark.
 - Company is one line below the title on the way: something to enjoy, never an exercise. It names no title, artist or app, asks nothing, and never sounds as if Mavie had prepared something.
-- Something smaller is one suggestion, "10 minutos bastam." and a line that says where, with no question and at most one "ou". An episode only goes with the treadmill, and never sounds as if it had to be seen to its end: it is longer than ten minutes.
+- On the home, something smaller is one suggestion, "10 minutos bastam." and a line that says where, with no question and at most one "ou". An episode only goes with the treadmill, and never sounds as if it had to be seen to its end: it is longer than ten minutes. Pushes may ask ("Bora só dez minutos?"). Two of them, the first and the third wording of `nudge_comeback`, offer an episode in place of the ten minutes, or as a whole. The owner keeps those two as they are, but no new words follow them.
 - Mavie has no stated gender, so their words about themselves avoid it: "Valeu", not "Obrigado". The owner's gender isn't assumed either.
 
 ## Colours
@@ -57,7 +57,7 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 | Dock | `Dock` in `components.rs` | Keeps the main action of a page that scrolls in view |
 | Note card | `Note` in `fuel_list.rs` | One of the owner's notes |
 | Note menu | `NoteMenu` and `NoteMenuView` in `note_menu.rs` | What can be done with a note, apart from marking it: held, or tapped on its "⋯", the card lifts and the rest dims. The menu stands below the card, which gives way so that both fit, and a tap anywhere else only closes it. What Mavie says after copying is simply there, above the dock, for a moment, and moves nothing |
-| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. A very long note is cut off, and shows more of itself where the screen is about it |
+| Quote | `Quote` in `components.rs` | The owner's words, where they come up by themselves. A very long note is cut off. Where the screen is about it, that is after four lines: so at the usual text size a Comeback doesn't scroll, and Mavie stays whole, on iPhones from 375 by 812 |
 | Settings | `SettingsSection`, `SettingsGroup`, `SettingsRow`, `SettingsText` and `SettingsAction` in `components.rs` | A subject with its heading, the card around its rows, and the rows: what is set, a word about it, and what a tap does, with the value it changes if there is one. A row to tap is of `medium` weight, one to read isn't |
 | Setting fields | `TimeField`, `NumberField`, `PickField` and `SwitchField` in `setting_fields.rs` | A value to change in place, always in view, with the phone's own way to pick it. Saved at once. If it can't be, Mavie says so right below it, with one tap to take what works and one to leave it. A switch that can't be stays as it is, so there is nothing to answer. What is on is filled with `ink`, as for the weekdays |
 | Weekdays | `HomeWeekdaysSetting` in `days.rs` | Seven switches in a row, wrapping when the text is large. What is on is filled with `ink`, never the action colour |

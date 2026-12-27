@@ -120,7 +120,8 @@ pub enum Action {
     /// from before.
     Answer(Answer),
     /// Says that the owner isn't feeling well and rests today: a Conscious Skip. It can be taken
-    /// back without losing what they answered before, or that they set off.
+    /// back without losing an answer or that they set off, if that came from another device after
+    /// the "not today" which this follows.
     Rest,
     /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,

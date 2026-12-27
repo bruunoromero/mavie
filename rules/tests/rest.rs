@@ -56,7 +56,6 @@ fn it_is_a_conscious_skip() {
     let mut mavie = on_the_way();
     mavie.owner("2026-12-25 13:10", Rest);
 
-    // That is also what an app reads that knows no more than this.
     let answer = mavie.screen("2026-12-25 13:10").answer;
     assert_eq!(answer, Some(Skip));
 }

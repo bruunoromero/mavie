@@ -18,12 +18,14 @@ impl Screen {
     /// offer it at all.
     pub fn different_days(&self, now: &Zoned) -> Vec<DifferentDay> {
         use DifferentDay::{AlreadyStarted, AtOffice, NotToday};
-        match self.situation(now) {
+        let situation = self.situation(now);
+        let picks_slot =
+            situation == Situation::Question || !self.slots_to_change_to(now).is_empty();
+        match situation {
             // Its own offer is already how to start.
             Situation::Comeback => vec![NotToday, AtOffice],
-            Situation::Question => vec![NotToday, AtOffice, AlreadyStarted],
-            _ if self.slots_to_change_to(now).is_empty() => Vec::new(),
-            _ => vec![NotToday, AtOffice, AlreadyStarted],
+            _ if picks_slot => vec![NotToday, AtOffice, AlreadyStarted],
+            _ => Vec::new(),
         }
     }
 }

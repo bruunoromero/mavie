@@ -105,7 +105,7 @@ test("a tall panel moves the picture up, but nothing is cut off below the clock"
     page = await mavie.open();
     await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
     await expect(async () => stripFits(mavie, sky)).toPass();
-    // Then the page scrolls, and Mavie is still seen.
+    // Mavie is still seen.
     const top = await page.evaluate(() => document.querySelector("[data-mavie] circle").getBoundingClientRect().top);
     expect(top).toBeGreaterThan(0);
   }

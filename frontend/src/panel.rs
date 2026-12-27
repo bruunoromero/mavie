@@ -9,6 +9,7 @@ use crate::{
     motion::wants_stillness,
     page_motion::{Axis, slide_as_one, start_at, stop, time_for},
 };
+use js_sys::Function;
 use leptos::{
     html,
     prelude::*,
@@ -82,6 +83,32 @@ pub fn Panel(
     }
 }
 
+/// Calls `changed` whenever the observer that `start` makes for `element` tells of something.
+/// `stop` ends that.
+fn watch<Observer: 'static>(
+    element: NodeRef<html::Div>,
+    changed: impl Fn() + 'static,
+    start: impl Fn(&Element, &Function) -> Option<Observer> + 'static,
+    stop: fn(&Observer),
+) {
+    let changed = Closure::<dyn Fn()>::new(changed);
+    let kept = StoredValue::new_local((None, changed));
+    Effect::new(move |_| {
+        if let Some(element) = element.get() {
+            kept.update_value(|(observer, changed)| {
+                *observer = start(&element, changed.as_ref().unchecked_ref());
+            });
+        }
+    });
+    on_cleanup(move || {
+        kept.with_value(|(observer, _)| {
+            if let Some(observer) = observer {
+                stop(observer);
+            }
+        });
+    });
+}
+
 /// Moves what is seen of the panel, and the picture, by the same way at the same time.
 #[derive(Clone, Copy)]
 struct Glide {
@@ -103,25 +130,17 @@ struct Layout {
 impl Glide {
     /// The observer tells after everything has its new place, and before that is drawn.
     fn watch(self) {
-        let resized = Closure::<dyn Fn()>::new(move || self.go());
-        let observer = ResizeObserver::new(resized.as_ref().unchecked_ref()).ok();
-        let kept = StoredValue::new_local((observer, resized));
-        Effect::new(move |_| {
-            if let Some(room) = self.room.get() {
-                kept.with_value(|(observer, _)| {
-                    if let Some(observer) = observer {
-                        observer.observe(&room);
-                    }
-                });
-            }
-        });
-        on_cleanup(move || {
-            kept.with_value(|(observer, _)| {
-                if let Some(observer) = observer {
-                    observer.disconnect();
-                }
-            });
-        });
+        let start = |room: &Element, changed: &Function| {
+            let observer = ResizeObserver::new(changed).ok()?;
+            observer.observe(room);
+            Some(observer)
+        };
+        watch(
+            self.room,
+            move || self.go(),
+            start,
+            ResizeObserver::disconnect,
+        );
     }
 
     fn layout(self) -> Option<Layout> {
@@ -174,31 +193,22 @@ impl Words {
     /// The observer tells after a change, and before that is drawn. The app may change words in
     /// place, so what was there is only known from a copy.
     fn watch(self) {
-        let changed = Closure::<dyn Fn()>::new(move || self.change());
-        let observer = MutationObserver::new(changed.as_ref().unchecked_ref()).ok();
-        let kept = StoredValue::new_local((observer, changed));
-        Effect::new(move |_| {
-            let Some(holder) = self.holder.get() else {
-                return;
-            };
+        let start = move |holder: &Element, changed: &Function| {
             self.change();
+            let observer = MutationObserver::new(changed).ok()?;
             let of = MutationObserverInit::new();
             of.set_child_list(true);
             of.set_character_data(true);
             of.set_subtree(true);
-            kept.with_value(|(observer, _)| {
-                if let Some(observer) = observer {
-                    _ = observer.observe_with_options(&holder, &of);
-                }
-            });
-        });
-        on_cleanup(move || {
-            kept.with_value(|(observer, _)| {
-                if let Some(observer) = observer {
-                    observer.disconnect();
-                }
-            });
-        });
+            observer.observe_with_options(holder, &of).ok()?;
+            Some(observer)
+        };
+        watch(
+            self.holder,
+            move || self.change(),
+            start,
+            MutationObserver::disconnect,
+        );
     }
 
     fn change(self) {

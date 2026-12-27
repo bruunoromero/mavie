@@ -294,9 +294,8 @@ pub fn Home(
         if way_to_meals.get().is_some_and(WayToMeals::replaces_note) {
             return None;
         }
-        // Then they decide what to do instead, and anywhere else they have one thing to do.
-        let is_deciding = matches!(topic.get(), Some(Topic::CannotNow(_)));
-        if is_deciding || place.get() != Place::Hill {
+        // Then they decide what to do instead.
+        if matches!(topic.get(), Some(Topic::CannotNow(_))) {
             return None;
         }
         screen.with(|screen| Some(screen.as_ref()?.note_of_day(&now())?.to_owned()))

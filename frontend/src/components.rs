@@ -64,7 +64,8 @@ pub fn Quote(
     let i18n = use_i18n();
     view! {
         <p class=if is_lead {
-            "mt-3.5 line-clamp-8 wrap-anywhere text-fuel text-pretty"
+            // With more lines, the page would scroll on an iPhone with a small screen.
+            "mt-3.5 line-clamp-4 wrap-anywhere text-fuel text-pretty"
         } else {
             "line-clamp-6 wrap-anywhere text-pretty"
         }>

@@ -1,6 +1,9 @@
 //! Reads what was stored before Milestone 11, under the names that things have now.
 //!
-//! It can go once that milestone was online for a day, because every push stores the state anew.
+//! It can go once that milestone was online for two weeks, and no sooner. What is stored only gets
+//! the new names when an event stores it, and loading a screen is none. In an Absence, the only
+//! event may be the push of the Weekly Message.
+//!
 //! With it go `remote` at [`State`], `serde_json` among the dependencies of this crate,
 //! `rules/tests/stored_before.rs` with its folder, and what `rules/examples/simulate.rs` marks as
 //! "before Milestone 11".

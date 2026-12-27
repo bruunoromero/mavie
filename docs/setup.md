@@ -308,9 +308,23 @@ All pushes count in the share, also the ones that were never sent. If **não env
 - **Mavie said that notifications stopped arriving:** the iPhone had dropped them, which counts against the web app. Tap **Consertar** as soon as you see that message, and note the day.
 - **Otherwise** the problem is in the backend. Going native would not help; it needs a fix first. The logs described below say "Push not sent" and why.
 
-### Get the new icon
+### Add Mavie again
 
-The app updates itself, but the iPhone may keep an old icon on the Home Screen. To replace it, remove Mavie from the Home Screen and do [part 5](#part-5-on-the-iphone) again. **Wait until the test week is over:** removing the app also takes away its permission for notifications, and the pushes would stop arriving. What you saved in Mavie stays, except a note that you were still writing.
+The app updates itself, but the iPhone reads two things only when you add the app:
+
+- **The icon.** It may keep an old one on the Home Screen.
+- **A clear top.** An app that was added with a version from before Milestone 11 keeps a pale haze over the top of the picture, and a white clock that is hard to read over a light sky.
+
+To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times, settings, and the test week with its log. Only a note that you are still writing is on the phone alone, so save it first.
+
+No pushes arrive meanwhile. While the push test runs, write down when you delete the app and when pushes arrive again, and put both times in [issue #14](https://github.com/bruunoromero/mavie/issues/14). Between midnight and 10:30 you miss no test push.
+
+1. Open **Mavie** from the Home Screen, with internet, and wait a few seconds until you see the usual screen. It now reports the pushes that already arrived. Close it.
+2. Note the time. Hold your finger on the **Mavie** icon, tap **Remover App**, then **Apagar App**, then **Apagar**. The words can be a little different for a web app. Don't choose **Remover da Tela de Início**: Mavie would stay on the phone.
+3. Open your app's address in **Safari**. Don't sign in there.
+4. Wait about ten seconds, then load the page again. Safari may first show an old copy of Mavie, and the iPhone would take the old settings from it.
+5. Do [part 5](#part-5-on-the-iphone) again from step 2, up to step 12. If Mavie doesn't ask about notifications, the button is under the right icon at the top (**Ajustes**). When the test notification arrives, note the time again.
+6. While the push test runs, look at **Semana de teste** in **Ajustes**. It still says **Em andamento**. Don't tap **Começar a semana de teste** or **Parar a semana de teste**.
 
 ### Check the CPU time
 
