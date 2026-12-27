@@ -5,13 +5,13 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
     Action::{self, CheckIn, Rest, SetOff, TakeBackSkip, UndoCheckIn},
-    Answer::{self, Skip},
+    Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
     Habit::Movement,
     Mood,
     MovementSlot::{AfterWork, Lunch},
-    Screen, Situation,
+    Situation,
     Situation::{GetUp, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped, Started},
 };
 
@@ -195,16 +195,4 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     mavie.owner(at, TakeBackSkip);
     assert!(lacks(&mavie, Rest));
     assert!(!lacks(&mavie, TakeBackSkip));
-}
-
-#[test]
-fn the_screen_of_an_older_backend_only_knows_that_the_day_was_skipped() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 13:10", answer(Skip));
-    let mut older = serde_json::to_value(mavie.screen("2026-12-25 13:10")).unwrap();
-    older.as_object_mut().unwrap().remove("resting").unwrap();
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.answer, Some(Answer::Skip));
-    assert_eq!(older.situation(&mavie.now("2026-12-25 13:10")), Skipped);
 }

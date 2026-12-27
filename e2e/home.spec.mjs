@@ -2,7 +2,7 @@
 import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
-const tiny = { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z", tiny: "suggested" } };
+const tiny = { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z", is_tiny: true } };
 const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
@@ -18,7 +18,7 @@ const SITUATIONS = [
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei", "Não estou bem"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
-  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), meeting: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"]],
+  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],
   ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
 ];

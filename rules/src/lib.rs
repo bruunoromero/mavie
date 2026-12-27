@@ -6,8 +6,6 @@
 //! choices are always passed in, never read here.
 
 mod absence;
-mod anime;
-mod boredom;
 mod by_day;
 mod celebration;
 mod chance;
@@ -39,9 +37,9 @@ mod settings;
 mod situation;
 mod skip;
 mod sky;
+mod stored_names;
 mod target_review;
 mod test_week;
-mod theme;
 mod tiny_version;
 mod turns;
 mod water;
@@ -49,9 +47,6 @@ mod water_nudges;
 mod wordings;
 
 use absence::Absences;
-pub use anime::Anime;
-use boredom::Boredom;
-pub use boredom::BoredomAnswer;
 pub use celebration::Celebration;
 pub use clock::Silence;
 pub use clock::day_of;
@@ -94,8 +89,6 @@ pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
-pub use theme::Theme;
-use theme::Themes;
 pub use tiny_version::TinyVersion;
 pub use water::BottleResponse;
 use water::Bottles;
@@ -167,9 +160,6 @@ pub enum Action {
     /// It can be brought back for at least 24 hours.
     DeleteFuel(FuelId),
     RestoreFuel(FuelId),
-    /// What only an older app still says, about what the owner watches on the treadmill. It
-    /// changes nothing.
-    SetAnime(Anime),
     /// Adds one more bottle of water. It names the day, which must still be today, and how many
     /// that makes, so that a repeated request adds no other.
     AddBottle {
@@ -184,14 +174,6 @@ pub enum Action {
     /// Changes one of the settings from now on. It changes nothing if there is a
     /// [`Settings::conflict`].
     Set(Setting),
-    /// What only an older app still says, about a Theme that an older version offered. It changes
-    /// nothing, and neither do the next two.
-    AcceptTheme(Theme),
-    DeclineTheme(Theme),
-    EndTheme(Theme),
-    /// What only an older app still says, to a question that an older version asked. It does
-    /// nothing if that doesn't stand today.
-    AnswerBoredom(BoredomAnswer),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -222,16 +204,14 @@ pub enum Event {
 
 /// Everything Mavie remembers. Callers store it as they get it and never look inside.
 ///
-/// It outlives every version of this code, so what was stored must stay readable:
-/// a new field needs a default, and a stored name keeps its meaning.
+/// It outlives every version of this code, so what is stored must stay readable: a new field needs
+/// a default, and a name that changes needs a step that moves what is stored (`AGENTS.md`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, remote = "Self")]
 pub struct State {
-    /// The first day of which everything is known that a Lapse goes by, which is when a version
-    /// that keeps it first ran.
+    /// The first day of which everything is known that a Lapse goes by.
     remembers_since: Option<Date>,
-    /// The last day on which the owner used the app in any way. From before that was kept, it is
-    /// the day of the first event.
+    /// The last day on which the owner used the app in any way, or that of the first event.
     last_used: Option<Date>,
     check_ins: Vec<CheckIn>,
     settings: Settings,
@@ -243,13 +223,10 @@ pub struct State {
     skip_taken_back: Option<DateTime>,
     answers: Answers,
     set_off: Option<SetOff>,
-    #[serde(rename = "meeting")]
     later: Option<Later>,
     /// What a slot that the owner moved today left behind.
     set_aside: SetAside,
-    /// The last day of Rest.
-    resting: Option<Date>,
-    /// Those before it, because a Lapse passes over them.
+    /// The days of Rest. All of them, because a Lapse passes over them.
     rested: BTreeSet<Date>,
     morning_push: MorningPush,
     meals: Meals,
@@ -260,16 +237,10 @@ pub struct State {
     test_weeks: TestWeeks,
     fuel: Notes,
     notes_of_days: NotesOfDays,
-    /// Only kept, because an older version stored it.
-    anime: Option<Anime>,
     bottles: Bottles,
     water_nudges: WaterNudges,
     wordings: Wordings,
-    /// Only kept, because an older version stored it.
-    themes: Themes,
     proposed: Option<Proposed>,
-    /// The same.
-    boredom: Boredom,
     absences: Absences,
     /// On how many days Mavie proposed to move on two days a week.
     days_proposing_two: u8,
@@ -320,7 +291,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
-    absence::begin(&mut state);
+    state.absences.remember_from(day_of(now));
     let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
     if is_use {
         absence::note_use(&mut state, now);
@@ -369,16 +340,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
         Event::Owner(
-            Action::SetAnime(_)
-            | Action::AcceptTheme(_)
-            | Action::DeclineTheme(_)
-            | Action::EndTheme(_),
-        ) => {}
-        Event::Owner(
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
         Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
-        Event::Owner(Action::AnswerBoredom(answer)) => boredom::answer(&mut state, answer, now),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {

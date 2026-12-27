@@ -133,7 +133,7 @@ impl Mavie {
         Self::stored(&serde_json::to_string(&State::default()).unwrap())
     }
 
-    /// Mavie with what an earlier version stored.
+    /// Mavie with what is already stored.
     pub fn stored(state: &str) -> Self {
         Self {
             stored: state.to_owned(),

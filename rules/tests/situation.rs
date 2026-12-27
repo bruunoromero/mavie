@@ -7,8 +7,7 @@ use mavie_rules::{
     Action::{CheckIn, UndoCheckIn},
     DayKind::{Home, Office},
     Habit::Movement,
-    Screen,
-    Situation::{Night, OfficeDay, Question, Started, Unplanned},
+    Situation::{Night, OfficeDay, Question, Started},
 };
 
 #[test]
@@ -53,15 +52,4 @@ fn a_kept_screen_moves_on_to_the_night_by_itself() {
         assert_ne!(kept.situation(&mavie.now(&format!("{day} 19:59"))), Night);
         assert_eq!(kept.situation(&mavie.now(&format!("{day} 20:00"))), Night);
     }
-}
-
-#[test]
-fn the_screen_of_an_older_backend_knows_no_days() {
-    let mavie = Mavie::new();
-    let mut older = serde_json::to_value(mavie.screen("2026-12-24 11:00")).unwrap();
-    older.as_object_mut().unwrap().remove("days");
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.situation(&mavie.now("2026-12-24 11:00")), Unplanned);
-    assert_eq!(older.situation(&mavie.now("2026-12-24 21:00")), Night);
 }

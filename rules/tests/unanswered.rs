@@ -9,7 +9,6 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
-    Screen,
     Situation::{GetUp, HomeDay, Night, Planned, Question, Started},
 };
 
@@ -142,15 +141,4 @@ fn only_the_flip_itself_moves_the_unanswered_slot() {
     mavie.owner("2026-12-28 12:02", set_day(day, Office));
     mavie.owner("2026-12-28 12:03", set_day(day, Home));
     assert_eq!(unanswered_slot(&mavie, "2026-12-28 12:03"), Some(Lunch));
-}
-
-#[test]
-fn the_screen_of_an_older_backend_just_asks_while_a_slot_is_left() {
-    let mavie = Mavie::new();
-    let mut older = serde_json::to_value(mavie.screen("2026-12-25 09:00")).unwrap();
-    older.as_object_mut().unwrap().remove("unanswered_slot");
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.situation(&mavie.now("2026-12-25 18:59")), Question);
-    assert_eq!(older.situation(&mavie.now("2026-12-25 19:00")), HomeDay);
 }

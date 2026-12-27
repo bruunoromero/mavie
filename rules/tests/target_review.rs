@@ -12,10 +12,9 @@ use mavie_rules::{
     Habit::Movement,
     MovementSlot::AfterWork,
     Proposal::{self, TwoDays},
-    Screen, Setting,
+    Setting,
     Setting::MovementTarget,
 };
-use serde_json::json;
 
 // The 24th of December is a Thursday, so the first full week begins with Monday the 28th, and the
 // fourth ends with the 24th of January. Mondays are Office Days, and so calm.
@@ -196,20 +195,6 @@ fn it_stands_on_three_days_at_most() {
 }
 
 #[test]
-fn a_day_that_had_another_proposal_before_an_update_gets_none() {
-    let mavie = lived(&[0, 0, 0, 0]);
-    let proposed = |day: &str| {
-        let theme = json!({ "day": day, "proposal": { "theme": "old_favorite" } });
-        let state = mavie.clone().event("2027-01-24 12:00", AlarmFired).state;
-        let mut state = serde_json::to_value(state).unwrap();
-        state["proposed"] = theme;
-        proposed_on(&mut Mavie::stored(&state.to_string()), REVIEW)
-    };
-    assert_eq!(proposed(REVIEW), None);
-    assert_eq!(proposed("2027-01-24"), Some(TwoDays));
-}
-
-#[test]
 fn it_needs_a_calm_home_and_the_owner() {
     let at = &format!("{REVIEW} 09:00");
     let mut mavie = lived(&[0, 0, 0, 0]);
@@ -300,48 +285,4 @@ fn whoever_chose_a_target_is_never_asked() {
     let mut mavie = lived(&[0, 0, 0, 0]);
     proposed_on(&mut mavie, REVIEW);
     answered(&mut mavie, "2027-01-25 09:01", MovementTarget(4));
-}
-
-/// What the version before stored: the owner last used the app on that day.
-fn older(last_used: &str) -> Mavie {
-    let check_in = r#"{"habit":"movement","day":"2027-01-08"}"#;
-    Mavie::stored(&format!(
-        r#"{{"remembers_since":"{FIRST_DAY}","last_used":"{last_used}","check_ins":[{check_in}]}}"#
-    ))
-}
-
-#[test]
-fn weeks_before_this_version_count_if_no_absence_can_be_hidden_in_them() {
-    // Every gap was too short for one until then.
-    let mut mavie = older("2027-01-06");
-    mavie.event("2027-01-07 09:00", AppOpened);
-    live(&mut mavie, "2027-01-11", &[0, 0]);
-    assert_eq!(proposed_on(&mut mavie, REVIEW), Some(TwoDays));
-
-    // Nobody knows whether there was one before the 11th.
-    let mut mavie = older("2027-01-11");
-    mavie.event("2027-01-12 09:00", AppOpened);
-    live(&mut mavie, "2027-01-18", &[0, 0, 0]);
-    assert_ne!(proposed_on(&mut mavie, "2027-02-01"), Some(TwoDays));
-    assert_eq!(proposed_on(&mut mavie, "2027-02-08"), Some(TwoDays));
-
-    // One that was still going on is known, also if an alarm was the first to see this version.
-    let mut mavie = older("2027-01-06");
-    mavie.event("2027-01-22 10:30", AlarmFired);
-    mavie.event("2027-01-24 09:00", AppOpened);
-    live(&mut mavie, REVIEW, &[0, 0]);
-    assert_ne!(proposed_on(&mut mavie, "2027-02-08"), Some(TwoDays));
-    assert_eq!(proposed_on(&mut mavie, "2027-02-15"), Some(TwoDays));
-}
-
-#[test]
-fn an_older_screen_has_none() {
-    let mut mavie = lived(&[0, 0, 0, 0]);
-    proposed_on(&mut mavie, REVIEW);
-    let at = &format!("{REVIEW} 09:00");
-    let mut older = serde_json::to_value(mavie.screen(at)).unwrap();
-    let field = older.as_object_mut().unwrap().remove("proposes_two_days");
-    assert_eq!(field, Some(true.into()));
-    let older: Screen = serde_json::from_value(older).unwrap();
-    assert_eq!(older.proposal(&mavie.now(at)), None);
 }

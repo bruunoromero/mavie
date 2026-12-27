@@ -4,8 +4,7 @@ use crate::{Sky, chance::scramble, sky};
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
-/// One way to celebrate. An app that doesn't know a name can't read the screen it is in, so
-/// a new one can't simply be sent to every app.
+/// One way to celebrate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Celebration {

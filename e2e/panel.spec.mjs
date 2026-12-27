@@ -146,7 +146,7 @@ for (const width of WIDTHS) {
       await mavie.says(title);
       if (!isHigher) await look(title);
     }
-    await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, resting: null });
+    await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, rested: [] });
     await mavie.passInApp(`${FRIDAY} 18:50`);
     await page.reload();
     await mavie.says("Está quase na hora!");

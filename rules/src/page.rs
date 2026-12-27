@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Page {
     Home,
-    /// The settings. Notifications were the first of them, and phones keep pushes and
-    /// service workers that know the page by that name.
+    /// The settings. Notifications were the first of them, and the pushes of the running test week
+    /// know the page by that name, so it stays until that is over (`docs/pushes.md`).
     Notifications,
     /// The owner's Fuel notes.
     Fuel,
@@ -39,7 +39,7 @@ impl Page {
         }
     }
 
-    /// Any other path, such as one from a newer build or of a page that is gone, is home.
+    /// Any other path is home.
     pub fn at(path: &str) -> Self {
         let pages = [
             Self::Notifications,

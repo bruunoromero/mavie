@@ -118,21 +118,6 @@ fn only_a_push_that_goes_out_uses_up_a_turn() {
 }
 
 #[test]
-fn the_phone_is_told_a_wording_only_if_it_is_not_the_first() {
-    let mut mavie = Mavie::new();
-    let mut nudge_at = |day: &str| {
-        mavie.owner(&format!("{day} 09:00"), pick(Lunch));
-        let pushes = mavie.event(&format!("{day} 12:45"), AlarmFired).pushes;
-        serde_json::to_string(&pushes).unwrap()
-    };
-
-    let first = r#"[{"message":"nudge_first","opens":"home"}]"#;
-    assert_eq!(nudge_at("2026-12-25"), first);
-    let second = r#"[{"message":"nudge_first","wording":2,"opens":"home"}]"#;
-    assert_eq!(nudge_at("2026-12-26"), second);
-}
-
-#[test]
 fn a_test_push_always_says_the_same() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 09:00", SendTest);

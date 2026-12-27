@@ -33,10 +33,8 @@ pub struct Fuel {
 pub struct FuelDraft {
     pub id: FuelId,
     pub text: String,
-    /// The text it started from, empty for a new note. Without it, which is how the first
-    /// version of the app sent notes, it replaces whatever is there.
-    #[serde(default)]
-    original: Option<String>,
+    /// The text it started from, empty for a new note.
+    original: String,
 }
 
 impl FuelDraft {
@@ -44,7 +42,7 @@ impl FuelDraft {
         Self {
             id,
             text: String::new(),
-            original: Some(String::new()),
+            original: String::new(),
         }
     }
 
@@ -53,17 +51,17 @@ impl FuelDraft {
         Self {
             id: fuel.id,
             text: fuel.text.clone(),
-            original: Some(fuel.text.clone()),
+            original: fuel.text.clone(),
         }
     }
 
     pub fn is_new(&self) -> bool {
-        self.original.as_deref() == Some("")
+        self.original.is_empty()
     }
 
     /// Whether anything would be lost without it. Blank edges don't count.
     pub fn is_changed(&self) -> bool {
-        self.original.as_deref() != Some(self.text.trim())
+        self.original != self.text.trim()
     }
 }
 
@@ -92,12 +90,11 @@ pub(crate) fn refusal(draft: &FuelDraft, there: &[FuelEntry]) -> Option<FuelRefu
     }
     let mut notes = there.iter().filter_map(FuelEntry::note);
     if let Some(note) = notes.clone().find(|note| note.id == draft.id) {
-        let is_current = |original: &String| *original == note.text;
-        let is_fine = note.text == text || draft.original.as_ref().is_none_or(is_current);
+        let is_fine = note.text == text || draft.original == note.text;
         return (!is_fine).then_some(FuelRefusal::Changed);
     }
     let was_deleted = !draft.is_new() || there.contains(&FuelEntry::Deleted(draft.id));
-    if was_deleted && draft.original.is_some() {
+    if was_deleted {
         return Some(FuelRefusal::Deleted);
     }
     notes.nth(MAX_NOTES - 1).map(|_| FuelRefusal::Full)
@@ -108,11 +105,8 @@ pub(crate) fn refusal(draft: &FuelDraft, there: &[FuelEntry]) -> Option<FuelRefu
 #[serde(rename_all = "snake_case")]
 pub enum FuelEntry {
     Note {
-        /// Flat, so that an app from before notes could be strong still reads the list.
-        #[serde(flatten)]
         fuel: Fuel,
         /// Whether the owner marked it as one that hits hardest.
-        #[serde(default)]
         strong: bool,
     },
     /// A note was deleted here and can still be brought back.

@@ -1,5 +1,5 @@
 // Company: one line about something to enjoy along the way, another one each day.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, movingAt, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, movingAt, test } from "./mavie.mjs";
 
 const ON_THE_WAY = "Me avisa quando chegar.";
 const LINES = {
@@ -63,32 +63,6 @@ test("an episode goes when the treadmill does", async ({ mavie }) => {
   await mavie.says(ON_THE_WAY);
   await expect(line).toHaveCount(0);
   await expect(mavie.main.getByText("Um podcast engraçado vai bem.", { exact: true })).toBeVisible();
-});
-
-test("whoever had a Theme or was asked what got boring sees nothing of either", async ({ mavie }) => {
-  await mavie.setUp(`${THURSDAY} 09:00`, {
-    themes: {
-      count_from: THURSDAY,
-      had: ["new_playlist"],
-      last_turn: THURSDAY,
-      accepted: ["new_playlist", THURSDAY],
-    },
-    boredom: { unanswered: ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-22"] },
-    settings: { note_in_every_nudge: true, slot_times: { after_work: "18:30" } },
-  });
-  await mavie.open();
-  await mavie.says("Hoje é dia de escritório.");
-  await expect(mavie.foot).toBeVisible();
-  await expect(mavie.proposal).toHaveCount(0);
-
-  // What they set stays.
-  await mavie.tap("Ajustes");
-  const often = mavie.main.getByLabel("Nos avisos", { exact: true });
-  await expect(often.locator("option:checked")).toHaveText("Sempre que der");
-  await expect(mavie.main.getByText(/tema/i)).toHaveCount(0);
-  await often.selectOption({ label: "Um sim, outro não" });
-  await expect.poll(async () => (await mavie.settings()).note_in_every_nudge).toBe(false);
-  expect((await mavie.settings()).slot_times.after_work).toMatch(/^18:30/);
 });
 
 for (const size of TEXT_SIZES) {

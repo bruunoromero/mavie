@@ -137,8 +137,8 @@ fn a_week_of_nothing_but_office_days_only_puts_it_off() {
 
 #[test]
 fn after_half_past_ten_nothing_is_sent_at_once() {
-    // A new version starts in the middle of a Home Day.
-    let mut mavie = Mavie::stored(r#"{"check_ins":[]}"#);
+    // The first event ever comes in the middle of a Home Day.
+    let mut mavie = Mavie::new();
     let first = mavie.event("2026-12-25 15:00", AlarmFired);
     assert!(first.pushes.is_empty());
     assert_eq!(next_question(&mavie, first.next_wake), "2026-12-26 10:30");

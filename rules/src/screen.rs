@@ -18,10 +18,7 @@ const CELEBRATED_WITHIN: SignedDuration = SignedDuration::from_secs(10);
 /// How long the undo of a [`Bottle`](Action::AddBottle) is offered, beside Mavie's words about it.
 pub const BOTTLE_UNDO_OFFERED_FOR: Duration = Duration::from_secs(10);
 
-/// What the owner sees. The backend sends it and the frontend renders it. Either can be the
-/// older one, so a new field needs a default, and must be one that an older app can ignore. None
-/// may be called `theme`, `offered_theme`, `themes_to_choose` or `asks_what_got_boring`: older apps
-/// still read what those once were.
+/// What the owner sees. The backend sends it and the frontend renders it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
     /// The day it was made for.
@@ -37,75 +34,50 @@ pub struct Screen {
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
     /// The owner's notes to themselves, newest first.
-    #[serde(default)]
     pub fuel: Vec<FuelEntry>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
-    #[serde(default)]
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
-    #[serde(default)]
     pub(crate) note_of_day: Option<FuelId>,
     /// That of the newest check-in. When to show it is up to [`Screen::celebration`]
     /// and [`Screen::todays_celebration`].
-    #[serde(default)]
     last_celebration: Option<Celebration>,
-    /// Today and the next six days, in order, which are all the owner can flip. Empty if the
-    /// backend is older than Home Days.
-    #[serde(default)]
+    /// Today and the next six days, in order, which are all the owner can flip.
     pub days: Vec<PlannedDay>,
     /// What the owner said about moving today, also while something else matters more.
-    #[serde(default)]
     pub answer: Option<Answer>,
-    /// Whether `answer` is a skip because the owner rests. An older app can't
-    /// read a new `Answer`, and would have no screen at all.
-    #[serde(default)]
+    /// Whether `answer` is a skip because the owner rests, which covers what they answered.
     pub(crate) resting: bool,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
     /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
-    /// was left, or if the backend is older than this.
-    #[serde(default)]
+    /// was left.
     pub unanswered_slot: Option<MovementSlot>,
     /// Whether there is a phone that gets pushes, as far as the backend knows.
-    #[serde(default)]
     pub(crate) gets_pushes: bool,
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
-    #[serde(default)]
     pub(crate) last_nudge: Option<Timestamp>,
     /// Whether the owner set off today, also while something else matters more.
-    #[serde(default)]
     pub(crate) set_off: bool,
     /// Whether a Tiny Version took the place of the way there.
-    #[serde(default)]
     pub(crate) is_tiny: bool,
     /// The last Later, for as long as the Launch Sequence goes by it.
-    #[serde(default)]
     pub(crate) later: Option<LaterShown>,
-    /// Whether today is a Home Day in a Lapse. An older app asks as on any other day.
-    #[serde(default)]
+    /// Whether today is a Home Day in a Lapse.
     pub(crate) comeback: bool,
     /// The one of `fuel` that the Comeback leads with.
-    #[serde(default)]
     pub(crate) note_of_comeback: Option<FuelId>,
     /// How many bottles of water the owner had today.
-    #[serde(default)]
     pub bottles: u8,
     /// How the owner ate today, if they said so.
-    #[serde(default)]
     pub meal_answer: Option<MealAnswer>,
-    /// What the owner can set. An older app goes by what it is without that.
-    #[serde(default)]
+    /// What the owner can set.
     pub settings: Settings,
-    /// Until when Mavie doesn't sleep because of the slot that today goes by, if that is late. An
-    /// older app lets them sleep all the same.
-    #[serde(default)]
+    /// Until when Mavie doesn't sleep because of the slot that today goes by, if that is late.
     pub(crate) up_until: Option<Timestamp>,
-    /// Whether two days a week wait for an answer today, instead of three. When to show it is up
-    /// to [`Screen::proposal`].
-    #[serde(default)]
-    pub(crate) proposes_two_days: bool,
+    /// What waits for an answer today. When to show it is up to [`Screen::proposal`].
+    pub(crate) proposal: Option<Proposal>,
     /// The Company of today. When to name it is up to [`Screen::company`].
-    #[serde(default)]
     pub(crate) company: Option<Company>,
 }
 
@@ -232,12 +204,6 @@ impl Screen {
             Action::Set(setting) => !self.settings.has(*setting),
             // No screen shows test pushes. See `cannot_tell`.
             Action::SendTest => false,
-            // Only an older app sends them, and no screen shows them.
-            Action::SetAnime(_)
-            | Action::AcceptTheme(_)
-            | Action::DeclineTheme(_)
-            | Action::EndTheme(_)
-            | Action::AnswerBoredom(_) => false,
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
             }
@@ -285,7 +251,6 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
-    let proposal = proposal::standing(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
@@ -313,7 +278,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         meal_answer: state.meals.on(day_of(now)),
         settings: state.settings.clone(),
         up_until: up_until(state, now),
-        proposes_two_days: proposal == Some(Proposal::TwoDays),
+        proposal: proposal::standing(state, day_of(now)),
         company: Company::of_day(day_of(now), state.settings.movement_places),
     }
 }

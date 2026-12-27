@@ -5,7 +5,7 @@ const NOTE = "Quero subir a escada brincando.";
 
 test("two taps lead from the slot to the check-in", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:44`, AFTER_WORK);
-  await mavie.act({ write_fuel: { id: 1, text: NOTE } });
+  await mavie.act({ write_fuel: { id: 1, text: NOTE, original: "" } });
   const page = await mavie.open();
   await mavie.says("Combinado: às 19:00");
   await mavie.passInApp(`${FRIDAY} 18:45`);
@@ -43,7 +43,7 @@ test("it can start early, and goes on where it was, also at night", async ({ mav
 
 test("both steps have a way out that leads back to them", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
-  await mavie.act({ write_fuel: { id: 1, text: NOTE } });
+  await mavie.act({ write_fuel: { id: 1, text: NOTE, original: "" } });
   await mavie.open();
   const note = mavie.main.getByText(NOTE);
   await expect(note).toBeVisible();
@@ -137,7 +137,7 @@ test("another slot can be picked after later, but not the one that waits", async
   await page.unroute("**/api/actions");
   await mavie.tap("13:00 Almoço");
   await mavie.says("Combinado: às 13:00");
-  expect(await mavie.state()).toMatchObject({ meeting: null, answers: { [FRIDAY]: { slot: "lunch" } } });
+  expect(await mavie.state()).toMatchObject({ later: null, answers: { [FRIDAY]: { slot: "lunch" } } });
 
   // Without another slot ahead there is nothing to change to.
   await mavie.passUntil(`${FRIDAY} 18:59`);
@@ -149,7 +149,7 @@ test("another slot can be picked after later, but not the one that waits", async
   await mavie.offers(["Já posso ir"]);
   await mavie.tap("Já posso ir");
   await mavie.says("Me avisa quando chegar.");
-  expect((await mavie.state()).meeting.ended).toBe(true);
+  expect((await mavie.state()).later.ended).toBe(true);
 });
 
 test("not today can become a rest, and both can be taken back", async ({ mavie }) => {
@@ -170,7 +170,7 @@ test("not today can become a rest, and both can be taken back", async ({ mavie }
 });
 
 test("a day of rest lasts until it is over, and a new one asks again", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, resting: FRIDAY });
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, rested: [FRIDAY] });
   await mavie.open();
   await mavie.says("Então hoje é descanso.");
   await mavie.passUntil(`${FRIDAY} 22:00`);

@@ -54,19 +54,8 @@ const HALF_AN_HOUR: SignedDuration = SignedDuration::from_mins(30);
 const ABSENT_AFTER_DAYS: i32 = 14;
 /// How many alarms in a row may fire at the same moment. More would never end.
 const MOST_AT_ONCE: usize = 5;
-/// An older one can have only one wording for each message.
+/// The words of all pushes.
 const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
-/// What only an older app still answers, by the names it has for them.
-const THEMES: [&str; 8] = [
-    "new_playlist",
-    "saved_episode",
-    "old_favorite",
-    "back_and_forth",
-    "surprise_machine",
-    "walk_with_story",
-    "dance_floor",
-    "character_workout",
-];
 /// Where the owner can move.
 const PLACES: [&str; 4] = ["gym", "treadmill", "home", "outside"];
 /// What in the words of a push names a place or what is done there, and the places of which one
@@ -95,8 +84,6 @@ const TIMES: [&str; 6] = [
     "silent_from",
     "silent_until",
 ];
-/// Where a screen says that two days a week wait for an answer.
-const PROPOSES_TWO: &str = "proposes_two_days";
 const REVIEWED_WEEKS: usize = 4;
 const MOST_DAYS_PROPOSING: usize = 3;
 /// After how many alarms it is tried out what setting a time would do then, and how many times.
@@ -241,19 +228,12 @@ impl Owner {
                     doing => doing,
                 }
             };
-            let opens = matches!(doing, Doing::Opened);
             let sets_time = doing.sets_time();
             let shrinks = matches!(&doing, Doing::Action(it) if *it == shrink());
             steps.push(Step {
                 at: now.clone(),
                 doing,
             });
-            if opens && dice.percent(50) {
-                steps.push(Step {
-                    at: &now + 30.seconds(),
-                    doing: Doing::draw_answer(&mut dice, sets),
-                });
-            }
             if sets_time && dice.percent(30) {
                 let later = SignedDuration::from_secs(1 + dice.below(15 * 60) as i64);
                 now = &now + later;
@@ -262,7 +242,7 @@ impl Owner {
                     doing: Doing::SetBack,
                 });
             }
-            // Only an owner whose life isn't compared, because `main` has no way back.
+            // Only an owner whose life isn't compared, because an older version can lack it.
             if shrinks && sets && dice.percent(50) {
                 now = &now + dice.minutes(20);
                 steps.push(Step {
@@ -542,11 +522,6 @@ impl Doing {
                 let answer = dice.one_of(&["yes", "kind_of", "no"]);
                 json!({ "answer_meals": { "day": day, "answer": answer } })
             }
-            // Only an older app still says so.
-            92..=94 => {
-                let action = dice.one_of(&["accept_theme", "decline_theme", "end_theme"]);
-                json!({ action: dice.one_of(&THEMES) })
-            }
             _ => return Self::Opened,
         };
         Self::Action(action)
@@ -564,20 +539,6 @@ impl Doing {
         }
     }
 
-    /// To a question that only an older version asks, as only an older app still sends it. Only who
-    /// `sets` things may change what later pushes say.
-    fn draw_answer(dice: &mut Dice, sets: bool) -> Self {
-        let answer = match dice.below(6) {
-            0 => json!("close"),
-            1 => json!("times"),
-            2 => json!("anime"),
-            3 if sets => json!({ "note_in_every_nudge": dice.percent(50) }),
-            3 => json!("write_note"),
-            _ => json!({ "theme": dice.one_of(&THEMES) }),
-        };
-        Self::Action(json!({ "answer_boredom": answer }))
-    }
-
     fn event(&self, screen: &Value) -> Event {
         // An older version knows some only as a use of the app.
         let event = |action| {
@@ -585,7 +546,7 @@ impl Doing {
         };
         match self {
             Self::Action(action) => event(action.clone()),
-            Self::AnswerTwoDays(days) if screen[PROPOSES_TWO] == true => {
+            Self::AnswerTwoDays(days) if proposes_two_days(screen) => {
                 event(json!({ "set": { "movement_target": days } }))
             }
             Self::AnswerTwoDays(_) => Event::AppOpened,
@@ -677,7 +638,7 @@ struct WordingTurns {
 
 impl Wordings {
     fn new() -> Self {
-        let mut locale: Value = serde_json::from_str(LOCALE).unwrap();
+        let mut locale: Value = serde_json::from_str(&names_now(LOCALE)).unwrap();
         Self {
             push: locale["push"].take(),
             turns: BTreeMap::new(),
@@ -700,10 +661,7 @@ impl Wordings {
         turns.count += 1;
         let now = turns.count;
         for (name, words) in wordings {
-            // An older version can have only one, without a number.
-            let number = name
-                .strip_prefix("wording_")
-                .map_or(1, |it| it.parse().unwrap());
+            let number = name.strip_prefix("wording_").unwrap().parse().unwrap();
             let words = words.to_string().to_lowercase();
             let mut named = NAMES_A_PLACE.iter().filter(|(it, _)| words.contains(it));
             if named.all(|(_, needed)| has_any(places, needed)) {
@@ -801,7 +759,7 @@ impl Review {
                 && (is_known || it.proposed.len() < MOST_DAYS_PROPOSING)
                 && it.finds_too_much(today) == Some(true)
         };
-        if screen[PROPOSES_TWO] != true {
+        if !proposes_two_days(screen) {
             return None;
         }
         if !is_known && !is_use {
@@ -992,17 +950,6 @@ impl<'a> Life<'a> {
         }
         let pushes = self.handle(event);
         self.look_at_places();
-        // An older version may have asked.
-        let answer = match &step.doing {
-            Doing::Action(action) => &action["answer_boredom"],
-            _ => &Value::Null,
-        };
-        if !answer.is_null() && self.review.is_some() {
-            let after = screen_json(&self.state, &self.now);
-            if before["settings"] != after["settings"] {
-                self.problem(&format!("{answer} that nobody asked for"));
-            }
-        }
         self.look_at_review(step.doing.is_use());
         if let Some(before) = before_setting {
             self.check_setting(&before);
@@ -1013,7 +960,7 @@ impl<'a> Life<'a> {
         let screen = screen(&self.state, &self.now);
         let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
         self.record
-            .push(("situation".to_owned(), with_new_name(&situation)));
+            .push(("situation".to_owned(), situation_now(&situation)));
     }
 
     /// What if the owner opened the app now and set a time? Changes nothing.
@@ -1100,7 +1047,7 @@ impl<'a> Life<'a> {
     fn compare(&mut self, what: &str, straight: Vec<String>, mut detour: Vec<String>) {
         self.totals.count("times set after another");
         // The Meal Question keeps the time it had meanwhile on a day that had none.
-        let is_meals = |push: &String| push.contains("\"meals\"");
+        let is_meals = |push: &String| push.contains(" meals ");
         let day = |push: &String| push[..10].to_owned();
         let asked: Vec<_> = straight.iter().filter(|it| is_meals(it)).map(day).collect();
         detour.retain(|it| straight.contains(it) || !is_meals(it) || asked.contains(&day(it)));
@@ -1228,13 +1175,11 @@ impl<'a> Life<'a> {
             };
             self.totals.count(&kind);
             self.note(&format!("  sent {kind}"));
-            let mut json = serde_json::to_string(push).unwrap();
+            let mut sent = serde_json::to_string(push).unwrap();
             if push.test_push.is_none() {
                 // Another wording is a difference of its own, so that one doesn't hide the other.
-                let mut without_wording = serde_json::to_value(push).unwrap();
-                let wording = without_wording.as_object_mut().unwrap().remove("wording");
-                json = without_wording.to_string();
-                let wording = wording.map_or(1, |it| it.as_u64().unwrap());
+                sent = without_wording(push);
+                let wording = u64::from(push.wording);
                 let places = places(&screen_json(&self.state, &self.now));
                 let has_note = push.note.is_some();
                 if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
@@ -1243,7 +1188,7 @@ impl<'a> Life<'a> {
                 let line = format!("{} {kind} {wording}", self.now);
                 self.record.push(("wording".to_owned(), line));
             }
-            let line = format!("{} {json} {:?}", self.now, push.useful_for);
+            let line = format!("{} {sent} {:?}", self.now, push.useful_for);
             self.record.push((kind.clone(), line));
         }
         pushes
@@ -1289,8 +1234,7 @@ impl<'a> Life<'a> {
         if is_for_movement && (screen["checked_in"] == true || screen["answer"] == "skip") {
             self.problem("Movement after a check-in or a skip");
         }
-        // `meeting` is its name on `main`.
-        let later = screen.get("later").unwrap_or(&screen["meeting"]);
+        let later = later_on(&screen);
         let back_at = later["back_at"].as_str();
         let back_at = back_at.map(|it| it.parse::<Timestamp>().unwrap());
         if later["ended"] == false && back_at.is_some_and(|back_at| back_at > now) {
@@ -1403,9 +1347,7 @@ fn two_days(mut life: Outcome, now: &Zoned) -> Vec<String> {
         life = handle(life.state, &now, Event::AlarmFired);
         came.extend(life.pushes.iter().map(|push| {
             // An additional one gives those after it others.
-            let mut json = serde_json::to_value(push).unwrap();
-            json.as_object_mut().unwrap().remove("wording");
-            format!("{now} {json} {:?}", push.useful_for)
+            format!("{now} {} {:?}", without_wording(push), push.useful_for)
         }));
     }
     came
@@ -1415,15 +1357,25 @@ fn screen_json(state: &State, now: &Zoned) -> Value {
     serde_json::to_value(screen(state, now)).unwrap()
 }
 
-fn name(push: &Push) -> String {
-    let name = serde_json::to_value(push.message).unwrap();
-    name.as_str().unwrap().to_owned()
+/// What it says and opens, whichever of its wordings it has.
+fn without_wording(push: &Push) -> String {
+    format!("{} opens {:?} note {:?}", name(push), push.opens, push.note)
 }
 
-/// `main` still calls this situation `InMeeting`, and has more than one Tiny Version, so only what
-/// really differs is shown. It can go once `main` has the new names, and so can the old ones in
-/// `later`, in `shrink` and in `check`.
-fn with_new_name(situation: &str) -> String {
+// What follows knows the names from before Milestone 11 as well, so that `npm run simulate` can
+// compare with them. Once that milestone is online, only the new ones are needed.
+
+fn name(push: &Push) -> String {
+    let name = serde_json::to_value(push.message).unwrap();
+    names_now(name.as_str().unwrap())
+}
+
+fn names_now(names: &str) -> String {
+    names.replace("nudge_after_meeting", "nudge_after_later")
+}
+
+/// There was more than one Tiny Version.
+fn situation_now(situation: &str) -> String {
     let situation = situation.replace("InMeeting", "Later");
     situation.replace("Tiny(AtHome)", "Tiny")
 }
@@ -1433,7 +1385,11 @@ fn later() -> Value {
     json!(if is_known { "later" } else { "in_meeting" })
 }
 
-/// On `main`, the owner chooses which Tiny Version it is.
+fn later_on(screen: &Value) -> &Value {
+    screen.get("later").unwrap_or(&screen["meeting"])
+}
+
+/// The owner chose which Tiny Version it is.
 fn shrink() -> Value {
     let is_known = serde_json::from_value::<Action>(json!("shrink")).is_ok();
     if is_known {
@@ -1441,6 +1397,11 @@ fn shrink() -> Value {
     } else {
         json!({ "shrink_to": "at_home" })
     }
+}
+
+/// Whether two days a week wait for an answer on this screen.
+fn proposes_two_days(screen: &Value) -> bool {
+    screen["proposal"] == "two_days" || screen["proposes_two_days"] == true
 }
 
 /// What the owner measures in a test week.

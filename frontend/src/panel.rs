@@ -2,7 +2,8 @@
 //! height wherever it can. Where it can't it glides, and takes the picture along.
 //!
 //! The browser puts everything in its new place at once, and only what is seen goes there by
-//! `transform`, from where it was. So nothing waits for a movement, and all can be tapped meanwhile.
+//! `transform`, from where it was. So nothing waits for a movement, and all can be tapped
+//! meanwhile.
 
 use crate::{
     motion::wants_stillness,

@@ -91,7 +91,7 @@ test("VoiceOver hears the suggestion, and the step that the way back leads to", 
 });
 
 test("the suggestion names only places that are ticked", async ({ mavie }) => {
-  const small = { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T21:50:00Z", tiny: "suggested" } };
+  const small = { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T21:50:00Z", is_tiny: true } };
   let page;
   for (const [words, ...places] of SUGGESTIONS) {
     await mavie.setUp(`${FRIDAY} 18:55`, { ...small, ...movingAt(...places) });
@@ -99,11 +99,4 @@ test("the suggestion names only places that are ticked", async ({ mavie }) => {
     else page = await mavie.open();
     await mavie.suggests(words);
   }
-});
-
-test("the address of the page that is gone leads to the home", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
-  await mavie.open("/anime");
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
-  await expect(mavie.foot).toBeVisible();
 });

@@ -154,23 +154,6 @@ fn what_the_app_or_the_phone_does_by_itself_is_no_use() {
 }
 
 #[test]
-fn the_first_event_of_a_new_version_starts_the_count() {
-    // What the version before stored, with a check-in long ago.
-    let older =
-        r#"{"remembers_since":"2026-11-01","check_ins":[{"habit":"movement","day":"2026-11-01"}]}"#;
-    let mut mavie = Mavie::stored(older);
-
-    let first = mavie.event("2026-12-24 09:00", AlarmFired);
-
-    let all = sent(&mut mavie, &first, "2027-01-08 23:59");
-    assert_eq!(all[0].0, "2026-12-25 10:30");
-    assert_eq!(all[0].1, Message::Comeback);
-    let quiet: Vec<_> = all.iter().filter(|it| it.1 == Weekly).collect();
-    assert_eq!(quiet.len(), 1);
-    assert_eq!(quiet[0].0, WEEKLY[0]);
-}
-
-#[test]
 fn using_the_app_again_brings_the_others_back_at_once() {
     let nudges = ["18:45", "18:55", "19:05", "19:15"];
     for (back, expected) in [

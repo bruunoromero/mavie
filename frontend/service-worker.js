@@ -6,7 +6,7 @@
 // takes over, and pages only ever get files from that one set, so the page and
 // its WebAssembly always belong to the same build.
 //
-// It also puts `MESSAGES` there: the words for each push, from the locale file.
+// It also puts `MESSAGES` there: the first wording of each push, from the locale file.
 
 const PAGE = "/";
 // What the address of a declarative push ends with: `FROM_PUSH` in the rules.
@@ -118,7 +118,7 @@ async function isTaken(path, loading) {
   }
 }
 
-// The data is a `Push` from the rules. Newer iPhones show a declarative one by themselves and
+// The data is a `Push` from the rules. iPhones show a declarative one by themselves and
 // tell nobody; other phones hand it over here. iPhones withdraw the permission from apps that
 // get a push and show nothing, so this must always show something.
 addEventListener("push", (event) => {
@@ -145,23 +145,10 @@ addEventListener("push", (event) => {
   );
 });
 
-// A declarative push brings its words, which may be newer than this worker's. Without them, some
-// pushes carry one of the owner's notes, as the body below a title that goes with it. The rules
-// choose the wording, and leave the first one out.
-function wordsOf({ notification, message, wording, note }) {
-  const { title, body } = notification ?? {};
-  if (typeof title === "string" && title) {
-    return { title, body: typeof body === "string" ? body : "" };
-  }
-  const inTurn = (words) => words?.[`wording_${wording}`] ?? words?.wording_1;
-  const own = inTurn(MESSAGES[message]);
-  if (typeof note === "string" && note) {
-    const { title, body } = inTurn(MESSAGES.with_note);
-    // A function, because a note may contain "$&", which means something in a plain text.
-    const quote = body.replace("{{ note }}", () => note);
-    return { title: own?.title_with_note ?? title, body: quote };
-  }
-  return own ?? inTurn(MESSAGES.unknown);
+// A declarative push brings its words. One that couldn't be made declarative says its first
+// wording, and one that can't be read says that something is there.
+function wordsOf({ notification, message }) {
+  return notification ?? MESSAGES[message] ?? MESSAGES.unknown;
 }
 
 // Only the pushes of a test week have a number. Each receipt is an entry of its own, so

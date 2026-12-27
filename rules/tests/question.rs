@@ -273,10 +273,3 @@ fn answering_leaves_the_wake_time_of_a_running_test_week_alone() {
         assert_eq!(mavie.owner("2026-12-24 20:01", action).next_wake, before);
     }
 }
-
-#[test]
-fn a_state_from_before_the_question_is_simply_unanswered() {
-    let older = r#"{"check_ins":[],"days":{"2026-12-24":"home"}}"#;
-
-    assert_eq!(Mavie::stored(older).situation("2026-12-24 09:00"), Question);
-}

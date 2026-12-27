@@ -65,8 +65,8 @@ impl Message {
 #[serde(default)]
 pub(crate) struct Wordings {
     own: BTreeMap<Message, u8>,
-    /// Of the titles above a note that messages share. They once stood below it, hence the name.
-    shared_below_note: u8,
+    /// Of the titles above a note that messages share.
+    shared_above_note: u8,
 }
 
 impl Wordings {
@@ -81,11 +81,11 @@ impl Wordings {
         }
         let is_shared = with_note && !message.has_own_with_note();
         let last = if is_shared {
-            &mut self.shared_below_note
+            &mut self.shared_above_note
         } else {
             self.own.entry(message).or_default()
         };
-        // There can have been more of them in the version before.
+        // There can have been more of them when that was stored.
         let after_last = (*last).min(count) + 1..=count;
         let mut in_turn = after_last.chain(FIRST..=count);
         let next = in_turn.find(|wording| is_shared || message.fits(*wording, places));

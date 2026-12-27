@@ -40,8 +40,6 @@ pub enum Situation {
     /// Movement is up next. There is no slot to go by, because today became a Home Day after
     /// the last one.
     HomeDay,
-    /// The same, but the backend is older than Home Days, so nothing can be planned.
-    Unplanned,
 }
 
 impl Situation {
@@ -56,11 +54,10 @@ impl Screen {
     /// situation without asking the backend. [`Screen::next_moment`] says when to look
     /// again.
     pub fn situation(&self, now: &Zoned) -> Situation {
-        let today = self.today();
         match self.mood(now) {
             Mood::Happy => Situation::Started,
             Mood::Asleep if self.is_resting() => Situation::Resting,
-            Mood::Asleep | Mood::Ready if self.is_at_second_step(today) => {
+            Mood::Asleep | Mood::Ready if self.is_at_second_step() => {
                 if self.is_tiny {
                     Situation::Tiny
                 } else {
@@ -68,11 +65,8 @@ impl Screen {
                 }
             }
             Mood::Asleep => Situation::Night,
-            Mood::Ready => match today {
-                Some(DayKind::Office) => Situation::OfficeDay,
-                Some(DayKind::Home) => self.home_day(now),
-                None => Situation::Unplanned,
-            },
+            Mood::Ready if self.is_office_day() => Situation::OfficeDay,
+            Mood::Ready => self.home_day(now),
         }
     }
 
@@ -160,21 +154,17 @@ impl Screen {
     }
 
     pub(crate) fn is_office_day(&self) -> bool {
-        self.today() == Some(DayKind::Office)
-    }
-
-    fn today(&self) -> Option<DayKind> {
-        let today = self.days.iter().find(|it| it.day == self.day);
-        today.map(|today| today.kind)
+        let mut days = self.days.iter();
+        days.any(|it| it.day == self.day && it.kind == DayKind::Office)
     }
 
     fn is_resting(&self) -> bool {
-        self.resting && !self.checked_in && self.today() == Some(DayKind::Home)
+        self.resting && !self.checked_in && !self.is_office_day()
     }
 
     /// Whether the owner is on their way, or at a Tiny Version instead.
-    fn is_at_second_step(&self, today: Option<DayKind>) -> bool {
-        self.set_off && today == Some(DayKind::Home) && self.answer != Some(Answer::Skip)
+    fn is_at_second_step(&self) -> bool {
+        self.set_off && !self.is_office_day() && self.answer != Some(Answer::Skip)
     }
 
     /// The Later that the first step goes by, or that it waits for.
@@ -217,12 +207,12 @@ impl Screen {
     }
 
     /// What the owner can change the slot to, in order, once there is a plan. After "later", that
-    /// is another one: the slot that waits already has its new time. A Comeback asks for none.
+    /// is another one: the slot that waits already has its new time.
     pub fn slots_to_change_to(&self, now: &Zoned) -> Vec<MovementSlot> {
         let mut slots = self.slots_left(now);
         match self.situation(now) {
             Situation::Planned(_) => {}
-            Situation::Later if !self.comeback => slots.retain(|slot| self.slot() != Some(*slot)),
+            Situation::Later => slots.retain(|slot| self.slot() != Some(*slot)),
             _ => slots.clear(),
         }
         slots

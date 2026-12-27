@@ -27,7 +27,6 @@ struct BeforeMove {
     starts: Time,
     /// The nudges that went out.
     sent: Vec<Nudge>,
-    #[serde(rename = "meeting")]
     later: Option<Later>,
 }
 

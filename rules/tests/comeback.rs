@@ -3,22 +3,16 @@
 
 mod common;
 
-use common::{Mavie, answer, is_about_another_habit, mark, pick, set_day, with_notes, write_fuel};
+use common::{Mavie, answer, is_about_another_habit, mark, set_day, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{
-        CheckIn, DeleteFuel, Later, Rest, SetOff, Shrink, TakeBackShrink, TakeBackSkip, UndoCheckIn,
-    },
+    Action::{CheckIn, DeleteFuel, Rest, SetOff, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
     FuelId,
     Habit::Movement,
-    Message,
-    MovementSlot::Lunch,
-    Page, Screen,
-    Situation::{
-        self, Comeback, Night, OfficeDay, OnTheWay, Question, Resting, Skipped, Started, Tiny,
-    },
+    Message, Page,
+    Situation::{Comeback, Night, OfficeDay, Question, Skipped, Started},
 };
 
 // Three Home Days, from Friday the 25th to Sunday the 27th. The 28th is an Office Day and the
@@ -112,20 +106,6 @@ fn it_returns_on_each_home_day_until_a_check_in() {
 }
 
 #[test]
-fn a_new_version_never_brings_one_by_itself() {
-    // What the version before stored, with a check-in long ago.
-    let older = r#"{"check_ins":[{"habit":"movement","day":"2026-12-01"}],"resting":"2026-12-25"}"#;
-    let mut mavie = Mavie::stored(older);
-    assert_eq!(mavie.situation("2026-12-27 09:00"), Question);
-
-    mavie.event("2026-12-26 09:00", AlarmFired);
-
-    // From then on, the 26th, the 27th and the 29th count.
-    assert_eq!(mavie.situation("2026-12-29 09:00"), Question);
-    assert_eq!(mavie.situation("2027-01-01 09:00"), Comeback);
-}
-
-#[test]
 fn it_stands_all_day_until_night() {
     let mut mavie = new();
     for at in ["05:00", "10:45", "12:50", "19:30", "19:59"] {
@@ -136,76 +116,6 @@ fn it_stands_all_day_until_night() {
     // Also when today became a Home Day after the last slot.
     mavie.owner("2026-12-28 19:30", set_day("2026-12-28", Home));
     assert_eq!(mavie.situation("2026-12-28 19:31"), Comeback);
-}
-
-#[test]
-fn whatever_ends_something_smaller_leads_back_here() {
-    for (ends, then) in [
-        (vec![Later], Situation::Later),
-        (
-            vec![Later, CheckIn(Movement), UndoCheckIn(Movement)],
-            Comeback,
-        ),
-        (vec![TakeBackShrink], Comeback),
-        (vec![answer(Skip)], Skipped),
-        (vec![answer(Skip), TakeBackSkip], Comeback),
-        (vec![Rest], Resting),
-        (vec![Rest, TakeBackSkip], Tiny),
-        (vec![set_day("2026-12-29", Office)], OfficeDay),
-        (vec![CheckIn(Movement)], Started),
-        // Neither is offered there.
-        (vec![pick(Lunch)], Comeback),
-        (vec![SetOff], OnTheWay),
-    ] {
-        let mut mavie = new();
-        mavie.owner("2026-12-29 12:30", Shrink);
-        assert_eq!(mavie.situation("2026-12-29 12:30"), Tiny);
-
-        for action in &ends {
-            mavie.owner("2026-12-29 12:31", action.clone());
-        }
-
-        assert_eq!(mavie.situation("2026-12-29 12:31"), then, "after {ends:?}");
-    }
-}
-
-#[test]
-fn a_later_that_runs_out_leads_back_to_it_also_in_the_evening() {
-    let mut mavie = new();
-    mavie.owner("2026-12-29 19:40", Later);
-
-    assert_eq!(mavie.situation("2026-12-29 20:09"), Situation::Later);
-    assert_eq!(mavie.situation("2026-12-29 20:10"), Comeback);
-}
-
-#[test]
-fn it_offers_no_slot_not_even_later() {
-    let mut mavie = new();
-    let now = mavie.now("2026-12-29 09:00");
-    let others = |mavie: &Mavie, now| mavie.screen("2026-12-29 09:00").slots_to_change_to(now);
-    assert_eq!(others(&mavie, &now), []);
-    assert!(!mavie.screen("2026-12-29 09:00").says_good_morning(&now));
-
-    mavie.owner("2026-12-29 09:00", Shrink);
-
-    let screen = mavie.screen("2026-12-29 09:00");
-    assert_eq!(screen.situation(&now), Tiny);
-    assert_eq!(others(&mavie, &now), []);
-
-    mavie.owner("2026-12-29 09:00", Later);
-    assert_eq!(mavie.situation("2026-12-29 09:00"), Situation::Later);
-    assert_eq!(others(&mavie, &now), []);
-}
-
-#[test]
-fn an_app_with_an_older_backend_goes_on_as_on_any_day() {
-    let mavie = new();
-    let mut older = serde_json::to_value(mavie.screen("2026-12-29 09:00")).unwrap();
-    older.as_object_mut().unwrap().remove("comeback").unwrap();
-
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.situation(&mavie.now("2026-12-29 09:00")), Question);
 }
 
 /// The note that the Comeback leads with, if it is one that has a note.
@@ -349,7 +259,6 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
         assert_eq!(pushes_of(&mut mavie, "2026-12-29"), []);
     }
     let mut mavie = new();
-    mavie.owner("2026-12-29 09:00", Shrink);
     mavie.owner("2026-12-29 09:30", CheckIn(Movement));
     let sent = pushes_of(&mut mavie, "2027-01-01");
     let messages: Vec<_> = sent.iter().map(|(_, message, _)| *message).collect();
@@ -363,18 +272,4 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
             Message::NudgeLast
         ]
     );
-}
-
-#[test]
-fn nudges_after_something_smaller_ask_about_starting_and_after_a_later_offer_little() {
-    let mut mavie = new();
-    let chosen = mavie.owner("2026-12-29 18:50", Shrink);
-    let nudges = mavie.clone().nudges_of("2026-12-29", chosen);
-    assert_eq!(nudges.len(), 3);
-    assert!(nudges.iter().all(|it| it.1 == Message::NudgeTinyVersion));
-
-    let told = mavie.owner("2026-12-29 18:51", Later);
-    let nudges = mavie.nudges_of("2026-12-29", told);
-    assert_eq!(nudges[0], ("19:21".to_owned(), Message::NudgeComeback));
-    assert!(nudges.iter().all(|it| it.1 == Message::NudgeComeback));
 }

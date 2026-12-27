@@ -8,7 +8,7 @@ use mavie_rules::{
     BottleResponse,
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
-    Message, Push, Screen, Situation,
+    Message, Push, Situation,
 };
 
 /// Taps the button of the home's screen.
@@ -214,17 +214,4 @@ fn a_bottle_ends_an_absence() {
 
     let sent = mavie.alarms_until("2027-01-12 23:00", after.next_wake);
     assert_eq!(first(sent), Some(Message::Comeback));
-}
-
-#[test]
-fn older_versions_knew_no_bottles() {
-    let mut mavie = Mavie::stored(r#"{"check_ins":[]}"#);
-    assert_eq!(mavie.screen("2026-12-24 09:00").bottles, 0);
-    tap(&mut mavie, "2026-12-24 09:00");
-    let mut older = serde_json::to_value(mavie.screen("2026-12-24 09:00")).unwrap();
-    older.as_object_mut().unwrap().remove("bottles").unwrap();
-
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.bottles, 0);
 }

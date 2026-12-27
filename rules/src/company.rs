@@ -5,8 +5,7 @@ use crate::{MovementPlace::Treadmill, MovementPlaces, Screen, Situation};
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
-/// None is an exercise, or anything that Mavie would have to prepare. An app that doesn't know a
-/// name can't read the screen it is in, so a new one needs a new field of the [`Screen`].
+/// None is an exercise, or anything that Mavie would have to prepare.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Company {
@@ -47,7 +46,7 @@ impl Company {
 }
 
 impl Screen {
-    /// What to name on the way. `None` at any other step, and if the backend is older than this.
+    /// What to name on the way. `None` at any other step.
     pub fn company(&self, now: &Zoned) -> Option<Company> {
         self.company
             .filter(|_| self.situation(now) == Situation::OnTheWay)

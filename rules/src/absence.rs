@@ -13,13 +13,18 @@ const BEGINS_AFTER_DAYS: i64 = 14;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Absences {
-    /// The first day since which none is missing here. An older version kept only the last use.
+    /// The first day since which none is missing here.
     known_since: Option<Date>,
     /// The last use before each, and the next one after it.
     past: Vec<(Date, Date)>,
 }
 
 impl Absences {
+    /// None before `today` is known, unless some already are.
+    pub(crate) fn remember_from(&mut self, today: Date) {
+        self.known_since.get_or_insert(today);
+    }
+
     pub(crate) fn known_since(&self) -> Option<Date> {
         self.known_since
     }
@@ -29,18 +34,6 @@ impl Absences {
         let mut past = self.past.iter();
         past.any(|(last, back)| last < days.end() && back > days.start())
     }
-}
-
-/// Must come before [`note_use`], and once [`State::last_used`] and [`State::remembers_since`] are
-/// there.
-pub(crate) fn begin(state: &mut State) {
-    if state.absences.known_since.is_some() {
-        return;
-    }
-    // Between these two there may have been one that nobody kept, if there was time for it.
-    let last_used = state.last_used;
-    let is_known = |first: &Date| !last_used.is_some_and(|last| is_absence(*first, last));
-    state.absences.known_since = state.remembers_since.filter(is_known).or(last_used);
 }
 
 /// The owner did something, or opened the app.

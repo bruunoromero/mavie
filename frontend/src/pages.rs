@@ -43,7 +43,7 @@ impl Pages {
             // Said once: a reload isn't another tap.
             pages.replace(in_address());
         }
-        // Mavie adds no steps, but an older build did, and so may the browser.
+        // Mavie adds no steps, but the browser may.
         _ = window_event_listener(ev::popstate, move |_| {
             leave_field();
             pages.below.set(kept_below());
@@ -213,7 +213,7 @@ fn in_address() -> Page {
     Page::at(&window().location().pathname().unwrap_or_default())
 }
 
-/// What `show` kept, or an older build, which kept only one.
+/// What `show` kept.
 fn kept_below() -> Vec<Page> {
     let kept = window().history().and_then(|history| history.state());
     let kept = kept.ok().and_then(|kept| kept.as_string());

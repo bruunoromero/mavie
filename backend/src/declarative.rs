@@ -3,7 +3,7 @@
 //! `NotificationPayload` in WebKit and the Push API say what it may contain. What must never
 //! be added is in docs/pushes.md, and `e2e/push-service.mjs` checks every push for it.
 
-use mavie_rules::Push;
+use mavie_rules::{Message, Page, Push};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use worker::Url;
@@ -28,13 +28,12 @@ struct Words {
 }
 
 #[derive(Serialize)]
-struct Declarative<'a> {
+struct Declarative {
     web_push: u32,
     notification: Notification,
-    /// What the service worker reads, where the browser leaves the push to it. An older one
-    /// knows nothing else.
-    #[serde(flatten)]
-    push: &'a Push,
+    /// What the service worker reads next to the words, where the browser leaves the push to it.
+    message: Message,
+    opens: Page,
 }
 
 #[derive(Serialize)]
@@ -57,21 +56,17 @@ pub fn declarative(push: &Push, app: &str) -> Option<Vec<u8>> {
             body,
             navigate: navigate.into(),
         },
-        push,
+        message: push.message,
+        opens: push.opens,
     };
     serde_json::to_vec(&declarative).ok()
 }
 
-/// The same as `wordsOf` in frontend/service-worker.js chooses.
 fn words(push: &Push) -> Option<(String, String)> {
     let mut all = serde_json::from_str::<Locale>(LOCALE).ok()?.push;
     let message = serde_json::to_value(push.message).ok()?;
-    let mut take = |name: &str| {
-        let mut wordings = all.remove(name)?;
-        wordings
-            .remove(&format!("wording_{}", push.wording))
-            .or_else(|| wordings.remove("wording_1"))
-    };
+    let wording = format!("wording_{}", push.wording);
+    let mut take = |name: &str| all.remove(name)?.remove(&wording);
     let own = take(message.as_str()?);
     if let Some(note) = &push.note {
         let with_note = take("with_note")?;
@@ -79,6 +74,6 @@ fn words(push: &Push) -> Option<(String, String)> {
         let body = with_note.body.replace("{{ note }}", note);
         return Some((title.unwrap_or(with_note.title), body));
     }
-    let own = own.or_else(|| take("unknown"))?;
+    let own = own?;
     Some((own.title, own.body))
 }

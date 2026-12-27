@@ -9,7 +9,6 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
-    Screen,
     Situation::{GetUp, OfficeDay, OnTheWay, Planned, Question, Skipped, Started},
 };
 
@@ -185,18 +184,4 @@ fn a_fresh_screen_tells_whether_setting_off_was_saved() {
     assert!(!mavie.screen("2026-12-25 18:51").lacks(&SetOff, &tapped));
     // Another day's screen proves nothing.
     assert!(!mavie.screen("2026-12-26 09:00").lacks(&SetOff, &tapped));
-}
-
-#[test]
-fn the_screen_of_an_older_backend_is_never_on_the_way() {
-    let mut mavie = planned(Lunch);
-    mavie.owner("2026-12-25 13:00", SetOff);
-    let mut older = serde_json::to_value(mavie.screen("2026-12-25 13:10")).unwrap();
-    older.as_object_mut().unwrap().remove("set_off").unwrap();
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(
-        older.situation(&mavie.now("2026-12-25 13:10")),
-        GetUp(Lunch)
-    );
 }

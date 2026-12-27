@@ -31,10 +31,8 @@ impl Screen {
         }
     }
 
-    /// The newest flower, if today's check-in opened it. `None` also if the backend is too old
-    /// to know of flowers.
+    /// The newest flower, if today's check-in opened it.
     pub fn opened_today(&self) -> Option<InBloom> {
-        let is_open = self.checked_in && self.days_moved > 0;
-        is_open.then(|| self.in_bloom())
+        self.checked_in.then(|| self.in_bloom())
     }
 }

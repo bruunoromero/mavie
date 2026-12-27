@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, mark};
 use mavie_rules::{
     Action::{self, DeleteFuel, RestoreFuel, WriteFuel},
-    Event, Fuel, FuelDraft, FuelEntry, FuelId,
+    Fuel, FuelDraft, FuelEntry, FuelId,
     FuelRefusal::{Blank, Changed, Deleted, Full, TooLong},
     Screen,
 };
@@ -367,20 +367,6 @@ fn an_edit_of_a_deleted_note_can_be_saved_as_a_new_one() {
 }
 
 #[test]
-fn an_older_app_that_sends_only_the_new_text_can_still_edit() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
-
-    let request = r#"{"write_fuel":{"id":1,"text":"Subir a serra sem parar"}}"#;
-    mavie.owner("2026-12-24 11:01", serde_json::from_str(request).unwrap());
-
-    assert_eq!(
-        listed(&mavie.screen("2026-12-24 11:01")),
-        ["Subir a serra sem parar"]
-    );
-}
-
-#[test]
 fn a_draft_is_needed_until_it_is_saved_unless_nothing_was_typed() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
@@ -403,27 +389,6 @@ fn an_unfinished_draft_is_found_at_its_note_or_by_writing_a_new_one() {
     assert!(!screen.continues_as_new(&change(FIRST, "Subir a serra", "Subir")));
     assert!(screen.continues_as_new(&note(SECOND, "Brincar")));
     assert!(!screen.continues_as_new(&note(SECOND, "")));
-}
-
-#[test]
-fn the_app_reads_the_screen_of_a_backend_from_before_there_were_notes() {
-    let screen: Screen = serde_json::from_str(
-        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false}"#,
-    )
-    .unwrap();
-
-    assert!(screen.checked_in && screen.fuel.is_empty());
-}
-
-#[test]
-fn the_app_reads_the_notes_of_a_backend_from_before_they_could_be_strong() {
-    let screen: Screen = serde_json::from_str(
-        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[{"note":{"id":1,"text":"Subir a serra"}},{"deleted":2}]}"#,
-    )
-    .unwrap();
-
-    assert_eq!(listed(&screen), ["Subir a serra", "[deleted]"]);
-    assert_eq!(strong(&screen), [""; 0]);
 }
 
 #[test]
@@ -472,30 +437,6 @@ fn the_first_note_is_asked_for_only_while_there_is_none() {
     mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
     assert!(!mavie.screen("2026-12-24 11:01").asks_for_first_fuel());
     assert!(mavie.screen("2026-12-27 11:00").asks_for_first_fuel());
-}
-
-#[test]
-fn a_test_week_from_before_there_were_notes_goes_on_next_to_them() {
-    // Stored by the version before this one, with a week running.
-    let mut mavie = Mavie::stored(
-        r#"{"check_ins":[{"habit":"movement","day":"2026-12-24"}],"test_weeks":{"running":{"started":"2026-12-24T20:13:18.318Z","ends":"2026-12-31T20:13:18.318Z","next_push":"2026-12-24T20:28:00Z"},"pushes":[]},"phone":null}"#,
-    );
-
-    let outcome = mavie.owner("2026-12-24 17:20", write(FIRST, "Subir a serra"));
-
-    assert_eq!(outcome.pushes, []);
-    let next_push = mavie.now("2026-12-24 17:28").timestamp();
-    assert_eq!(outcome.next_wake, Some(next_push));
-    assert_eq!(
-        mavie
-            .event("2026-12-24 17:28", Event::AlarmFired)
-            .pushes
-            .len(),
-        1
-    );
-    let screen = mavie.screen("2026-12-24 17:29");
-    assert!(screen.checked_in && screen.test_week_ends.is_some());
-    assert_eq!(listed(&screen), ["Subir a serra"]);
 }
 
 #[test]
@@ -571,19 +512,4 @@ fn marking_twice_or_marking_a_note_that_is_gone_changes_nothing_more() {
     mavie.owner("2026-12-24 11:02", mark(FIRST, false));
     mavie.owner("2026-12-24 11:02", mark(FIRST, false));
     assert_eq!(strong(&mavie.screen("2026-12-24 11:02")), [""; 0]);
-}
-
-#[test]
-fn notes_from_before_they_could_be_strong_are_ordinary_and_can_be_marked() {
-    // Stored by the version before this one.
-    let mut mavie = Mavie::stored(
-        r#"{"check_ins":[],"test_weeks":{"running":null,"pushes":[]},"fuel":[{"id":1,"text":"Subir a serra","deleted_on":null},{"id":2,"text":"Brincar no chão","deleted_on":"2026-12-24"}],"phone":null}"#,
-    );
-    let before = mavie.screen("2026-12-24 11:00");
-    assert_eq!(listed(&before), ["[deleted]", "Subir a serra"]);
-    assert_eq!(strong(&before), [""; 0]);
-
-    mavie.owner("2026-12-24 11:00", mark(FIRST, true));
-
-    assert_eq!(strong(&mavie.screen("2026-12-24 11:00")), ["Subir a serra"]);
 }

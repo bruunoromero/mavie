@@ -246,30 +246,3 @@ fn a_day_that_comes_again_on_a_trip_has_the_same_note() {
         assert_eq!(shown(&mavie, &next_morning), second);
     }
 }
-
-#[test]
-fn notes_from_before_there_was_a_note_of_the_day_take_turns_right_away() {
-    // Stored by the version before this one, and nothing happens after it.
-    let mut mavie = Mavie::stored(
-        r#"{"check_ins":[{"habit":"movement","day":"2026-12-24"}],"test_weeks":{"running":null,"pushes":[]},"fuel":[{"id":1,"text":"Subir a serra","strong":true,"deleted_on":null},{"id":2,"text":"Brincar no chão","strong":false,"deleted_on":null},{"id":3,"text":"Dormir bem","strong":false,"deleted_on":"2026-12-24"},{"id":4,"text":"Rir alto","strong":false,"deleted_on":null}],"phone":{"subscription":7,"gone":false}}"#,
-    );
-    let quiet: Vec<_> = days(60).map(|day| shown(&mavie, &day)).collect();
-    assert_changes_daily(&quiet);
-    assert!(!quiet.contains(&Some("Dormir bem".to_owned())));
-
-    mavie.owner("2026-12-24 12:00", CheckIn(Movement));
-
-    assert_eq!(shown(&mavie, "2026-12-24 12:00"), quiet[0]);
-    assert_eq!(shown(&mavie, "2026-12-25 12:00"), quiet[1]);
-}
-
-#[test]
-fn the_app_reads_the_screen_of_a_backend_from_before_there_was_a_note_of_the_day() {
-    let screen: Screen = serde_json::from_str(
-        r#"{"day":"2026-12-24","habit":"movement","checked_in":false,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[{"note":{"id":1,"text":"Subir a serra","strong":true}}]}"#,
-    )
-    .unwrap();
-
-    let now = Mavie::new().now("2026-12-24 11:00");
-    assert_eq!(screen.note_of_day(&now), None);
-}

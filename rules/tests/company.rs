@@ -7,12 +7,11 @@ use common::{Mavie, all_choices, moving_at, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
     Action::{CheckIn, Later, Rest, SetOff, Shrink, UndoCheckIn},
-    Company::{self, Audiobook, CheerfulMusic, Episode, FunnyPodcast, OldMusic, Podcast},
+    Company::{self, Episode},
     DayKind,
     Habit::Movement,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     MovementSlot::Lunch,
-    Screen,
     Situation::OnTheWay,
 };
 use std::collections::BTreeSet;
@@ -120,32 +119,4 @@ fn an_episode_needs_the_treadmill() {
     mavie.choose_places(&at, &without);
     assert_eq!(mavie.situation(&at), OnTheWay);
     assert_ne!(company(&mavie, &at), Some(Episode));
-}
-
-#[test]
-fn an_older_backend_names_none() {
-    let mut mavie = Mavie::new();
-    let at = "2026-12-25 12:00";
-    mavie.owner(at, SetOff);
-    let mut older = serde_json::to_value(mavie.screen(at)).unwrap();
-    older.as_object_mut().unwrap().remove("company").unwrap();
-
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert_eq!(older.company(&mavie.now(at)), None);
-    assert_eq!(older.situation(&mavie.now(at)), OnTheWay);
-}
-
-#[test]
-fn what_is_sent_keeps_its_names() {
-    for (company, name) in [
-        (CheerfulMusic, "cheerful_music"),
-        (Podcast, "podcast"),
-        (OldMusic, "old_music"),
-        (Episode, "episode"),
-        (Audiobook, "audiobook"),
-        (FunnyPodcast, "funny_podcast"),
-    ] {
-        assert_eq!(serde_json::to_value(company).unwrap(), name);
-    }
 }

@@ -11,48 +11,35 @@ pub(crate) struct SetOff {
     /// The day it counts for, fixed when made so that travelling can't move it.
     day: Date,
     at: Timestamp,
+    /// Whether a Tiny Version took the place of the way there.
     #[serde(default)]
-    tiny: Option<Tiny>,
+    is_tiny: bool,
     /// When they had set off before a Tiny Version took the place of the way there, if they had.
     #[serde(default)]
     before_tiny: Option<Timestamp>,
 }
 
-/// Says that it is a Tiny Version. Until Milestone 11 there were four to choose from, which may
-/// still be stored: the aliases can go on the day after that went live.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Tiny {
-    #[serde(
-        alias = "treadmill_episode",
-        alias = "at_home",
-        alias = "walk_outside",
-        alias = "at_gym"
-    )]
-    Suggested,
-}
-
 /// Saying the same again changes nothing, not even when it was. Whatever a skip said before, the
 /// owner goes now.
 pub(crate) fn set_off(state: &mut State, now: &Zoned) {
-    go(state, None, now);
+    go(state, false, now);
 }
 
 /// The same for something smaller.
 pub(crate) fn shrink(state: &mut State, now: &Zoned) {
-    go(state, Some(Tiny::Suggested), now);
+    go(state, true, now);
 }
 
-fn go(state: &mut State, tiny: Option<Tiny>, now: &Zoned) {
+fn go(state: &mut State, is_tiny: bool, now: &Zoned) {
     let today = day_of(now);
     skip::take_back(state, now);
     let before = set_off_on(state, today);
-    if before.map(|it| it.tiny) != Some(tiny) {
+    if before.map(|it| it.is_tiny) != Some(is_tiny) {
         state.set_off = Some(SetOff {
             day: today,
             at: now.timestamp(),
-            tiny,
-            before_tiny: before.filter(|_| tiny.is_some()).map(|it| it.at),
+            is_tiny,
+            before_tiny: before.filter(|_| is_tiny).map(|it| it.at),
         });
     }
     later::end(state, now);
@@ -69,7 +56,7 @@ pub(crate) fn take_back_shrink(state: &mut State, now: &Zoned) {
     state.set_off = before.map(|at| SetOff {
         day: today,
         at,
-        tiny: None,
+        is_tiny: false,
         before_tiny: None,
     });
 }
@@ -95,7 +82,7 @@ pub(crate) fn is_at_second_step(state: &State, day: Date) -> bool {
 
 /// Whether a Tiny Version took the place of the way there, also while something else matters more.
 pub(crate) fn is_tiny(state: &State, day: Date) -> bool {
-    set_off_on(state, day).is_some_and(|it| it.tiny.is_some())
+    set_off_on(state, day).is_some_and(|it| it.is_tiny)
 }
 
 /// When the owner set off on `day`, if they did.

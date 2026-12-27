@@ -13,7 +13,7 @@ const isMarked = (mavie) => expect(mavie.main.locator("h1").first()).toHaveAttri
 
 test("bottles are added and undone, and are gone the day after", async ({ mavie }) => {
   await mavie.setUp(`${THURSDAY} 14:00`);
-  await mavie.act({ write_fuel: { id: 1, text: NOTE } });
+  await mavie.act({ write_fuel: { id: 1, text: NOTE, original: "" } });
   const page = await mavie.open();
   const note = mavie.foot.getByText(NOTE);
   await expect(note).toBeVisible();

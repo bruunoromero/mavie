@@ -116,9 +116,9 @@ struct Today {
     way_leads_to: MovementPlace,
     /// What Mavie names on the way.
     company: Option<Company>,
-    /// How the check-in was celebrated, if there is one and it is known.
+    /// How the check-in was celebrated, if there is one.
     celebration: Option<Celebration>,
-    /// The flower that it opened, if that is known.
+    /// The flower that it opened.
     opened: Option<InBloom>,
     problem: Option<Problem>,
 }
@@ -323,7 +323,7 @@ pub fn Home(
             Situation::OfficeDay | Situation::Question | Situation::Later | Situation::Skipped => {
                 Pose::Sitting
             }
-            Situation::Planned(_) | Situation::HomeDay | Situation::Unplanned => Pose::Standing,
+            Situation::Planned(_) | Situation::HomeDay => Pose::Standing,
         }
     });
     // The answers go away under the finger, so VoiceOver must say what comes in their place. The
@@ -517,7 +517,7 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
             t_string!(i18n, launch.resting),
             t_string!(i18n, launch.resting_lead),
         ),
-        Situation::HomeDay | Situation::Unplanned => (
+        Situation::HomeDay => (
             t_string!(i18n, check_in.invite),
             t_string!(i18n, check_in.invite_lead),
         ),
@@ -754,6 +754,6 @@ fn actions(
             view! { <ActionPair>{to_home()} {start_early()}</ActionPair> }.into_any()
         }
         Situation::HomeDay => view! { {begin()} {to_office()} }.into_any(),
-        Situation::Night | Situation::Unplanned => begin().into_any(),
+        Situation::Night => begin().into_any(),
     }
 }

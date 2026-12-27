@@ -54,13 +54,13 @@ test("a note changed elsewhere is not overwritten unasked", async ({ mavie }) =>
   await mavie.tap("Salvar");
   await mavie.pickForNote("Editar");
   const { fuel } = await mavie.screen();
-  const { id } = fuel[0].note;
+  const { id } = fuel[0].note.fuel;
   await mavie.act({ write_fuel: { id, text: "De outro aparelho.", original: LINE } });
   await field(mavie).fill("Daqui.");
   await mavie.tap("Salvar");
   await expect(mavie.main.getByText("Esta nota mudou enquanto você escrevia.")).toBeVisible();
   await expect(field(mavie)).toHaveValue("Daqui.");
-  expect((await mavie.screen()).fuel[0].note.text).toBe("De outro aparelho.");
+  expect((await mavie.screen()).fuel[0].note.fuel.text).toBe("De outro aparelho.");
   await mavie.tap("Salvar mesmo assim");
   await expect(written(mavie)).toHaveText(["Daqui."]);
 });

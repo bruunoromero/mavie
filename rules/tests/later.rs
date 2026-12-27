@@ -657,30 +657,3 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
         assert!(!mavie.screen(&on("13:21")).lacks(&Later, &again));
     }
 }
-
-#[test]
-fn it_is_stored_as_a_meeting() {
-    // An early one whose call went out.
-    let stored = serde_json::json!({
-        "answers": { DAY: { "slot": "after_work" } },
-        "meeting": {
-            "day": DAY,
-            "slot": "after_work",
-            "told_at": "2026-12-25T18:05:00Z",
-            "first_nudge": null,
-        },
-        "nudges": { "sent": [{
-            "day": DAY,
-            "slot": "after_work",
-            "place": { "after_early_meeting": "2026-12-25T18:35:00Z" },
-        }] },
-        "wordings": { "own": { "nudge_after_meeting": 2 } },
-    });
-    let mavie = Mavie::stored(&stored.to_string());
-    assert_eq!(mavie.situation(&on("15:10")), Situation::Later);
-    assert_eq!(rest(&mavie, "15:34"), own_series());
-    let state = mavie.clone().owner(&on("15:10"), Later).state;
-    let state = serde_json::to_value(state).unwrap();
-    assert_eq!(state["meeting"]["told_at"], "2026-12-25T18:05:00Z");
-    assert_eq!(state["wordings"]["own"]["nudge_after_meeting"], 2);
-}

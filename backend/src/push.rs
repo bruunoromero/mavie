@@ -1,7 +1,7 @@
 //! Keeps the owner's push subscription and the server's key, and sends pushes.
 //!
 //! One phone gets the pushes: the one that last opened the app with notifications on.
-//! Both entries are apart from the rules' state, and must stay readable by later versions.
+//! Both entries are apart from the rules' state, and what is stored must stay readable.
 
 use crate::declarative::declarative;
 use base64::{Engine, prelude::BASE64_STANDARD};

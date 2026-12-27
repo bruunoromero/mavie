@@ -26,7 +26,6 @@ pub enum Message {
     /// Another one once it is time to go, because the slot started or because of a Later.
     NudgeAfter,
     /// The first one after a Later that the owner didn't end.
-    #[serde(rename = "nudge_after_meeting")]
     NudgeAfterLater,
     /// The last one of the series. More come for this slot only if the owner asks, by asking
     /// for a Later.
@@ -48,14 +47,13 @@ pub enum Message {
     WaterEvening,
 }
 
-/// A push to send. As JSON, it is what the phone receives. The backend adds the words and the
-/// address to a declarative one.
+/// A push to send. As JSON, it is what the service worker receives. The backend sends the words
+/// and the address of a declarative one instead of the wording and the note.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Push {
     pub message: Message,
-    /// Which of the ways to say it, counted from 1. Whoever doesn't know that one says the first,
-    /// as an older phone does, which knows no others.
-    #[serde(skip_serializing_if = "is_first")]
+    /// Which of the ways to say it, counted from 1.
+    #[serde(skip)]
     pub wording: u8,
     /// What tapping it shows.
     pub opens: Page,
@@ -66,15 +64,9 @@ pub struct Push {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_push: Option<u32>,
     /// One of the owner's Fuel notes, which the phone shows in place of the message's own words.
-    /// An older one doesn't know it, so the message must do without. It is private: never log
-    /// it.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// It is private: never log it.
+    #[serde(skip)]
     pub note: Option<String>,
-}
-
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes it so")]
-fn is_first(wording: &u8) -> bool {
-    *wording == FIRST
 }
 
 impl Push {

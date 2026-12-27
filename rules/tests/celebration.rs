@@ -8,7 +8,6 @@ use mavie_rules::{
     Action::{self, CheckIn, UndoCheckIn},
     Celebration::{self, Birds, Dance, Fireflies, Leaves, Somersault},
     Habit::Movement,
-    Screen,
 };
 
 /// The owner does something, and the app gets the screen that follows.
@@ -153,32 +152,6 @@ fn a_check_in_confirmed_much_later_is_not_celebrated() {
     assert!(confirmed("2026-12-24 11:00:08").is_some());
     assert_eq!(confirmed("2026-12-24 11:01"), None);
     assert!(mavie.screen("2026-12-24 11:01").checked_in);
-}
-
-#[test]
-fn what_was_stored_before_there_were_celebrations_still_loads() {
-    let mut mavie = Mavie::stored(
-        r#"{"check_ins":[{"habit":"movement","day":"2026-12-24"}],"test_weeks":{"running":null,"pushes":[]},"fuel":[],"notes_of_days":{},"phone":null}"#,
-    );
-    let repeated = celebrated(&mut mavie, "2026-12-24 11:00", CheckIn(Movement));
-    assert_eq!(repeated, None);
-    assert!(mavie.screen("2026-12-24 11:00").checked_in);
-
-    assert!(celebrated(&mut mavie, "2026-12-25 11:00", CheckIn(Movement)).is_some());
-}
-
-#[test]
-fn the_app_reads_the_screen_of_a_backend_from_before_there_were_celebrations() {
-    let screen: Screen = serde_json::from_str(
-        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[],"days_moved":1,"note_of_day":null}"#,
-    )
-    .unwrap();
-
-    let tapped = Mavie::new().now("2026-12-24 11:00");
-    assert_eq!(
-        screen.celebration(&CheckIn(Movement), &tapped, &tapped),
-        None
-    );
 }
 
 #[test]

@@ -7,14 +7,11 @@ use jiff::{Zoned, civil::Date};
 /// Covers the owner's answer, their way there and a Later instead of replacing them, so that
 /// taking it back finds all of it again.
 pub(crate) fn rest(state: &mut State, now: &Zoned) {
-    let today = day_of(now);
-    let before = state.resting.replace(today);
-    state.rested.extend(before.filter(|day| *day != today));
+    state.rested.insert(day_of(now));
 }
 
 /// Because the owner moves after all, or said something else. Days before stay days of Rest.
 pub(crate) fn end_rest(state: &mut State, today: Date) {
-    state.resting.take_if(|day| *day == today);
     state.rested.remove(&today);
 }
 
@@ -29,5 +26,5 @@ pub(crate) fn take_back(state: &mut State, now: &Zoned) {
 
 /// Whether `day` is one of Rest, also if it is past.
 pub(crate) fn is_resting(state: &State, day: Date) -> bool {
-    state.resting == Some(day) || state.rested.contains(&day)
+    state.rested.contains(&day)
 }

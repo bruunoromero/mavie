@@ -3,9 +3,9 @@
 
 mod common;
 
-use common::{Mavie, SAO_PAULO, clock, move_slot, pick, set_day};
+use common::{Mavie, SAO_PAULO, clock, pick, set_day};
 use mavie_rules::{
-    Action::{self, AddBottle, CheckIn, Set, UndoCheckIn},
+    Action::{AddBottle, CheckIn, Set, UndoCheckIn},
     Clash::{self, *},
     DayKind::{self, Home, Office},
     Event::AlarmFired,
@@ -553,35 +553,9 @@ fn numbers_have_limits() {
 }
 
 #[test]
-fn an_older_app_and_an_older_state_do_without_settings() {
-    let mavie = having_set(&[MovementTarget(2)]);
-    let screen = serde_json::to_value(mavie.screen("2026-12-24 09:00")).unwrap();
-    let mut older = screen.clone();
-    older.as_object_mut().unwrap().remove("settings");
-    let older: Screen = serde_json::from_value(older).unwrap();
-    assert_eq!(older.settings, Settings::default());
-
-    // One that a later version adds must not take the others away.
+fn a_setting_that_is_not_stored_yet_takes_no_other_away() {
     let some = r#"{"settings":{"water_target":4,"silence":{"from":"23:00:00"}}}"#;
     let screen = Mavie::stored(some).screen("2026-12-24 09:00");
     assert_eq!(screen.settings.water_target, 4);
     assert_eq!(screen.settings.silence.until, clock("10:30"));
-}
-
-#[test]
-fn actions_keep_their_names() {
-    for (action, json) in [
-        (
-            move_slot(BeforeWork, "09:30"),
-            r#"{"set":{"slot_time":{"slot":"before_work","at":"09:30:00"}}}"#,
-        ),
-        (
-            Set(weekday(Monday, Home)),
-            r#"{"set":{"weekday":{"weekday":"monday","kind":"home"}}}"#,
-        ),
-        (Set(MovementTarget(2)), r#"{"set":{"movement_target":2}}"#),
-    ] {
-        assert_eq!(serde_json::to_string(&action).unwrap(), json);
-        assert_eq!(serde_json::from_str::<Action>(json).unwrap(), action);
-    }
 }

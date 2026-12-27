@@ -221,21 +221,8 @@ fn a_push_with_any_note_stays_within_what_push_services_take() {
         let mut mavie = lunch_with_notes(&[&longest.repeat(4_000 / longest.len())]);
         let push = mavie.event("2026-12-25 13:15", AlarmFired).pushes.remove(0);
         let note = serde_json::to_vec(&push.note).unwrap().len();
-        // A declarative push has the note once more, next to a title and an address.
+        // Next to a title and an address.
         let others = 500;
         assert!(serde_json::to_vec(&push).unwrap().len() + note + others <= 4096 - 103);
     }
-}
-
-#[test]
-fn the_phone_gets_the_note_next_to_a_message_that_can_do_without() {
-    let mut mavie = lunch_with_notes(&["Subir a serra"]);
-
-    let pushes = mavie.event("2026-12-25 13:15", AlarmFired).pushes;
-
-    // What frontend/service-worker.js reads.
-    assert_eq!(
-        serde_json::to_string(&pushes).unwrap(),
-        r#"[{"message":"nudge_last","opens":"home","note":"Subir a serra"}]"#
-    );
 }

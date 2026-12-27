@@ -16,7 +16,7 @@ use worker::{
 const TIME_ZONE_HEADER: &str = "Time-Zone";
 const STORAGE_KEY: &str = "mavie";
 
-/// What is stored, as JSON. It must stay readable by later versions, like [`State`].
+/// What is stored, as JSON. It must stay readable, like [`State`].
 #[derive(Default, Serialize, Deserialize)]
 struct Stored {
     /// The time zone the phone last acted from, for when the alarm fires without it.

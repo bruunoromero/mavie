@@ -1,5 +1,5 @@
 // Adds the service worker to the built frontend, with the list of files it saves and the
-// words for each push. It runs while the app is closed, so it can't ask the app for them.
+// first wording of each push. It runs while the app is closed, so it can't ask the app for them.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,10 +21,11 @@ const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   });
 
 const locale = JSON.parse(readFileSync(join(frontend, "locales/pt-BR.json"), "utf8"));
+const messages = Object.entries(locale.push).map(([name, wordings]) => [name, wordings.wording_1]);
 
 writeFileSync(
   join(dist, worker),
-  `const MESSAGES = ${JSON.stringify(locale.push, null, 2)};\n\n` +
+  `const MESSAGES = ${JSON.stringify(Object.fromEntries(messages), null, 2)};\n\n` +
     `const FILES = ${JSON.stringify(Object.fromEntries(files), null, 2)};\n\n` +
     readFileSync(join(frontend, worker), "utf8"),
 );

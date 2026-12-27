@@ -118,26 +118,6 @@ fn the_week_is_the_one_where_the_phone_is() {
 }
 
 #[test]
-fn check_ins_from_before_there_were_flowers_bloom_too() {
-    // Stored by the version before this one.
-    let mavie = Mavie::stored(
-        r#"{"check_ins":[{"habit":"movement","day":"2026-12-20"},{"habit":"movement","day":"2026-12-22"},{"habit":"movement","day":"2026-12-24"}],"test_weeks":{"running":null,"pushes":[]},"fuel":[],"phone":null}"#,
-    );
-
-    assert_eq!(hill(&mavie.screen("2026-12-24 11:00")), "**.");
-}
-
-#[test]
-fn the_app_reads_the_screen_of_a_backend_from_before_there_were_flowers() {
-    let screen: Screen = serde_json::from_str(
-        r#"{"day":"2026-12-24","habit":"movement","checked_in":false,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[]}"#,
-    )
-    .unwrap();
-
-    assert_eq!(hill(&screen), "...");
-}
-
-#[test]
 fn each_flower_that_opens_has_words_of_its_own() {
     let mut mavie = Mavie::new();
     let mut opened = Vec::new();
@@ -173,15 +153,4 @@ fn the_words_for_the_day_go_with_its_check_in_but_the_flowers_before_stay() {
         mavie.screen("2026-12-28 12:00").opened_today(),
         Some(Open(1))
     );
-}
-
-#[test]
-fn a_start_whose_flower_is_not_known_has_no_words_for_it() {
-    // From a backend from before there were flowers.
-    let screen: Screen = serde_json::from_str(
-        r#"{"day":"2026-12-24","habit":"movement","checked_in":true,"test_week_ends":null,"test_logs":[],"pushes_broken":false,"fuel":[]}"#,
-    )
-    .unwrap();
-
-    assert_eq!(screen.opened_today(), None);
 }

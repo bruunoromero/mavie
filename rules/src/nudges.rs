@@ -50,7 +50,6 @@ enum Place {
     /// In the series for the slot, from 0 on.
     InSeries(usize),
     /// Before the series: the call at the end of an early Later, at this time.
-    #[serde(rename = "after_early_meeting")]
     AfterEarlyLater(Timestamp),
 }
 

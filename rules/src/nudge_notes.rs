@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// How many characters of a note fit the few lines that a lock screen has for the body of a push,
 /// together with [`MORE`]. It also keeps the push far below the 4096 bytes that push services
-/// take, although a declarative one has the note twice.
+/// take.
 const LONGEST: usize = 160;
 /// Stands for the rest of a note.
 const MORE: char = '…';

@@ -66,11 +66,11 @@ fn every_page_is_found_again_by_its_address() {
         Page::Meals,
     ] {
         assert_eq!(Page::at(page.path()), page);
-        // The service worker makes the address from the name, which older ones keep doing.
+        // The service worker makes the address from the name.
         let name = serde_json::to_string(&page).unwrap();
         assert_eq!(Page::at(&format!("/{}", name.trim_matches('"'))), page);
     }
-    assert_eq!(Page::at("/from_a_newer_build"), Page::Home);
+    assert_eq!(Page::at("/no_such_page"), Page::Home);
 }
 
 #[test]

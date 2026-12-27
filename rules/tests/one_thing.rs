@@ -12,9 +12,7 @@ use mavie_rules::{
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
     Screen,
-    Situation::{
-        self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started, Unplanned,
-    },
+    Situation::{self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started},
 };
 
 /// What is shown right after the owner did something.
@@ -186,27 +184,6 @@ fn undoing_a_start_finds_what_the_time_made_of_the_plan() {
     let undone = after(&mut mavie, "2026-12-25 13:05", UndoCheckIn(Movement));
 
     assert_eq!(undone, GetUp(Lunch));
-}
-
-#[test]
-fn an_app_without_days_still_offers_to_start_and_sleeps() {
-    let mut mavie = Mavie::new();
-    let older = |mavie: &Mavie, local_time: &str| {
-        let mut screen = serde_json::to_value(mavie.screen(local_time)).unwrap();
-        let fields = screen.as_object_mut().unwrap();
-        fields.remove("days");
-        fields.remove("answer");
-        let screen: Screen = serde_json::from_value(screen).unwrap();
-        let now = mavie.now(local_time);
-        assert_eq!(screen.slots_to_change_to(&now), []);
-        assert!(!screen.says_good_morning(&now));
-        screen.situation(&now)
-    };
-    assert_eq!(older(&mavie, "2026-12-25 05:00"), Unplanned);
-    assert_eq!(older(&mavie, "2026-12-25 20:00"), Night);
-
-    mavie.owner("2026-12-25 11:00", CheckIn(Movement));
-    assert_eq!(older(&mavie, "2026-12-25 11:00"), Started);
 }
 
 #[test]

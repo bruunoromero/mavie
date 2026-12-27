@@ -43,8 +43,8 @@ pub async fn fetch_screen() -> Result<Screen, ApiError> {
 }
 
 /// The same, and tells that the owner opened the app. Telling it twice is harmless. Also gives
-/// whether the backend took it: an older one can't, and any can fail, but the owner gets their
-/// screen all the same if possible.
+/// whether the backend took it: that can fail, but the owner gets their screen all the same if
+/// possible.
 pub async fn open_screen() -> (Result<Screen, ApiError>, bool) {
     let response = match send(|| prepare(Request::post("/api/screen")).build()).await {
         Ok(response) => response,

@@ -13,7 +13,7 @@ pub fn is_offered() -> bool {
     window().is_secure_context()
 }
 
-/// Sends a message once a service worker runs. An older one ignores what it doesn't know.
+/// Sends a message once a service worker runs.
 pub fn tell(message: &'static str) {
     if !is_offered() {
         return;

@@ -304,23 +304,3 @@ fn a_fresh_screen_tells_whether_it_was_saved_or_taken_back() {
     mavie.owner("2026-12-25 13:00", Rest);
     assert!(lacks(&mavie, Shrink));
 }
-
-#[test]
-fn what_was_stored_before_still_loads() {
-    let before = |tiny: &str| {
-        let set_off = format!(r#"{{"day":"2026-12-25","at":"2026-12-25T15:50:00Z"{tiny}}}"#);
-        Mavie::stored(&format!(
-            r#"{{"answers":{{"2026-12-25":{{"slot":"lunch"}}}},"set_off":{set_off}}}"#
-        ))
-    };
-    for on_the_way in ["", r#","tiny":null"#] {
-        assert_eq!(before(on_the_way).situation("2026-12-25 13:10"), OnTheWay);
-    }
-    // There once were four to choose from.
-    for name in ["treadmill_episode", "at_home", "walk_outside", "at_gym"] {
-        let mut mavie = before(&format!(r#","tiny":"{name}""#));
-        assert_eq!(mavie.situation("2026-12-25 13:10"), Tiny, "{name}");
-        mavie.owner("2026-12-25 13:10", TakeBackShrink);
-        assert_eq!(mavie.situation("2026-12-25 13:10"), GetUp(Lunch));
-    }
-}

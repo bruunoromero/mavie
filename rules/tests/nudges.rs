@@ -248,17 +248,6 @@ fn a_slot_picked_late_misses_what_is_past() {
 }
 
 #[test]
-fn a_new_version_sends_nothing_at_once() {
-    let older = r#"{"check_ins":[],"answers":{"2026-12-25":{"slot":"lunch"}}}"#;
-    let mut mavie = Mavie::stored(older);
-
-    let first = mavie.event("2026-12-25 12:50", AlarmFired);
-
-    let sent = series(&mut mavie, first, "2026-12-25");
-    assert_eq!(sent[0], ("12:55".to_owned(), NudgeFirst));
-}
-
-#[test]
 fn each_is_useful_until_the_next_and_the_last_for_half_an_hour() {
     let (mut mavie, first) = lunch_alarm("12:45");
     assert_eq!(first, [(NudgeFirst, minutes(10))]);
@@ -503,17 +492,4 @@ fn mavie_promises_nothing_that_no_phone_would_get() {
     mavie.event("2026-12-25 09:02", PhoneGone(PHONE));
     let broken = mavie.screen("2026-12-25 09:02");
     assert!(!promises(&broken, &mavie, "09:02"));
-}
-
-#[test]
-fn the_screen_of_an_older_backend_promises_nothing() {
-    let mut mavie = Mavie::new();
-    mavie.event("2026-12-25 08:00", PhoneSaved(PHONE));
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
-    assert!(promises(&mavie.screen("2026-12-25 09:00"), &mavie, "09:00"));
-    let mut older = serde_json::to_value(mavie.screen("2026-12-25 09:00")).unwrap();
-    older.as_object_mut().unwrap().remove("last_nudge").unwrap();
-    let older: Screen = serde_json::from_value(older).unwrap();
-
-    assert!(!promises(&older, &mavie, "09:00"));
 }
