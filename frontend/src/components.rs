@@ -3,15 +3,6 @@
 use crate::i18n::*;
 use leptos::{ev::MouseEvent, prelude::*};
 
-/// Keeps the iPhone's clock and battery, which are white, readable over any page. Takes no
-/// room where the page doesn't reach behind them.
-#[component]
-pub fn StatusBar() -> impl IntoView {
-    view! {
-        <div class="pointer-events-none fixed inset-x-0 top-0 z-10 h-[calc(1.5*env(safe-area-inset-top))] bg-linear-to-b from-status-bar from-25% to-transparent"></div>
-    }
-}
-
 /// Lies over the lower edge of the scene, with what there is to say and do. Never lower than
 /// with one action and the home's foot, so that the picture stays in place while the screen
 /// loads. What comes into it rises.

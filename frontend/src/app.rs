@@ -1,7 +1,6 @@
 use crate::{
     api::{ApiError, fetch_screen, open_screen, send_action},
     clock::{now, watch_clock},
-    components::StatusBar,
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
     fuel_list::FuelList,
@@ -19,6 +18,7 @@ use crate::{
     settings::Settings,
     sign_in,
     sky::follow_sky,
+    status_bar::{StatusBar, TopEdge},
     storage::{reload_by_itself, take_reloaded_by_itself},
     times::Times,
     updates::watch_for_updates,
@@ -48,6 +48,7 @@ fn Root() -> impl IntoView {
     let backend = Backend::new();
     let time = watch_clock(backend.screen);
     let sky = follow_sky(time);
+    let edge = TopEdge::provide();
     let Backend {
         screen,
         problem,
@@ -286,7 +287,7 @@ fn Root() -> impl IntoView {
     };
 
     view! {
-        <StatusBar />
+        <StatusBar edge sky is_covered />
         <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
             <PageFrame pages title=page_title view=page_view />

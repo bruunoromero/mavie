@@ -419,11 +419,11 @@ test("a reload in the middle of a slide ends at the page that was asked for", as
 
 test("pulled down, an inner page and the one below leave together", async ({ mavie }) => {
   await openEditor(mavie, { text: LINE });
-  const finger = await putFinger(mavie.page, 200, 80);
+  const finger = await putFinger(mavie.page, 200, 30);
   await finger.move(0, 200, 400);
   expect(await offsets(mavie)).toEqual([-ALONG, 0]);
   const top = () => mavie.main.evaluate((it) => it.getBoundingClientRect().top);
-  expect(await top()).toBeGreaterThan(200);
+  expect(await top()).toBeGreaterThan(150);
   await finger.move(0, 200, 400);
   await finger.lift();
   await mavie.isHome();

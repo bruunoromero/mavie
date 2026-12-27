@@ -1,7 +1,7 @@
 //! Shows the sky of the moment, and colours everything by it.
 
 use jiff::Zoned;
-use leptos::prelude::*;
+use leptos::{prelude::*, web_sys::Element};
 use mavie_rules::{Sky, sky};
 
 /// The sky at `time`. The page has its colours before anything is drawn in them.
@@ -11,8 +11,7 @@ pub fn follow_sky(time: ReadSignal<Zoned>) -> Memo<Sky> {
     current
 }
 
-/// Picks the colours in style/theme.css, and gives the browser's own bars the one that the
-/// picture has at its top.
+/// Picks the colours in style/theme.css.
 fn paint(sky: Sky) {
     let Some(root) = document().document_element() else {
         return;
@@ -24,14 +23,14 @@ fn paint(sky: Sky) {
         Sky::Night => "night",
     };
     _ = root.set_attribute("data-sky", name);
+}
 
-    let top = window()
-        .get_computed_style(&root)
-        .ok()
-        .flatten()
-        .and_then(|style| style.get_property_value("--color-sky-top").ok());
+/// Gives the browser's own bars the background colour of `it`.
+pub fn color_browser_bars(it: &Element) {
+    let style = window().get_computed_style(it).ok().flatten();
+    let color = style.and_then(|style| style.get_property_value("background-color").ok());
     let bars = document().query_selector("meta[name=theme-color]");
-    if let (Some(top), Ok(Some(bars))) = (top, bars) {
-        _ = bars.set_attribute("content", &top);
+    if let (Some(color), Ok(Some(bars))) = (color, bars) {
+        _ = bars.set_attribute("content", &color);
     }
 }

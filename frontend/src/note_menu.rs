@@ -9,6 +9,7 @@ use crate::{
     note_hold::{Hold, Place, card_of},
     page_frame::FRAME_ID,
     pages::Pages,
+    status_bar::TopEdge,
 };
 use leptos::{
     html,
@@ -37,6 +38,7 @@ pub struct NoteMenu {
     page: StoredValue<Option<Element>, LocalStorage>,
     /// The note as it looked before, to lie above the rest.
     card: StoredValue<Option<Element>, LocalStorage>,
+    edge: TopEdge,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -55,6 +57,7 @@ impl NoteMenu {
             open: RwSignal::new(None),
             page: StoredValue::new_local(None),
             card: StoredValue::new_local(None),
+            edge: expect_context(),
         };
         on_cleanup(move || menu.close());
         menu
@@ -108,6 +111,7 @@ impl NoteMenu {
             place,
             is_lifted,
         }));
+        self.edge.is_dimmed.set(true);
     }
 
     fn close(self) {
@@ -119,6 +123,7 @@ impl NoteMenu {
         }
         self.card.set_value(None);
         self.open.set(None);
+        self.edge.is_dimmed.set(false);
     }
 
     /// Closes it where the owner goes on in the list.

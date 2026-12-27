@@ -55,6 +55,8 @@ pub struct PageGestures {
     target: StoredValue<Option<(Element, Listener)>, LocalStorage>,
     /// Whether everything is on its way out. It closes once it is out of sight.
     is_leaving: StoredValue<bool>,
+    /// Whether all pages are away from their place, so that the home is seen above them.
+    is_away: RwSignal<bool>,
 }
 
 type Listener = Closure<dyn Fn(TouchEvent)>;
@@ -187,7 +189,13 @@ impl Drag {
 
 impl PageGestures {
     /// Call it in the component that shows `frame`, and give it every touch there.
-    pub fn new(frame: NodeRef<html::Div>, layers: Layers, pages: Pages) -> Self {
+    /// `is_away` then tells whether all pages are away from their place.
+    pub fn new(
+        frame: NodeRef<html::Div>,
+        layers: Layers,
+        pages: Pages,
+        is_away: RwSignal<bool>,
+    ) -> Self {
         let gestures = Self {
             frame,
             layers,
@@ -195,6 +203,7 @@ impl PageGestures {
             touch: StoredValue::new(Touch::NotOurs),
             target: StoredValue::new_local(None),
             is_leaving: StoredValue::new(false),
+            is_away,
         };
         let hidden = window_event_listener(ev::visibilitychange, move |_| {
             if document().hidden() {
@@ -219,6 +228,7 @@ impl PageGestures {
             hidden.remove();
             second.remove();
             gestures.forget_target();
+            is_away.set(false);
         });
         gestures
     }
@@ -336,6 +346,9 @@ impl PageGestures {
                     self.touch.set_value(Touch::Undecided(start));
                     return;
                 };
+                if axis == Axis::Down {
+                    self.is_away.set(true);
+                }
                 let mut drag = Drag {
                     axis,
                     from: axis.of(x, y) - axis.stop_in(&frame),
@@ -439,6 +452,7 @@ impl PageGestures {
         let start = speed.unwrap_or(0.) * lasts / left;
         slide(&frame, Axis::Down, lasts, start, to);
         self.is_leaving.set_value(true);
+        self.is_away.set(true);
         let close = move || {
             // Unless it came back, or is gone already.
             if self.is_leaving.try_get_value() == Some(true) {
@@ -464,6 +478,17 @@ impl PageGestures {
             // At least so fast that it seems to be pulled back.
             let start = (-speed * SETTLES_IN / offset.max(1.)).max(1.5);
             axis.slide_back_in(&frame, start);
+            let lasts = if wants_stillness() { 0. } else { SETTLES_IN };
+            let settle = move || {
+                let is_pulled =
+                    |touch: &Touch| matches!(touch, Touch::Drag(drag) if drag.axis == Axis::Down);
+                let is_away = self.touch.try_with_value(is_pulled) != Some(false)
+                    || self.is_leaving.try_get_value() != Some(false);
+                if !is_away {
+                    self.is_away.set(false);
+                }
+            };
+            set_timeout(settle, once_there(lasts));
         }
     }
 }

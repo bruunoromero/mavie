@@ -158,6 +158,8 @@
   --color-treadmill: #22303a;
   --color-treadmill-screen: #ffd34d;
   --color-dim: rgb(0 0 0 / 0.4);
+  /* The sheet below it. */
+  --color-sheet-dimmed: color-mix(in srgb, var(--color-sheet), #000 40%);
 
   /* These follow the sky. The afternoon is here and the others are below. */
   --color-sky-top: #8fd3ee;
@@ -175,8 +177,6 @@
   --color-floor: #c39468;
   --color-wood: #86583c;
   --color-trail: #f0dcb4;
-  /* Behind the iPhone's clock, which is always white there. */
-  --color-status-bar: #3585ad;
 }
 
 /* Set by frontend/src/sky.rs. */
@@ -199,7 +199,6 @@
     --color-floor: #c98f62;
     --color-wood: #8f5a3a;
     --color-trail: #f6dcae;
-    --color-status-bar: #c77f4a;
   }
 
   &[data-sky="sunset"] {
@@ -218,7 +217,6 @@
     --color-floor: #5a3658;
     --color-wood: #3b2348;
     --color-trail: #d59a92;
-    --color-status-bar: #5c3369;
   }
 
   &[data-sky="night"] {
@@ -238,6 +236,5 @@
     --color-floor: #16303a;
     --color-wood: #0b1c23;
     --color-trail: #47707a;
-    --color-status-bar: #0c1f33;
   }
 }

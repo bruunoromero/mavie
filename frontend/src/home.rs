@@ -22,6 +22,7 @@ use crate::{
     proposal::ProposalCard,
     scene::Scene,
     slots::{Slots, clock_time},
+    status_bar::TopEdge,
     tiny_versions::TinyVersions,
 };
 use jiff::{
@@ -281,6 +282,8 @@ pub fn Home(
             }
         },
     });
+    let edge = expect_context::<TopEdge>();
+    Effect::new(move |_| edge.place.set(place.get()));
     let way_to_meals = Memo::new(move |_| {
         time.track();
         if is_about_meals.get() {
