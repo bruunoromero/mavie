@@ -141,12 +141,12 @@ fn the_words_for_the_day_go_with_its_check_in_but_the_flowers_before_stay() {
 
     let undone = mavie.screen("2026-12-24 12:01");
     assert_eq!(undone.opened_today(), None);
-    assert_eq!(undone.in_bloom(), Open(1));
+    assert_eq!(undone.in_bloom(), Some(Open(1)));
 
     // The first flower of a new week is the first one again.
     assert_eq!(
         mavie.screen("2026-12-28 12:00").in_bloom(),
-        InBloom::None(3)
+        Some(InBloom::None(3))
     );
     mavie.owner("2026-12-28 12:00", CheckIn(Movement));
     assert_eq!(

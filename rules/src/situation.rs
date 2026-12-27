@@ -4,12 +4,18 @@ use crate::{
     Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, later,
     later::LaterShown, mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
-use jiff::{Timestamp, Zoned, civil::Time};
+use jiff::{
+    Timestamp, Zoned,
+    civil::{Date, Time},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Situation {
     /// The owner checked in today, which comes before everything else.
     Started,
+    /// Until the day back that it names, Mavie only wishes the owner a good vacation. It covers all
+    /// that follows, also the night, in which Mavie sleeps.
+    Vacation(Date),
     /// Mavie sleeps, whatever the day was. A check-in is still possible.
     Night,
     /// Nothing is asked today, but the owner can still move.
@@ -56,6 +62,9 @@ impl Screen {
     pub fn situation(&self, now: &Zoned) -> Situation {
         match self.mood(now) {
             Mood::Happy => Situation::Started,
+            Mood::Asleep | Mood::Ready if let Some(back) = self.back_on => {
+                Situation::Vacation(back)
+            }
             Mood::Asleep if self.is_resting() => Situation::Resting,
             Mood::Asleep | Mood::Ready if self.is_at_second_step() => {
                 if self.is_tiny {
@@ -159,7 +168,8 @@ impl Screen {
     }
 
     fn is_resting(&self) -> bool {
-        self.resting && !self.checked_in && !self.is_office_day()
+        let is_covered = self.checked_in || self.is_on_vacation() || self.is_office_day();
+        self.resting && !is_covered
     }
 
     /// Whether the owner is on their way, or at a Tiny Version instead.

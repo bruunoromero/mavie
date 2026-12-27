@@ -60,6 +60,23 @@ export const test = base.extend({
   },
 });
 
+/** The app of before, for which a new build takes over when the function given back is called. */
+export const openBeforeUpdate = async (mavie, path) => {
+  await mavie.context.addInitScript(() => {
+    const registration = Object.assign(new EventTarget(), { active: {}, update: async () => {} });
+    navigator.serviceWorker.register = async () => registration;
+    window.update = () => {
+      registration.installing = Object.assign(new EventTarget(), { state: "activated" });
+      registration.dispatchEvent(new Event("updatefound"));
+    };
+  });
+  const page = await mavie.open(path);
+  await page.evaluate(() => (window.isOld = true));
+  return () => page.evaluate(() => window.update());
+};
+/** Unlike a look at `isOld`, this may be under way while the app reloads. */
+export const isUpdated = (mavie) => mavie.page.waitForFunction(() => window.isOld !== true);
+
 /** "2026-12-25 09:00" on the phone, which is in São Paulo, or a time as the backend gives it. */
 const at = (time) => new Date(time.endsWith("Z") ? time : `${time.replace(" ", "T")}-03:00`);
 

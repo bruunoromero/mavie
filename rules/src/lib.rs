@@ -42,6 +42,7 @@ mod target_review;
 mod test_week;
 mod tiny_version;
 mod turns;
+mod vacation;
 mod water;
 mod water_nudges;
 mod wordings;
@@ -90,6 +91,7 @@ use std::collections::BTreeSet;
 use test_week::TestWeeks;
 pub use test_week::{Arrival, LoggedPush, Receipt, TestLog};
 pub use tiny_version::TinyVersion;
+use vacation::Vacations;
 pub use water::BottleResponse;
 use water::Bottles;
 use water_nudges::WaterNudges;
@@ -142,6 +144,13 @@ pub enum Action {
         day: Date,
         answer: MealAnswer,
     },
+    /// Goes on Vacation until `back`, which is the first day after it, or changes that day while
+    /// one runs. It changes nothing if `back` isn't one of [`Screen::days_back`].
+    GoOnVacation {
+        back: Date,
+    },
+    /// Says that the owner is back early.
+    EndVacation,
     /// Asks for one push right now, to see whether it arrives. Each time sends another, on
     /// purpose: a repeated test is harmless, and one that got lost can be tried again.
     SendTest,
@@ -229,6 +238,7 @@ pub struct State {
     set_aside: SetAside,
     /// The days of Rest. All of them, because a Lapse passes over them.
     rested: BTreeSet<Date>,
+    vacations: Vacations,
     morning_push: MorningPush,
     meals: Meals,
     meal_push: MealPush,
@@ -333,6 +343,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             skip::take_back(&mut state, now);
         }
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
+        Event::Owner(Action::GoOnVacation { back }) => vacation::go(&mut state, back, now),
+        Event::Owner(Action::EndVacation) => vacation::end(&mut state, now),
         Event::Owner(Action::SendTest) => pushes.push(Push::test()),
         Event::Owner(Action::StartTestWeek) => state.test_weeks.start(now),
         Event::Owner(Action::StopTestWeek) => state.test_weeks.stop(now),
@@ -348,7 +360,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::AppOpened => {}
         Event::AlarmFired => {
             // The test push first, because the test measures how soon it arrives.
-            pushes.extend(state.test_weeks.take_due(now));
+            let test_push = state.test_weeks.take_due(now);
+            // In a Vacation it stays in the log as one that wasn't sent.
+            pushes.extend(test_push.filter(|_| !vacation::is_away(&state, day_of(now))));
             pushes.extend(morning_push::take_due(&mut state, now));
             pushes.extend(nudges::take_due(&mut state, now));
             // After those for Movement, which both stay away from.
@@ -418,17 +432,22 @@ fn has_moved(state: &State, day: Date) -> bool {
 }
 
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
-/// neither started nor skipped, and not in an Absence.
+/// neither started nor skipped, and neither in a Vacation nor in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
     days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)
         && answer_on(state, day) != Some(Answer::Skip)
+        && !vacation::is_away(state, day)
         && !absence::is_absent(state, day)
 }
 
 /// The slot that `today` goes by without an answer.
 fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
-    let reasons = [state.home_since, state.skip_taken_back];
+    let reasons = [
+        state.home_since,
+        state.skip_taken_back,
+        vacation::ended_at(state),
+    ];
     let of_today = reasons
         .into_iter()
         .flatten()

@@ -47,6 +47,7 @@ mod storage;
 mod test_week;
 mod times;
 mod updates;
+mod vacation;
 mod water;
 
 use std::time::Duration;
