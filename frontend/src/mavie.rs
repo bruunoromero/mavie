@@ -1,21 +1,20 @@
 //! The drawing of Mavie: the M of the icon, with a face.
 
-use crate::motion::{Face, Pose, move_mavie};
+use crate::motion::{Face, Point, Pose, move_mavie};
 use leptos::prelude::*;
 use mavie_rules::Celebration;
 
-/// Part of a scene: goes inside its `<svg>`, with the left top corner at `x` and `y`.
+/// Part of a scene: goes inside its `<svg>`, with the left top corner at `at`.
 #[component]
 pub fn Mavie(
     #[prop(into)] pose: Signal<Pose>,
     celebration: Signal<Option<Celebration>>,
     is_covered: Signal<bool>,
     has_shoes: Signal<bool>,
-    #[prop(into)] x: Signal<f64>,
-    #[prop(into)] y: Signal<f64>,
+    at: Signal<Point>,
     size: f64,
 ) -> impl IntoView {
-    let figure = move_mavie(pose, celebration, is_covered);
+    let figure = move_mavie(pose, at, celebration, is_covered);
     let leap = move || {
         let leap = figure.get().leap;
         format!(
@@ -53,7 +52,15 @@ pub fn Mavie(
     };
 
     view! {
-        <svg x=x y=y width=size height=size viewBox="0 0 512 512" overflow="visible">
+        <svg
+            data-mavie
+            x=move || figure.get().shape.at[0]
+            y=move || figure.get().shape.at[1]
+            width=size
+            height=size
+            viewBox="0 0 512 512"
+            overflow="visible"
+        >
             <ellipse cx="256" cy="424" rx="170" ry="15" opacity=".17" />
             <g transform=leap>
                 <path

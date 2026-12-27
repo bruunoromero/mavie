@@ -1,5 +1,5 @@
-//! How pages move: only ever by `transform`, straight from the touch or by a transition, so that
-//! nothing in them is drawn or laid out again.
+//! How pages move, and the home's panel with its picture: only ever by `transform`, straight from
+//! the touch or by a transition, so that nothing in them is drawn or laid out again.
 
 use crate::motion::wants_stillness;
 use leptos::{
@@ -77,31 +77,38 @@ pub fn place(it: &HtmlElement, axis: Axis, offset: f64) {
 /// Moves `it` by itself, to where `to` says, or to its place. `start` is how fast it begins: 1 is
 /// as fast as it is on average. With reduced motion it is there at once.
 pub fn slide(it: &HtmlElement, axis: Axis, lasts: f64, start: f64, to: Option<&str>) {
+    slide_as_one(vec![it.clone()], axis, lasts, start, to);
+}
+
+/// The same for several that must be equally far at any moment.
+pub fn slide_as_one(all: Vec<HtmlElement>, axis: Axis, lasts: f64, start: f64, to: Option<&str>) {
     let start = 0.3 * start.clamp(0., 3.3);
     let curve = format!("cubic-bezier(0.3, {start:.3}, 0.5, 1)");
     let transition = format!("transform {lasts:.1}ms {curve}");
-    // At rest it has none, so that what is `fixed` in it stays where it belongs.
+    // At rest they have none, so that what is `fixed` in them stays where it belongs.
     let to = to.map_or("none".to_owned(), |to| axis.translate(to));
     if wants_stillness() {
-        set(it, "transform", &to);
+        for it in &all {
+            set(it, "transform", &to);
+        }
         return;
     }
     static SLIDES: AtomicU32 = AtomicU32::new(0);
     let slide = SLIDES.fetch_add(1, Ordering::Relaxed).to_string();
-    _ = it.set_attribute(SLIDE, &slide);
-    let it = it.clone();
+    for it in &all {
+        _ = it.set_attribute(SLIDE, &slide);
+    }
     // Unless a finger stopped it already.
-    let goes_on = move |it: &HtmlElement| it.get_attribute(SLIDE).as_ref() == Some(&slide);
+    let goes_on = move |it: &&HtmlElement| it.get_attribute(SLIDE).as_ref() == Some(&slide);
     // All that is told to move now sets off together, with the next frame.
     request_animation_frame(move || {
-        if !goes_on(&it) {
-            return;
+        for it in all.iter().filter(&goes_on) {
+            set(it, "transition", &transition);
+            set(it, "transform", &to);
         }
-        set(&it, "transition", &transition);
-        set(&it, "transform", &to);
         let end = move || {
-            if goes_on(&it) {
-                set(&it, "transition", "none");
+            for it in all.iter().filter(goes_on) {
+                set(it, "transition", "none");
             }
         };
         set_timeout(end, Duration::from_millis((lasts - ENDS_BEFORE) as u64));

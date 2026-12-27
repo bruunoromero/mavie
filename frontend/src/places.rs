@@ -1,6 +1,7 @@
 //! Where Mavie is, when that isn't the hill. Drawn on the scene's square of 400, of which a
 //! phone shows only the middle.
 
+use crate::motion::Point;
 use leptos::prelude::*;
 use mavie_rules::{MovementPlace, Sky};
 
@@ -8,8 +9,6 @@ use mavie_rules::{MovementPlace, Sky};
 pub enum Place {
     #[default]
     Hill,
-    /// At home, before setting off.
-    Room,
     /// Where the owner is going, with shoes on. Also for a Tiny Version there or on the treadmill.
     Gym,
     /// The same, in the open.
@@ -38,22 +37,13 @@ impl Place {
     }
 
     /// The left top corner of Mavie, so that they stand on the floor or the hill.
-    pub fn of_mavie(self) -> (f64, f64) {
+    pub fn of_mavie(self) -> Point {
         match self {
-            Self::Hill => (112., 150.),
-            Self::Room => (112., 168.),
-            Self::Gym => (98., 180.),
-            Self::Trail => (106., 186.),
-            Self::Mat => (112., 174.),
+            Self::Hill => [112., 150.],
+            Self::Gym => [98., 180.],
+            Self::Trail => [106., 186.],
+            Self::Mat => [112., 174.],
         }
-    }
-}
-
-#[component]
-pub fn Room(sky: Signal<Sky>) -> impl IntoView {
-    view! {
-        <Indoors sky />
-        <ellipse class="fill-rug" cx="200" cy="338" rx="150" ry="20" opacity=".55" />
     }
 }
 

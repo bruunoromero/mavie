@@ -259,12 +259,12 @@ class Mavie {
 
   /** What the home offers now, without the icons over the picture, a proposal and the foot below. */
   get actions() {
-    return this.main.locator("button:not(nav button, [data-proposal] button, [data-foot] button)");
+    return this.main.locator("button:not(nav button, [data-proposal] button, [data-foot] button, [data-leaving] button)");
   }
 
   /** What Mavie proposes by themselves on a calm home, such as two days a week. */
   get proposal() {
-    return this.main.locator("[data-proposal]");
+    return this.main.locator("[data-proposal]:not([data-leaving] *)");
   }
 
   /** What stays the same in every situation: the bottle, and what is beside it. */
@@ -292,7 +292,7 @@ class Mavie {
     const { width: room } = this.page.viewportSize();
     expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(room);
     // Without the one that nobody sees until the keyboard gets there.
-    for (const button of await this.main.locator("button:not([data-unseen])").all()) {
+    for (const button of await this.main.locator("button:not([data-unseen], [data-leaving] button)").all()) {
       // The home cuts off what is too wide, so the page stays as wide as the phone.
       const { x, width: across } = await button.boundingBox();
       expect(x, await button.innerText()).toBeGreaterThanOrEqual(0);
@@ -339,5 +339,9 @@ class Mavie {
     await this.page.getByRole("menuitem", { name, exact: true }).tap();
   }
 
-  says = (title) => expect(this.main.locator("h1").first()).toHaveText(title);
+  /** The words before are gone by then. */
+  async says(title) {
+    await expect(this.main.locator("h1").first()).toHaveText(title);
+    await expect(this.page.locator("[data-leaving]")).toHaveCount(0);
+  }
 }

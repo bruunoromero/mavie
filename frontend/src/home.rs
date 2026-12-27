@@ -1,4 +1,4 @@
-//! The home: Mavie where the day has brought them, and a sheet with the one thing to do.
+//! The home: Mavie where the day has brought them, and a panel with the one thing to do.
 
 use crate::{
     api::ApiError,
@@ -6,7 +6,7 @@ use crate::{
     celebrations::Celebrations,
     clock::now,
     components::{
-        ActionPair, Choice, Icon, IconButton, MainAction, Message, QuietAction, Sheet, ShortChoices,
+        ActionPair, Choice, Icon, IconButton, MainAction, Message, QuietAction, ShortChoices,
     },
     flowers::{FlowersInWords, opened_in_words},
     foot::Foot,
@@ -17,6 +17,7 @@ use crate::{
     notifications::Notifications,
     notifications_view::PushInvitationView,
     pages::Pages,
+    panel::Panel,
     places::Place,
     problem::Problem,
     proposal::ProposalCard,
@@ -36,7 +37,7 @@ use mavie_rules::{
     WayToMeals, day_of,
 };
 
-/// What the sheet is about.
+/// What the panel is about.
 #[derive(Clone, PartialEq)]
 enum Subject {
     Welcome,
@@ -45,7 +46,7 @@ enum Subject {
     Today(Today),
 }
 
-/// What the owner asked the sheet for, in place of what the situation says. Any other
+/// What the owner asked the panel for, in place of what the situation says. Any other
 /// situation ends it, be it by their answer or by the time, and so does a tapped push.
 /// An answer that wasn't saved doesn't.
 #[derive(Clone, Copy, PartialEq)]
@@ -58,7 +59,7 @@ enum Detour {
     CannotNow,
 }
 
-/// What the sheet says and offers, now that it is known what the owner asked for.
+/// What the panel says and offers, now that it is known what the owner asked for.
 #[derive(Clone, Copy, PartialEq)]
 enum Topic {
     Now(Situation),
@@ -66,7 +67,8 @@ enum Topic {
     ChangeSlot(Situation),
     /// From this situation, or from changing its slot.
     Different(Situation),
-    CannotNow,
+    /// From this situation.
+    CannotNow(Situation),
     /// On the page of its own, whatever the situation is.
     Meals(MealView),
 }
@@ -202,7 +204,9 @@ pub fn Home(
                     Some(Detour::Different) if !different_days.is_empty() => {
                         Topic::Different(situation)
                     }
-                    Some(Detour::CannotNow) if situation.has_ways_out() => Topic::CannotNow,
+                    Some(Detour::CannotNow) if situation.has_ways_out() => {
+                        Topic::CannotNow(situation)
+                    }
                     _ => Topic::Now(situation),
                 };
                 let topic = match about_meals {
@@ -264,12 +268,16 @@ pub fn Home(
             shown.copied().filter(|_| is_today).unwrap_or_default()
         }
         Subject::Today(today) => match today.topic {
-            Topic::CannotNow => Place::Room,
-            Topic::Now(Situation::OnTheWay) => Place::to_move(today.way_leads_to),
-            Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
-            Topic::ChangeSlot(_) | Topic::Different(_) | Topic::Now(_) | Topic::Meals(_) => {
-                Place::Hill
+            // Whoever can't right now is still where they were.
+            Topic::Now(Situation::OnTheWay) | Topic::CannotNow(Situation::OnTheWay) => {
+                Place::to_move(today.way_leads_to)
             }
+            Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
+            Topic::Now(_)
+            | Topic::ChangeSlot(_)
+            | Topic::Different(_)
+            | Topic::CannotNow(_)
+            | Topic::Meals(_) => Place::Hill,
         },
     });
     let edge = expect_context::<TopEdge>();
@@ -286,8 +294,9 @@ pub fn Home(
         if way_to_meals.get().is_some_and(WayToMeals::replaces_note) {
             return None;
         }
-        // Anywhere else they decide what to do instead, or have one thing to do.
-        if place.get() != Place::Hill {
+        // Then they decide what to do instead, and anywhere else they have one thing to do.
+        let is_deciding = matches!(topic.get(), Some(Topic::CannotNow(_)));
+        if is_deciding || place.get() != Place::Hill {
             return None;
         }
         screen.with(|screen| Some(screen.as_ref()?.note_of_day(&now())?.to_owned()))
@@ -297,12 +306,11 @@ pub fn Home(
         let situation = match subject.get() {
             Subject::Welcome => return Pose::Waving,
             Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
-            Subject::Today(_) if place.get() == Place::Room => return Pose::Sitting,
             Subject::Today(today) => match today.topic {
                 Topic::Now(situation)
                 | Topic::ChangeSlot(situation)
                 | Topic::Different(situation) => situation,
-                Topic::CannotNow => return Pose::Sitting,
+                Topic::CannotNow(_) => return Pose::Sitting,
                 Topic::Meals(view) => return meals::pose(view),
             },
         };
@@ -366,6 +374,16 @@ pub fn Home(
         }
     };
 
+    let picture = NodeRef::new();
+    // What comes next isn't known yet, so nothing moves before it is.
+    let is_loading = Memo::new(move |_| subject.with(|it| *it == Subject::NoScreen(None)));
+    let said = view! {
+        {message}
+        <Show when=move || has_screen.get()>
+            <ProposalCard proposal message=topic backend />
+        </Show>
+    };
+
     view! {
         <main
             class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip"
@@ -373,9 +391,9 @@ pub fn Home(
             on:pointerdown:capture=move |_| celebrations.touched()
             on:click:capture=move |tap| celebrations.tapped(&tap)
         >
-            <Scene sky pose place flowers celebration=celebrations.playing is_covered>
+            <Scene sky pose place flowers celebration=celebrations.playing is_covered picture>
                 <Show when=move || has_icons.get()>
-                    // The last drawing ends where the content of the sheet does.
+                    // The last drawing ends where the content of the panel does.
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-1.75 flex gap-1 text-on-sky">
                         <IconButton
                             icon=Icon::Notes
@@ -393,7 +411,7 @@ pub fn Home(
                     {move || in_bloom.get().map(|in_bloom| view! { <FlowersInWords in_bloom /> })}
                 </Show>
                 // Below the icons, and leaves room for Mavie.
-                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-52 *:animate-rise">
+                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-mavie *:animate-rise">
                     {move || trouble.run()}
                     <Show when=move || is_inviting.get()>
                         <PushInvitationView notifications />
@@ -403,13 +421,11 @@ pub fn Home(
             <p role="status" class="sr-only">
                 {move || spoken.get().words}
             </p>
-            <Sheet>
-                {message}
+            <Panel picture keeps_height=is_loading message=said.into_any()>
                 <Show when=move || has_screen.get()>
-                    <ProposalCard proposal message=topic backend />
                     <Foot backend note way_to_meals is_changing_meals pages />
                 </Show>
-            </Sheet>
+            </Panel>
         </main>
     }
 }
@@ -427,7 +443,7 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
             let lead = t_string!(i18n, question.how_different_lead);
             return says(t_string!(i18n, question.how_different), lead);
         }
-        Topic::CannotNow => {
+        Topic::CannotNow(_) => {
             let lead = t_string!(i18n, launch.what_instead);
             return says(t_string!(i18n, launch.no_problem), lead);
         }
@@ -678,15 +694,17 @@ fn actions(
     let situation = match topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
+            // Side by side, so that the panel stays as high as at any other step.
             return view! {
                 {choices(other_slots, true)}
-                {different()}
-                {go_back(t_string!(i18n, question.keep))}
+                <div class="flex flex-wrap *:grow">
+                    {different()} {go_back(t_string!(i18n, question.keep))}
+                </div>
             }
             .into_any();
         }
         Topic::Different(_) => return differ(different_days).into_any(),
-        Topic::CannotNow => return ways_out().into_any(),
+        Topic::CannotNow(_) => return ways_out().into_any(),
         Topic::Meals(view) => {
             let is_changing = is_changing_meals;
             return view! { <MealAnswers view backend is_changing pages /> }.into_any();

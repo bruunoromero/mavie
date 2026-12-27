@@ -18,10 +18,10 @@ pub enum Pose {
     Sleeping,
 }
 
-/// In Mavie's own square, 512 wide.
-type Point = [f64; 2];
+/// In Mavie's own square, 512 wide, if nothing else is said.
+pub type Point = [f64; 2];
 
-/// Where each part of Mavie is. Any shape in between two others can be drawn too.
+/// Where Mavie is, with each of their parts. Any shape in between two others can be drawn too.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Shape {
     /// Left foot, left hand, waist, right hand, right foot: the line of the body.
@@ -29,18 +29,20 @@ pub struct Shape {
     pub head: Point,
     /// How far the head leans to the right, in degrees.
     pub tilt: f64,
+    /// The left top corner of their own square, in the scene's square of 400.
+    pub at: Point,
 }
 
 impl Shape {
     fn numbers(&mut self) -> impl Iterator<Item = &mut f64> {
-        let points = self.body.iter_mut().chain([&mut self.head]);
+        let points = self.body.iter_mut().chain([&mut self.head, &mut self.at]);
         points.flatten().chain([&mut self.tilt])
     }
 }
 
 impl Pose {
     #[rustfmt::skip]
-    fn shape(self) -> Shape {
+    fn shape(self, at: Point) -> Shape {
         let (body, head) = match self {
             Self::ArmsUp =>
                 ([[142., 394.], [130., 150.], [256., 300.], [382., 150.], [370., 394.]], [256., 150.]),
@@ -54,7 +56,12 @@ impl Pose {
                 ([[72., 394.], [150., 352.], [256., 384.], [362., 352.], [440., 394.]], [300., 304.]),
         };
         let tilt = if self == Self::Sleeping { 14. } else { 0. };
-        Shape { body, head, tilt }
+        Shape {
+            body,
+            head,
+            tilt,
+            at,
+        }
     }
 }
 
@@ -172,6 +179,8 @@ const LANDING: f64 = 0.06;
 /// Mavie between two moments. All times are in seconds.
 struct Motion {
     pose: Pose,
+    /// Where they stand, or are going.
+    at: Point,
     shape: Shape,
     /// How fast each number of `shape` changes.
     speed: Shape,
@@ -186,10 +195,11 @@ struct Motion {
 }
 
 impl Motion {
-    fn new(pose: Pose) -> Self {
+    fn new(pose: Pose, at: Point) -> Self {
         Self {
             pose,
-            shape: pose.shape(),
+            at,
+            shape: pose.shape(at),
             speed: Shape::default(),
             is_moving: false,
             age: 0.,
@@ -207,6 +217,13 @@ impl Motion {
         }
     }
 
+    fn go(&mut self, at: Point) {
+        if at != self.at {
+            self.at = at;
+            self.is_moving = true;
+        }
+    }
+
     fn celebrate(&mut self, celebration: Option<Celebration>) {
         self.celebration = celebration.map(|celebration| (celebration, self.age));
     }
@@ -219,7 +236,7 @@ impl Motion {
 
     /// Goes straight to the pose.
     fn arrive(&mut self) {
-        self.shape = self.pose.shape();
+        self.shape = self.pose.shape(self.at);
         self.speed = Shape::default();
         self.is_moving = false;
     }
@@ -238,7 +255,7 @@ impl Motion {
         }
         let steps = (seconds / PULL_STEP).ceil();
         let step = seconds / steps;
-        let mut goal = self.pose.shape();
+        let mut goal = self.pose.shape(self.at);
         let mut has_arrived = true;
         let parts = self.shape.numbers().zip(self.speed.numbers());
         for ((at, speed), goal) in parts.zip(goal.numbers()) {
@@ -323,14 +340,15 @@ impl Next {
 }
 
 /// What to draw from now on, for as long as the component that asks is on the page. They
-/// begin in the first pose and move to each one that follows. They leap for as long as
-/// `celebration` says how, and stop while `is_covered`.
+/// begin in the first pose, at the first place, and move to each one that follows. They leap for
+/// as long as `celebration` says how, and stop while `is_covered`.
 pub fn move_mavie(
     pose: Signal<Pose>,
+    at: Signal<Point>,
     celebration: Signal<Option<Celebration>>,
     is_covered: Signal<bool>,
 ) -> ReadSignal<Figure> {
-    let motion = Motion::new(pose.get_untracked());
+    let motion = Motion::new(pose.get_untracked(), at.get_untracked());
     let (figure, set_figure) = signal(motion.still());
     let player = Player {
         motion: StoredValue::new(motion),
@@ -340,8 +358,11 @@ pub fn move_mavie(
         next: StoredValue::new(None),
     };
     Effect::new(move |_| {
-        let pose = pose.get();
-        player.motion.update_value(|motion| motion.take(pose));
+        let (pose, at) = (pose.get(), at.get());
+        player.motion.update_value(|motion| {
+            motion.take(pose);
+            motion.go(at);
+        });
         player.play();
     });
     Effect::new(move |_| {

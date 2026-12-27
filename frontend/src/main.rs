@@ -29,6 +29,7 @@ mod page_gestures;
 mod page_layers;
 mod page_motion;
 mod pages;
+mod panel;
 mod places;
 mod problem;
 mod proposal;

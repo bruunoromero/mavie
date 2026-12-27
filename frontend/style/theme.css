@@ -53,6 +53,14 @@
   --text-small: 0.9375rem;
   --text-small--line-height: 1.3;
 
+  /* The lowest height of the home's panel: a title and a lead of one line each, a main and a quiet
+     action, and the foot. */
+  --spacing-panel: calc(18.625rem + max(1.25rem, env(safe-area-inset-bottom)));
+  /* The picture is as high as that leaves, with what the round corners show. */
+  --spacing-picture: calc(100dvh - var(--spacing-panel) + 1.75rem);
+  /* The lower part of it, with all of Mavie. */
+  --spacing-mavie: max(13rem, 0.53 * var(--spacing-picture));
+
   --radius-sheet: 30px;
   --radius-action: 20px;
   --radius-card: 18px;
@@ -73,6 +81,12 @@
   --ease-spring: cubic-bezier(0.2, 1.1, 0.3, 1);
   --default-transition-duration: var(--transition-duration-quick);
   --default-transition-timing-function: ease;
+  /* Old words, and the new ones that come once those can't be read any more. */
+  --animate-leave: vanish 100ms ease-out both;
+  --animate-enter: appear 200ms 80ms ease-out both;
+  /* A place that takes that of another. */
+  --animate-appear: appear var(--transition-duration-slide) ease both;
+  --animate-vanish: vanish var(--transition-duration-slide) ease both;
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
   --animate-lift: lift var(--transition-duration-slide) var(--ease-spring);
   --animate-slide-up: slide-up var(--transition-duration-slide) var(--ease-spring);
@@ -125,6 +139,18 @@
     }
   }
 
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes vanish {
+    to {
+      opacity: 0;
+    }
+  }
+
   @keyframes rise {
     from {
       opacity: 0;
@@ -151,7 +177,6 @@
   --color-leaf-pale: #fff4e0;
   --color-leaf-green: #5bb084;
   --color-firefly: #ffe88a;
-  --color-rug: #ff7f50;
   --color-shoe: #ff5a3c;
   --color-sole: #fff;
   --color-mat: #4cb8dd;

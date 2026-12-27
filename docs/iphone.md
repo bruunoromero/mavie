@@ -56,6 +56,7 @@ Nobody outside Apple can read the app that hosts Home Screen web apps. Whatever 
 
 - `_UINavigationParallaxTransition` draws iOS's own swipe, with values that aren't public. Commonly copied: the page below moves 30% as far, and half the width or a flick is enough [reported].
 - WebKit may draw an early frame again right before an animation from `element.animate()` ends [tried]. So `page_motion.rs` avoids ends that fall on a frame.
+- Transitions that were each set in a frame callback of their own parted by 12 pixels in a browser check [tried]. So what must move as one is set in one callback (`slide_as_one`).
 - What is transformed becomes what `position: fixed` inside it goes by, so take the transform off at rest.
 - An animation in a hidden app may never finish. Don't rely on `finish` alone.
 

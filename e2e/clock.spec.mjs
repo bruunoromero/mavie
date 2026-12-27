@@ -19,7 +19,7 @@ const strip = (page) =>
     return { position, backgroundColor, opacity, visibility, top, height, isWide: width >= innerWidth, barsColor };
   });
 
-/** Red, green and blue of a colour as styles have it, or of what is really drawn below the clock. */
+/** Red, green and blue of a colour as styles have it. `drawn` has what is really drawn at each point below the clock. */
 const inNumbers = (page, color) =>
   page.evaluate((color) => {
     const canvas = document.createElement("canvas").getContext("2d");
@@ -39,15 +39,9 @@ const drawn = async (mavie) => {
     await image.decode();
     const canvas = new OffscreenCanvas(image.width, 1).getContext("2d");
     canvas.drawImage(image, 0, 0);
-    // What most of the edge has, such as between two stars.
     const { data } = canvas.getImageData(0, 0, image.width, 1);
-    const seen = new Map();
-    for (let i = 0; i < data.length; i += 4) {
-      const color = data.slice(i, i + 4).join();
-      seen.set(color, (seen.get(color) ?? 0) + 1);
-    }
-    const [[most]] = [...seen].sort(([, a], [, b]) => b - a);
-    return most.split(",").map(Number);
+    // Without the first one, which is dark in WebKit's pictures of any page that scrolls.
+    return Array.from({ length: image.width - 1 }, (_, i) => [...data.slice(4 * i + 4, 4 * i + 8)]);
   }, picture);
 };
 
@@ -63,9 +57,11 @@ const stripFits = async (mavie, where) => {
     await inNumbers(page, backgroundColor),
     await inNumbers(page, barsColor),
   ];
-  // The sky begins to change right away.
-  const difference = Math.max(...color.map((part, i) => Math.abs(part - below[i])));
-  expect(difference, `${where}: ${color} above ${below}`).toBeLessThanOrEqual(2);
+  // The sky begins to change right away. Whatever else reaches the edge would be cut off there.
+  for (const point of below) {
+    const difference = Math.max(...color.map((part, i) => Math.abs(part - point[i])));
+    expect(difference, `${where}: ${color} above ${point}`).toBeLessThanOrEqual(2);
+  }
   expect(bars, where).toEqual(color);
 };
 
@@ -89,10 +85,39 @@ for (const sky of SKIES) {
       await page.reload();
       await mavie.says("Me avisa quando chegar.");
       await expect(page.locator(`main ${seen}`).first()).toBeVisible();
-      await stripFits(mavie, place);
+      // It fades in, while the strip has its colour at once.
+      await expect(async () => stripFits(mavie, place)).toPass();
     }
   });
 }
+
+test("a tall panel moves the picture up, but nothing is cut off below the clock", async ({ mavie }) => {
+  // It takes many pictures.
+  test.slow();
+  const fuel = [{ id: 1, text: "Subir a serra com eles sem parar no caminho, até lá em cima. ".repeat(8), strong: true }];
+  let page;
+  for (const sky of SKIES) {
+    // The note is in what a Comeback says, and beside the bottle at night.
+    await mavie.setUp(`${FRIDAY} ${sky}`, { remembers_since: "2026-12-18", fuel });
+    // Until then the question about meals is there instead.
+    if (sky === "22:00") await mavie.act({ answer_meals: { day: FRIDAY, answer: "yes" } });
+    if (page) await page.close();
+    page = await mavie.open();
+    await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
+    await expect(async () => stripFits(mavie, sky)).toPass();
+    // Then the page scrolls, and Mavie is still seen.
+    const top = await page.evaluate(() => document.querySelector("[data-mavie] circle").getBoundingClientRect().top);
+    expect(top).toBeGreaterThan(0);
+  }
+  // A room, with a window that gets there first.
+  const set_off = { day: FRIDAY, at: new Date(`${FRIDAY}T14:00:00-03:00`) };
+  await mavie.setUp(`${FRIDAY} 14:00`, { answers: { [FRIDAY]: { slot: "lunch" } }, set_off });
+  await page.close();
+  page = await mavie.open();
+  await mavie.says("Me avisa quando chegar.");
+  await mavie.useSmallestPhone("150%");
+  await expect(async () => stripFits(mavie, "gym with large text")).toPass();
+});
 
 test("another colour comes with a new strip, or iOS keeps the old one", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 17:00`, { fuel: notes(1) });

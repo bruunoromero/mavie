@@ -3,18 +3,6 @@
 use crate::i18n::*;
 use leptos::{ev::MouseEvent, prelude::*};
 
-/// Lies over the lower edge of the scene, with what there is to say and do. Never lower than
-/// with one action and the home's foot, so that the picture stays in place while the screen
-/// loads. What comes into it rises.
-#[component]
-pub fn Sheet(children: Children) -> impl IntoView {
-    view! {
-        <div class="relative -mt-7 min-h-67 rounded-t-sheet bg-sheet px-5 pt-5.5 pb-[max(--spacing(5),env(safe-area-inset-bottom))] *:animate-rise">
-            {children()}
-        </div>
-    }
-}
-
 /// Keeps the main action of a page in view: the last thing in a
 /// [`PageBody`](crate::page_frame::PageBody).
 #[component]
@@ -151,12 +139,13 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap.
+/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap. A row
+/// of them takes as much room as a [`MainAction`], so that what is below stays in place.
 #[component]
 pub fn ShortChoices(children: Children) -> impl IntoView {
     view! {
         // A hair less than a third each, so that rounding never parts them.
-        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
+        <div class="mb-1.25 flex flex-wrap gap-2.5 *:min-h-15.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
             {children()}
         </div>
     }

@@ -64,7 +64,7 @@ where
             };
             // The end of its content brings the room below.
             view! {
-                <section data-proposal class="mt-3 rounded-card border border-line px-4 pt-2.5">
+                <section data-proposal class="mt-3 animate-enter rounded-card border border-line px-4 pt-2.5">
                     <div class="grid items-center pb-1 *:col-start-1 *:row-start-1">
                         <div class:invisible=is_answered>
                             <h2 class="mt-0.5 text-lead font-semibold">{title}</h2>

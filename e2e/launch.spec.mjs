@@ -78,7 +78,6 @@ test("Mavie stays where they are while an answer that got lost is looked up", as
   await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T21:46:00Z" } });
   const page = await mavie.open();
   const gym = page.locator("main .fill-treadmill").first();
-  const room = page.locator("main .fill-rug");
   await expect(gym).toBeVisible();
   // Nothing is saved, and the new screen comes only when `answer` is called.
   let answer;
@@ -87,20 +86,20 @@ test("Mavie stays where they are while an answer that got lost is looked up", as
     await new Promise((resolve) => (answer = resolve));
     await route.continue();
   });
-  const failsIn = async (place, act) => {
+  const fails = async (act) => {
     answer = undefined;
     await act();
     await expect.poll(() => answer).toBeDefined();
     await expect(mavie.actions).toHaveCount(0);
-    await expect(place).toBeVisible();
+    await expect(gym).toBeVisible();
     answer();
     await mavie.says("Não consegui salvar.");
-    await expect(place).toBeVisible();
+    await expect(gym).toBeVisible();
   };
-  await failsIn(gym, () => mavie.tap("Cheguei"));
+  await fails(() => mavie.tap("Cheguei"));
   await mavie.tap("Não dá agora");
-  await expect(room).toBeVisible();
-  await failsIn(room, () => mavie.tap(LATER));
+  await expect(mavie.button(LATER)).toBeVisible();
+  await fails(() => mavie.tap(LATER));
   // The choice is still there to try again.
   await page.unroute("**/api/actions");
   await mavie.tap(LATER);

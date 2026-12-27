@@ -1,4 +1,4 @@
-//! The foot of the home's sheet, the same in every situation: the bottle, and beside it a place
+//! The foot of the home's panel, the same in every situation: the bottle, and beside it a place
 //! for a few words.
 
 use crate::{
@@ -61,14 +61,24 @@ pub fn Foot(
     view! {
         <div
             data-foot
-            class="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2"
+            // The bottle stands on the lower edge, whatever is beside it, and also when that has to
+            // go above it because the text is too large.
+            class="flex animate-appear flex-wrap-reverse items-start gap-x-3.5 gap-y-2"
         >
             <BottleButton backend node_ref=button />
-            // Below the bottle once the text is too large to fit beside it.
             <div class="grid min-w-0 grow basis-32 items-center *:col-start-1 *:row-start-1">
                 {room.collect_view()}
                 <div class:invisible=has_response>
-                    {move || note.get().map(|text| view! { <Quote text /> })}
+                    {move || {
+                        note.get()
+                            .map(|text| {
+                                view! {
+                                    <div class="animate-enter">
+                                        <Quote text />
+                                    </div>
+                                }
+                            })
+                    }}
                     {move || {
                         way_to_meals
                             .get()

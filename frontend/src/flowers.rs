@@ -6,7 +6,7 @@ use leptos_i18n::I18nContext;
 use mavie_rules::InBloom;
 
 /// Where each flower stands, on the scene's square of 400, in the order in which they bloom.
-/// A phone shows only the middle of the square, and the sheet covers the lowest part.
+/// A phone shows only the middle of the square, and the panel covers the lowest part.
 const PLACES: [(u32, u32); 7] = [
     (112, 332),
     (288, 328),
