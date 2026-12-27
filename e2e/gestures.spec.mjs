@@ -335,11 +335,18 @@ test("a value still in its field is saved whatever takes the page away", async (
 test("the X slides the page away, and nothing can be tapped twice", async ({ mavie }) => {
   await mavie.openNotes(notes(20));
   await mavie.button("Fechar").evaluate((close) => {
-    window.page = close.closest("#pages");
+    const page = close.closest("#pages");
+    // Kept from inside, because the slide can be over before a look from here arrives.
+    window.slidTo = 0;
+    const look = () => {
+      window.slidTo = Math.max(window.slidTo, new DOMMatrix(getComputedStyle(page).transform).m42);
+      if (page.isConnected) requestAnimationFrame(look);
+    };
     close.click();
+    look();
   });
   await expect(mavie.main).toHaveCount(0);
-  await expect.poll(() => mavie.page.evaluate(() => new DOMMatrix(getComputedStyle(page).transform).m42)).toBeGreaterThan(0);
+  await expect.poll(() => mavie.page.evaluate(() => window.slidTo)).toBeGreaterThan(0);
   await mavie.isHome();
 });
 
