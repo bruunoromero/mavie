@@ -49,15 +49,11 @@ One episode of whatever the owner likes to watch, seen while walking on the trea
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
-The owner's explicit choice not to act on a **Nudge**, not to move today when Mavie asks for a **Movement Slot**, or to **Rest**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
+The owner's explicit choice not to act on a **Nudge**, or not to move today when Mavie asks for a **Movement Slot**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
 _Avoid_: Fail, miss, dismiss
 
-**Rest**:
-The **Conscious Skip** of an owner who isn't feeling well. It can follow "not today". Mavie rests too until the day ends, and taking it back takes back both.
-_Avoid_: Sick day, not well, break
-
 **Lapse**:
-A run of days in which a **Habit** has gone quiet. For **Movement** that is three **Home Days** in a row without a **Check-in**, also if skipped, passing over days of **Rest**. A **Vacation** is a clean start: no day before the owner is back counts. It is expected, and measured by how soon the owner returns.
+A run of days in which a **Habit** has gone quiet. For **Movement** that is three **Home Days** in a row without a **Check-in**, also if skipped. A **Vacation** is a clean start: no day before the owner is back counts. It is expected, and measured by how soon the owner returns.
 _Avoid_: Broken streak, failure
 
 **Home Day**:
@@ -113,7 +109,7 @@ Something small that Mavie suggests by themselves on a calm home. The only one i
 _Avoid_: Suggestion, tip, offer (as its name)
 
 **Target Review**:
-The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without **Rest**, a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
+The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
 _Avoid_: Assessment, evaluation, progress
 
 **Company**:

@@ -5,10 +5,7 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{
-        self, CheckIn, EndVacation, GoOnVacation, Later, Rest, SetOff, Shrink, TakeBackSkip,
-        UndoCheckIn,
-    },
+    Action::{self, CheckIn, EndVacation, GoOnVacation, Later, SetOff, Shrink, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -122,19 +119,21 @@ fn it_is_decided_once() {
 }
 
 #[test]
-fn a_week_with_rest_is_left_out() {
-    // The second week would make it half of them.
-    for (is_taken_back, last) in [(false, Some(TwoDays)), (true, None)] {
+fn a_week_with_a_day_to_pass_over_is_left_out() {
+    // The second week, from the 4th to the 10th, would make it half of them.
+    for (passed_over, is_left_out) in [
+        // Before the first full week.
+        ("2026-12-27", false),
+        ("2027-01-04", true),
+        ("2027-01-10", true),
+    ] {
         let mut mavie = lived(&[3]);
-        mavie.owner("2027-01-04 08:00", Rest);
-        if is_taken_back {
-            mavie.owner("2027-01-04 08:01", TakeBackSkip);
-        }
+        mavie.pass_over(passed_over);
         live(&mut mavie, "2027-01-04", &[3, 0, 0]);
         assert_ne!(proposed_on(&mut mavie, REVIEW), Some(TwoDays));
         live(&mut mavie, REVIEW, &[0]);
-        let proposal = proposed_on(&mut mavie, "2027-02-01");
-        assert_eq!(proposal.filter(|it| *it == TwoDays), last);
+        let last = proposed_on(&mut mavie, "2027-02-01") == Some(TwoDays);
+        assert_eq!(last, is_left_out, "{passed_over}");
     }
 }
 
@@ -265,7 +264,7 @@ fn it_needs_a_calm_home_and_the_owner() {
         mavie.event(&at, AppOpened);
         proposed(&mavie, &at)
     };
-    let busy: [(&str, &[Action]); 8] = [
+    let busy: [(&str, &[Action]); 7] = [
         ("04:30", &[]),
         ("18:45", &[]),
         ("20:00", &[]),
@@ -273,7 +272,6 @@ fn it_needs_a_calm_home_and_the_owner() {
         ("12:00", &[SetOff]),
         ("12:00", &[Shrink]),
         ("12:00", &[Later]),
-        ("12:00", &[Rest]),
     ];
     for (time, actions) in busy {
         assert_eq!(opened_after(time, actions), None, "{time} {actions:?}");

@@ -2,7 +2,7 @@
 //! Message goes out in its place.
 
 use crate::{
-    DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days, later,
+    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later,
     launch_sequence::is_at_second_step, timestamp, unanswered_slot, vacation, wants_movement,
     wordings,
 };
@@ -116,7 +116,7 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
 /// second step, or asked for Later, already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
-        && answer_on(state, day).is_none()
+        && state.answers.on(day).is_none()
         && !is_at_second_step(state, day)
         && later::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)

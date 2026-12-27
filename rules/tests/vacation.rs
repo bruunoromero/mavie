@@ -6,8 +6,8 @@ use common::{Mavie, SAO_PAULO, answer, ate, pick, set_day, write_fuel};
 use jiff::{Timestamp, ToSpan, civil::Date};
 use mavie_rules::{
     Action::{
-        self, AddBottle, CheckIn, EndVacation, GoOnVacation, Later, Rest, SetOff, Shrink,
-        StartTestWeek, UndoCheckIn,
+        self, AddBottle, CheckIn, EndVacation, GoOnVacation, Later, SetOff, Shrink, StartTestWeek,
+        UndoCheckIn,
     },
     Answer::Skip,
     BottleResponse::{First, More},
@@ -407,9 +407,7 @@ fn it_covers_whatever_the_day_was_and_ends_nothing() {
     mavie.owner(at, office());
     assert_eq!(mavie.situation(at), AWAY);
     mavie.owner(at, set_day("2026-12-25", Home));
-    // Mavie is up in the day, also if the owner rests.
-    mavie.owner(at, Rest);
-    assert_eq!(mavie.situation(at), AWAY);
+    // Mavie is up in the day.
     assert_eq!(mavie.screen(at).mood(&mavie.now(at)), Mood::Ready);
 }
 
@@ -532,7 +530,7 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     assert!(!lacks(&mavie, "2026-12-29 12:00", go_until("2026-12-29")));
 
     // What it covers was saved all the same.
-    for action in [pick(AfterWork), SetOff, Shrink, Later, answer(Skip), Rest] {
+    for action in [pick(AfterWork), SetOff, Shrink, Later, answer(Skip)] {
         mavie.owner(at, action.clone());
         assert!(!lacks(&mavie, at, action.clone()), "{action:?}");
     }

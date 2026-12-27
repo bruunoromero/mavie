@@ -2,7 +2,7 @@
 //! the owner responds or the last one is over.
 
 use crate::{
-    Answer, Message, MovementSlot, Page, Push, Settings, State, answer_on, comeback, day_of,
+    Answer, Message, MovementSlot, Page, Push, Settings, State, comeback, day_of,
     later::{Later, later_on, slot_on},
     launch_sequence::{is_at_second_step, is_tiny, set_off_at},
     on_day, timestamp, unanswered_slot, vacation, wants_movement, wordings,
@@ -414,7 +414,7 @@ pub(crate) fn nudged_slot(state: &State, day: Date) -> Option<MovementSlot> {
 
 /// The slot that `day` goes by, whether or not it wants nudges.
 pub(crate) fn slot_of(state: &State, day: Date) -> Option<MovementSlot> {
-    match answer_on(state, day) {
+    match state.answers.on(day) {
         Some(Answer::Slot(slot)) => Some(slot),
         Some(Answer::Skip) | None => unanswered_slot(state, day).or_else(|| slot_on(state, day)),
     }

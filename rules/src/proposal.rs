@@ -79,8 +79,7 @@ impl Screen {
             | Situation::GetUp(_)
             | Situation::OnTheWay
             | Situation::Tiny
-            | Situation::Later
-            | Situation::Resting => false,
+            | Situation::Later => false,
         };
         // A check-in, or a late Later, keeps Mavie up.
         is_quiet && sky(now) != Sky::Night

@@ -3,10 +3,11 @@
 
 mod common;
 
-use common::{Mavie, all_choices, moving_at, pick, set_day};
+use common::{Mavie, all_choices, answer, moving_at, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{CheckIn, Later, Rest, SetOff, Shrink, UndoCheckIn},
+    Action::{CheckIn, Later, SetOff, Shrink, UndoCheckIn},
+    Answer::Skip,
     Company::{self, Episode},
     DayKind,
     Habit::Movement,
@@ -47,7 +48,7 @@ fn it_is_only_named_on_the_way() {
     mavie.owner(at, SetOff);
     assert!(company(&mavie, at).is_some());
 
-    for action in [Shrink, Later, Rest, CheckIn(Movement)] {
+    for action in [Shrink, Later, answer(Skip), CheckIn(Movement)] {
         let mut mavie = mavie.clone();
         mavie.owner(at, action.clone());
         assert_eq!(company(&mavie, at), None, "{action:?}");

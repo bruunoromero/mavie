@@ -141,6 +141,16 @@ impl Mavie {
         }
     }
 
+    /// Has `day` stored as one to pass over, which the owner can't say.
+    pub fn pass_over(&mut self, day: &str) {
+        let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
+        state["passed_over"]
+            .as_array_mut()
+            .unwrap()
+            .push(day.into());
+        self.stored = state.to_string();
+    }
+
     pub fn travel_to(&mut self, time_zone: &'static str) {
         self.time_zone = time_zone;
     }

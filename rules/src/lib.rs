@@ -121,10 +121,6 @@ pub enum Action {
     /// Says when the owner will move today, or that they won't. It replaces any answer
     /// from before.
     Answer(Answer),
-    /// Says that the owner isn't feeling well and rests today: a Conscious Skip. It can be taken
-    /// back without losing an answer or that they set off, if that came from another device after
-    /// the "not today" which this follows.
-    Rest,
     /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,
     /// Says that the owner is on their way, which is the second step of the Launch Sequence.
@@ -236,8 +232,9 @@ pub struct State {
     later: Option<Later>,
     /// What a slot that the owner moved today left behind.
     set_aside: SetAside,
-    /// The days of Rest. All of them, because a Lapse passes over them.
-    rested: BTreeSet<Date>,
+    /// Days that say nothing about how the owner does: a Lapse doesn't count them, and the Target
+    /// Review leaves out their weeks. An action that is gone stored them, so there are no new ones.
+    passed_over: BTreeSet<Date>,
     vacations: Vacations,
     morning_push: MorningPush,
     meals: Meals,
@@ -314,7 +311,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
-            skip::end_rest(&mut state, day_of(now));
             later::end(&mut state, now);
             if !state.check_ins.contains(&check_in) {
                 state.check_ins.push(check_in);
@@ -339,10 +335,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             launch_sequence::take_back_shrink(&mut state, now);
         }
         Event::Owner(Action::Later) => later::start(&mut state, now),
-        Event::Owner(Action::Rest) => skip::rest(&mut state, now),
-        Event::Owner(Action::TakeBackSkip) => {
-            skip::take_back(&mut state, now);
-        }
+        Event::Owner(Action::TakeBackSkip) => skip::take_back(&mut state, now),
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
         Event::Owner(Action::GoOnVacation { back }) => vacation::go(&mut state, back, now),
         Event::Owner(Action::EndVacation) => vacation::end(&mut state, now),
@@ -419,14 +412,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     }
 }
 
-/// What the owner's last word on moving that day comes down to.
-fn answer_on(state: &State, day: Date) -> Option<Answer> {
-    if skip::is_resting(state, day) {
-        return Some(Answer::Skip);
-    }
-    state.answers.on(day)
-}
-
 /// Whether that day has a check-in for Movement.
 fn has_moved(state: &State, day: Date) -> bool {
     let habit = Habit::Movement;
@@ -438,7 +423,7 @@ fn has_moved(state: &State, day: Date) -> bool {
 fn wants_movement(state: &State, day: Date) -> bool {
     days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)
-        && answer_on(state, day) != Some(Answer::Skip)
+        && state.answers.on(day) != Some(Answer::Skip)
         && !vacation::is_away(state, day)
         && !absence::is_absent(state, day)
 }

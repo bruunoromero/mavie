@@ -1,23 +1,25 @@
-//! Reads what was stored before Milestone 11, under the names that things have now.
+//! Reads what was stored before Milestones 11 and 12, under the names that things have now.
 //!
-//! It can go once that milestone was online for two weeks, and no sooner. What is stored only gets
+//! It can go once Milestone 12 was online for two weeks, and no sooner. What is stored only gets
 //! the new names when an event stores it, and loading a screen is none. In an Absence, the only
 //! event may be the push of the Weekly Message.
 //!
 //! With it go `remote` at [`State`], `serde_json` among the dependencies of this crate,
 //! `rules/tests/stored_before.rs` with its folder, and what `rules/examples/simulate.rs` marks as
-//! "before Milestone 11".
+//! "before Milestone 11" and "before Milestone 12".
 
 use crate::State;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use serde_json::{Map, Value, json};
 
 /// Wherever they are. All else that is gone is skipped by itself.
-const RENAMED: [(&str, &str); 4] = [
+const RENAMED: [(&str, &str); 5] = [
     ("meeting", "later"),
     ("after_early_meeting", "after_early_later"),
     ("nudge_after_meeting", "nudge_after_later"),
     ("shared_below_note", "shared_above_note"),
+    // Of Milestone 12.
+    ("rested", "passed_over"),
 ];
 
 impl<'de> Deserialize<'de> for State {
@@ -53,10 +55,10 @@ fn rename(stored: &mut Value) {
 }
 
 fn move_changed(state: &mut Map<String, Value>) {
-    // The last day of Rest had a field of its own.
+    // The last of them had a field of its own.
     if let Some(day) = state.remove("resting").filter(Value::is_string) {
-        let rested = state.entry("rested").or_insert_with(|| json!([]));
-        rested
+        let passed_over = state.entry("passed_over").or_insert_with(|| json!([]));
+        passed_over
             .as_array_mut()
             .into_iter()
             .for_each(|it| it.push(day.clone()));

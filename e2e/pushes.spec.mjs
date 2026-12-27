@@ -171,7 +171,7 @@ test("each push has other words than the last", async ({ mavie, pushService }) =
   ]);
 });
 
-test("not feeling well stops the nudges, unless it is taken back", async ({ mavie, pushService }) => {
+test("not today stops the nudges, unless it is taken back", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);
   await mavie.act({ answer: { slot: "lunch" } });
@@ -179,12 +179,11 @@ test("not feeling well stops the nudges, unless it is taken back", async ({ mavi
   await mavie.page.reload();
   await mavie.tap("Não dá agora");
   await mavie.tap(SKIP);
-  await mavie.tap("Não estou bem");
-  await mavie.says("Então hoje é descanso.");
+  await mavie.says("Tudo bem, hoje não.");
   for (const time of ["12:55", "13:05"]) await mavie.passUntil(`${FRIDAY} ${time}`);
   expect(pushService.pushes).toHaveLength(1);
   // Lunch went with the answer before, and the slot after work stands.
-  await mavie.tap("Desfazer");
+  await mavie.tap("Mudei de ideia");
   await mavie.says("Quando a gente se mexe hoje?");
   await mavie.passUntil(`${FRIDAY} 13:15`);
   expect(pushService.pushes).toHaveLength(1);
@@ -391,7 +390,7 @@ test("water is nudged about only while the owner is behind, and leads to the bot
   expect(sent()).toHaveLength(before);
 });
 
-test("nudges about water give way to Movement, a Later and rest", async ({ mavie, pushService }) => {
+test("nudges about water give way to Movement and a Later", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 12:00`, { answers: { [FRIDAY]: { slot: "lunch" } } });
   await openSubscribed(mavie, pushService);
   const sent = () => pushService.pushes.map(({ message }) => message);
@@ -404,9 +403,6 @@ test("nudges about water give way to Movement, a Later and rest", async ({ mavie
   expect(sent()).toHaveLength(4);
   await mavie.setUp(`${FRIDAY} 17:21`);
   expect(sent().slice(4)).toEqual(["water_afternoon"]);
-  await mavie.act("rest");
-  await mavie.setUp(`${FRIDAY} 21:00`);
-  expect(sent()).toHaveLength(5);
 });
 
 test("a Comeback's push has the note of the home, and its nudges offer something small", async ({ mavie, pushService }) => {

@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, ate, sent_on, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, TakeBackSkip},
+    Action::{self, CheckIn, Later, SetOff},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
@@ -78,13 +78,7 @@ fn any_answer_from_before_keeps_it_away_that_day() {
 }
 
 #[test]
-fn it_doesnt_come_on_a_day_of_rest_unless_that_is_taken_back_in_time() {
-    assert_eq!(friday(&[("15:00", Rest)]), None);
-    let back = [("15:00", Rest), ("21:59", TakeBackSkip)];
-    assert_eq!(friday(&back).as_deref(), Some("22:00"));
-    // Nothing goes out at once.
-    assert_eq!(friday(&[("15:00", Rest), ("22:01", TakeBackSkip)]), None);
-    // "Not today" is only about Movement.
+fn it_comes_after_not_today_too_which_is_only_about_movement() {
     let skipped = friday(&[("12:00", Action::Answer(Skip))]);
     assert_eq!(skipped.as_deref(), Some("22:00"));
 }

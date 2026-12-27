@@ -4,9 +4,9 @@ use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, vacation,
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
-/// How far to look for the next day that gets one. An answer, a day of Rest or travelling keep
-/// only today or a day next to it from having one. An Absence keeps all days from it, but only
-/// until the owner uses the app, and then it is planned again.
+/// How far to look for the next day that gets one. An answer or travelling keep only
+/// today or a day next to it from having one. An Absence keeps all days from it, but only until the
+/// owner uses the app, and then it is planned again.
 const DAYS_TO_SEARCH: usize = 4;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

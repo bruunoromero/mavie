@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, answer, move_slot, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, SetOff, StartTestWeek, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -282,7 +282,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
             screen.slot_came(&now),
         )
     };
-    let mornings: [&[Action]; 12] = [
+    let mornings: [&[Action]; 11] = [
         &[],
         &[pick(BeforeWork)],
         &[pick(Lunch)],
@@ -291,7 +291,6 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[set_day("2026-12-25", Office)],
         &[StartTestWeek, pick(Lunch), CheckIn(Movement)],
         &[pick(Lunch), SetOff],
-        &[pick(Lunch), Rest],
         &[move_slot(AfterWork, "22:10")],
         &[move_slot(AfterWork, "20:10"), Later],
         &[move_slot(BeforeWork, "11:20"), move_slot(Lunch, "14:05")],

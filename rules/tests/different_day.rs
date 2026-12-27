@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff},
+    Action::{self, CheckIn, Later, SetOff},
     Answer::Skip,
     DayKind::Office,
     DifferentDay::{self, AlreadyStarted, AtOffice, NotToday},
@@ -75,7 +75,6 @@ fn nothing_else_offers_it() {
     let at = "2026-12-25 09:00";
     let days = [
         vec![answer(Skip)],
-        vec![Rest],
         vec![CheckIn(Movement)],
         vec![set_day("2026-12-25", Office)],
         vec![SetOff],

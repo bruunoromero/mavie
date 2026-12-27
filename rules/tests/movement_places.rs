@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, all_choices, moving_at, pick};
 use mavie_rules::{
-    Action::{CheckIn, Rest, Set, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{CheckIn, Set, SetOff, Shrink, UndoCheckIn},
     Clash::NoPlaceLeft,
     Habit::Movement,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
@@ -150,16 +150,9 @@ fn a_change_sends_nothing_and_ends_nothing_that_has_begun() {
             }
 
             assert_eq!(mavie.situation("2026-12-25 12:55"), step_shown);
-            for cover in [Rest, CheckIn(Movement)] {
-                let mut mavie = mavie.clone();
-                mavie.owner("2026-12-25 12:56", cover.clone());
-                let uncover = match cover {
-                    Rest => TakeBackSkip,
-                    _ => UndoCheckIn(Movement),
-                };
-                mavie.owner("2026-12-25 12:57", uncover);
-                assert_eq!(mavie.situation("2026-12-25 12:57"), step_shown);
-            }
+            mavie.owner("2026-12-25 12:56", CheckIn(Movement));
+            mavie.owner("2026-12-25 12:57", UndoCheckIn(Movement));
+            assert_eq!(mavie.situation("2026-12-25 12:57"), step_shown);
         }
     }
 }

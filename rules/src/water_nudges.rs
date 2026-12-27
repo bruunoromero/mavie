@@ -7,8 +7,8 @@ use std::{cmp::Ordering, time::Duration};
 
 /// How long each one is worth sending.
 const USEFUL_FOR: SignedDuration = SignedDuration::from_hours(1);
-/// How far to look for the next one, as for the Meal Question: enough bottles, a day of Rest, a
-/// Nudge for Movement or travelling only keep it from today or a day next to it.
+/// How far to look for the next one, as for the Meal Question: enough bottles, a Nudge
+/// for Movement or travelling only keep it from today or a day next to it.
 const DAYS_TO_SEARCH: usize = 4;
 
 /// Which of the three times of a day. What they are is up to the owner, but not their order.

@@ -3,9 +3,9 @@
 use crate::{
     Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
     Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
-    Settings, State, TestLog, answer_on, comeback, day_of, days, days_moved, fuel, later,
-    later::LaterShown, launch_sequence, nudges, proposal, skip, sky::NIGHT_FROM, timestamp,
-    unanswered_slot, vacation, water,
+    Settings, State, TestLog, comeback, day_of, days, days_moved, fuel, later, later::LaterShown,
+    launch_sequence, nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation,
+    water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -46,8 +46,6 @@ pub struct Screen {
     pub days: Vec<PlannedDay>,
     /// What the owner said about moving today, also while something else matters more.
     pub answer: Option<Answer>,
-    /// Whether `answer` is a skip because the owner rests, which covers what they answered.
-    pub(crate) resting: bool,
     /// The first day after the Vacation that today belongs to, if there is one.
     pub(crate) back_on: Option<Date>,
     /// Whether today is the day back from one, and the welcome isn't over. When to say it is up to
@@ -223,11 +221,10 @@ impl Screen {
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
-            Action::Answer(answer) => self.answer != Some(*answer) || self.resting,
-            Action::Rest => !self.resting,
+            Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.is_tiny || self.resting,
-            Action::Shrink => !self.is_tiny || self.resting,
+            Action::SetOff => !self.set_off || self.is_tiny,
+            Action::Shrink => !self.is_tiny,
             // It does nothing after a check-in, which the screen shows.
             Action::TakeBackShrink => self.is_tiny && !self.checked_in,
             // These hide a Later, so nothing proves that it is missing.
@@ -279,8 +276,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
         days: days::flippable(state, day_of(now)),
-        answer: answer_on(state, day_of(now)),
-        resting: skip::is_resting(state, day_of(now)),
+        answer: state.answers.on(day_of(now)),
         back_on: vacation::back_on(state, day_of(now)),
         is_welcome: vacation::welcomes_on(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),

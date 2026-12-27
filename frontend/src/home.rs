@@ -319,7 +319,7 @@ pub fn Home(
         };
         match situation {
             Situation::Vacation(_) if mood.get() == Some(Mood::Asleep) => Pose::Sleeping,
-            Situation::Night | Situation::Resting => Pose::Sleeping,
+            Situation::Night => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
             Situation::Comeback | Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
             Situation::Tiny => Pose::Standing,
@@ -537,10 +537,6 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
         Situation::Skipped => (
             t_string!(i18n, question.skipped),
             t_string!(i18n, question.skipped_lead),
-        ),
-        Situation::Resting => (
-            t_string!(i18n, launch.resting),
-            t_string!(i18n, launch.resting_lead),
         ),
         Situation::HomeDay => (
             t_string!(i18n, check_in.invite),
@@ -772,15 +768,9 @@ fn actions(
                 set_off.into_any()
             }
         }
-        Situation::Skipped => view! {
-            <ActionPair>
-                {quiet(t_string!(i18n, question.take_back), Action::TakeBackSkip)} {start_early()}
-            </ActionPair>
-            {quiet(t_string!(i18n, launch.rest), Action::Rest)}
-        }
-        .into_any(),
-        Situation::Resting => {
-            quiet(t_string!(i18n, launch.resting_undo), Action::TakeBackSkip).into_any()
+        Situation::Skipped => {
+            let take_back = quiet(t_string!(i18n, question.take_back), Action::TakeBackSkip);
+            view! { <ActionPair>{take_back} {start_early()}</ActionPair> }.into_any()
         }
         Situation::Vacation(_) => {
             let end = quiet(t_string!(i18n, vacation.end), Action::EndVacation);

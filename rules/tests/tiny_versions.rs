@@ -5,9 +5,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day, write_fuel};
 use mavie_rules::{
-    Action::{
-        self, CheckIn, Later, Rest, SetOff, Shrink, TakeBackShrink, TakeBackSkip, UndoCheckIn,
-    },
+    Action::{self, CheckIn, Later, SetOff, Shrink, TakeBackShrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
@@ -16,9 +14,7 @@ use mavie_rules::{
         self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeOnTheWay, NudgeTinyVersion,
     },
     MovementSlot::{AfterWork, Lunch},
-    Situation::{
-        self, GetUp, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped, Started, Tiny,
-    },
+    Situation::{self, GetUp, OfficeDay, OnTheWay, Planned, Question, Skipped, Started, Tiny},
 };
 
 // The 25th is a Friday, a Home Day.
@@ -104,8 +100,6 @@ fn what_ends_the_way_there_ends_it_too() {
         ),
         (&[&SetOff], OnTheWay),
         // These only cover it.
-        (&[&Rest], Resting),
-        (&[&Rest, &TakeBackSkip], Tiny),
         (&[office], OfficeDay),
         (&[office, home], Tiny),
         (&[&CheckIn(Movement), &UndoCheckIn(Movement)], Tiny),
@@ -119,14 +113,12 @@ fn what_ends_the_way_there_ends_it_too() {
 
 #[test]
 fn choosing_one_after_a_skip_takes_it_back() {
-    for skip in [answer(Skip), Rest] {
-        let mut mavie = at_the_first_step();
-        mavie.owner("2026-12-25 12:50", skip);
+    let mut mavie = at_the_first_step();
+    mavie.owner("2026-12-25 12:50", answer(Skip));
 
-        mavie.owner("2026-12-25 12:51", Shrink);
+    mavie.owner("2026-12-25 12:51", Shrink);
 
-        assert_eq!(mavie.situation("2026-12-25 12:51"), Tiny);
-    }
+    assert_eq!(mavie.situation("2026-12-25 12:51"), Tiny);
 }
 
 #[test]
@@ -301,6 +293,6 @@ fn a_fresh_screen_tells_whether_it_was_saved_or_taken_back() {
     started.owner("2026-12-25 13:00", CheckIn(Movement));
     assert!(!lacks(&started, TakeBackShrink));
 
-    mavie.owner("2026-12-25 13:00", Rest);
+    mavie.owner("2026-12-25 13:00", answer(Skip));
     assert!(lacks(&mavie, Shrink));
 }

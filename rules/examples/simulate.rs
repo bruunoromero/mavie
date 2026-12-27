@@ -178,6 +178,9 @@ struct Owner {
     sets: bool,
     /// Whether they ever go on Vacation, which an older version doesn't know.
     goes_away: bool,
+    /// Whether they ever say that they aren't feeling well, which only the version before
+    /// Milestone 12 knows. It then sent nothing about water and meals either.
+    was_unwell: bool,
     /// The step before which a newer version takes over from the one it is compared with.
     updates_before: usize,
 }
@@ -193,8 +196,8 @@ impl Owner {
         let goes_away = dice.percent(30);
         // They have a phone, use the app all the same, and hardly ever say a word about Movement.
         let ignores = dice.percent(30);
-        // Some stay for months, for what needs that. They rest and do less, or few of their weeks
-        // would count for the Target Review.
+        // Some stay for months, for what needs that. They do less, or few of their weeks would
+        // count for the Target Review.
         let stays = dice.percent(20);
         let a_day = if stays {
             [3, 6][dice.below(2) as usize]
@@ -231,7 +234,8 @@ impl Owner {
                 Doing::AnswerTwoDays(2 + dice.below(2))
             } else {
                 match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
-                    Doing::Action(it) if stays && it == "rest" && dice.percent(80) => Doing::Opened,
+                    // Before Milestone 12, that left out the week too.
+                    Doing::Action(it) if stays && it == UNWELL && dice.percent(80) => Doing::Opened,
                     doing => doing,
                 }
             };
@@ -268,9 +272,11 @@ impl Owner {
         } else {
             0
         };
+        let was_unwell = |step: &Step| matches!(&step.doing, Doing::Action(it) if it == UNWELL);
         Self {
             seed,
             alarms,
+            was_unwell: steps.iter().any(was_unwell),
             steps,
             sets,
             goes_away,
@@ -514,7 +520,7 @@ impl Doing {
                 json!({ "answer": { "slot": slot } })
             }
             28..=30 => json!({ "answer": "skip" }),
-            31..=34 => json!("rest"),
+            31..=34 => json!(UNWELL),
             35..=38 => json!("take_back_skip"),
             39..=43 | 59..=64 => json!("set_off"),
             44..=46 => shrink(),
@@ -710,7 +716,6 @@ fn is_in_one(vacations: &BTreeMap<Date, Date>, day: Date) -> bool {
 struct Review {
     first_day: Date,
     moved: BTreeSet<Date>,
-    rested: BTreeSet<Date>,
     /// On which they used the app. The first day counts as one.
     used: BTreeSet<Date>,
     /// The days back of all Vacations, by the day each began on.
@@ -724,7 +729,6 @@ impl Review {
         Self {
             first_day,
             moved: BTreeSet::new(),
-            rested: BTreeSet::new(),
             used: BTreeSet::from([first_day]),
             vacations: BTreeMap::new(),
             proposed: BTreeSet::new(),
@@ -732,16 +736,10 @@ impl Review {
     }
 
     fn learn(&mut self, screen: &Value, today: Date, is_use: bool) {
-        let days = [
-            (&mut self.moved, screen["checked_in"] == true),
-            (&mut self.rested, screen["resting"] == true),
-        ];
-        for (days, is_one) in days {
-            if is_one {
-                days.insert(today);
-            } else {
-                days.remove(&today);
-            }
+        if screen["checked_in"] == true {
+            self.moved.insert(today);
+        } else {
+            self.moved.remove(&today);
         }
         if is_use {
             self.used.insert(today);
@@ -768,11 +766,7 @@ impl Review {
         let from = days.iter().position(|day| is_monday(&day)).unwrap();
         let weeks = days[from..].chunks_exact(7).filter(|week| week[6] < today);
         let met: Vec<bool> = weeks
-            .filter(|week| {
-                !week
-                    .iter()
-                    .any(|day| self.rested.contains(day) || absent.contains(day) || is_away(day))
-            })
+            .filter(|week| !week.iter().any(|day| absent.contains(day) || is_away(day)))
             .map(|week| week.iter().filter(|day| self.moved.contains(day)).count() >= 3)
             .take(REVIEWED_WEEKS)
             .collect();
@@ -1127,7 +1121,6 @@ impl<'a> Life<'a> {
         let untouched = [
             "checked_in",
             "answer",
-            "resting",
             "back_on",
             "set_off",
             "is_tiny",
@@ -1296,9 +1289,6 @@ impl<'a> Life<'a> {
         if !push.is_declarative() {
             self.problem("a push that isn't declarative");
         }
-        if screen["resting"] == true {
-            self.problem("a push on a day of Rest");
-        }
         let last_back = self.vacations.values().max().copied();
         // Before that day comes, there is no push at all.
         let is_new_start = |after: i32| last_back.is_some_and(|it| (today - it).get_days() < after);
@@ -1450,8 +1440,12 @@ fn without_wording(push: &Push) -> String {
     format!("{} opens {:?} note {:?}", name(push), push.opens, push.note)
 }
 
-// What follows knows the names from before Milestone 11 as well, so that `npm run simulate` can
-// compare with them. Once that milestone is online, only the new ones are needed.
+// What follows knows the names from before Milestones 11 and 12 as well, so that `npm run simulate`
+// can compare with them. Once Milestone 12 is online, only the new ones are needed.
+
+/// "Não estou bem", of which the version before Milestone 12 stored each day. Later ones take it as
+/// a use of the app.
+const UNWELL: &str = "rest";
 
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
@@ -1501,15 +1495,20 @@ fn measured(record: &Record) -> Vec<&(String, String)> {
 }
 
 /// Lines of `kind` that only one of the two versions has.
-fn compare(seed: u64, old: &[(String, String)], new: &Record, totals: &mut Totals) {
+fn compare(owner: &Owner, old: &[(String, String)], new: &Record, totals: &mut Totals) {
     let set = |record: &[(String, String)]| record.iter().cloned().collect::<BTreeSet<_>>();
     let (old, new) = (set(old), set(new));
     totals.count("owners compared");
+    let who = if owner.was_unwell {
+        ", of who was unwell"
+    } else {
+        ""
+    };
     for (which, one, other) in [("only before", &old, &new), ("only now", &new, &old)] {
         for (kind, line) in one.difference(other) {
             totals.problem(
-                &format!("{kind}, {which}"),
-                format!("  owner {seed}: {line}"),
+                &format!("{kind}, {which}{who}"),
+                format!("  owner {}: {line}", owner.seed),
             );
         }
     }
@@ -1586,7 +1585,7 @@ fn main() -> ExitCode {
                 recorded.insert(seed, (handover, record));
             } else if let Some((from, before)) = old.get(&seed) {
                 let (now, _) = Life::live(&owner, Some(from.clone()), &mut totals);
-                compare(seed, before, &now, &mut differences);
+                compare(&owner, before, &now, &mut differences);
             }
         }
         (totals, differences, recorded)

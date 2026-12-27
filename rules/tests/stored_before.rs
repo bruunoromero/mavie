@@ -1,9 +1,10 @@
-//! What was stored before Milestone 11 loads with everything the owner still has. It goes together
-//! with `rules/src/stored_names.rs`.
+//! What was stored before Milestones 11 and 12 loads with everything the owner still has. It goes
+//! together with `rules/src/stored_names.rs`.
 //!
 //! Each file in `stored_before/` is a made-up owner who lived about three months with the version
-//! before that milestone. It has what that version stored, the screen it showed then, and the
-//! pushes it sent in the days after.
+//! before Milestone 11. It has what that version stored, the screen it showed then, and the
+//! pushes it sent in the days after. `stored_before_12.json` is what the version before
+//! Milestone 12 stored for an owner who tapped "Não estou bem" on two Home Days and today.
 
 mod common;
 
@@ -123,15 +124,15 @@ fn what_has_another_name_keeps_what_it_says() {
         assert_eq!(now["wordings"], renamed(&before["wordings"]), "{name}");
 
         let days = |it: &Value| it.as_array().unwrap().clone();
-        let mut rested = days(&before["rested"]);
-        rested.extend(
+        let mut passed_over = days(&before["rested"]);
+        passed_over.extend(
             before["resting"]
                 .is_string()
                 .then(|| before["resting"].clone()),
         );
-        rested.sort_by_key(Value::to_string);
-        rested.dedup();
-        assert_eq!(days(&now["rested"]), rested, "{name}");
+        passed_over.sort_by_key(Value::to_string);
+        passed_over.dedup();
+        assert_eq!(days(&now["passed_over"]), passed_over, "{name}");
 
         assert_eq!(now["set_off"]["at"], before["set_off"]["at"], "{name}");
         assert_eq!(now["set_off"]["day"], before["set_off"]["day"], "{name}");
@@ -213,17 +214,48 @@ fn two_days_that_wait_for_an_answer_still_do() {
     }
 }
 
+const BEFORE_12: &str = include_str!("stored_before_12.json");
+
 #[test]
-fn a_day_of_rest_can_still_be_taken_back() {
-    let resting = json!({
-        "resting": "2026-12-25",
-        "rested": ["2026-12-19"],
-        "answers": { "2026-12-25": { "slot": "lunch" } },
-    });
-    let mut mavie = Mavie::stored(&resting.to_string());
-    assert_eq!(mavie.situation("2026-12-25 09:00"), Situation::Resting);
-    let state = mavie.owner("2026-12-25 09:01", Action::TakeBackSkip).state;
-    assert_ne!(mavie.situation("2026-12-25 09:01"), Situation::Resting);
-    let state = serde_json::to_value(state).unwrap();
-    assert_eq!(state["rested"], json!(["2026-12-19"]));
+fn days_of_not_feeling_well_are_passed_over_from_then_on() {
+    let mut mavie = Mavie::stored(BEFORE_12);
+    // Before and after an event stores them under their new name.
+    for _ in 0..2 {
+        // Only the 27th and the 1st are quiet Home Days until then.
+        assert_eq!(mavie.situation("2027-01-02 09:00"), Situation::Question);
+        assert_eq!(mavie.situation("2027-01-03 09:00"), Situation::Comeback);
+        for at in ["2026-12-29 10:00", "2026-12-30 09:00"] {
+            assert!(!mavie.screen(at).welcomes_back(&mavie.now(at)), "{at}");
+        }
+        let state = mavie.event("2026-12-29 10:00", Event::AppOpened).state;
+        let state = serde_json::to_value(state).unwrap();
+        let days = json!(["2026-12-25", "2026-12-26", "2026-12-29"]);
+        assert_eq!(state["passed_over"], days);
+    }
+}
+
+#[test]
+fn all_else_beside_them_stays_as_it_was() {
+    let before: Value = serde_json::from_str(BEFORE_12).unwrap();
+    let mut mavie = Mavie::stored(BEFORE_12);
+    let now = mavie.event("2026-12-29 10:00", Event::AppOpened).state;
+    let now = serde_json::to_value(now).unwrap();
+    for (name, before) in before.as_object().unwrap() {
+        // Water and meals are asked about again today, because only Movement was skipped.
+        if !["rested", "water_nudges", "meal_push"].contains(&name.as_str()) {
+            assert_eq!(now[name], *before, "{name}");
+        }
+    }
+}
+
+#[test]
+fn such_a_day_is_not_today_until_the_owner_takes_that_back() {
+    let mut mavie = Mavie::stored(BEFORE_12);
+    let at = "2026-12-29 10:00";
+    assert_eq!(mavie.situation(at), Situation::Skipped);
+
+    mavie.owner(at, Action::TakeBackSkip);
+
+    assert_eq!(mavie.situation(at), Situation::Question);
+    assert!(!mavie.screen(at).welcomes_back(&mavie.now(at)));
 }

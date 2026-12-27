@@ -124,11 +124,7 @@
     "agreed": "Combinado!",
     "calls_again": "Volto às {{ time }}.",
     "tell_me": "Quando der, me avisa aqui.",
-    "can_go": "Já posso ir",
-    "rest": "Não estou bem",
-    "resting": "Então hoje é descanso.",
-    "resting_lead": "Cuidar de você também é isso. Melhoras!",
-    "resting_undo": "Desfazer"
+    "can_go": "Já posso ir"
   },
   "company": {
     "cheerful_music": "Leva aquela música que te anima.",

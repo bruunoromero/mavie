@@ -278,8 +278,8 @@ Only the pushes of the test week are in the list under **Ver cada aviso**. For t
 | **Enviar um teste** | The moment you tap it |
 | The question, or the offer of something small in its place, on Home Days | 10:30 |
 | The first call for the time you picked, or your usual one | A quarter of an hour before it |
-| The evening's question about how you ate, unless you already answered or are resting | 22:00, or later if you tapped **Mais tarde** just before or a call to move is close |
-| A push about water, unless you had enough by then, are resting, or a call to move is close | 13:00, 17:00 or 21:00, or half an hour after you tapped **Mais tarde** |
+| The evening's question about how you ate, unless you already answered | 22:00, or later if you tapped **Mais tarde** just before or a call to move is close |
+| A push about water, unless you had enough by then or a call to move is close | 13:00, 17:00 or 21:00, or half an hour after you tapped **Mais tarde** |
 | The test week's **Passei para dar um oi.** | **Previsto**, under **Ver cada aviso** |
 
 1. Leave the notification in Notification Center, and look at the time the iPhone shows on it. A recent one says how long ago it came, so subtract that from the time now.
