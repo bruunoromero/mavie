@@ -88,6 +88,11 @@ for (const sky of SKIES) {
       // It fades in, while the strip has its colour at once.
       await expect(async () => stripFits(mavie, place)).toPass();
     }
+
+    await mavie.act({ go_on_vacation: { back: "2026-12-29" } });
+    await page.reload();
+    await expect(page.locator("main .fill-parasol")).toBeVisible();
+    await expect(async () => stripFits(mavie, "beach")).toPass();
   });
 }
 

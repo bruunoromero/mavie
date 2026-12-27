@@ -11,6 +11,7 @@ pub fn Mavie(
     celebration: Signal<Option<Celebration>>,
     is_covered: Signal<bool>,
     has_shoes: Signal<bool>,
+    has_sunglasses: Signal<bool>,
     at: Signal<Point>,
     size: f64,
 ) -> impl IntoView {
@@ -80,9 +81,35 @@ pub fn Mavie(
                         <path d=eyes stroke-width=eye_width />
                         <path d=mouth stroke-width="8" />
                     </g>
+                    <Show when=move || has_sunglasses.get()>
+                        <Sunglasses />
+                    </Show>
                 </g>
             </g>
         </svg>
+    }
+}
+
+/// On the head, over the eyes whatever they do, and above the mouth.
+#[component]
+fn Sunglasses() -> impl IntoView {
+    view! {
+        <path
+            class="fill-none stroke-sunglasses"
+            d="M-45 -12L-36 -13H36L45 -12"
+            stroke-width="6"
+            stroke-linecap="round"
+        />
+        <path
+            class="fill-sunglasses"
+            d="M-39 -16H-4V-8Q-5 9 -21 9Q-38 9 -39 -8zM39 -16H4V-8Q5 9 21 9Q38 9 39 -8z"
+        />
+        <path
+            class="fill-none stroke-glint"
+            d="M-31 -5l6 -6M12 -5l6 -6"
+            stroke-width="4"
+            stroke-linecap="round"
+        />
     }
 }
 

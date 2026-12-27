@@ -274,6 +274,7 @@ pub fn Home(
                 Place::to_move(today.way_leads_to)
             }
             Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
+            Topic::Now(Situation::Vacation(_)) => Place::Beach,
             Topic::Now(_)
             | Topic::ChangeSlot(_)
             | Topic::Different(_)

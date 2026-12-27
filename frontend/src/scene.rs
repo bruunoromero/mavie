@@ -6,7 +6,7 @@ use crate::{
     mavie::Mavie,
     motion::{Pose, wants_stillness},
     page_motion::{once_there, time_for},
-    places::{Gym, Mat, Place, Trail},
+    places::{Beach, Gym, Mat, Place, Trail},
 };
 use leptos::{html, prelude::*};
 use mavie_rules::{Celebration, Sky};
@@ -41,6 +41,8 @@ pub fn Scene(
     };
     let place = Memo::new(move |_| place.get());
     let has_shoes = Signal::derive(move || place.get().has_shoes());
+    let has_sunglasses =
+        Signal::derive(move || place.get().has_sunglasses() && pose.get() != Pose::Sleeping);
     let at = Signal::derive(move || place.get().of_mavie());
     view! {
         <div class=if picture.is_some() {
@@ -70,7 +72,7 @@ pub fn Scene(
                 <svg class="absolute inset-0 size-full">
                     <Layer>
                         // The same Mavie in every place, so that they only move.
-                        <Mavie pose at celebration is_covered has_shoes size=176. />
+                        <Mavie pose at celebration is_covered has_shoes has_sunglasses size=176. />
                     </Layer>
                 </svg>
             </div>
@@ -134,6 +136,7 @@ fn Places(place: Memo<Place>, sky: Signal<Sky>, flowers: Signal<Vec<bool>>) -> i
             Place::Gym => view! { <Gym sky /> }.into_any(),
             Place::Trail => view! { <Trail /> }.into_any(),
             Place::Mat => view! { <Mat sky /> }.into_any(),
+            Place::Beach => view! { <Beach /> }.into_any(),
         };
         view! {
             <svg data-place class=class>
