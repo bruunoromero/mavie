@@ -1,72 +1,50 @@
-//! The deliberately small ways to move, for when the way there is too much. Each counts exactly
-//! like a full session, so nothing keeps which one a check-in followed.
+//! The deliberately small way to move, for when the way there is too much: ten minutes, which Mavie
+//! suggests in one sentence, with nothing to choose. It counts exactly like a full session, and
+//! nothing keeps what it was.
 
-use crate::{MovementPlace, MovementPlaces, Screen};
-use serde::{Deserialize, Serialize};
+use crate::{
+    MovementPlace::{self, Gym, Home, Outside, Treadmill},
+    Screen,
+};
 
-/// An app that doesn't know a name can't read the screen it is in. So the last two have a field of
-/// their own, [`Screen::newer_tiny`], and each later one needs yet another: apps that read this
-/// field know only these four.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+/// What the sentence names: only Movement Places, and no more than two of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TinyVersion {
-    /// One episode of whatever the owner likes to watch, on the treadmill.
+    EpisodeOrAtHome,
+    EpisodeOrOutside,
     TreadmillEpisode,
-    /// Ten minutes, without going out.
+    AtHomeOrOutside,
     AtHome,
-    /// Ten minutes, wherever the owner likes to walk.
-    WalkOutside,
-    /// Ten minutes on any machine.
+    Outdoors,
+    /// On any machine.
     AtGym,
 }
 
 impl TinyVersion {
-    /// In the order in which they are offered.
-    pub const ALL: [Self; 4] = [
-        Self::TreadmillEpisode,
-        Self::AtHome,
-        Self::WalkOutside,
-        Self::AtGym,
-    ];
-
-    /// Where the owner does it.
+    /// Where the picture shows it, which is the first that it names.
     pub fn place(self) -> MovementPlace {
         match self {
-            Self::TreadmillEpisode => MovementPlace::Treadmill,
-            Self::AtHome => MovementPlace::Home,
-            Self::WalkOutside => MovementPlace::Outside,
-            Self::AtGym => MovementPlace::Gym,
+            Self::EpisodeOrAtHome | Self::EpisodeOrOutside | Self::TreadmillEpisode => Treadmill,
+            Self::AtHomeOrOutside | Self::AtHome => Home,
+            Self::Outdoors => Outside,
+            Self::AtGym => Gym,
         }
-    }
-
-    /// Whether even the oldest app that knows any can read it.
-    pub(crate) fn is_known_to_every_app(self) -> bool {
-        matches!(self, Self::TreadmillEpisode | Self::AtHome)
-    }
-}
-
-impl MovementPlaces {
-    /// Three at most. The one at the gym only comes in place of all others, because the way there
-    /// is what they save.
-    fn tiny_versions(&self) -> Vec<TinyVersion> {
-        let is_offered = |tiny: &TinyVersion| *tiny != TinyVersion::AtGym && self.has(tiny.place());
-        let offered: Vec<_> = TinyVersion::ALL.into_iter().filter(is_offered).collect();
-        if offered.is_empty() {
-            return vec![TinyVersion::AtGym];
-        }
-        offered
     }
 }
 
 impl Screen {
-    /// What Mavie offers when it is to be something smaller. There is always one.
-    pub fn tiny_versions(&self) -> Vec<TinyVersion> {
-        self.settings.movement_places.tiny_versions()
-    }
-
-    /// The one that the owner chose today in place of the way there, whether or not its place is
-    /// still ticked.
-    pub(crate) fn chosen_tiny(&self) -> Option<TinyVersion> {
-        self.tiny.or(self.newer_tiny)
+    /// What Mavie suggests when it is to be something smaller. The gym only comes in place of all
+    /// others, because the way there is what they save.
+    pub fn tiny_version(&self) -> TinyVersion {
+        let has = |place| self.settings.movement_places.has(place);
+        match (has(Treadmill), has(Home), has(Outside)) {
+            (true, true, _) => TinyVersion::EpisodeOrAtHome,
+            (true, false, true) => TinyVersion::EpisodeOrOutside,
+            (true, false, false) => TinyVersion::TreadmillEpisode,
+            (false, true, true) => TinyVersion::AtHomeOrOutside,
+            (false, true, false) => TinyVersion::AtHome,
+            (false, false, true) => TinyVersion::Outdoors,
+            (false, false, false) => TinyVersion::AtGym,
+        }
     }
 }

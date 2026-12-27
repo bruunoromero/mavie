@@ -4,7 +4,7 @@
 use crate::{
     Answer, Message, MovementSlot, Page, Push, Settings, State, answer_on, comeback, day_of,
     later::{Later, later_on, slot_on},
-    launch_sequence::{is_at_second_step, set_off_at, tiny_version},
+    launch_sequence::{is_at_second_step, is_tiny, set_off_at},
     on_day, timestamp, unanswered_slot, wants_movement, wordings,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
@@ -366,7 +366,7 @@ fn message(state: &State, nudge: Nudge) -> Message {
     let sent = &state.nudges.sent;
     let is_first_today = sent.iter().all(|sent| sent.day != nudge.day);
     let later = later_on(state, nudge.day, nudge.slot);
-    if tiny_version(state, nudge.day).is_some() {
+    if is_tiny(state, nudge.day) {
         return Message::NudgeTinyVersion;
     }
     if is_at_second_step(state, nudge.day) {

@@ -8,7 +8,6 @@ use mavie_rules::{
     Action,
     Event::{AppOpened, Owner},
     Page, Situation,
-    TinyVersion::TreadmillEpisode,
 };
 use serde_json::json;
 
@@ -25,16 +24,13 @@ fn sent(action: serde_json::Value) -> Action {
 #[test]
 fn what_was_stored_is_kept_but_never_shown() {
     let mut mavie = who_said_it();
-    let outcome = mavie.owner("2026-12-25 13:00", Action::ShrinkTo(TreadmillEpisode));
+    let outcome = mavie.owner("2026-12-25 13:00", Action::Shrink);
 
     let state = serde_json::to_string(&outcome.state).unwrap();
     assert!(state.contains(r#""anime":{"name":"Frieren","next_episode":5}"#));
     let at = "2026-12-25 13:01";
     let screen = mavie.screen(at);
-    assert_eq!(
-        screen.situation(&mavie.now(at)),
-        Situation::Tiny(TreadmillEpisode)
-    );
+    assert_eq!(screen.situation(&mavie.now(at)), Situation::Tiny);
     assert!(!serde_json::to_string(&screen).unwrap().contains("Frieren"));
 }
 

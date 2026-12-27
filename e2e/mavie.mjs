@@ -24,11 +24,9 @@ export const LATER_CALLED = "Mais tarde em 30 min";
 export const SMALLER = "Algo menor vale igual";
 export const SKIP = "Hoje não tudo bem";
 
-/** The Tiny Versions, as their buttons say them. */
-export const EPISODE = "Um episódio na esteira É só andar e assistir";
-export const AT_HOME = "10 minutos em casa Sem sair, sem trocar de roupa";
-export const WALK = "10 minutos na rua É só sair e andar";
-export const AT_GYM = "10 minutos na academia Só o que der vontade";
+/** What a Tiny Version is called, and what Mavie suggests for it until the owner says where they move. */
+export const ENOUGH = "10 minutos bastam.";
+export const EPISODE_OR_AT_HOME = "Na esteira com um episódio, ou em casa.";
 
 /** The owner moves at these Movement Places and no others, such as "gym". */
 export const movingAt = (...places) => ({
@@ -188,12 +186,18 @@ class Mavie {
     await this.says("Horários");
   }
 
-  /** From a step of the Launch Sequence to the Tiny Versions, and to the one chosen, if any. */
-  async shrink(choice) {
+  /** From a step of the Launch Sequence to something smaller, with this suggestion. */
+  async shrink(suggestion = EPISODE_OR_AT_HOME) {
     await this.tap("Não dá agora");
     await this.tap(SMALLER);
-    await this.says("Vamos de pouquinho?");
-    if (choice) await this.tap(choice);
+    await this.suggests(suggestion);
+  }
+
+  /** The home is at a Tiny Version, with these words for where. */
+  async suggests(suggestion) {
+    await this.says(ENOUGH);
+    await expect(this.main.getByText(suggestion, { exact: true })).toBeVisible();
+    await this.offers(["Comecei", "Voltar"]);
   }
 
   /** What the owner does from now on takes a moment to be saved. */

@@ -1,18 +1,20 @@
-//! Where the owner moves: only the Tiny Versions for those places are offered.
+//! Where the owner moves: a Tiny Version names no other place.
 
 mod common;
 
 use common::{Mavie, all_choices, moving_at, pick};
 use mavie_rules::{
-    Action::{CheckIn, Rest, Set, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{CheckIn, Rest, Set, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
     Clash::NoPlaceLeft,
     Habit::Movement,
-    Message::NudgeTinyVersion,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     MovementSlot::Lunch,
-    Screen, Setting,
-    Situation::{self, OnTheWay, Started},
-    TinyVersion::{self, AtGym, AtHome, TreadmillEpisode, WalkOutside},
+    Setting,
+    Situation::{OnTheWay, Tiny},
+    TinyVersion::{
+        AtGym, AtHome, AtHomeOrOutside, EpisodeOrAtHome, EpisodeOrOutside, Outdoors,
+        TreadmillEpisode,
+    },
 };
 
 // The 25th is a Friday, a Home Day.
@@ -72,105 +74,64 @@ fn the_last_one_stays_on() {
 }
 
 #[test]
-fn tiny_versions_follow_the_places_and_there_is_always_one() {
-    let offered = |choice: &[MovementPlace]| -> Vec<TinyVersion> {
-        moving_at(choice).screen("2026-12-25 13:00").tiny_versions()
-    };
-    for (choice, expected) in [
+fn something_smaller_is_one_suggestion_for_places_that_are_ticked() {
+    let choices = [
         // What it is until the owner changes it.
-        (&[Gym, Treadmill, Home][..], &[TreadmillEpisode, AtHome][..]),
-        (
-            &[Gym, Treadmill, Home, Outside],
-            &[TreadmillEpisode, AtHome, WalkOutside],
-        ),
-        (
-            &[Treadmill, Home, Outside],
-            &[TreadmillEpisode, AtHome, WalkOutside],
-        ),
-        (&[Treadmill, Home], &[TreadmillEpisode, AtHome]),
-        (&[Gym, Treadmill, Outside], &[TreadmillEpisode, WalkOutside]),
-        (&[Treadmill, Outside], &[TreadmillEpisode, WalkOutside]),
-        (&[Gym, Home, Outside], &[AtHome, WalkOutside]),
-        (&[Home, Outside], &[AtHome, WalkOutside]),
-        (&[Gym, Treadmill], &[TreadmillEpisode]),
-        (&[Treadmill], &[TreadmillEpisode]),
-        (&[Gym, Home], &[AtHome]),
-        (&[Home], &[AtHome]),
-        (&[Gym, Outside], &[WalkOutside]),
-        (&[Outside], &[WalkOutside]),
-        // Ten minutes at the gym only if there is nothing else.
-        (&[Gym], &[AtGym]),
+        (&[Gym, Treadmill, Home][..], EpisodeOrAtHome),
+        // Two are enough.
+        (&[Gym, Treadmill, Home, Outside], EpisodeOrAtHome),
+        (&[Treadmill, Home, Outside], EpisodeOrAtHome),
+        (&[Treadmill, Home], EpisodeOrAtHome),
+        (&[Gym, Treadmill, Outside], EpisodeOrOutside),
+        (&[Treadmill, Outside], EpisodeOrOutside),
+        (&[Gym, Home, Outside], AtHomeOrOutside),
+        (&[Home, Outside], AtHomeOrOutside),
+        (&[Gym, Treadmill], TreadmillEpisode),
+        (&[Treadmill], TreadmillEpisode),
+        (&[Gym, Home], AtHome),
+        (&[Home], AtHome),
+        (&[Gym, Outside], Outdoors),
+        (&[Outside], Outdoors),
+        // The way there is what it saves, so only if there is nothing else.
+        (&[Gym], AtGym),
+    ];
+    assert_eq!(choices.len(), all_choices().len());
+    for (choice, expected) in choices {
+        let screen = moving_at(choice).screen("2026-12-25 13:00");
+        assert_eq!(screen.tiny_version(), expected, "{choice:?}");
+    }
+}
+
+#[test]
+fn the_picture_is_where_the_suggestion_begins() {
+    for (version, place) in [
+        (EpisodeOrAtHome, Treadmill),
+        (EpisodeOrOutside, Treadmill),
+        (AtHomeOrOutside, Home),
+        (TreadmillEpisode, Treadmill),
+        (AtHome, Home),
+        (Outdoors, Outside),
+        (AtGym, Gym),
     ] {
-        assert_eq!(offered(choice), expected, "{choice:?}");
+        assert_eq!(version.place(), place, "{version:?}");
     }
 }
 
 #[test]
-fn every_offer_leads_to_its_step_its_nudges_and_the_check_in() {
-    for choice in all_choices() {
-        for tiny in moving_at(&choice)
-            .screen("2026-12-25 12:50")
-            .tiny_versions()
-        {
-            let mut mavie = moving_at(&choice);
-            mavie.owner("2026-12-25 09:01", pick(Lunch));
+fn a_place_switched_off_meanwhile_is_no_longer_named() {
+    let mut mavie = moving_at(&[Treadmill, Home]);
+    mavie.owner("2026-12-25 09:00", Shrink);
 
-            let chosen = mavie.owner("2026-12-25 12:50", ShrinkTo(tiny));
-            assert_eq!(mavie.situation("2026-12-25 12:50"), Situation::Tiny(tiny));
+    turn(&mut mavie, Treadmill, false);
 
-            let nudges = mavie.clone().nudges_of("2026-12-25", chosen);
-            let expected = ["13:00", "13:10", "13:20"].map(|at| (at.to_owned(), NudgeTinyVersion));
-            assert_eq!(nudges, expected, "{tiny:?}");
-
-            let done = mavie.owner("2026-12-25 12:58", CheckIn(Movement));
-            assert_eq!(mavie.situation("2026-12-25 12:58"), Started);
-            assert_eq!(mavie.nudges_of("2026-12-25", done), []);
-        }
-    }
-}
-
-#[test]
-fn an_older_app_takes_a_new_one_for_the_way_there() {
-    for (tiny, older_reads) in [
-        (TreadmillEpisode, Some("treadmill_episode")),
-        (AtHome, Some("at_home")),
-        (WalkOutside, None),
-        (AtGym, None),
-    ] {
-        let mut mavie = Mavie::new();
-        mavie.owner("2026-12-25 12:50", ShrinkTo(tiny));
-
-        let screen = serde_json::to_value(mavie.screen("2026-12-25 12:55")).unwrap();
-
-        assert_eq!(screen["tiny"].as_str(), older_reads);
-        assert_eq!(screen["set_off"], true);
-        // And the app of today reads which one it is.
-        let screen: Screen = serde_json::from_value(screen).unwrap();
-        let now = mavie.now("2026-12-25 12:55");
-        assert_eq!(screen.situation(&now), Situation::Tiny(tiny));
-    }
-}
-
-#[test]
-fn a_fresh_screen_tells_whether_a_new_one_was_saved() {
-    let mut mavie = Mavie::new();
-    let lacks = |mavie: &Mavie, action| {
-        let tapped = mavie.now("2026-12-25 12:50");
-        mavie.screen("2026-12-25 12:51").lacks(&action, &tapped)
-    };
-    mavie.owner("2026-12-25 12:50", SetOff);
-    assert!(lacks(&mavie, ShrinkTo(WalkOutside)));
-
-    mavie.owner("2026-12-25 12:50", ShrinkTo(WalkOutside));
-
-    assert!(!lacks(&mavie, ShrinkTo(WalkOutside)));
-    assert!(lacks(&mavie, ShrinkTo(AtGym)));
-    assert!(lacks(&mavie, SetOff));
+    assert_eq!(mavie.situation("2026-12-25 09:00"), Tiny);
+    let screen = mavie.screen("2026-12-25 09:00");
+    assert_eq!(screen.tiny_version(), AtHome);
 }
 
 #[test]
 fn a_change_sends_nothing_and_ends_nothing_that_has_begun() {
-    for step in TinyVersion::ALL.map(ShrinkTo).into_iter().chain([SetOff]) {
+    for step in [Shrink, SetOff] {
         for choice in all_choices() {
             let mut mavie = Mavie::new();
             mavie.owner("2026-12-25 12:00", pick(Lunch));
@@ -204,18 +165,6 @@ fn a_change_sends_nothing_and_ends_nothing_that_has_begun() {
 }
 
 #[test]
-fn a_tap_on_an_older_screen_still_counts() {
-    // The place was switched off on another device, or an older app offers what it always did.
-    for tiny in TinyVersion::ALL {
-        for choice in all_choices() {
-            let mut mavie = moving_at(&choice);
-            mavie.owner("2026-12-25 13:00", ShrinkTo(tiny));
-            assert_eq!(mavie.situation("2026-12-25 13:00"), Situation::Tiny(tiny));
-        }
-    }
-}
-
-#[test]
 fn the_way_there_leads_to_the_gym_if_it_can_then_outside_and_else_stays_at_home() {
     for choice in all_choices() {
         let expected = match () {
@@ -241,9 +190,6 @@ fn what_is_stored_and_sent_keeps_its_names() {
     assert_eq!(serde_json::to_string(&action).unwrap(), off);
     for (place, name) in [(Gym, "gym"), (Home, "home"), (Outside, "outside")] {
         assert_eq!(serde_json::to_value(place).unwrap(), name);
-    }
-    for (tiny, name) in [(WalkOutside, "walk_outside"), (AtGym, "at_gym")] {
-        assert_eq!(serde_json::to_value(tiny).unwrap(), name);
     }
     // One that is missing is what it is without a choice.
     let some = r#"{"settings":{"movement_places":{"gym":false,"outside":true}}}"#;

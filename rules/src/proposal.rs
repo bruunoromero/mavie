@@ -104,7 +104,7 @@ impl Screen {
             | Situation::Comeback
             | Situation::GetUp(_)
             | Situation::OnTheWay
-            | Situation::Tiny(_)
+            | Situation::Tiny
             | Situation::Later
             | Situation::Resting
             | Situation::Unplanned => false,

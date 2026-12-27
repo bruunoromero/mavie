@@ -3,8 +3,8 @@
 use crate::{
     Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
     Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
-    Settings, State, TestLog, TinyVersion, answer_on, comeback, day_of, days, days_moved, fuel,
-    later, later::LaterShown, launch_sequence, nudges, proposal, skip, sky::NIGHT_FROM, timestamp,
+    Settings, State, TestLog, answer_on, comeback, day_of, days, days_moved, fuel, later,
+    later::LaterShown, launch_sequence, nudges, proposal, skip, sky::NIGHT_FROM, timestamp,
     unanswered_slot, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
@@ -75,14 +75,9 @@ pub struct Screen {
     /// Whether the owner set off today, also while something else matters more.
     #[serde(default)]
     pub(crate) set_off: bool,
-    /// The Tiny Version they chose instead of the way there. An older app takes it for that,
-    /// and its check-in is the same.
+    /// Whether a Tiny Version took the place of the way there.
     #[serde(default)]
-    pub(crate) tiny: Option<TinyVersion>,
-    /// The same, for one that apps from before this field can't read. `tiny` is then empty. It
-    /// takes no fifth one: see [`TinyVersion`].
-    #[serde(default)]
-    pub(crate) newer_tiny: Option<TinyVersion>,
+    pub(crate) is_tiny: bool,
     /// The last Later, for as long as the Launch Sequence goes by it.
     #[serde(default)]
     pub(crate) later: Option<LaterShown>,
@@ -252,8 +247,10 @@ impl Screen {
             Action::Answer(answer) => self.answer != Some(*answer) || self.resting,
             Action::Rest => !self.resting,
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.chosen_tiny().is_some() || self.resting,
-            Action::ShrinkTo(tiny) => self.chosen_tiny() != Some(*tiny) || self.resting,
+            Action::SetOff => !self.set_off || self.is_tiny || self.resting,
+            Action::Shrink => !self.is_tiny || self.resting,
+            // It does nothing after a check-in, which the screen shows.
+            Action::TakeBackShrink => self.is_tiny && !self.checked_in,
             // These hide a Later, so nothing proves that it is missing.
             Action::Later if self.checked_in || self.is_office_day() => false,
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
@@ -289,7 +286,6 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 pub fn screen(state: &State, now: &Zoned) -> Screen {
     let habit = Habit::Movement;
     let proposal = proposal::standing(state, day_of(now));
-    let tiny = launch_sequence::tiny_version(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
@@ -309,8 +305,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
         set_off: launch_sequence::is_at_second_step(state, day_of(now)),
-        tiny: tiny.filter(|tiny| tiny.is_known_to_every_app()),
-        newer_tiny: tiny.filter(|tiny| !tiny.is_known_to_every_app()),
+        is_tiny: launch_sequence::is_tiny(state, day_of(now)),
         later: later::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),

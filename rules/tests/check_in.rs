@@ -2,7 +2,7 @@ mod common;
 
 use common::{Mavie, SAO_PAULO, answer, is_about_another_habit, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, Shrink, UndoCheckIn},
     Answer::Skip,
     DayKind::Home,
     Event,
@@ -12,7 +12,6 @@ use mavie_rules::{
         self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped,
         Started, Tiny,
     },
-    TinyVersion::AtHome,
 };
 
 #[test]
@@ -164,7 +163,7 @@ fn a_check_in_ends_the_pushes_of_the_day_whatever_was_shown() {
         (friday, std::slice::from_ref(&lunch), Planned(Lunch), "10:00", "13:00", &["13:05", "13:15"]),
         (friday, std::slice::from_ref(&lunch), GetUp(Lunch), "12:50", "13:10", &["13:15"]),
         (friday, &[lunch.clone(), set_off], OnTheWay, "12:55", "13:05", &["13:10", "13:20"]),
-        (friday, &[lunch.clone(), ("12:50", ShrinkTo(AtHome))], Tiny(AtHome), "12:55", "13:05", &["13:10", "13:20"]),
+        (friday, &[lunch.clone(), ("12:50", Shrink)], Tiny, "12:55", "13:05", &["13:10", "13:20"]),
         (friday, &[lunch.clone(), later], Situation::Later, "13:00", "13:25", &["13:30", "13:40"]),
         (friday, &[("09:00", answer(Skip))], Skipped, "15:00", "15:01", &[]),
         (friday, &[lunch.clone(), ("12:50", Rest)], Resting, "13:00", "13:10", &["13:15"]),

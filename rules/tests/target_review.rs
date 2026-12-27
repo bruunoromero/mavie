@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -14,7 +14,6 @@ use mavie_rules::{
     Proposal::{self, TwoDays},
     Screen, Setting,
     Setting::MovementTarget,
-    TinyVersion::AtHome,
 };
 use serde_json::json;
 
@@ -242,7 +241,7 @@ fn it_needs_a_calm_home_and_the_owner() {
         ("20:00", &[]),
         ("20:01", &[CheckIn(Movement)]),
         ("12:00", &[SetOff]),
-        ("12:00", &[ShrinkTo(AtHome)]),
+        ("12:00", &[Shrink]),
         ("12:00", &[Later]),
         ("12:00", &[Rest]),
     ];

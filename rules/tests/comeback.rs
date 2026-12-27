@@ -1,11 +1,13 @@
 //! The Comeback: after three Home Days without a check-in, Mavie leads with a note of the owner
-//! and only offers something tiny.
+//! and suggests something tiny.
 
 mod common;
 
 use common::{Mavie, answer, is_about_another_habit, mark, pick, set_day, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{
+        CheckIn, DeleteFuel, Later, Rest, SetOff, Shrink, TakeBackShrink, TakeBackSkip, UndoCheckIn,
+    },
     Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
@@ -17,7 +19,6 @@ use mavie_rules::{
     Situation::{
         self, Comeback, Night, OfficeDay, OnTheWay, Question, Resting, Skipped, Started, Tiny,
     },
-    TinyVersion::AtHome,
 };
 
 // Three Home Days, from Friday the 25th to Sunday the 27th. The 28th is an Office Day and the
@@ -138,26 +139,27 @@ fn it_stands_all_day_until_night() {
 }
 
 #[test]
-fn choosing_a_tiny_version_leads_to_its_step_and_whatever_ends_it_back_here() {
+fn whatever_ends_something_smaller_leads_back_here() {
     for (ends, then) in [
         (vec![Later], Situation::Later),
         (
             vec![Later, CheckIn(Movement), UndoCheckIn(Movement)],
             Comeback,
         ),
+        (vec![TakeBackShrink], Comeback),
         (vec![answer(Skip)], Skipped),
         (vec![answer(Skip), TakeBackSkip], Comeback),
         (vec![Rest], Resting),
-        (vec![Rest, TakeBackSkip], Tiny(AtHome)),
+        (vec![Rest, TakeBackSkip], Tiny),
         (vec![set_day("2026-12-29", Office)], OfficeDay),
         (vec![CheckIn(Movement)], Started),
-        // As an older app can.
+        // Neither is offered there.
         (vec![pick(Lunch)], Comeback),
         (vec![SetOff], OnTheWay),
     ] {
         let mut mavie = new();
-        mavie.owner("2026-12-29 12:30", ShrinkTo(AtHome));
-        assert_eq!(mavie.situation("2026-12-29 12:30"), Tiny(AtHome));
+        mavie.owner("2026-12-29 12:30", Shrink);
+        assert_eq!(mavie.situation("2026-12-29 12:30"), Tiny);
 
         for action in &ends {
             mavie.owner("2026-12-29 12:31", action.clone());
@@ -184,10 +186,10 @@ fn it_offers_no_slot_not_even_later() {
     assert_eq!(others(&mavie, &now), []);
     assert!(!mavie.screen("2026-12-29 09:00").says_good_morning(&now));
 
-    mavie.owner("2026-12-29 09:00", ShrinkTo(AtHome));
+    mavie.owner("2026-12-29 09:00", Shrink);
 
     let screen = mavie.screen("2026-12-29 09:00");
-    assert!(screen.situation(&now).is_launch_sequence());
+    assert_eq!(screen.situation(&now), Tiny);
     assert_eq!(others(&mavie, &now), []);
 
     mavie.owner("2026-12-29 09:00", Later);
@@ -347,7 +349,7 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
         assert_eq!(pushes_of(&mut mavie, "2026-12-29"), []);
     }
     let mut mavie = new();
-    mavie.owner("2026-12-29 09:00", ShrinkTo(AtHome));
+    mavie.owner("2026-12-29 09:00", Shrink);
     mavie.owner("2026-12-29 09:30", CheckIn(Movement));
     let sent = pushes_of(&mut mavie, "2027-01-01");
     let messages: Vec<_> = sent.iter().map(|(_, message, _)| *message).collect();
@@ -364,9 +366,9 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
 }
 
 #[test]
-fn nudges_after_a_choice_ask_about_starting_and_after_a_later_offer_little() {
+fn nudges_after_something_smaller_ask_about_starting_and_after_a_later_offer_little() {
     let mut mavie = new();
-    let chosen = mavie.owner("2026-12-29 18:50", ShrinkTo(AtHome));
+    let chosen = mavie.owner("2026-12-29 18:50", Shrink);
     let nudges = mavie.clone().nudges_of("2026-12-29", chosen);
     assert_eq!(nudges.len(), 3);
     assert!(nudges.iter().all(|it| it.1 == Message::NudgeTinyVersion));

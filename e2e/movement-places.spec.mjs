@@ -1,16 +1,5 @@
-// Where the owner moves: the switches in the settings, and what the home offers by them.
-import {
-  AFTER_WORK,
-  AT_GYM,
-  AT_HOME,
-  EPISODE,
-  FRIDAY,
-  TEXT_SIZES,
-  WALK,
-  expect,
-  movingAt,
-  test,
-} from "./mavie.mjs";
+// Where the owner moves: the switches in the settings, and what the home suggests by them.
+import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, movingAt, test } from "./mavie.mjs";
 import { shownByPhone } from "./push-service.mjs";
 
 const PLACES = ["Academia", "Esteira", "Em casa", "Na rua"];
@@ -26,11 +15,10 @@ const areOn = (mavie, names) =>
     .toEqual(names);
 const storedPlaces = async (mavie) => (await mavie.settings()).movement_places;
 
-test("the switches say where, and the home offers what fits", async ({ mavie }) => {
+test("the switches say where, and the home suggests what fits", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   await mavie.shrink();
-  await mavie.offers([EPISODE, AT_HOME, "Voltar"]);
   await mavie.tap("Ajustes");
   await areOn(mavie, ["Academia", "Esteira", "Em casa"]);
   // Faster than they are saved.
@@ -44,8 +32,8 @@ test("the switches say where, and the home offers what fits", async ({ mavie }) 
   await page.reload();
   await areOn(mavie, ["Academia", "Em casa", "Na rua"]);
   await mavie.tap("Fechar");
-  await mavie.shrink();
-  await mavie.offers([AT_HOME, WALK, "Voltar"]);
+  // What had begun goes on, and names no place that is off.
+  await mavie.suggests("Em casa ou na rua, no seu ritmo.");
 });
 
 test("the last place stays on, and Mavie says why", async ({ mavie }) => {
@@ -74,43 +62,22 @@ test("a place that isn't saved is not shown as on", async ({ mavie }) => {
   await areOn(mavie, ["Academia", "Esteira", "Em casa"]);
 });
 
-test("a walk outside goes from the offer to the check-in, with its own picture", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("home", "outside") });
+test("a walk outside goes from the suggestion to the check-in, with its own picture", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("outside") });
   const page = await mavie.open();
   const trail = page.locator("main .fill-trail");
   await mavie.tap("Tô indo");
   await mavie.says("Me avisa quando chegar.");
   await mavie.offers(["Cheguei", "Não dá agora"]);
   await expect(trail).toHaveCount(1);
-  await mavie.shrink();
-  await mavie.tap(WALK);
-  await mavie.says("10 minutos lá fora.");
+  await mavie.shrink("Na rua, no seu passo.");
   await expect(trail).toHaveCount(1);
-
-  // It stays when its place is switched off, also in a new app.
-  await mavie.act({ set: { movement_place: { place: "outside", is_on: false } } });
-  await page.reload();
-  await mavie.says("10 minutos lá fora.");
-  await expect(trail).toHaveCount(1);
-  await mavie.offers(["Comecei", "Não dá agora"]);
   await mavie.tap("Comecei");
   await expect(mavie.button("Desfazer")).toBeVisible();
   // Back on the hill, with the flower.
   await expect(trail).toHaveCount(0);
   await expect(page.getByRole("img", { name: /flor/i })).toBeVisible();
   expect(await mavie.screen()).toMatchObject({ checked_in: true, days_moved: 1 });
-});
-
-test("ten minutes at the gym are there if nothing else is", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("gym") });
-  await mavie.open();
-  await mavie.shrink();
-  await mavie.offers([AT_GYM, "Voltar"]);
-  await mavie.tap(AT_GYM);
-  await mavie.says("10 minutos na academia.");
-  await mavie.tap("Comecei");
-  await expect(mavie.button("Desfazer")).toBeVisible();
-  expect((await mavie.screen()).checked_in).toBe(true);
 });
 
 /** As the app does, but also in WebKit, which can't subscribe here. */
@@ -128,7 +95,7 @@ for (const [name, change, words] of [
   [
     "only the street",
     ["Na rua", "Academia", "Esteira", "Em casa"],
-    ["Vamos dar uma volta? É só abrir a porta e andar.", "Dá para ir pequeno hoje. Escolhe o mais fácil e vem."],
+    ["Vamos dar uma volta? É só abrir a porta e andar.", "Dá para ir pequeno hoje. O mais fácil já conta. Vem?"],
   ],
 ]) {
   test(`pushes speak of ${name}`, async ({ mavie, pushService }) => {
@@ -152,12 +119,11 @@ for (const [name, change, words] of [
 }
 
 for (const textSize of TEXT_SIZES) {
-  test(`three offers and the switches fit the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
+  test(`something smaller and the switches fit the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("treadmill", "home", "outside") });
     await mavie.open();
     await mavie.useSmallestPhone(textSize);
     await mavie.shrink();
-    await mavie.offers([EPISODE, AT_HOME, WALK, "Voltar"]);
     await mavie.fits();
     await mavie.tap("Ajustes");
     for (const name of ["Esteira", "Em casa", "Na rua"]) await mavie.switch(name).tap();

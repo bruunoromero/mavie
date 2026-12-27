@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, ShrinkTo, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Rest, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -13,7 +13,6 @@ use mavie_rules::{
     Message,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     Page, Push, SubscriptionFingerprint,
-    TinyVersion::AtHome,
 };
 use std::time::Duration;
 
@@ -273,7 +272,7 @@ fn left_on_the_25th(mavie: &mut Mavie, actions: &[Action]) -> Vec<(String, Messa
 fn whoever_already_goes_or_told_about_a_later_is_not_asked() {
     for actions in [
         &[SetOff][..],
-        &[ShrinkTo(AtHome)],
+        &[Shrink],
         &[Later],
         &[Later, SetOff],
         &[SetOff, Later],
@@ -314,7 +313,7 @@ fn taking_that_back_brings_only_what_is_still_ahead() {
 
 #[test]
 fn a_late_alarm_does_not_ask_whoever_went_meanwhile() {
-    for action in [SetOff, ShrinkTo(AtHome), Later] {
+    for action in [SetOff, Shrink, Later] {
         let mut mavie = Mavie::new();
         planned(&mut mavie, "2026-12-24 20:00");
         mavie.owner("2026-12-25 10:31", action.clone());

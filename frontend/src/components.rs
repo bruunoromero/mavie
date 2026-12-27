@@ -145,7 +145,7 @@ pub fn MainLink(label: &'static str, href: &'static str) -> impl IntoView {
 }
 
 /// Answers of equal weight to what the screen asks, side by side for as long as they fit.
-/// Inside go a few [`Choice`]s. For longer ones there is [`ChoiceList`].
+/// Inside go a few [`Choice`]s.
 #[component]
 pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
@@ -160,12 +160,6 @@ pub fn ShortChoices(children: Children) -> impl IntoView {
             {children()}
         </div>
     }
-}
-
-/// Answers of equal weight that need a line each, one below the other.
-#[component]
-pub fn ChoiceList(children: Children) -> impl IntoView {
-    view! { <div class="grid gap-2.5">{children()}</div> }
 }
 
 /// One of the answers. None of them is the loud one.

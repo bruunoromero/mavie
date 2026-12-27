@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, all_choices, moving_at, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{CheckIn, Later, Rest, SetOff, ShrinkTo, UndoCheckIn},
+    Action::{CheckIn, Later, Rest, SetOff, Shrink, UndoCheckIn},
     Company::{self, Audiobook, CheerfulMusic, Episode, FunnyPodcast, OldMusic, Podcast},
     DayKind,
     Habit::Movement,
@@ -14,7 +14,6 @@ use mavie_rules::{
     MovementSlot::Lunch,
     Screen,
     Situation::OnTheWay,
-    TinyVersion,
 };
 use std::collections::BTreeSet;
 
@@ -49,8 +48,7 @@ fn it_is_only_named_on_the_way() {
     mavie.owner(at, SetOff);
     assert!(company(&mavie, at).is_some());
 
-    let others = [Later, Rest, CheckIn(Movement)];
-    for action in others.into_iter().chain(TinyVersion::ALL.map(ShrinkTo)) {
+    for action in [Shrink, Later, Rest, CheckIn(Movement)] {
         let mut mavie = mavie.clone();
         mavie.owner(at, action.clone());
         assert_eq!(company(&mavie, at), None, "{action:?}");

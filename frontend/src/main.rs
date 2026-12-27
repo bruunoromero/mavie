@@ -45,7 +45,6 @@ mod status_bar;
 mod storage;
 mod test_week;
 mod times;
-mod tiny_versions;
 mod updates;
 mod water;
 

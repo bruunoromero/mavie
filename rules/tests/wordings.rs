@@ -4,14 +4,14 @@ mod common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, Later, SendTest, SetOff, ShrinkTo, StartTestWeek},
+    Action::{CheckIn, DeleteFuel, Later, SendTest, SetOff, Shrink, StartTestWeek},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
     Message::{self, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast},
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     MovementSlot::Lunch,
-    Push, TinyVersion,
+    Push,
 };
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -169,6 +169,14 @@ fn no_text_and_no_push_names_a_meeting() {
     assert!(!file.contains("reuni"));
 }
 
+#[test]
+fn only_the_question_asks_the_owner_to_choose() {
+    for (name, words) in locale().as_object().unwrap() {
+        let asks = words.to_string().to_lowercase().contains("escolh");
+        assert_eq!(asks, name == "question", "{name}");
+    }
+}
+
 /// How many wordings there are, counted from 1 without a gap, each with all of `parts`.
 fn written(words: &Value, parts: &[&str]) -> usize {
     let words = words.as_object().unwrap();
@@ -241,7 +249,7 @@ const NAMES_A_PLACE: [(&str, &[MovementPlace]); 12] = [
     ("aparelho", &[Gym]),
     ("esteira", &[Treadmill]),
     ("episódio", &[Treadmill]),
-    // Both are offered.
+    // An episode or ten minutes somewhere else.
     ("episódio ou 10 minutos", &[Home, Outside]),
     ("em casa", &[Home]),
     ("aqui mesmo", &[Home]),
@@ -307,7 +315,7 @@ fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
             // After the question, which so comes too.
             ("10:45", pick(Lunch)),
             ("12:44", Later),
-            ("13:15", ShrinkTo(TinyVersion::AtHome)),
+            ("13:15", Shrink),
             ("13:50", CheckIn(Movement)),
         ] {
             let at = format!("{day} {at}");

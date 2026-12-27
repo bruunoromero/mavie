@@ -33,7 +33,7 @@ pub enum Message {
     NudgeLast,
     /// Any of them once the owner set off.
     NudgeOnTheWay,
-    /// Any of them once the owner chose a Tiny Version.
+    /// Any of them once it is a Tiny Version.
     NudgeTinyVersion,
     /// Any of them in a Lapse, until the owner chose something.
     NudgeComeback,

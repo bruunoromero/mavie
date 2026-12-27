@@ -69,14 +69,6 @@ const THEMES: [&str; 8] = [
 ];
 /// Where the owner can move.
 const PLACES: [&str; 4] = ["gym", "treadmill", "home", "outside"];
-/// What they can do there instead of the way there.
-const TINY_VERSIONS: [(&str, &str); 4] = [
-    ("treadmill_episode", "treadmill"),
-    ("at_home", "home"),
-    ("walk_outside", "outside"),
-    ("at_gym", "gym"),
-];
-const MOST_TINY_VERSIONS: usize = 3;
 /// What in the words of a push names a place or what is done there, and the places of which one
 /// must be ticked then.
 const NAMES_A_PLACE: [(&str, &[&str]); 12] = [
@@ -84,7 +76,7 @@ const NAMES_A_PLACE: [(&str, &[&str]); 12] = [
     ("aparelho", &["gym"]),
     ("esteira", &["treadmill"]),
     ("episódio", &["treadmill"]),
-    // Both are offered.
+    // An episode or ten minutes somewhere else.
     ("episódio ou 10 minutos", &["home", "outside"]),
     ("em casa", &["home"]),
     ("aqui mesmo", &["home"]),
@@ -246,16 +238,12 @@ impl Owner {
             } else {
                 match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
                     Doing::Action(it) if stays && it == "rest" && dice.percent(80) => Doing::Opened,
-                    // Also one that isn't offered, as from an old screen.
-                    Doing::Action(it) if sets && it.get("shrink_to").is_some() => {
-                        let (tiny, _) = TINY_VERSIONS[dice.below(4) as usize];
-                        Doing::Action(json!({ "shrink_to": tiny }))
-                    }
                     doing => doing,
                 }
             };
             let opens = matches!(doing, Doing::Opened);
             let sets_time = doing.sets_time();
+            let shrinks = matches!(&doing, Doing::Action(it) if *it == shrink());
             steps.push(Step {
                 at: now.clone(),
                 doing,
@@ -272,6 +260,14 @@ impl Owner {
                 steps.push(Step {
                     at: now.clone(),
                     doing: Doing::SetBack,
+                });
+            }
+            // Only an owner whose life isn't compared, because `main` has no way back.
+            if shrinks && sets && dice.percent(50) {
+                now = &now + dice.minutes(20);
+                steps.push(Step {
+                    at: now.clone(),
+                    doing: Doing::Action(json!("take_back_shrink")),
                 });
             }
             let next = next_time(&mut dice, &now, a_day);
@@ -522,7 +518,7 @@ impl Doing {
             31..=34 => json!("rest"),
             35..=38 => json!("take_back_skip"),
             39..=43 | 59..=64 => json!("set_off"),
-            44..=46 => json!({ "shrink_to": dice.one_of(&["treadmill_episode", "at_home"]) }),
+            44..=46 => shrink(),
             47..=58 => later(),
             65..=66 => json!("start_test_week"),
             67 if dice.percent(20) => json!("stop_test_week"),
@@ -1145,7 +1141,7 @@ impl<'a> Life<'a> {
             "answer",
             "resting",
             "set_off",
-            "tiny",
+            "is_tiny",
             "bottles",
             "meal_answer",
             "days_moved",
@@ -1167,23 +1163,10 @@ impl<'a> Life<'a> {
 
     /// Whatever Mavie offers can be done where the owner moves.
     fn look_at_places(&mut self) {
-        let shown = screen(&self.state, &self.now);
-        let screen = serde_json::to_value(&shown).unwrap();
+        let screen = screen_json(&self.state, &self.now);
         let places = places(&screen);
         if places.is_empty() {
             self.problem("no place left");
-        }
-        let tiny = serde_json::to_value(shown.tiny_versions()).unwrap();
-        let tiny = tiny.as_array().unwrap();
-        if tiny.is_empty() || tiny.len() > MOST_TINY_VERSIONS {
-            self.problem("no Tiny Version, or too many");
-        }
-        let is_there = |tiny: &Value| {
-            let mut known = TINY_VERSIONS.iter();
-            known.any(|(name, place)| tiny == name && places.contains(place))
-        };
-        if !tiny.iter().all(is_there) {
-            self.problem("a Tiny Version at a place that isn't ticked");
         }
         if screen["company"] == "episode" && !places.contains(&"treadmill") {
             self.problem("an episode without a treadmill");
@@ -1437,15 +1420,27 @@ fn name(push: &Push) -> String {
     name.as_str().unwrap().to_owned()
 }
 
-/// `main` still calls this situation `InMeeting`, so only what really differs is shown. It can go
-/// once `main` has the new name, and so can the old names in `later` and in `check`.
+/// `main` still calls this situation `InMeeting`, and has more than one Tiny Version, so only what
+/// really differs is shown. It can go once `main` has the new names, and so can the old ones in
+/// `later`, in `shrink` and in `check`.
 fn with_new_name(situation: &str) -> String {
-    situation.replace("InMeeting", "Later")
+    let situation = situation.replace("InMeeting", "Later");
+    situation.replace("Tiny(AtHome)", "Tiny")
 }
 
 fn later() -> Value {
     let is_known = serde_json::from_value::<Action>(json!("later")).is_ok();
     json!(if is_known { "later" } else { "in_meeting" })
+}
+
+/// On `main`, the owner chooses which Tiny Version it is.
+fn shrink() -> Value {
+    let is_known = serde_json::from_value::<Action>(json!("shrink")).is_ok();
+    if is_known {
+        json!("shrink")
+    } else {
+        json!({ "shrink_to": "at_home" })
+    }
 }
 
 /// What the owner measures in a test week.

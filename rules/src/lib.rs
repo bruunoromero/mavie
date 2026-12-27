@@ -134,9 +134,11 @@ pub enum Action {
     /// Says that the owner is on their way, which is the second step of the Launch Sequence.
     /// It also starts the sequence before its time.
     SetOff,
-    /// Says that the owner does this Tiny Version instead. It takes the place of the second
-    /// step, and stands and ends as that does.
-    ShrinkTo(TinyVersion),
+    /// Says that it is to be something smaller today: a Tiny Version, which takes the place of the
+    /// second step, and stands and ends as that does.
+    Shrink,
+    /// Takes that back, which leads to the step where the owner was before.
+    TakeBackShrink,
     /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
     /// wait for half an hour, and the Launch Sequence is then at its first step.
     Later,
@@ -348,9 +350,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             launch_sequence::answered(&mut state, answer, now);
             state.answers.set(day_of(now), answer);
         }
-        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, None, now),
-        Event::Owner(Action::ShrinkTo(tiny)) => {
-            launch_sequence::set_off(&mut state, Some(tiny), now);
+        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
+        Event::Owner(Action::Shrink) => launch_sequence::shrink(&mut state, now),
+        Event::Owner(Action::TakeBackShrink) => {
+            launch_sequence::take_back_shrink(&mut state, now);
         }
         Event::Owner(Action::Later) => later::start(&mut state, now),
         Event::Owner(Action::Rest) => skip::rest(&mut state, now),

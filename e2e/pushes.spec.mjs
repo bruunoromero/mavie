@@ -519,7 +519,7 @@ test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ ma
   await mavie.passUntil(`${FRIDAY} 18:45`);
   const [test, nudge] = pushService.texts;
 
-  // The first step, also from its way out and from choosing something smaller there.
+  // The first step, also from its way out.
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema.");
   await tapOnPhone(mavie, nudge);

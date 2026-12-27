@@ -139,29 +139,18 @@
     "funny_podcast": "Um podcast engraçado vai bem."
   },
   "tiny": {
-    "offer": "Vamos de pouquinho?",
-    "offer_lead": "Conta igualzinho.",
-    "episode": "Um episódio na esteira",
-    "episode_detail": "É só andar e assistir",
-    "at_home": "10 minutos em casa",
-    "at_home_detail": "Sem sair, sem trocar de roupa",
-    "episode_step": "Um episódio na esteira.",
-    "episode_step_lead": "É só andar e assistir.",
-    "at_home_step": "10 minutos, aqui mesmo.",
-    "at_home_step_lead": "Do jeito que você quiser.",
-    "walk": "10 minutos na rua",
-    "walk_detail": "É só sair e andar",
-    "at_gym": "10 minutos na academia",
-    "at_gym_detail": "Só o que der vontade",
-    "walk_step": "10 minutos lá fora.",
-    "walk_step_lead": "No seu passo, para onde quiser.",
-    "at_gym_step": "10 minutos na academia.",
-    "at_gym_step_lead": "Escolhe um aparelho e vai."
+    "enough": "10 minutos bastam.",
+    "episode_or_at_home": "Na esteira com um episódio, ou em casa.",
+    "episode_or_outside": "Na esteira com um episódio, ou na rua.",
+    "treadmill_episode": "Na esteira, com um episódio.",
+    "at_home_or_outside": "Em casa ou na rua, no seu ritmo.",
+    "at_home": "Em casa mesmo, do jeito que der.",
+    "outdoors": "Na rua, no seu passo.",
+    "at_gym": "Na academia, só o que der vontade."
   },
   "comeback": {
     "title": "Que bom te ver!",
-    "written": "Foi você quem escreveu isso. Vamos de pouquinho?",
-    "without_note": "Vamos de pouquinho? Conta igualzinho."
+    "written": "Foi você quem escreveu isso."
   },
   "water": {
     "count_of": "{{ bottles }} de {{ target }}",
@@ -613,7 +602,7 @@
       },
       "wording_5": {
         "title": "Que tal algo bem fácil?",
-        "body": "Escolhe um jeitinho e eu vou junto.",
+        "body": "Dez minutinhos, e eu vou junto.",
         "title_with_note": "Que tal algo bem fácil?"
       },
       "wording_6": {
@@ -651,7 +640,7 @@
       },
       "wording_4": {
         "title": "Dá para ir pequeno hoje.",
-        "body": "Escolhe o mais fácil e vem."
+        "body": "O mais fácil já conta. Vem?"
       },
       "wording_5": {
         "title": "Ainda estou por aqui.",

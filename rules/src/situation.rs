@@ -1,7 +1,7 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, TinyVersion, later,
+    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, later,
     later::LaterShown, mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
 use jiff::{Timestamp, Zoned, civil::Time};
@@ -17,7 +17,7 @@ pub enum Situation {
     /// Mavie asks when the owner will move. There is at least one slot left to pick.
     Question,
     /// The Comeback, all day until night, in place of the question and all that follows from it:
-    /// Mavie only offers Tiny Versions.
+    /// Mavie suggests a Tiny Version.
     Comeback,
     /// The owner picked this slot, and until it comes there is nothing to do.
     Planned(MovementSlot),
@@ -28,9 +28,9 @@ pub enum Situation {
     /// The second step of the Launch Sequence: the owner set off and says when they arrive.
     /// Mavie stays up for that.
     OnTheWay,
-    /// The owner chose something smaller and says when they start. It takes the place of the
-    /// second step, and Mavie stays up for it too.
-    Tiny(TinyVersion),
+    /// It is to be something smaller, and the owner says when they start. It takes the place of
+    /// the second step, and Mavie stays up for it too.
+    Tiny,
     /// Now isn't the moment, and Mavie waits for half an hour.
     Later,
     /// The owner said "not today".
@@ -45,9 +45,9 @@ pub enum Situation {
 }
 
 impl Situation {
-    /// Whether it is one of its steps, which end in the check-in or in "can't right now".
-    pub fn is_launch_sequence(self) -> bool {
-        matches!(self, Self::GetUp(_) | Self::OnTheWay | Self::Tiny(_))
+    /// Whether the owner can say there that they can't right now, and what fits better.
+    pub fn has_ways_out(self) -> bool {
+        matches!(self, Self::GetUp(_) | Self::OnTheWay)
     }
 }
 
@@ -61,8 +61,11 @@ impl Screen {
             Mood::Happy => Situation::Started,
             Mood::Asleep if self.is_resting() => Situation::Resting,
             Mood::Asleep | Mood::Ready if self.is_at_second_step(today) => {
-                let tiny = self.chosen_tiny();
-                tiny.map_or(Situation::OnTheWay, Situation::Tiny)
+                if self.is_tiny {
+                    Situation::Tiny
+                } else {
+                    Situation::OnTheWay
+                }
             }
             Mood::Asleep => Situation::Night,
             Mood::Ready => match today {
@@ -90,7 +93,7 @@ impl Screen {
             .into_iter()
             .flat_map(|slot| [self.settings.nudged_from(slot), self.starts(slot)])
             .filter_map(|at| timestamp(self.day, at, now));
-        let of_offer = self.situation(now).is_launch_sequence().then(|| {
+        let of_offer = self.situation(now).has_ways_out().then(|| {
             // What `can_call_later` goes by.
             next_of(now, later::silence_begins_and_ends(&self.settings))
         });
@@ -122,7 +125,7 @@ impl Screen {
         let situation = self.situation(now);
         let has_none = matches!(
             situation,
-            Situation::OnTheWay | Situation::Tiny(_) | Situation::Comeback
+            Situation::OnTheWay | Situation::Tiny | Situation::Comeback
         );
         self.words_of(self.note_of_day.filter(|_| !has_none))
     }
@@ -169,7 +172,7 @@ impl Screen {
         self.resting && !self.checked_in && self.today() == Some(DayKind::Home)
     }
 
-    /// Whether the owner is on their way, or chose a Tiny Version instead.
+    /// Whether the owner is on their way, or at a Tiny Version instead.
     fn is_at_second_step(&self, today: Option<DayKind>) -> bool {
         self.set_off && today == Some(DayKind::Home) && self.answer != Some(Answer::Skip)
     }

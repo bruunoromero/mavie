@@ -23,7 +23,6 @@ use crate::{
     scene::Scene,
     slots::{Slots, clock_time},
     status_bar::TopEdge,
-    tiny_versions::TinyVersions,
 };
 use jiff::{
     Zoned,
@@ -57,8 +56,6 @@ enum Detour {
     Different,
     /// To say what fits better, because they can't right now.
     CannotNow,
-    /// To choose something smaller.
-    Shrink,
 }
 
 /// What the sheet says and offers, now that it is known what the owner asked for.
@@ -70,8 +67,6 @@ enum Topic {
     /// From this situation, or from changing its slot.
     Different(Situation),
     CannotNow,
-    /// From this situation, which can be a Tiny Version already.
-    Shrink(Situation),
     /// On the page of its own, whatever the situation is.
     Meals(MealView),
 }
@@ -114,8 +109,8 @@ struct Today {
     unanswered_slot: Option<MovementSlot>,
     /// The note that a Comeback leads with.
     comeback_note: Option<String>,
-    /// What Mavie offers when it is to be something smaller.
-    tiny_versions: Vec<TinyVersion>,
+    /// What Mavie suggests when it is to be something smaller.
+    tiny_version: TinyVersion,
     way_leads_to: MovementPlace,
     /// What Mavie names on the way.
     company: Option<Company>,
@@ -207,10 +202,7 @@ pub fn Home(
                     Some(Detour::Different) if !different_days.is_empty() => {
                         Topic::Different(situation)
                     }
-                    Some(Detour::CannotNow) if situation.is_launch_sequence() => Topic::CannotNow,
-                    Some(Detour::Shrink) if situation.is_launch_sequence() => {
-                        Topic::Shrink(situation)
-                    }
+                    Some(Detour::CannotNow) if situation.has_ways_out() => Topic::CannotNow,
                     _ => Topic::Now(situation),
                 };
                 let topic = match about_meals {
@@ -235,7 +227,7 @@ pub fn Home(
                     slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
-                    tiny_versions: screen.tiny_versions(),
+                    tiny_version: screen.tiny_version(),
                     way_leads_to: screen.way_leads_to(),
                     company: screen.company(&now),
                     celebration: screen.todays_celebration(),
@@ -273,10 +265,8 @@ pub fn Home(
         }
         Subject::Today(today) => match today.topic {
             Topic::CannotNow => Place::Room,
-            Topic::Shrink(_) | Topic::Now(Situation::OnTheWay) => {
-                Place::to_move(today.way_leads_to)
-            }
-            Topic::Now(Situation::Tiny(tiny)) => Place::to_move(tiny.place()),
+            Topic::Now(Situation::OnTheWay) => Place::to_move(today.way_leads_to),
+            Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
             Topic::ChangeSlot(_) | Topic::Different(_) | Topic::Now(_) | Topic::Meals(_) => {
                 Place::Hill
             }
@@ -313,7 +303,6 @@ pub fn Home(
                 | Topic::ChangeSlot(situation)
                 | Topic::Different(situation) => situation,
                 Topic::CannotNow => return Pose::Sitting,
-                Topic::Shrink(_) => return Pose::Standing,
                 Topic::Meals(view) => return meals::pose(view),
             },
         };
@@ -321,7 +310,7 @@ pub fn Home(
             Situation::Night | Situation::Resting => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
             Situation::Comeback | Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
-            Situation::Tiny(_) => Pose::Standing,
+            Situation::Tiny => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::OfficeDay | Situation::Question | Situation::Later | Situation::Skipped => {
                 Pose::Sitting
@@ -446,10 +435,6 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
             let (title, lead) = meals::words(i18n, view);
             return (title.to_owned(), lead.map(str::to_owned));
         }
-        Topic::Shrink(_) => {
-            let lead = t_string!(i18n, tiny.offer_lead);
-            return says(t_string!(i18n, tiny.offer), lead);
-        }
     };
     let (title, lead) = match situation {
         Situation::Question => {
@@ -475,12 +460,12 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
             return says(t_string!(i18n, question.planned, time = start(slot)), lead);
         }
         Situation::Comeback => {
-            let lead = if today.comeback_note.is_some() {
-                t_string!(i18n, comeback.written)
-            } else {
-                t_string!(i18n, comeback.without_note)
-            };
-            (t_string!(i18n, comeback.title), lead)
+            let enough = t_string!(i18n, tiny.enough);
+            let mut lead = format!("{enough} {}", tiny_words(i18n, today.tiny_version));
+            if today.comeback_note.is_some() {
+                lead = format!("{} {lead}", t_string!(i18n, comeback.written));
+            }
+            return says(t_string!(i18n, comeback.title), lead);
         }
         Situation::GetUp(_) => {
             let title = if today.slot_came {
@@ -494,21 +479,9 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
             let company = today.company.map(|it| company_words(i18n, it).to_owned());
             return (t_string!(i18n, launch.on_the_way).to_owned(), company);
         }
-        Situation::Tiny(TinyVersion::TreadmillEpisode) => (
-            t_string!(i18n, tiny.episode_step),
-            t_string!(i18n, tiny.episode_step_lead),
-        ),
-        Situation::Tiny(TinyVersion::AtHome) => (
-            t_string!(i18n, tiny.at_home_step),
-            t_string!(i18n, tiny.at_home_step_lead),
-        ),
-        Situation::Tiny(TinyVersion::WalkOutside) => (
-            t_string!(i18n, tiny.walk_step),
-            t_string!(i18n, tiny.walk_step_lead),
-        ),
-        Situation::Tiny(TinyVersion::AtGym) => (
-            t_string!(i18n, tiny.at_gym_step),
-            t_string!(i18n, tiny.at_gym_step_lead),
+        Situation::Tiny => (
+            t_string!(i18n, tiny.enough),
+            tiny_words(i18n, today.tiny_version),
         ),
         Situation::Later => {
             let title = t_string!(i18n, launch.agreed);
@@ -563,6 +536,18 @@ fn says(title: impl Into<String>, lead: impl Into<String>) -> (String, Option<St
     (title.into(), Some(lead.into()))
 }
 
+fn tiny_words(i18n: I18nContext<Locale>, tiny: TinyVersion) -> &'static str {
+    match tiny {
+        TinyVersion::EpisodeOrAtHome => t_string!(i18n, tiny.episode_or_at_home),
+        TinyVersion::EpisodeOrOutside => t_string!(i18n, tiny.episode_or_outside),
+        TinyVersion::TreadmillEpisode => t_string!(i18n, tiny.treadmill_episode),
+        TinyVersion::AtHomeOrOutside => t_string!(i18n, tiny.at_home_or_outside),
+        TinyVersion::AtHome => t_string!(i18n, tiny.at_home),
+        TinyVersion::Outdoors => t_string!(i18n, tiny.outdoors),
+        TinyVersion::AtGym => t_string!(i18n, tiny.at_gym),
+    }
+}
+
 fn company_words(i18n: I18nContext<Locale>, company: Company) -> &'static str {
     match company {
         Company::CheerfulMusic => t_string!(i18n, company.cheerful_music),
@@ -593,7 +578,6 @@ fn actions(
         other_slots,
         different_days,
         slot_times,
-        tiny_versions,
         ..
     } = today;
     let busy = backend.busy;
@@ -678,31 +662,16 @@ fn actions(
         let detail = t_string!(i18n, launch.not_today_detail);
         let skip = Action::Answer(Answer::Skip);
         let not_today = short(t_string!(i18n, question.not_today), Some(detail), skip);
+        let detail = t_string!(i18n, launch.smaller_detail);
+        let smaller = short(
+            t_string!(i18n, launch.smaller),
+            Some(detail),
+            Action::Shrink,
+        );
         view! {
             <ShortChoices>
-                {later}
-                <Choice
-                    is_short=true
-                    label=t_string!(i18n, launch.smaller)
-                    detail=t_string!(i18n, launch.smaller_detail)
-                    disabled=busy
-                    on_tap=move |_| detour.set(Some(Detour::Shrink))
-                />
-                {not_today}
+                {later} {smaller} {not_today}
             </ShortChoices>
-            {go_back(t_string!(i18n, launch.back))}
-        }
-    };
-    let shrink = move |from, offered| {
-        let pick = move |picked| {
-            if from == Situation::Tiny(picked) {
-                detour.set(None);
-            } else {
-                backend.act(Action::ShrinkTo(picked));
-            }
-        };
-        view! {
-            <TinyVersions offered disabled=busy on_pick=pick />
             {go_back(t_string!(i18n, launch.back))}
         }
     };
@@ -718,7 +687,6 @@ fn actions(
         }
         Topic::Different(_) => return differ(different_days).into_any(),
         Topic::CannotNow => return ways_out().into_any(),
-        Topic::Shrink(from) => return shrink(from, tiny_versions).into_any(),
         Topic::Meals(view) => {
             let is_changing = is_changing_meals;
             return view! { <MealAnswers view backend is_changing pages /> }.into_any();
@@ -726,14 +694,7 @@ fn actions(
     };
     match situation {
         Situation::Question => view! { {choices(slots, false)} {different()} }.into_any(),
-        Situation::Comeback => {
-            let pick = move |picked| backend.act(Action::ShrinkTo(picked));
-            view! {
-                <TinyVersions offered=tiny_versions disabled=busy on_pick=pick />
-                {different()}
-            }
-            .into_any()
-        }
+        Situation::Comeback => view! { {begin()} {different()} }.into_any(),
         Situation::Started => {
             quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
         }
@@ -749,7 +710,10 @@ fn actions(
             let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
             view! { {arrive} {cannot_now()} }.into_any()
         }
-        Situation::Tiny(_) => view! { {begin()} {cannot_now()} }.into_any(),
+        Situation::Tiny => {
+            let back = quiet(t_string!(i18n, launch.back), Action::TakeBackShrink);
+            view! { {begin()} {back} }.into_any()
+        }
         Situation::Later => {
             let set_off = set_off(t_string!(i18n, launch.can_go));
             if has_other_slots {
