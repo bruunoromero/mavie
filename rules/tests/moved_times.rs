@@ -205,6 +205,47 @@ fn a_slot_moved_back_does_not_repeat_what_went_out_before_a_flight() {
 }
 
 #[test]
+fn a_slot_put_back_from_a_time_that_is_over_repeats_nothing() {
+    // The series can be ahead again although some of it went out: after a flight, here with a
+    // Later since then, and after a later first nudge.
+    let mut flown = Mavie::new();
+    flown.travel_to("Asia/Tokyo");
+    let picked = flown.owner("2026-12-25 09:00", pick(Lunch));
+    let sent = flown.alarms_until("2026-12-25 13:16", picked.next_wake);
+    assert_eq!(sent.len(), 4);
+    flown.travel_to(common::SAO_PAULO);
+    let told = flown.owner("2026-12-25 11:40", Later);
+    let sent = flown.alarms_until("2026-12-25 12:10", told.next_wake);
+    assert_eq!(sent.len(), 1);
+
+    let mut closer = lunch_until("12:46");
+    closer.owner("2026-12-25 12:46", Set(FirstNudge(10)));
+
+    for (mavie, at, left) in [(flown, "12:11", 0), (closer, "12:46", 3)] {
+        let untouched = after_all(&mavie, at, &[]);
+        assert_eq!(untouched.len(), left, "at {at}");
+        for detour in [
+            &["12:00", "13:00"][..],
+            &["12:00", "15:00", "13:00"],
+            &["15:00", "12:00", "13:00"],
+        ] {
+            let nudges = after_all(&mavie, at, detour);
+            assert_eq!(nudges, untouched, "at {at}: {detour:?}");
+        }
+    }
+}
+
+#[test]
+fn a_slot_put_back_after_an_early_later_keeps_its_series() {
+    let mut mavie = lunch_until("11:55");
+    mavie.owner("2026-12-25 11:55", Later);
+    // Lunch at 12:10 has only its last nudge left, and its alarm at 12:25 is late.
+    mavie.owner("2026-12-25 12:24", move_slot(Lunch, "12:10"));
+    let nudges = after_moving(&mut mavie, "12:26", "13:00");
+    assert_eq!(nudges, ["12:45", "12:55", "13:05", "13:15"]);
+}
+
+#[test]
 fn a_late_alarm_brings_no_meal_question_that_later_silence_makes_due() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 20:01", Set(SilentFrom(clock("22:30"))));

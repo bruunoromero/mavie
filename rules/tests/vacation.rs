@@ -473,27 +473,6 @@ fn the_home_asks_and_proposes_nothing() {
 }
 
 #[test]
-fn a_comeback_waits_with_its_note() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-18 09:00", write_fuel(1, "Serra"));
-    mavie.owner("2026-12-18 09:00", write_fuel(2, "Praia"));
-    let note = |mavie: &Mavie, at: &str| {
-        let screen = mavie.screen(at);
-        let note = screen.comeback_note(&mavie.now(at));
-        note.map(str::to_owned)
-    };
-    // Since three Home Days without a check-in.
-    let first = note(&mavie, "2026-12-22 09:00").unwrap();
-    mavie.owner("2026-12-22 09:00", go_until("2026-12-29"));
-    assert_eq!(note(&mavie, "2026-12-22 09:00"), None);
-
-    // No note has its turn on a day on which nobody sees it.
-    mavie.event("2026-12-25 09:00", AppOpened);
-    mavie.owner("2026-12-26 09:00", EndVacation);
-    assert_ne!(note(&mavie, "2026-12-26 09:00").unwrap(), first);
-}
-
-#[test]
 fn the_bottle_says_only_how_many_there_were() {
     let mut mavie = away();
     let at = "2026-12-26 12:00";

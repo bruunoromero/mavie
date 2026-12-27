@@ -44,6 +44,12 @@ pub(crate) struct Nudge {
     place: Place,
 }
 
+impl Nudge {
+    fn is_in_series_of(&self, day: Date, slot: MovementSlot) -> bool {
+        (self.day, self.slot) == (day, slot) && number(self).is_some()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Place {
@@ -75,15 +81,20 @@ impl Nudges {
         self.planned.map(|planned| planned.at)
     }
 
-    /// Those of the series for `slot` on `day`, which count no longer.
-    pub(crate) fn take_sent(&mut self, day: Date, slot: MovementSlot) -> Vec<Nudge> {
-        let of_slot =
-            |sent: &mut Nudge| (sent.day, sent.slot) == (day, slot) && number(sent).is_some();
-        self.sent.extract_if(.., of_slot).collect()
+    /// Those of the series for `slot` on `day`.
+    pub(crate) fn sent_of(&self, day: Date, slot: MovementSlot) -> Vec<Nudge> {
+        let sent = self.sent.iter().copied();
+        sent.filter(|it| it.is_in_series_of(day, slot)).collect()
     }
 
-    /// Those that count again.
+    /// They count no longer.
+    pub(crate) fn forget_sent(&mut self, day: Date, slot: MovementSlot) {
+        self.sent.retain(|it| !it.is_in_series_of(day, slot));
+    }
+
+    /// Those that count again, unless they still do.
     pub(crate) fn bring_back(&mut self, sent: Vec<Nudge>) {
+        self.sent.retain(|it| !sent.contains(it));
         self.sent.extend(sent);
     }
 
