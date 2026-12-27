@@ -182,6 +182,12 @@
   --color-mat: #4cb8dd;
   --color-treadmill: #22303a;
   --color-treadmill-screen: #ffd34d;
+  --color-parasol: #ff7f50;
+  --color-parasol-stripe: #fff4e0;
+  --color-towel: #2f9fc4;
+  --color-towel-stripe: #ffd34d;
+  --color-sunglasses: #22303a;
+  --color-glint: #fff;
   --color-dim: rgb(0 0 0 / 0.4);
   /* The sheet below it. */
   --color-sheet-dimmed: color-mix(in srgb, var(--color-sheet), #000 40%);
@@ -202,6 +208,11 @@
   --color-floor: #c39468;
   --color-wood: #86583c;
   --color-trail: #f0dcb4;
+  --color-sea: #45aed0;
+  --color-sea-near: #86d5de;
+  --color-foam: #f7fdf8;
+  --color-sand: #ebc98c;
+  --color-sand-near: #d9b06f;
 }
 
 /* Set by frontend/src/sky.rs. */
@@ -224,6 +235,11 @@
     --color-floor: #c98f62;
     --color-wood: #8f5a3a;
     --color-trail: #f6dcae;
+    --color-sea: #6bb3b3;
+    --color-sea-near: #a3d3c4;
+    --color-foam: #fffaf0;
+    --color-sand: #edc48b;
+    --color-sand-near: #daa870;
   }
 
   &[data-sky="sunset"] {
@@ -242,6 +258,11 @@
     --color-floor: #5a3658;
     --color-wood: #3b2348;
     --color-trail: #d59a92;
+    --color-sea: #64497f;
+    --color-sea-near: #94608c;
+    --color-foam: #f3c3b4;
+    --color-sand: #cf938a;
+    --color-sand-near: #a46a7c;
   }
 
   &[data-sky="night"] {
@@ -261,5 +282,10 @@
     --color-floor: #16303a;
     --color-wood: #0b1c23;
     --color-trail: #47707a;
+    --color-sea: #15384a;
+    --color-sea-near: #1d4c5b;
+    --color-foam: #6f9aa3;
+    --color-sand: #3c626c;
+    --color-sand-near: #2b4c57;
   }
 }

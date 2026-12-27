@@ -39,7 +39,9 @@ export class PushService {
     const service = new PushService();
     service.#phone.generateKeys();
     service.server = http.createServer((request, response) => service.#take(request, response));
-    await new Promise((ready) => service.server.listen(0, "localhost", ready));
+    // Not "localhost", which can also mean ::1. Wrangler could then have the same port on this
+    // address, and would get the pushes.
+    await new Promise((ready) => service.server.listen(0, "127.0.0.1", ready));
     return service;
   }
 
@@ -52,7 +54,7 @@ export class PushService {
   subscribe() {
     this.#subscriptions += 1;
     return {
-      endpoint: `http://localhost:${this.server.address().port}/${this.#subscriptions}`,
+      endpoint: `http://127.0.0.1:${this.server.address().port}/${this.#subscriptions}`,
       expirationTime: null,
       keys: {
         p256dh: this.#phone.getPublicKey("base64url"),

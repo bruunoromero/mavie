@@ -6,7 +6,6 @@ use crate::{
     fuel::{FuelId, Notes},
     has_moved,
     nudge_notes::shorten,
-    skip,
     turns::Turns,
     vacation,
 };
@@ -49,12 +48,10 @@ pub(crate) fn note_in_push(state: &State, today: Date) -> Option<String> {
 }
 
 /// Must come before any change of the notes, or today's could change too. In an Absence nobody
-/// sees the note, so its turn waits for the Weekly Message, or for the owner. In a Vacation it
-/// waits for the end of that.
+/// sees the note, so its turn waits for the Weekly Message, or for the owner.
 pub(crate) fn remember_note(state: &mut State, now: &Zoned) {
     let today = day_of(now);
-    let is_seen = !absence::is_absent(state, today) && !vacation::is_away(state, today);
-    if is_due(state, today) && is_seen {
+    if is_due(state, today) && !absence::is_absent(state, today) {
         take_note(state, today);
     }
 }
@@ -73,17 +70,19 @@ pub(crate) fn is_due(state: &State, day: Date) -> bool {
 }
 
 /// Goes by the days before `today` only, so nothing the owner does today changes it. Neither
-/// Office Days nor days of Rest tell anything, and neither do those before Mavie could remember
-/// all of that.
+/// Office Days nor those to pass over tell anything, and neither do those before Mavie could
+/// remember all of that. A Vacation is a clean start, so none before its day back counts. There is
+/// no Lapse during one either.
 fn is_in_lapse(state: &State, today: Date) -> bool {
     let Some(first) = state.remembers_since else {
         return false;
     };
+    let first = vacation::last_back(state).map_or(first, |back| back.max(first));
     today
         .series(-1.day())
         .skip(1)
         .take_while(|day| *day >= first && !has_moved(state, *day))
-        .filter(|day| days::kind(state, *day) == DayKind::Home && !skip::is_resting(state, *day))
+        .filter(|day| days::kind(state, *day) == DayKind::Home && !state.passed_over.contains(day))
         .nth(LAPSE - 1)
         .is_some()
 }

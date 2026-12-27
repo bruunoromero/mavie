@@ -12,7 +12,6 @@ use crate::{
     page_frame::{PageBody, PageFrame},
     pages::{Pages, leave_setting},
     problem::{Problem, ProblemCard},
-    receipts::{report, watch_for_reports},
     scene::Vignette,
     setting_fields::Changes,
     settings::Settings,
@@ -76,7 +75,6 @@ fn Root() -> impl IntoView {
     let load = move || {
         backend.ask(None);
         notifications.refresh();
-        report();
     };
 
     // A page can also start unseen. Then it counts once it is shown.
@@ -146,14 +144,6 @@ fn Root() -> impl IntoView {
         }
         notifications.just_saved.set(false);
         false
-    });
-    let reported = watch_for_reports();
-    Effect::new(move |_| {
-        // The current screen may be older than what was just reported.
-        if reported.get() && !busy.get() {
-            reported.set(false);
-            backend.ask(None);
-        }
     });
     // What was said before stays until every answer is in: it must not move an open editor,
     // and without a connection the phone only seems to have trouble.
@@ -238,11 +228,11 @@ fn Root() -> impl IntoView {
         _ if !has_screen.get() => no_screen_view().into_any(),
         Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
-        Page::Notifications => view! {
+        Page::Settings => view! {
             <Settings notifications push_trouble backend changes pages />
         }
         .into_any(),
-        Page::Times => view! { <Times backend changes /> }.into_any(),
+        Page::Times => view! { <Times changes /> }.into_any(),
     };
     let page_trouble_view = move || {
         let trouble = shown_trouble.get().is_some();
@@ -278,7 +268,7 @@ fn Root() -> impl IntoView {
         Signal::derive(move || match page {
             // No page lies over the home then.
             Page::Home | Page::Meals => t_string!(i18n, app_name),
-            Page::Notifications => t_string!(i18n, settings.title),
+            Page::Settings => t_string!(i18n, settings.title),
             Page::Fuel => t_string!(i18n, fuel.title),
             Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
             Page::WriteFuel => t_string!(i18n, fuel.edit_title),
@@ -302,8 +292,6 @@ pub struct Backend {
     pub screen: RwSignal<Option<Screen>>,
     pub problem: RwSignal<Option<Problem>>,
     pub busy: RwSignal<bool>,
-    /// Whether the last request was for a test push, and it was sent.
-    pub test_sent: RwSignal<bool>,
     /// How to celebrate what was just saved. The home takes it out.
     pub celebration: RwSignal<Option<Celebration>>,
     /// What to say to the bottle that was just saved. The home's foot takes it out in time.
@@ -334,7 +322,6 @@ impl Backend {
             screen: RwSignal::new(None),
             problem: RwSignal::new(None),
             busy: RwSignal::new(false),
-            test_sent: RwSignal::new(false),
             celebration: RwSignal::new(None),
             bottle_response: RwSignal::new(None),
             unsure: StoredValue::new(None),
@@ -354,13 +341,11 @@ impl Backend {
             return;
         }
         self.busy.set(true);
-        self.test_sent.set(false);
         if action.is_some() {
             self.was_left.set_value(false);
         }
         spawn_local(async move {
             let asked = now();
-            let is_test = action == Some(Action::SendTest);
             let answer = match action.clone() {
                 Some(action) => self.save(action, &asked).await,
                 None => self.load().await,
@@ -375,8 +360,6 @@ impl Backend {
                 answer = self.load().await.or(answer);
             }
             self.show(answer, action.map(|action| (action, asked)));
-            let is_fine = self.problem.get_untracked().is_none();
-            self.test_sent.set(is_fine && is_test);
             self.busy.set(false);
         });
     }
@@ -444,7 +427,6 @@ impl Backend {
                     .set(settled.and_then(|(action, at)| fresh.celebration(action, at, &now())));
                 self.problem.set(match unsure {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
-                    Some((action, _)) if fresh.cannot_tell(&action) => Some(Problem::MaybeNotSent),
                     Some((action, at)) if fresh.lacks(&action, &at) => Some(Problem::NotSaved),
                     _ => None,
                 });

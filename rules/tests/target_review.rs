@@ -2,10 +2,10 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day};
+use common::{Mavie, TOKYO, answer, go_until, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, EndVacation, Later, SetOff, Shrink, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -34,8 +34,7 @@ fn proposed_on(mavie: &mut Mavie, day: &str) -> Option<Proposal> {
 }
 
 fn days_after(day: &str, days: usize) -> String {
-    let day: jiff::civil::Date = day.parse().unwrap();
-    (day + (days as i64).days()).to_string()
+    (common::day(day) + (days as i64).days()).to_string()
 }
 
 /// The owner opens the app each Monday from that one on, and moves on so many days of each week.
@@ -114,19 +113,75 @@ fn it_is_decided_once() {
 }
 
 #[test]
-fn a_week_with_rest_is_left_out() {
-    // The second week would make it half of them.
-    for (is_taken_back, last) in [(false, Some(TwoDays)), (true, None)] {
+fn a_week_with_a_day_to_pass_over_is_left_out() {
+    // The second week, from the 4th to the 10th, would make it half of them.
+    for (passed_over, is_left_out) in [
+        // Before the first full week.
+        ("2026-12-27", false),
+        ("2027-01-04", true),
+        ("2027-01-10", true),
+    ] {
         let mut mavie = lived(&[3]);
-        mavie.owner("2027-01-04 08:00", Rest);
-        if is_taken_back {
-            mavie.owner("2027-01-04 08:01", TakeBackSkip);
-        }
+        mavie.pass_over(passed_over);
         live(&mut mavie, "2027-01-04", &[3, 0, 0]);
         assert_ne!(proposed_on(&mut mavie, REVIEW), Some(TwoDays));
         live(&mut mavie, REVIEW, &[0]);
-        let proposal = proposed_on(&mut mavie, "2027-02-01");
-        assert_eq!(proposal.filter(|it| *it == TwoDays), last);
+        let last = proposed_on(&mut mavie, "2027-02-01") == Some(TwoDays);
+        assert_eq!(last, is_left_out, "{passed_over}");
+    }
+}
+
+#[test]
+fn every_week_that_a_vacation_touches_is_left_out() {
+    // The second week, from the 4th to the 10th, would make it half of them.
+    for (from, back, is_left_out) in [
+        ("2027-01-04", "2027-01-05", true),
+        ("2027-01-06", "2027-01-08", true),
+        ("2027-01-10", "2027-01-11", true),
+        // Turned off on the day it began.
+        ("2027-01-06", "2027-01-06", false),
+    ] {
+        let mut mavie = lived(&[3]);
+        mavie.owner(&format!("{from} 08:00"), go_until("2027-01-20"));
+        mavie.owner(&format!("{back} 08:00"), EndVacation);
+        live(&mut mavie, "2027-01-04", &[3, 0, 0]);
+        let proposal = proposed_on(&mut mavie, REVIEW);
+        assert_ne!(proposal, Some(TwoDays), "{from}");
+        live(&mut mavie, REVIEW, &[0]);
+        let is_due = proposed_on(&mut mavie, "2027-02-01") == Some(TwoDays);
+        assert_eq!(is_due, is_left_out, "{from} until {back}");
+    }
+}
+
+#[test]
+fn the_weeks_around_several_vacations_count() {
+    // From a Friday until a Monday three weeks later, and used again only that Wednesday.
+    let mut mavie = lived(&[0]);
+    mavie.owner("2027-01-08 09:00", go_until("2027-01-25"));
+    mavie.event("2027-01-27 09:00", AppOpened);
+    live(&mut mavie, "2027-02-01", &[0]);
+    // And one more, which leaves out a single week.
+    mavie.owner("2027-02-10 09:00", go_until("2027-02-11"));
+    assert_ne!(proposed_on(&mut mavie, "2027-02-15"), Some(TwoDays));
+    live(&mut mavie, "2027-02-15", &[0]);
+
+    assert_eq!(proposed_on(&mut mavie, "2027-02-22"), Some(TwoDays));
+}
+
+#[test]
+fn a_vacation_holds_it_back_also_after_a_check_in() {
+    let mut mavie = lived(&[0, 0, 0, 0]);
+    mavie.owner(&format!("{REVIEW} 08:00"), go_until("2027-02-08"));
+    for day in [REVIEW, "2027-01-26", "2027-01-27"] {
+        assert_eq!(proposed_on(&mut mavie, day), None, "{day}");
+        let at = format!("{day} 12:00");
+        mavie.owner(&at, CheckIn(Movement));
+        assert_eq!(proposed(&mavie, &at), None, "{day}");
+    }
+
+    // None of its three days is used up.
+    for day in ["2027-02-08", "2027-02-10", "2027-02-15"] {
+        assert_eq!(proposed_on(&mut mavie, day), Some(TwoDays), "{day}");
     }
 }
 
@@ -220,7 +275,7 @@ fn it_needs_a_calm_home_and_the_owner() {
         mavie.event(&at, AppOpened);
         proposed(&mavie, &at)
     };
-    let busy: [(&str, &[Action]); 8] = [
+    let busy: [(&str, &[Action]); 7] = [
         ("04:30", &[]),
         ("18:45", &[]),
         ("20:00", &[]),
@@ -228,7 +283,6 @@ fn it_needs_a_calm_home_and_the_owner() {
         ("12:00", &[SetOff]),
         ("12:00", &[Shrink]),
         ("12:00", &[Later]),
-        ("12:00", &[Rest]),
     ];
     for (time, actions) in busy {
         assert_eq!(opened_after(time, actions), None, "{time} {actions:?}");
@@ -263,7 +317,7 @@ fn an_answer_that_brings_a_calm_home_brings_it_too_and_what_matters_more_hides_i
 #[test]
 fn travelling_back_a_day_brings_no_other() {
     let mut mavie = lived(&[0, 0, 0, 0]);
-    mavie.travel_to("Asia/Tokyo");
+    mavie.travel_to(TOKYO);
     assert_eq!(proposed_on(&mut mavie, "2027-01-26"), None, "a Comeback");
     assert_eq!(proposed_on(&mut mavie, "2027-01-27"), Some(TwoDays));
     mavie.travel_to(common::SAO_PAULO);

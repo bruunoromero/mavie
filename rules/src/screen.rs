@@ -3,9 +3,9 @@
 use crate::{
     Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
     Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
-    Settings, State, TestLog, answer_on, comeback, day_of, days, days_moved, fuel, later,
-    later::LaterShown, launch_sequence, nudges, proposal, skip, sky::NIGHT_FROM, timestamp,
-    unanswered_slot, vacation, water,
+    Settings, State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown,
+    launch_sequence, nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation,
+    water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -26,11 +26,6 @@ pub struct Screen {
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
-    /// While a week of test pushes runs, the day it ends by itself.
-    pub test_week_ends: Option<Date>,
-    /// How the pushes of each test week arrived so far, newest week first. A week is here
-    /// from its first push on, and stays after its end.
-    pub test_logs: Vec<TestLog>,
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
     /// The owner's notes to themselves, newest first.
@@ -46,10 +41,11 @@ pub struct Screen {
     pub days: Vec<PlannedDay>,
     /// What the owner said about moving today, also while something else matters more.
     pub answer: Option<Answer>,
-    /// Whether `answer` is a skip because the owner rests, which covers what they answered.
-    pub(crate) resting: bool,
     /// The first day after the Vacation that today belongs to, if there is one.
     pub(crate) back_on: Option<Date>,
+    /// Whether today is the day back from one, and the welcome isn't over. When to say it is up to
+    /// [`Screen::welcomes_back`].
+    pub(crate) is_welcome: bool,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
     /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
     /// was left.
@@ -102,12 +98,6 @@ impl Screen {
         } else {
             PushRepair::Subscribe
         }
-    }
-
-    /// Whether something can come in the silent hours that the owner set, because a test week keeps
-    /// its own.
-    pub fn has_pushes_in_silence(&self) -> bool {
-        self.test_week_ends.is_some()
     }
 
     /// The places for flowers on the hill, in order, and whether each is in bloom or a bud.
@@ -209,8 +199,6 @@ impl Screen {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
             Action::Set(setting) => !self.settings.has(*setting),
-            // No screen shows test pushes. See `cannot_tell`.
-            Action::SendTest => false,
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
             }
@@ -220,11 +208,10 @@ impl Screen {
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
-            Action::Answer(answer) => self.answer != Some(*answer) || self.resting,
-            Action::Rest => !self.resting,
+            Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.is_tiny || self.resting,
-            Action::Shrink => !self.is_tiny || self.resting,
+            Action::SetOff => !self.set_off || self.is_tiny,
+            Action::Shrink => !self.is_tiny,
             // It does nothing after a check-in, which the screen shows.
             Action::TakeBackShrink => self.is_tiny && !self.checked_in,
             // These hide a Later, so nothing proves that it is missing.
@@ -232,8 +219,6 @@ impl Screen {
                 false
             }
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
-            Action::StartTestWeek => self.test_week_ends.is_none(),
-            Action::StopTestWeek => self.test_week_ends.is_some(),
         }
     }
 
@@ -244,13 +229,6 @@ impl Screen {
             return false;
         };
         !self.fuel.contains(&FuelEntry::Deleted(*id)) && !self.notes().any(|note| note.id == *id)
-    }
-
-    /// Whether the owner must hear that `action`, whose answer got lost, may have failed,
-    /// because this newer screen shows nothing about it. When pushes are broken, the
-    /// screen already says why a test can't have arrived.
-    pub fn cannot_tell(&self, action: &Action) -> bool {
-        *action == Action::SendTest && !self.pushes_broken
     }
 }
 
@@ -268,17 +246,15 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         day: day_of(now),
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
-        test_week_ends: state.test_weeks.ends(now),
-        test_logs: state.test_weeks.logs(now),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.entries(now),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
         days: days::flippable(state, day_of(now)),
-        answer: answer_on(state, day_of(now)),
-        resting: skip::is_resting(state, day_of(now)),
+        answer: state.answers.on(day_of(now)),
         back_on: vacation::back_on(state, day_of(now)),
+        is_welcome: vacation::welcomes_on(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),

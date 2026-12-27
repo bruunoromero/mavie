@@ -310,7 +310,7 @@ test("a value still in its field is saved whatever takes the page away", async (
   await mavie.tap("Ajustes");
   await saves(750, () => mavie.tapPush("fuel"));
   await mavie.says("Suas notas");
-  await mavie.tapPush("notifications");
+  await mavie.tapPush("settings");
   await saves(760, () => mavie.tapPush("home"));
   await mavie.isHome();
   await mavie.tap("Ajustes");

@@ -49,15 +49,11 @@ One episode of whatever the owner likes to watch, seen while walking on the trea
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
-The owner's explicit choice not to act on a **Nudge**, not to move today when Mavie asks for a **Movement Slot**, or to **Rest**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
+The owner's explicit choice not to act on a **Nudge**, or not to move today when Mavie asks for a **Movement Slot**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
 _Avoid_: Fail, miss, dismiss
 
-**Rest**:
-The **Conscious Skip** of an owner who isn't feeling well. It can follow "not today". Mavie rests too until the day ends, and taking it back takes back both.
-_Avoid_: Sick day, not well, break
-
 **Lapse**:
-A run of days in which a **Habit** has gone quiet. For **Movement** that is three **Home Days** in a row without a **Check-in**, also if skipped, passing over days of **Rest**. It is expected, and measured by how soon the owner returns.
+A run of days in which a **Habit** has gone quiet. For **Movement** that is three **Home Days** in a row without a **Check-in**, also if skipped. A **Vacation** is a clean start: no day before the owner is back counts. It is expected, and measured by how soon the owner returns.
 _Avoid_: Broken streak, failure
 
 **Home Day**:
@@ -97,7 +93,7 @@ The owner's one tap that now isn't the moment. Mavie calls again half an hour af
 _Avoid_: Meeting, snooze, delay, postponement
 
 **Meal Question**:
-What Mavie asks once a day, on every kind of day, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
+What Mavie asks once a day, on every kind of day but those of a **Vacation**, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
 _Avoid_: Meal log, diet, food tracking
 
 **Fuel**:
@@ -113,7 +109,7 @@ Something small that Mavie suggests by themselves on a calm home. The only one i
 _Avoid_: Suggestion, tip, offer (as its name)
 
 **Target Review**:
-The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without **Rest** or an **Absence**. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
+The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
 _Avoid_: Assessment, evaluation, progress
 
 **Company**:
@@ -125,11 +121,11 @@ What Mavie does about a **Lapse**: strong **Fuel**, including an honest reminder
 _Avoid_: Restart, reset, penalty
 
 **Absence**:
-At least 14 days without a **Check-in** or any use of the app. Mavie then stops asking and nudging, and only sends the **Weekly Message**. Any use ends it, and nothing the owner sees tells that there was one.
+At least 14 days without a **Check-in** or any use of the app, counted anew from the day the owner is back from a **Vacation**. Mavie then stops asking and nudging, and only sends the **Weekly Message**. Any use ends it, and nothing the owner sees tells that there was one.
 _Avoid_: Silence, inactivity, churn
 
 **Vacation**:
-The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
+The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. On the day back, Mavie welcomes them, and everything starts anew. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
 _Avoid_: Holiday, break, pause, away mode
 
 **Weekly Message**:
@@ -137,5 +133,5 @@ The one push a week in an **Absence**: Mavie is still there, with strong **Fuel*
 _Avoid_: Reminder, win-back, newsletter
 
 **Silent Hours**:
-The part of the night in which Mavie sends nothing, from 00:00 to 10:30 unless the owner changes it. A test week keeps those two times whatever the owner sets.
+The part of the night in which Mavie sends nothing, from 00:00 to 10:30 unless the owner changes it.
 _Avoid_: Quiet hours, do not disturb, bedtime

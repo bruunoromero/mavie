@@ -1,6 +1,6 @@
 //! A Vacation: until the day that the owner said, Mavie asks nothing and sends nothing.
 
-use crate::{Screen, State, day_of, meal_push, water_nudges};
+use crate::{Screen, Situation, State, day_of, meal_push, screen, water_nudges};
 use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime},
@@ -25,6 +25,10 @@ struct Vacation {
     /// When the owner ended it early, by the phone's clock.
     #[serde(default)]
     ended: Option<DateTime>,
+    /// Whether the owner did something on the day back that changed the situation. Whoever
+    /// then takes it back isn't welcomed again.
+    #[serde(default)]
+    welcomed: bool,
 }
 
 /// Any day from tomorrow up to a year ahead can be the day back.
@@ -43,11 +47,13 @@ pub(crate) fn go(state: &mut State, back: Date, now: &Zoned) {
         Some(running) => {
             running.back = back;
             running.ended = None;
+            running.welcomed = false;
         }
         None => vacations.push(Vacation {
             from: today,
             back,
             ended: None,
+            welcomed: false,
         }),
     }
 }
@@ -65,6 +71,7 @@ pub(crate) fn end(state: &mut State, now: &Zoned) {
     } else {
         running.back = today;
         running.ended = Some(now.datetime());
+        running.welcomed = false;
     }
     // A late alarm must not bring what went by meanwhile.
     if water_nudges::due_now(state, now).is_some() {
@@ -84,14 +91,32 @@ pub(crate) fn back_on(state: &State, day: Date) -> Option<Date> {
 }
 
 /// The same for whoever doesn't need to know until when.
-pub(crate) fn is_away(state: &State, day: Date) -> bool {
+pub(crate) fn is_on_vacation(state: &State, day: Date) -> bool {
     back_on(state, day).is_some()
 }
 
-/// `today`, or the day back in a Vacation. Pushes are planned from then on, or one that is longer
-/// than they look ahead would leave them without an alarm.
-pub(crate) fn first_day_there(state: &State, today: Date) -> Date {
-    back_on(state, today).unwrap_or(today)
+/// The day back of the last one, whether or not it is over. Nothing before it counts any more.
+pub(crate) fn last_back(state: &State) -> Option<Date> {
+    Some(state.vacations.0.last()?.back)
+}
+
+/// Whether one of `days`, which are over, went by in one.
+pub(crate) fn touches(state: &State, days: &RangeInclusive<Date>) -> bool {
+    let mut all = state.vacations.0.iter();
+    all.any(|it| it.from <= *days.end() && it.back > *days.start())
+}
+
+/// The next `count` days that can have pushes: from today on, or in a Vacation from the day back
+/// on. Pushes are planned on these, or a Vacation that is longer than they look ahead would leave
+/// them without an alarm.
+pub(crate) fn days_to_plan(
+    state: &State,
+    count: usize,
+    now: &Zoned,
+) -> impl Iterator<Item = Date> + use<> {
+    let today = day_of(now);
+    let first = back_on(state, today).unwrap_or(today);
+    first.series(1.day()).take(count)
 }
 
 /// Whether what was planned for `day` at that time stays planned, although nothing is sent then. On
@@ -99,7 +124,7 @@ pub(crate) fn first_day_there(state: &State, today: Date) -> Date {
 /// couldn't be planned anew.
 pub(crate) fn keeps_plan(state: &State, day: Date, at: Timestamp, now: &Zoned) -> bool {
     let today = day_of(now);
-    is_away(state, today) && day == today && at > now.timestamp()
+    is_on_vacation(state, today) && day == today && at > now.timestamp()
 }
 
 /// When the owner ended the last one early, by the phone's clock.
@@ -107,7 +132,39 @@ pub(crate) fn ended_at(state: &State) -> Option<DateTime> {
     state.vacations.0.last()?.ended
 }
 
+/// Whether the owner is still to be welcomed on `today`.
+pub(crate) fn welcomes_on(state: &State, today: Date) -> bool {
+    let last = state.vacations.0.last();
+    last.is_some_and(|last| last.back == today && !last.welcomed)
+}
+
+/// The situation that welcomes the owner today, if there still is one. Whoever changes the state
+/// asks for it before, and hands it to [`end_welcome`] after.
+pub(crate) fn situation_to_welcome(state: &State, now: &Zoned) -> Option<Situation> {
+    welcomes_on(state, day_of(now)).then(|| screen(state, now).situation(now))
+}
+
+/// The welcome is over once the situation is another one than `before`.
+pub(crate) fn end_welcome(state: &mut State, before: Option<Situation>, now: &Zoned) {
+    let after = situation_to_welcome(state, now);
+    // Without one now, another Vacation has begun.
+    let has_changed = before.zip(after).is_some_and(|(it, now)| it != now);
+    if let Some(last) = state.vacations.0.last_mut().filter(|_| has_changed) {
+        last.welcomed = true;
+    }
+}
+
 impl Screen {
+    /// Whether Mavie says first of all that it is good to have the owner back from a Vacation, in
+    /// place of the title that the situation has otherwise.
+    pub fn welcomes_back(&self, now: &Zoned) -> bool {
+        let has_room = matches!(
+            self.situation(now),
+            Situation::Question | Situation::OfficeDay | Situation::HomeDay
+        );
+        self.is_welcome && has_room
+    }
+
     /// Whether today belongs to a Vacation, also while a check-in matters more.
     pub fn is_on_vacation(&self) -> bool {
         self.back_on.is_some()

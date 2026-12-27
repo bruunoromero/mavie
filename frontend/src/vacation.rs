@@ -30,10 +30,9 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
     let field = NodeRef::<html::Input>::new();
     let place = NodeRef::<html::Div>::new();
     let is_refused = RwSignal::new(false);
-    let is_open = changes.is_day_open;
     let reset = move || {
         is_refused.set(false);
-        is_open.set(false);
+        changes.set_day_open(false);
         if let (Some(field), Some(shown)) = (field.get_untracked(), untrack(shown)) {
             field.set_value(&shown);
         }
@@ -44,7 +43,7 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
         day_back.track();
         reset();
     });
-    on_cleanup(move || is_open.set(false));
+    on_cleanup(move || changes.set_day_open(false));
 
     // An iPhone may offer any day, whatever the limits of the field say. One that can't be stays
     // there, or a tap on the start right after it would go by another.
@@ -61,23 +60,23 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
             return;
         };
         match chosen() {
-            Some(back) if back == before => is_open.set(false),
+            Some(back) if back == before => changes.set_day_open(false),
             Some(back) if is_running.get_untracked() => {
-                is_open.set(false);
+                changes.set_day_open(false);
                 changes.want_action(Action::GoOnVacation { back });
             }
             _ => {}
         }
     };
     let on_input = move |_| {
-        is_open.set(true);
+        changes.set_day_open(true);
         is_refused.set(false);
     };
     let on_tap = move |_| {
         if is_running.get_untracked() {
             changes.want_action(Action::EndVacation);
         } else if let Some(back) = chosen() {
-            is_open.set(false);
+            changes.set_day_open(false);
             changes.want_action(Action::GoOnVacation { back });
         }
     };

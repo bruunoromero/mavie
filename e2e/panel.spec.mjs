@@ -143,14 +143,13 @@ for (const width of WIDTHS) {
       ["Já posso ir", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
       [SKIP, "Tudo bem, hoje não."],
-      ["Não estou bem", "Então hoje é descanso."],
     ];
     for (const [tap, title, isHigher] of steps) {
       await mavie.tap(tap);
       await mavie.says(title);
       if (!isHigher) await look(title);
     }
-    await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, rested: [] });
+    await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
     await mavie.passInApp(`${FRIDAY} 18:50`);
     await page.reload();
     await mavie.says("Está quase na hora!");

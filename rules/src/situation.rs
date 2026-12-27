@@ -41,8 +41,6 @@ pub enum Situation {
     Later,
     /// The owner said "not today".
     Skipped,
-    /// The owner isn't feeling well. Mavie sleeps too, and nothing is asked until the day ends.
-    Resting,
     /// Movement is up next. There is no slot to go by, because today became a Home Day after
     /// the last one.
     HomeDay,
@@ -65,7 +63,6 @@ impl Screen {
             Mood::Asleep | Mood::Ready if let Some(back) = self.back_on => {
                 Situation::Vacation(back)
             }
-            Mood::Asleep if self.is_resting() => Situation::Resting,
             Mood::Asleep | Mood::Ready if self.is_at_second_step() => {
                 if self.is_tiny {
                     Situation::Tiny
@@ -82,7 +79,6 @@ impl Screen {
     /// How Mavie is doing, now that it is known what the owner said today.
     pub fn mood(&self, now: &Zoned) -> Mood {
         match mood(sky(now), self.checked_in) {
-            _ if self.is_resting() => Mood::Asleep,
             // The slot can be late, and so can nudges after a Later.
             Mood::Asleep if self.is_up_late(now) => Mood::Ready,
             mood => mood,
@@ -165,11 +161,6 @@ impl Screen {
     pub(crate) fn is_office_day(&self) -> bool {
         let mut days = self.days.iter();
         days.any(|it| it.day == self.day && it.kind == DayKind::Office)
-    }
-
-    fn is_resting(&self) -> bool {
-        let is_covered = self.checked_in || self.is_on_vacation() || self.is_office_day();
-        self.resting && !is_covered
     }
 
     /// Whether the owner is on their way, or at a Tiny Version instead.

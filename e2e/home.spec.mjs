@@ -16,7 +16,7 @@ const SITUATIONS = [
   ["something smaller at night", `${FRIDAY} 22:00`, tiny, "10 minutos bastam.", ["Comecei", "Voltar"]],
   ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Comecei", "Hoje é diferente"]],
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
-  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei", "Não estou bem"]],
+  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
   ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],

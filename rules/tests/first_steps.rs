@@ -2,8 +2,12 @@
 
 mod common;
 
-use common::Mavie;
-use mavie_rules::{Mood, Permission, PushInvitation, Screen};
+use common::{Mavie, go_until};
+use mavie_rules::{
+    Action::{CheckIn, EndVacation},
+    Habit::Movement,
+    Mood, Permission, PushInvitation, Screen,
+};
 
 const NEW_PHONE: PushInvitation = PushInvitation {
     permission: Permission::NotAsked,
@@ -11,6 +15,7 @@ const NEW_PHONE: PushInvitation = PushInvitation {
     had_pushes: false,
     put_off: false,
     mood: Mood::Ready,
+    is_on_vacation: false,
 };
 
 fn screen() -> Screen {
@@ -36,6 +41,31 @@ fn the_question_waits_until_mavie_is_awake() {
     let at = |mood| PushInvitation { mood, ..NEW_PHONE };
     assert!(!at(Mood::Asleep).is_due());
     assert!(at(Mood::Happy).is_due());
+}
+
+#[test]
+fn the_question_waits_until_the_day_back_from_a_vacation() {
+    let is_asked = |mavie: &Mavie, at: &str| {
+        let screen = mavie.screen(at);
+        let invitation = PushInvitation {
+            mood: screen.mood(&mavie.now(at)),
+            is_on_vacation: screen.is_on_vacation(),
+            ..NEW_PHONE
+        };
+        invitation.is_due()
+    };
+    let mut mavie = Mavie::new();
+    let at = "2026-12-24 11:00";
+    assert!(is_asked(&mavie, at));
+
+    mavie.owner(at, go_until("2026-12-29"));
+    assert!(!is_asked(&mavie, at));
+    mavie.owner(at, CheckIn(Movement));
+    assert!(!is_asked(&mavie, at), "also after a check-in");
+    assert!(is_asked(&mavie, "2026-12-29 09:00"));
+
+    mavie.owner("2026-12-26 09:00", EndVacation);
+    assert!(is_asked(&mavie, "2026-12-26 09:00"));
 }
 
 #[test]

@@ -5,13 +5,11 @@ const QUESTION = "Você comeu de um jeito que te fez bem hoje?";
 const WAY_IN = "Como foi a comida hoje?";
 const WAY_TO_CHANGE = "Mudar a resposta da comida";
 const CHOICES = ["Sim", "Mais ou menos", "Não"];
-const rested = { rested: [FRIDAY] };
 const onTheWay = { set_off: { day: FRIDAY, at: "2026-12-25T23:50:00Z" } };
 const started = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 for (const [name, state, title] of [
   ["at night", {}, "Boa noite!"],
-  ["on a day of rest", rested, "Então hoje é descanso."],
   ["on the way", onTheWay, "Me avisa quando chegar."],
   ["after a start", started, "Você começou!"],
 ]) {

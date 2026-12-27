@@ -3,17 +3,27 @@
 // Each test file compiles its own copy and uses only part of it.
 #![allow(dead_code)]
 
-use jiff::{Timestamp, ToSpan, Zoned, civil::Time};
+use jiff::{
+    Timestamp, ToSpan, Zoned,
+    civil::{Date, Time},
+};
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
     MovementSlot, Outcome, Push, Screen, Setting, Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
+/// Twelve hours ahead of it.
+pub const TOKYO: &str = "Asia/Tokyo";
+
+/// A day such as `2026-12-24`.
+pub fn day(day: &str) -> Date {
+    day.parse().unwrap()
+}
 
 /// Says what a day is, such as `2026-12-24`.
 pub fn set_day(day: &str, kind: DayKind) -> Action {
-    let day = day.parse().unwrap();
+    let day = self::day(day);
     Action::SetDay { day, kind }
 }
 
@@ -38,8 +48,13 @@ pub fn mark(id: FuelId, strong: bool) -> Action {
 
 /// Says how the owner ate on a day, such as `2026-12-24`.
 pub fn ate(day: &str, answer: MealAnswer) -> Action {
-    let day = day.parse().unwrap();
+    let day = self::day(day);
     Action::AnswerMeals { day, answer }
+}
+
+/// Goes on Vacation until a day such as `2026-12-24`, or changes that day.
+pub fn go_until(back: &str) -> Action {
+    Action::GoOnVacation { back: day(back) }
 }
 
 /// A time of day, such as `11:00`.
@@ -141,6 +156,16 @@ impl Mavie {
         }
     }
 
+    /// Has `day` stored as one to pass over, which the owner can't say.
+    pub fn pass_over(&mut self, day: &str) {
+        let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
+        state["passed_over"]
+            .as_array_mut()
+            .unwrap()
+            .push(day.into());
+        self.stored = state.to_string();
+    }
+
     pub fn travel_to(&mut self, time_zone: &'static str) {
         self.time_zone = time_zone;
     }
@@ -213,24 +238,6 @@ impl Mavie {
         let zone = self.now("2026-12-24 12:00").time_zone().clone();
         let at = wake.unwrap().to_zoned(zone);
         at.strftime("%Y-%m-%d %H:%M").to_string()
-    }
-
-    /// Lets the alarms of other pushes fire until the next one is a test push's, and
-    /// tells when that is. `None` if no test runs any more.
-    pub fn next_test_push(&mut self, mut wake: Option<Timestamp>) -> Option<Zoned> {
-        let time_zone = self.now("2026-12-24 12:00").time_zone().clone();
-        loop {
-            let at = wake?.to_zoned(time_zone.clone());
-            let local_time = at.datetime().to_string();
-            self.screen(&local_time).test_week_ends?;
-            let before = self.stored.clone();
-            let outcome = self.event(&local_time, Event::AlarmFired);
-            if outcome.pushes.iter().any(|push| push.test_push.is_some()) {
-                self.stored = before;
-                return Some(at);
-            }
-            wake = outcome.next_wake;
-        }
     }
 
     pub fn screen(&self, local_time: &str) -> Screen {

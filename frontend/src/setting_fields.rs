@@ -27,7 +27,7 @@ pub struct Changes {
     is_typed: RwSignal<bool>,
     /// Whether the field for the day back from a Vacation holds another one than what is saved. A
     /// day that they only chose stays there until they start.
-    pub is_day_open: RwSignal<bool>,
+    is_day_open: RwSignal<bool>,
 }
 
 impl Changes {
@@ -59,6 +59,11 @@ impl Changes {
     /// Something else than a setting, which may follow one right away.
     pub fn want_action(self, action: Action) {
         self.waiting.update(|waiting| waiting.push(action));
+    }
+
+    /// Tells whether the field for the day back holds another one than what is saved.
+    pub fn set_day_open(self, is_open: bool) {
+        self.is_day_open.set(is_open);
     }
 
     fn save_next(self) {

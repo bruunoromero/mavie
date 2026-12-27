@@ -5,7 +5,7 @@ mod common;
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -76,7 +76,7 @@ fn it_goes_out_at_half_past_ten_on_home_days_only() {
 }
 
 #[test]
-fn it_opens_the_home_and_belongs_to_no_test_week() {
+fn it_opens_the_home() {
     let pushes = alarm(&mut Mavie::new(), "2026-12-25 10:30");
 
     assert_eq!(pushes[0].message, Message::Question);
@@ -277,7 +277,11 @@ fn whoever_already_goes_or_told_about_a_later_is_not_asked() {
         &[Later, SetOff],
         &[SetOff, Later],
         // Back at their step, as before.
-        &[SetOff, Rest, TakeBackSkip],
+        &[
+            SetOff,
+            set_day("2026-12-25", Office),
+            set_day("2026-12-25", Home),
+        ],
         &[SetOff, CheckIn(Movement), UndoCheckIn(Movement)],
     ] {
         for in_lapse in [false, true] {

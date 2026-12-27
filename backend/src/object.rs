@@ -4,7 +4,7 @@
 use crate::debug;
 use crate::push::{NotSent, public_key, save_subscription, send};
 use jiff::{Timestamp, Zoned, tz::TimeZone};
-use mavie_rules::{Action, Event, Outcome, Receipt, State, handle, screen};
+use mavie_rules::{Action, Event, Outcome, State, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
@@ -49,21 +49,7 @@ impl DurableObject for Mavie {
                     return Response::error("Unknown action", 400);
                 };
                 let state = self.load().await?.state;
-                let applied = self.apply(state, &now, Event::Owner(action)).await?;
-                if !applied.all_sent {
-                    return Response::error("Saved, but a push could not be sent", 502);
-                }
-                applied.state
-            }
-            // From `report` in frontend/service-worker.js, once for each push that arrived.
-            (Method::Post, "/api/push/receipt") => {
-                let Ok(receipt) = req.json::<Receipt>().await else {
-                    return Response::error("Unreadable receipt", 400);
-                };
-                let state = self.load().await?.state;
-                self.record(state, &now, Event::TestPushReceived(receipt))
-                    .await?;
-                return Response::empty();
+                self.apply(state, &now, Event::Owner(action)).await?
             }
             // Not a `GET`, because the first request makes the key.
             (Method::Post, "/api/push/key") => {
@@ -103,8 +89,8 @@ impl DurableObject for Mavie {
                 };
                 // As if the time had passed: what is due by now happens.
                 let now = self.now_in(&time_zone).await?;
-                let applied = self.apply(state, &now, Event::AlarmFired).await?;
-                return Response::from_json(&screen(&applied.state, &now));
+                let state = self.apply(state, &now, Event::AlarmFired).await?;
+                return Response::from_json(&screen(&state, &now));
             }
             _ => return Response::error("Not found", 404),
         };
@@ -113,8 +99,6 @@ impl DurableObject for Mavie {
 
     async fn alarm(&self) -> Result<Response> {
         let Stored { time_zone, state } = self.load().await?;
-        // A push that fails is only logged: an error would repeat the alarm, and by then
-        // the push is no longer due.
         self.apply(state, &self.now_in(&time_zone).await?, Event::AlarmFired)
             .await?;
         Response::empty()
@@ -140,38 +124,30 @@ impl Mavie {
     }
 
     /// Runs one event through the rules and carries out what they decide. The state is
-    /// saved before anything is sent, so that a repeated event can't send it again.
-    async fn apply(&self, state: State, now: &Zoned, event: Event) -> Result<Applied> {
+    /// saved before anything is sent, so that a repeated event can't send it again. A push that
+    /// fails is only logged: an error would repeat the alarm, and by then the push is no longer
+    /// due.
+    async fn apply(&self, state: State, now: &Zoned, event: Event) -> Result<State> {
         let outcome = self.record(state, now, event).await?;
 
-        let mut all_sent = true;
         for push in outcome.pushes {
-            let news = match send(&self.object.storage(), &push).await {
-                Ok(()) => push.test_push.map(Event::TestPushSent),
-                Err(reason) => {
-                    match &reason {
-                        // Nothing is wrong, and most browser checks are such an owner.
-                        NotSent::NoPhone => console_log!("Push not sent: {reason}"),
-                        _ => console_error!("Push not sent: {reason}"),
-                    }
-                    all_sent = false;
-                    match reason {
-                        NotSent::Gone(subscription) => Some(Event::PhoneGone(subscription)),
-                        NotSent::NoPhone | NotSent::Failed(_) => None,
-                    }
-                }
+            let Err(reason) = send(&self.object.storage(), &push).await else {
+                continue;
             };
-            if let Some(news) = news {
+            match &reason {
+                // Nothing is wrong, and most browser checks are such an owner.
+                NotSent::NoPhone => console_log!("Push not sent: {reason}"),
+                _ => console_error!("Push not sent: {reason}"),
+            }
+            if let NotSent::Gone(subscription) = reason {
                 // Other requests may have changed the state while this waited.
                 let Stored { time_zone, state } = self.load().await?;
-                self.record(state, &self.now_in(&time_zone).await?, news)
+                let now = self.now_in(&time_zone).await?;
+                self.record(state, &now, Event::PhoneGone(subscription))
                     .await?;
             }
         }
-        Ok(Applied {
-            state: outcome.state,
-            all_sent,
-        })
+        Ok(outcome.state)
     }
 
     /// Opening the app happens often and mostly changes nothing. Then nothing is written, and
@@ -216,11 +192,4 @@ fn to_store(outcome: &Outcome, now: &Zoned) -> Result<String> {
         state: outcome.state.clone(),
     };
     Ok(serde_json::to_string(&stored)?)
-}
-
-/// What came of an event.
-struct Applied {
-    state: State,
-    /// Whether the push service took every push.
-    all_sent: bool,
 }

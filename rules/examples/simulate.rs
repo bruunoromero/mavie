@@ -52,6 +52,8 @@ const WATER: [&str; 3] = ["water_midday", "water_afternoon", "water_evening"];
 const MORNING: [&str; 3] = ["question", "comeback", "weekly"];
 const HALF_AN_HOUR: SignedDuration = SignedDuration::from_mins(30);
 const ABSENT_AFTER_DAYS: i32 = 14;
+/// How many Home Days at least go by before a Comeback.
+const LAPSE_DAYS: i32 = 3;
 /// How many alarms in a row may fire at the same moment. More would never end.
 const MOST_AT_ONCE: usize = 5;
 /// The words of all pushes.
@@ -93,9 +95,6 @@ const TRIES: usize = 4;
 const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
 const HISTORY: usize = 16;
-/// The kinds of lines in a record that must never differ, because the owner is measuring with
-/// them whether pushes arrive.
-const NEVER_DIFFERENT: [&str; 2] = ["test_push", "test_log"];
 
 /// The places that are ticked on a screen.
 fn places(screen: &Value) -> Vec<&'static str> {
@@ -176,6 +175,9 @@ struct Owner {
     sets: bool,
     /// Whether they ever go on Vacation, which an older version doesn't know.
     goes_away: bool,
+    /// Whether they ever say that they aren't feeling well, which only the version before
+    /// Milestone 12 knows. It then sent nothing about water and meals either.
+    was_unwell: bool,
     /// The step before which a newer version takes over from the one it is compared with.
     updates_before: usize,
 }
@@ -191,8 +193,8 @@ impl Owner {
         let goes_away = dice.percent(30);
         // They have a phone, use the app all the same, and hardly ever say a word about Movement.
         let ignores = dice.percent(30);
-        // Some stay for months, for what needs that. They rest and do less, or few of their weeks
-        // would count for the Target Review.
+        // Some stay for months, for what needs that. They do less, or few of their weeks would
+        // count for the Target Review.
         let stays = dice.percent(20);
         let a_day = if stays {
             [3, 6][dice.below(2) as usize]
@@ -229,7 +231,8 @@ impl Owner {
                 Doing::AnswerTwoDays(2 + dice.below(2))
             } else {
                 match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
-                    Doing::Action(it) if stays && it == "rest" && dice.percent(80) => Doing::Opened,
+                    // Before Milestone 12, that left out the week too.
+                    Doing::Action(it) if stays && it == UNWELL && dice.percent(80) => Doing::Opened,
                     doing => doing,
                 }
             };
@@ -266,28 +269,15 @@ impl Owner {
         } else {
             0
         };
+        let was_unwell = |step: &Step| matches!(&step.doing, Doing::Action(it) if it == UNWELL);
         Self {
             seed,
             alarms,
+            was_unwell: steps.iter().any(was_unwell),
             steps,
             sets,
             goes_away,
             updates_before,
-        }
-    }
-
-    /// The same life, but only opening the app where they changed a setting.
-    fn without_settings(&self) -> Self {
-        let steps = self.steps.iter().map(|step| Step {
-            at: step.at.clone(),
-            doing: match &step.doing {
-                it if it.sets() => Doing::Opened,
-                it => it.clone(),
-            },
-        });
-        Self {
-            steps: steps.collect(),
-            ..*self
         }
     }
 
@@ -512,19 +502,16 @@ impl Doing {
                 json!({ "answer": { "slot": slot } })
             }
             28..=30 => json!({ "answer": "skip" }),
-            31..=34 => json!("rest"),
+            31..=34 => json!(UNWELL),
             35..=38 => json!("take_back_skip"),
             39..=43 | 59..=64 => json!("set_off"),
             44..=46 => shrink(),
             47..=58 => later(),
-            65..=66 => json!("start_test_week"),
-            67 if dice.percent(20) => json!("stop_test_week"),
-            67..=69 => {
+            65..=68 => {
                 let text = format!("nota {number}");
                 json!({ "write_fuel": { "id": number, "text": text, "original": "" } })
             }
-            70 => json!("send_test"),
-            71..=74 => return Self::Phone(dice.below(3)),
+            69..=74 => return Self::Phone(dice.below(3)),
             75 => return Self::PhoneGone(dice.below(3)),
             76..=84 => {
                 let day = yesterday_or_today(dice);
@@ -585,10 +572,6 @@ impl Doing {
 
     fn sets_time(&self) -> bool {
         matches!(self, Self::Action(action) if sets_time(action))
-    }
-
-    fn asks_for_test(&self) -> bool {
-        matches!(self, Self::Action(action) if action == "send_test")
     }
 }
 
@@ -699,13 +682,19 @@ impl Wordings {
     }
 }
 
+fn is_in_one(vacations: &BTreeMap<Date, Date>, day: Date) -> bool {
+    let mut all = vacations.iter();
+    all.any(|(began, back)| (*began..*back).contains(&day))
+}
+
 /// What the owner knows that the Target Review goes by, since their first day.
 struct Review {
     first_day: Date,
     moved: BTreeSet<Date>,
-    rested: BTreeSet<Date>,
     /// On which they used the app. The first day counts as one.
     used: BTreeSet<Date>,
+    /// The days back of all Vacations, by the day each began on.
+    vacations: BTreeMap<Date, Date>,
     /// On which two days a week were proposed.
     proposed: BTreeSet<Date>,
 }
@@ -715,23 +704,17 @@ impl Review {
         Self {
             first_day,
             moved: BTreeSet::new(),
-            rested: BTreeSet::new(),
             used: BTreeSet::from([first_day]),
+            vacations: BTreeMap::new(),
             proposed: BTreeSet::new(),
         }
     }
 
     fn learn(&mut self, screen: &Value, today: Date, is_use: bool) {
-        let days = [
-            (&mut self.moved, screen["checked_in"] == true),
-            (&mut self.rested, screen["resting"] == true),
-        ];
-        for (days, is_one) in days {
-            if is_one {
-                days.insert(today);
-            } else {
-                days.remove(&today);
-            }
+        if screen["checked_in"] == true {
+            self.moved.insert(today);
+        } else {
+            self.moved.remove(&today);
         }
         if is_use {
             self.used.insert(today);
@@ -740,7 +723,10 @@ impl Review {
 
     /// Whether three days a week were too many. `None` until enough weeks went by.
     fn finds_too_much(&self, today: Date) -> Option<bool> {
-        let used: Vec<_> = self.used.iter().collect();
+        // The two weeks of an Absence begin anew with each day back that has come.
+        let backs = self.vacations.values().filter(|back| **back <= today);
+        let used: BTreeSet<_> = self.used.iter().chain(backs).collect();
+        let used: Vec<_> = used.into_iter().collect();
         let absent: BTreeSet<Date> = used
             .windows(2)
             .filter(|uses| (*uses[1] - *uses[0]).get_days() >= ABSENT_AFTER_DAYS)
@@ -749,6 +735,7 @@ impl Review {
                 after.take_while(|day| day < uses[1])
             })
             .collect();
+        let is_on_vacation = |day: &Date| is_in_one(&self.vacations, *day);
         let days: Vec<_> = self.first_day.series(1.day()).take(500).collect();
         let is_monday = |day: &&Date| day.weekday() == jiff::civil::Weekday::Monday;
         let from = days.iter().position(|day| is_monday(&day)).unwrap();
@@ -757,7 +744,7 @@ impl Review {
             .filter(|week| {
                 !week
                     .iter()
-                    .any(|day| self.rested.contains(day) || absent.contains(day))
+                    .any(|day| absent.contains(day) || is_on_vacation(day))
             })
             .map(|week| week.iter().filter(|day| self.moved.contains(day)).count() >= 3)
             .take(REVIEWED_WEEKS)
@@ -800,7 +787,7 @@ struct Life<'a> {
     used: Date,
     /// The time of the last Nudge for Movement.
     last_nudge: Option<Timestamp>,
-    /// What came on each day by itself, apart from a test week.
+    /// What came on each day.
     came: BTreeMap<Date, Vec<String>>,
     /// What was set on each day that had a push.
     set: BTreeMap<Date, Set>,
@@ -919,15 +906,13 @@ impl<'a> Life<'a> {
         self.look_at_places();
         self.look_at_review(false);
         let mut others = 0;
-        if self.is_away() && !pushes.is_empty() {
+        if self.is_on_vacation() && !pushes.is_empty() {
             self.problem("a push during a Vacation");
         }
         for push in &pushes {
-            if push.test_push.is_none() {
-                // Only an alarm that is hours late brings the morning's together with another.
-                others += usize::from(!MORNING.contains(&name(push).as_str()));
-                self.check(push);
-            }
+            // Only an alarm that is hours late brings the morning's together with another.
+            others += usize::from(!MORNING.contains(&name(push).as_str()));
+            self.check(push);
         }
         if others > 1 {
             self.problem("two pushes at the same moment");
@@ -978,11 +963,11 @@ impl<'a> Life<'a> {
             self.check_setting(&before);
         }
         let is_covered = screen_json(&self.state, &self.now)["back_on"].is_string();
-        if is_covered != self.is_away() {
+        if is_covered != self.is_on_vacation() {
             self.problem("a Vacation that isn't as the owner said");
         }
-        if pushes.len() != usize::from(step.doing.asks_for_test()) {
-            self.problem("a push at once that nobody asked for");
+        if !pushes.is_empty() {
+            self.problem("a push at once");
         }
         let screen = screen(&self.state, &self.now);
         let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
@@ -1113,7 +1098,6 @@ impl<'a> Life<'a> {
         let untouched = [
             "checked_in",
             "answer",
-            "resting",
             "back_on",
             "set_off",
             "is_tiny",
@@ -1121,8 +1105,6 @@ impl<'a> Life<'a> {
             "meal_answer",
             "days_moved",
             "last_celebration",
-            "test_logs",
-            "test_week_ends",
             "note_of_day",
         ];
         if untouched.iter().any(|it| before[it] != after[it]) {
@@ -1151,6 +1133,9 @@ impl<'a> Life<'a> {
     fn look_at_review(&mut self, is_use: bool) {
         let screen = screen_json(&self.state, &self.now);
         let today = day_of(&self.now);
+        if let Some(review) = &mut self.review {
+            review.vacations.clone_from(&self.vacations);
+        }
         let review = self.review.as_mut();
         if let Some(problem) = review.and_then(|it| it.problem_on(&screen, today, is_use)) {
             self.problem(problem);
@@ -1209,7 +1194,7 @@ impl<'a> Life<'a> {
         (day_of(&self.now) < *back).then_some(*began)
     }
 
-    fn is_away(&self) -> bool {
+    fn is_on_vacation(&self) -> bool {
         self.runs_since().is_some()
     }
 
@@ -1224,32 +1209,26 @@ impl<'a> Life<'a> {
         self.state = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
         self.wake = next_wake;
         for push in &pushes {
-            let kind = match push.test_push {
-                Some(_) => "test_push".to_owned(),
-                None => name(push),
-            };
+            let kind = name(push);
             self.totals.count(&kind);
             self.note(&format!("  sent {kind}"));
-            let mut sent = serde_json::to_string(push).unwrap();
-            if push.test_push.is_none() {
-                // Another wording is a difference of its own, so that one doesn't hide the other.
-                sent = without_wording(push);
-                let wording = u64::from(push.wording);
-                let places = places(&screen_json(&self.state, &self.now));
-                let has_note = push.note.is_some();
-                if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
-                    self.problem(problem);
-                }
-                let line = format!("{} {kind} {wording}", self.now);
-                self.record.push(("wording".to_owned(), line));
+            let wording = u64::from(push.wording);
+            let places = places(&screen_json(&self.state, &self.now));
+            let has_note = push.note.is_some();
+            if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
+                self.problem(problem);
             }
+            // Another wording is a difference of its own, so that one doesn't hide the other.
+            let line = format!("{} {kind} {wording}", self.now);
+            self.record.push(("wording".to_owned(), line));
+            let sent = without_wording(push);
             let line = format!("{} {sent} {:?}", self.now, push.useful_for);
             self.record.push((kind.clone(), line));
         }
         pushes
     }
 
-    /// What must hold for every push that comes by itself, apart from those of a test week.
+    /// What must hold for every push.
     fn check(&mut self, push: &Push) {
         let name = name(push);
         let now = self.now.timestamp();
@@ -1276,13 +1255,17 @@ impl<'a> Life<'a> {
         if push.useful_for.is_zero() {
             self.problem("a push that is worth nothing");
         }
-        if !push.is_declarative() {
-            self.problem("a push that isn't declarative");
+        let last_back = self.vacations.values().max().copied();
+        // Before that day comes, there is no push at all.
+        let is_new_start = |after: i32| last_back.is_some_and(|it| (today - it).get_days() < after);
+        let is_absent =
+            (today - self.used).get_days() >= ABSENT_AFTER_DAYS && !is_new_start(ABSENT_AFTER_DAYS);
+        if name == "weekly" && is_new_start(ABSENT_AFTER_DAYS) {
+            self.problem("a Weekly Message that follows from a Vacation");
         }
-        if screen["resting"] == true {
-            self.problem("a push on a day of Rest");
+        if name.ends_with("comeback") && is_new_start(LAPSE_DAYS) {
+            self.problem("a Comeback that follows from a Vacation");
         }
-        let is_absent = (today - self.used).get_days() >= ABSENT_AFTER_DAYS;
         if is_absent != (name == "weekly") {
             self.problem("another push than the Weekly Message in an Absence, or that one outside");
         }
@@ -1337,10 +1320,6 @@ impl<'a> Life<'a> {
 
     /// On a day that the owner didn't touch, with alarms on time, all that belongs to it came.
     fn look_back(&mut self, start: &Zoned) {
-        let logs = screen_json(&self.state, &self.now);
-        let logs = logs["test_logs"].to_string();
-        self.record.push(("test_log".to_owned(), logs));
-
         let (first, last) = (day_of(start), day_of(&self.now));
         let days = first.series(1.day()).take_while(|day| *day < last);
         let used: Vec<Date> = self
@@ -1352,10 +1331,11 @@ impl<'a> Life<'a> {
             .collect();
         for day in days {
             self.totals.count("days");
-            let last_used = used.iter().filter(|it| **it <= day).max().unwrap_or(&first);
+            let backs = self.vacations.values();
+            let last_used = used.iter().chain(backs).filter(|it| **it <= day);
+            let last_used = last_used.max().unwrap_or(&first);
             let is_absent = (day - *last_used).get_days() >= ABSENT_AFTER_DAYS;
-            let mut vacations = self.vacations.iter();
-            if vacations.any(|(began, back)| (*began..*back).contains(&day)) {
+            if is_in_one(&self.vacations, day) {
                 self.totals.count("days of a Vacation");
                 continue;
             }
@@ -1422,8 +1402,12 @@ fn without_wording(push: &Push) -> String {
     format!("{} opens {:?} note {:?}", name(push), push.opens, push.note)
 }
 
-// What follows knows the names from before Milestone 11 as well, so that `npm run simulate` can
-// compare with them. Once that milestone is online, only the new ones are needed.
+// What follows knows the names from before Milestones 11 and 12 as well, so that `npm run simulate`
+// can compare with them. Once Milestone 12 is online, only the new ones are needed.
+
+/// "Não estou bem", of which the version before Milestone 12 stored each day. Later ones take it as
+/// a use of the app.
+const UNWELL: &str = "rest";
 
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
@@ -1464,24 +1448,21 @@ fn proposes_two_days(screen: &Value) -> bool {
     screen["proposal"] == "two_days" || screen["proposes_two_days"] == true
 }
 
-/// What the owner measures in a test week.
-fn measured(record: &Record) -> Vec<&(String, String)> {
-    let lines = record.iter();
-    lines
-        .filter(|(kind, _)| NEVER_DIFFERENT.contains(&kind.as_str()))
-        .collect()
-}
-
 /// Lines of `kind` that only one of the two versions has.
-fn compare(seed: u64, old: &[(String, String)], new: &Record, totals: &mut Totals) {
+fn compare(owner: &Owner, old: &[(String, String)], new: &Record, totals: &mut Totals) {
     let set = |record: &[(String, String)]| record.iter().cloned().collect::<BTreeSet<_>>();
     let (old, new) = (set(old), set(new));
     totals.count("owners compared");
+    let who = if owner.was_unwell {
+        ", of who was unwell"
+    } else {
+        ""
+    };
     for (which, one, other) in [("only before", &old, &new), ("only now", &new, &old)] {
         for (kind, line) in one.difference(other) {
             totals.problem(
-                &format!("{kind}, {which}"),
-                format!("  owner {seed}: {line}"),
+                &format!("{kind}, {which}{who}"),
+                format!("  owner {}: {line}", owner.seed),
             );
         }
     }
@@ -1543,14 +1524,6 @@ fn main() -> ExitCode {
             let owner = Owner::new(seed);
             totals.count("owners");
             let (record, handover) = Life::live(&owner, None, &mut totals);
-            if owner.sets && owner.alarms == Alarms::OnTime {
-                let without = owner.without_settings();
-                let (without, _) = Life::live(&without, None, &mut Totals::default());
-                if measured(&record) != measured(&without) {
-                    let example = format!("  owner {seed}");
-                    totals.problem("a test week that goes by a setting", example);
-                }
-            }
             if owner.sets || owner.goes_away || owner.alarms != Alarms::OnTime {
                 continue;
             }
@@ -1558,7 +1531,7 @@ fn main() -> ExitCode {
                 recorded.insert(seed, (handover, record));
             } else if let Some((from, before)) = old.get(&seed) {
                 let (now, _) = Life::live(&owner, Some(from.clone()), &mut totals);
-                compare(seed, before, &now, &mut differences);
+                compare(&owner, before, &now, &mut differences);
             }
         }
         (totals, differences, recorded)
@@ -1593,9 +1566,7 @@ fn main() -> ExitCode {
             println!("Nothing differs.");
         }
     }
-    let is_measured = |what: &String| NEVER_DIFFERENT.iter().any(|it| what.starts_with(it));
-    let breaks_test_week = differences.problems.keys().any(is_measured);
-    if totals.problems.is_empty() && !breaks_test_week {
+    if totals.problems.is_empty() {
         println!("\nAll of it holds.");
         ExitCode::SUCCESS
     } else {

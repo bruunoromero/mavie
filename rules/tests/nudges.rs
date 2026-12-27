@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, SAO_PAULO, answer, pick, set_day};
 use jiff::civil::time;
 use mavie_rules::{
-    Action::{self, CheckIn, Rest, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, SetOff, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
@@ -133,7 +133,6 @@ fn a_response_ends_them() {
     for response in [
         CheckIn(Movement),
         answer(Skip),
-        Rest,
         set_day("2026-12-25", Office),
     ] {
         let (mut mavie, first) = lunch_alarm("12:45");
@@ -147,7 +146,7 @@ fn a_response_ends_them() {
 
 #[test]
 fn a_response_before_a_late_alarm_still_counts() {
-    for response in [CheckIn(Movement), answer(Skip), Rest, pick(AfterWork)] {
+    for response in [CheckIn(Movement), answer(Skip), pick(AfterWork)] {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-25 09:00", pick(Lunch));
         mavie.owner("2026-12-25 12:46", response.clone());
@@ -163,18 +162,13 @@ fn taking_a_response_back_brings_only_what_is_still_ahead() {
     let undone = times_after(&mut mavie, "13:00", UndoCheckIn(Movement));
     assert_eq!(undone, ["13:05", "13:15"]);
 
-    let (mut mavie, _) = lunch_alarm("12:45");
-    assert!(times_after(&mut mavie, "12:50", Rest).is_empty());
-    let better = times_after(&mut mavie, "13:00", TakeBackSkip);
-    assert_eq!(better, ["13:05", "13:15"]);
-
-    // On the way they are apart from when the owner set off, not from when they felt better.
+    // On the way they are apart from when the owner set off, not from when they undid it.
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 12:50", pick(Lunch));
     mavie.owner("2026-12-25 12:50", SetOff);
-    assert!(times_after(&mut mavie, "12:52", Rest).is_empty());
-    let better = times_after(&mut mavie, "13:05", TakeBackSkip);
-    assert_eq!(better, ["13:10", "13:20"]);
+    assert!(times_after(&mut mavie, "12:52", CheckIn(Movement)).is_empty());
+    let undone = times_after(&mut mavie, "13:05", UndoCheckIn(Movement));
+    assert_eq!(undone, ["13:10", "13:20"]);
 
     // The day goes by the Usual Slot again.
     let mut mavie = Mavie::new();

@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
-    Action::{CheckIn, Later, Rest, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{CheckIn, Later, SetOff, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
@@ -16,8 +16,7 @@ use mavie_rules::{
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     PushTrouble,
     Situation::{
-        self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Resting, Skipped,
-        Started,
+        self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Skipped, Started,
     },
     SubscriptionFingerprint, next_moment,
 };
@@ -426,24 +425,14 @@ fn a_skip_or_a_check_in_ends_later_and_its_nudges() {
 }
 
 #[test]
-fn not_feeling_well_covers_later() {
+fn who_asks_for_later_after_a_skip_means_to_move_after_all() {
     let mut mavie = lunch_later("12:46");
+    mavie.owner(&on("12:50"), answer(Skip));
 
-    mavie.owner(&on("12:50"), Rest);
+    mavie.owner(&on("12:52"), Later);
 
-    assert_eq!(mavie.situation(&on("12:50")), Resting);
-    assert_eq!(mavie.situation(&on("13:16")), Resting);
-    assert!(rest(&mavie, "12:50").is_empty());
-    assert_eq!(back(&mavie, "12:50"), None);
-
-    mavie.owner(&on("12:52"), TakeBackSkip);
     assert_eq!(mavie.situation(&on("12:52")), Situation::Later);
-    assert_eq!(times(&mavie, "12:52"), ["13:16", "13:26", "13:36"]);
-
-    // Who then asks for Later means to move after all.
-    mavie.owner(&on("13:40"), Rest);
-    mavie.owner(&on("13:41"), Later);
-    assert_eq!(mavie.situation(&on("13:41")), Situation::Later);
+    assert_eq!(mavie.screen(&on("12:52")).answer, None);
 }
 
 #[test]

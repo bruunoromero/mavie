@@ -71,7 +71,6 @@ pub(crate) fn answered(state: &mut State, answer: Answer, now: &Zoned) {
         state.later = None;
         state.set_aside.forget_laters();
     }
-    skip::end_rest(state, today);
 }
 
 /// Whether the owner is on their way, or at a Tiny Version instead. Also while something else

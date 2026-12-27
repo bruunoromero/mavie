@@ -2,7 +2,7 @@
 //! the owner responds or the last one is over.
 
 use crate::{
-    Answer, Message, MovementSlot, Page, Push, Settings, State, answer_on, comeback, day_of,
+    Answer, Message, MovementSlot, Page, Push, Settings, State, comeback, day_of,
     later::{Later, later_on, slot_on},
     launch_sequence::{is_at_second_step, is_tiny, set_off_at},
     on_day, timestamp, unanswered_slot, vacation, wants_movement, wordings,
@@ -44,6 +44,12 @@ pub(crate) struct Nudge {
     place: Place,
 }
 
+impl Nudge {
+    fn is_in_series_of(&self, day: Date, slot: MovementSlot) -> bool {
+        (self.day, self.slot) == (day, slot) && number(self).is_some()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Place {
@@ -75,15 +81,20 @@ impl Nudges {
         self.planned.map(|planned| planned.at)
     }
 
-    /// Those of the series for `slot` on `day`, which count no longer.
-    pub(crate) fn take_sent(&mut self, day: Date, slot: MovementSlot) -> Vec<Nudge> {
-        let of_slot =
-            |sent: &mut Nudge| (sent.day, sent.slot) == (day, slot) && number(sent).is_some();
-        self.sent.extract_if(.., of_slot).collect()
+    /// Those of the series for `slot` on `day`.
+    pub(crate) fn sent_of(&self, day: Date, slot: MovementSlot) -> Vec<Nudge> {
+        let sent = self.sent.iter().copied();
+        sent.filter(|it| it.is_in_series_of(day, slot)).collect()
     }
 
-    /// Those that count again.
+    /// They count no longer.
+    pub(crate) fn forget_sent(&mut self, day: Date, slot: MovementSlot) {
+        self.sent.retain(|it| !it.is_in_series_of(day, slot));
+    }
+
+    /// Those that count again, unless they still do.
     pub(crate) fn bring_back(&mut self, sent: Vec<Nudge>) {
+        self.sent.retain(|it| !sent.contains(it));
         self.sent.extend(sent);
     }
 
@@ -142,9 +153,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
     }
-    state.nudges.planned = vacation::first_day_there(state, day_of(now))
-        .series(1.day())
-        .take(DAYS_TO_SEARCH)
+    state.nudges.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .flat_map(|day| left(state, day, now.time_zone()))
         .find(|nudge| nudge.at > now.timestamp());
 }
@@ -172,7 +181,6 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
-        test_push: None,
         note,
     };
     Some(push.only_before(state.settings.silence, now))
@@ -414,7 +422,7 @@ pub(crate) fn nudged_slot(state: &State, day: Date) -> Option<MovementSlot> {
 
 /// The slot that `day` goes by, whether or not it wants nudges.
 pub(crate) fn slot_of(state: &State, day: Date) -> Option<MovementSlot> {
-    match answer_on(state, day) {
+    match state.answers.on(day) {
         Some(Answer::Slot(slot)) => Some(slot),
         Some(Answer::Skip) | None => unanswered_slot(state, day).or_else(|| slot_on(state, day)),
     }

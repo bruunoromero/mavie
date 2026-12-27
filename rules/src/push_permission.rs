@@ -49,6 +49,8 @@ pub struct PushInvitation {
     /// Whether the owner said "not now" on this device before.
     pub put_off: bool,
     pub mood: Mood,
+    /// [`Screen::is_on_vacation`](crate::Screen::is_on_vacation).
+    pub is_on_vacation: bool,
 }
 
 impl PushInvitation {
@@ -59,5 +61,7 @@ impl PushInvitation {
             && !self.put_off
             // Whoever sleeps doesn't ask. The question waits for the day.
             && self.mood != Mood::Asleep
+            // Nothing is asked in a Vacation.
+            && !self.is_on_vacation
     }
 }

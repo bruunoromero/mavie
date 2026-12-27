@@ -1,14 +1,14 @@
 //! The Nudges for Water. Each time of the day has at most one, and nothing follows it up.
 
 use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, vacation, wordings};
-use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date};
+use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, time::Duration};
 
 /// How long each one is worth sending.
 const USEFUL_FOR: SignedDuration = SignedDuration::from_hours(1);
-/// How far to look for the next one, as for the Meal Question: enough bottles, a day of Rest, a
-/// Nudge for Movement or travelling only keep it from today or a day next to it.
+/// How far to look for the next one, as for the Meal Question: enough bottles, a Nudge
+/// for Movement or travelling only keep it from today or a day next to it.
 const DAYS_TO_SEARCH: usize = 4;
 
 /// Which of the three times of a day. What they are is up to the owner, but not their order.
@@ -83,9 +83,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() || state.water_nudges.planned.is_some_and(is_kept) {
         return;
     }
-    state.water_nudges.planned = vacation::first_day_there(state, day_of(now))
-        .series(1.day())
-        .take(DAYS_TO_SEARCH)
+    state.water_nudges.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .flat_map(of_day)
         .filter(|nudge| is_open(state, *nudge))
         .find_map(|nudge| {
@@ -112,7 +110,6 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
-        test_push: None,
         note: None,
     };
     Some(push.only_before(state.settings.silence, now))

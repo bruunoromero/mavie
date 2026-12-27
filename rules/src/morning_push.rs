@@ -2,7 +2,7 @@
 //! Message goes out in its place.
 
 use crate::{
-    DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days, later,
+    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later,
     launch_sequence::is_at_second_step, timestamp, unanswered_slot, vacation, wants_movement,
     wordings,
 };
@@ -40,9 +40,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
     }
-    state.morning_push.planned = vacation::first_day_there(state, day_of(now))
-        .series(1.day())
-        .take(DAYS_TO_SEARCH)
+    state.morning_push.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .filter(|day| message(state, *day).is_some())
         .filter_map(|day| timestamp(day, state.settings.silence.until, now))
         .find(|time| *time > now.timestamp());
@@ -66,7 +64,6 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
-        test_push: None,
         note,
     };
     Some(push.only_before(state.settings.silence, now))
@@ -108,7 +105,6 @@ fn message(state: &State, day: Date) -> Option<Message> {
 fn is_weekly_due(state: &State, day: Date) -> bool {
     let last = state.morning_push.last_weekly;
     absence::is_absent(state, day)
-        && !vacation::is_away(state, day)
         && (days::kind(state, day) == DayKind::Home || !state.settings.home_weekdays.has_any())
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
@@ -117,7 +113,7 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
 /// second step, or asked for Later, already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
-        && answer_on(state, day).is_none()
+        && state.answers.on(day).is_none()
         && !is_at_second_step(state, day)
         && later::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)

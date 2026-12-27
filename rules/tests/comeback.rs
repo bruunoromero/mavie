@@ -5,7 +5,7 @@ mod common;
 
 use common::{Mavie, answer, is_about_another_habit, mark, set_day, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, Rest, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{CheckIn, DeleteFuel, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
@@ -49,29 +49,39 @@ fn skipped_days_count_and_so_do_those_that_became_home_days() {
 }
 
 #[test]
-fn days_of_rest_neither_count_nor_end_a_lapse() {
+fn days_to_pass_over_neither_count_nor_end_a_lapse() {
     let mut mavie = new();
-    mavie.owner("2026-12-25 09:00", Rest);
-    mavie.owner("2026-12-26 09:00", Rest);
+    mavie.pass_over("2026-12-25");
+    mavie.pass_over("2026-12-26");
     assert_eq!(mavie.situation("2026-12-29 09:00"), Question);
 
-    mavie.owner("2026-12-29 09:00", Rest);
+    mavie.pass_over("2026-12-29");
     // Only the 27th and the 1st count until then.
     assert_eq!(mavie.situation("2027-01-02 09:00"), Question);
     assert_eq!(mavie.situation("2027-01-03 09:00"), Comeback);
 }
 
 #[test]
-fn a_day_on_which_rest_was_taken_back_counts_and_leaves_the_day_before_alone() {
-    // Friday stays a day of Rest, whatever ends the one of Saturday.
-    for ends in [TakeBackSkip, answer(Skip), SetOff] {
+fn a_day_to_pass_over_is_no_clean_start_and_brings_no_welcome() {
+    // The 25th to the 27th are a Lapse whatever comes after them.
+    for (passed_over, today) in [
+        ("2026-12-28", "2026-12-29"),
+        ("2026-12-29", "2026-12-29"),
+        ("2027-01-01", "2027-01-02"),
+    ] {
         let mut mavie = new();
-        mavie.owner("2026-12-25 09:00", Rest);
-        mavie.owner("2026-12-26 09:00", Rest);
-        mavie.owner("2026-12-26 09:01", ends.clone());
+        mavie.pass_over(passed_over);
+        let at = format!("{today} 09:00");
 
-        assert_eq!(mavie.situation("2026-12-29 09:00"), Question, "{ends:?}");
-        assert_eq!(mavie.situation("2027-01-01 09:00"), Comeback, "{ends:?}");
+        assert_eq!(mavie.situation(&at), Comeback, "{passed_over}");
+        assert!(!mavie.screen(&at).welcomes_back(&mavie.now(&at)));
+    }
+    // Nor where there is room for a welcome.
+    let mut mavie = new();
+    mavie.pass_over("2026-12-25");
+    for at in ["2026-12-25 09:00", "2026-12-26 09:00"] {
+        assert_eq!(mavie.situation(at), Question);
+        assert!(!mavie.screen(at).welcomes_back(&mavie.now(at)));
     }
 }
 
@@ -198,7 +208,6 @@ fn pushes_of(mavie: &mut Mavie, day: &str) -> Vec<(String, Message, Option<Strin
         .into_iter()
         .filter(|(_, it)| !is_about_another_habit(it));
     let sent = about_movement.map(|(at, push)| {
-        assert!(push.is_declarative());
         assert_eq!(push.opens, Page::Home);
         let at = at.strip_prefix(day).unwrap().trim().to_owned();
         (at, push.message, push.note)
@@ -253,7 +262,7 @@ fn a_long_note_is_shortened_only_in_the_push() {
 
 #[test]
 fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any() {
-    for action in [CheckIn(Movement), answer(Skip), Rest] {
+    for action in [CheckIn(Movement), answer(Skip)] {
         let mut mavie = new();
         mavie.owner("2026-12-29 08:00", action);
         assert_eq!(pushes_of(&mut mavie, "2026-12-29"), []);

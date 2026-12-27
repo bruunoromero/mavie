@@ -1,7 +1,7 @@
 //! How the pushes about Water and Meals give way: to Movement, to a Later, and to an owner who
-//! rests, is on Vacation or doesn't use the app. Movement knows nothing of them.
+//! is on Vacation or doesn't use the app. Movement knows nothing of them.
 
-use crate::{State, absence, later, launch_sequence, nudges, skip, vacation};
+use crate::{State, absence, later, launch_sequence, nudges, vacation};
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 
 /// The least time between such a push and a Nudge for Movement.
@@ -9,7 +9,7 @@ const APART: SignedDuration = SignedDuration::from_mins(30);
 
 /// Whether `day` gets none of them.
 pub(crate) fn gets_none(state: &State, day: Date) -> bool {
-    skip::is_resting(state, day) || vacation::is_away(state, day) || absence::is_absent(state, day)
+    vacation::is_on_vacation(state, day) || absence::is_absent(state, day)
 }
 
 /// `at`, or the end of the Later that runs then.

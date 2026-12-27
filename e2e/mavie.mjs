@@ -77,6 +77,13 @@ export const openBeforeUpdate = async (mavie, path) => {
 /** Unlike a look at `isOld`, this may be under way while the app reloads. */
 export const isUpdated = (mavie) => mavie.page.waitForFunction(() => window.isOld !== true);
 
+/** The phone shows or hides the app. Shown again, it asks what is new. */
+export const show = (page, visible) =>
+  page.evaluate((visible) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  }, visible);
+
 /** "2026-12-25 09:00" on the phone, which is in São Paulo, or a time as the backend gives it. */
 const at = (time) => new Date(time.endsWith("Z") ? time : `${time.replace(" ", "T")}-03:00`);
 

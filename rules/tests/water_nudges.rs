@@ -88,7 +88,6 @@ fn each_one_of_a_day_says_something_else_and_leads_to_the_bottle() {
     let messages: Vec<_> = sent.iter().map(|(_, push)| push.message).collect();
     assert_eq!(messages, [WaterMidday, WaterAfternoon, WaterEvening]);
     for (at, push) in &sent {
-        assert!(push.is_declarative());
         assert_eq!(push.opens, Page::Home);
         assert_eq!(push.address(), "/?tapped");
         assert_eq!(push.useful_for, Duration::from_secs(60 * 60), "{at}");
@@ -98,13 +97,7 @@ fn each_one_of_a_day_says_something_else_and_leads_to_the_bottle() {
 }
 
 #[test]
-fn none_comes_on_a_day_of_rest_unless_that_is_taken_back_in_time() {
-    let rest = |at| (at, Action::Rest);
-    assert_eq!(times(FRIDAY, &[rest("10:00")]), Vec::<String>::new());
-    assert_eq!(times(THURSDAY, &[rest("15:00")]), ["13:00"]);
-    let back = [rest("10:00"), ("13:01", Action::TakeBackSkip)];
-    assert_eq!(times(FRIDAY, &back), ["17:00", "21:00"]);
-    // "Not today" is only about Movement.
+fn they_come_after_not_today_too_which_is_only_about_movement() {
     let skipped = [("10:00", Action::Answer(Skip))];
     assert_eq!(times(FRIDAY, &skipped), ["13:00", "17:00", "21:00"]);
 }
