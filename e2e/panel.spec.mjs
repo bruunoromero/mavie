@@ -67,8 +67,10 @@ const isStill = (page) =>
     .poll(() =>
       page.evaluate(() => {
         const moving = [...document.querySelectorAll("[data-panel], [data-picture], [data-words]")];
+        // Words that are tapped away before they are all there don't leave from their full strength.
+        const isThere = getComputedStyle(document.querySelector("[data-message]")).opacity === "1";
         return (
-          !document.querySelector("[data-leaving]") && moving.every((it) => ["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(it).transform))
+          isThere && !document.querySelector("[data-leaving]") && moving.every((it) => ["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(it).transform))
         );
       }),
     )
