@@ -4,7 +4,7 @@ mod common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, Later, SendTest, SetOff, Shrink, StartTestWeek},
+    Action::{CheckIn, DeleteFuel, Later, SetOff, Shrink},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
@@ -115,26 +115,6 @@ fn only_a_push_that_goes_out_uses_up_a_turn() {
     assert_eq!(wordings(&sent, NudgeFirst), [2]);
     assert_eq!(wordings(&sent, NudgeBefore), [1]);
     assert_eq!(wordings(&sent, NudgeLast), [1]);
-}
-
-#[test]
-fn a_test_push_always_says_the_same() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 09:00", SendTest);
-    let mut sent = mavie.owner("2026-12-24 09:00", SendTest).pushes;
-    let started = mavie.owner("2026-12-24 09:00", StartTestWeek);
-    let of_week = mavie.alarms_until("2026-12-26 23:59", started.next_wake);
-    sent.extend(of_week.into_iter().map(|(_, push)| push));
-
-    sent.retain(|push| push.message == Message::Test);
-
-    assert!(sent.len() > 10);
-    for push in sent {
-        let number = push.test_push;
-        let number = number.map_or(String::new(), |number| format!(r#","test_push":{number}"#));
-        let json = format!(r#"{{"message":"test","opens":"notifications"{number}}}"#);
-        assert_eq!(serde_json::to_string(&push).unwrap(), json);
-    }
 }
 
 /// The words of all pushes, by message.
@@ -325,8 +305,8 @@ fn only_words_about_places_that_are_ticked_take_turns() {
         .as_object()
         .unwrap()
         .keys()
-        // Those that messages share are looked at below, and nobody asks for a test push here.
-        .filter(|name| !["with_note", "unknown", "test"].contains(&name.as_str()))
+        // Those that messages share are looked at below.
+        .filter(|name| !["with_note", "unknown"].contains(&name.as_str()))
         .map(|name| serde_json::from_value(name.as_str().into()).unwrap())
         .collect();
     for choice in all_choices() {
@@ -362,7 +342,7 @@ fn only_words_about_places_that_are_ticked_take_turns() {
 
 #[test]
 fn the_words_that_messages_share_and_those_of_a_test_name_no_place() {
-    for name in ["with_note", "unknown", "test"] {
+    for name in ["with_note", "unknown"] {
         let words = locale()[name].to_string().to_lowercase();
         let named = NAMES_A_PLACE.iter().find(|(it, _)| words.contains(it));
         assert_eq!(named, None, "{name}");

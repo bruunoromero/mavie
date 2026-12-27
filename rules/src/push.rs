@@ -1,18 +1,14 @@
 //! What Mavie sends to the phone.
 
-use crate::{FROM_PUSH, Page, Silence, wordings::FIRST};
+use crate::{FROM_PUSH, Page, Silence};
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-
-/// Long enough that a late push still shows up, as late.
-const TEST_USEFUL_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// What a push says. The words are in `push` in `frontend/locales/`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Message {
-    Test,
     /// When the owner will move today.
     Question,
     /// The Comeback, in place of the question.
@@ -47,8 +43,8 @@ pub enum Message {
     WaterEvening,
 }
 
-/// A push to send. As JSON, it is what the service worker receives. The backend sends the words
-/// and the address of a declarative one instead of the wording and the note.
+/// A push to send. The backend makes a declarative one of it, which the phone shows by itself
+/// (docs/pushes.md). Only if it can't, it sends this as JSON to the service worker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Push {
     pub message: Message,
@@ -60,9 +56,6 @@ pub struct Push {
     /// How long it is still worth delivering to a phone that was out of reach.
     #[serde(skip)]
     pub useful_for: Duration,
-    /// Which push of a test week it is. No two have the same number.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub test_push: Option<u32>,
     /// One of the owner's Fuel notes, which the phone shows in place of the message's own words.
     /// It is private: never log it.
     #[serde(skip)]
@@ -70,31 +63,13 @@ pub struct Push {
 }
 
 impl Push {
-    pub(crate) fn test() -> Self {
-        Self {
-            message: Message::Test,
-            wording: FIRST,
-            opens: Page::Notifications,
-            useful_for: TEST_USEFUL_FOR,
-            test_push: None,
-            note: None,
-        }
-    }
-
-    /// Whether the phone shows it by itself, without waking the app. That is the more reliable
-    /// way (docs/pushes.md), but tells nobody that the push arrived. So those of a test week
-    /// go through the service worker, which reports them.
-    pub fn is_declarative(&self) -> bool {
-        self.test_push.is_none()
-    }
-
     /// What a tap opens, without the app's own origin.
     pub fn address(&self) -> String {
         format!("{}{FROM_PUSH}", self.opens.path())
     }
 
-    /// Every push the owner didn't just ask for needs this. Otherwise a phone that was out
-    /// of reach could still get it in the silent hours.
+    /// Every push needs this. Otherwise a phone that was out of reach could still get it in the
+    /// silent hours.
     pub(crate) fn only_before(mut self, silence: Silence, now: &Zoned) -> Self {
         self.useful_for = self.useful_for.min(silence.begins_in(now));
         self

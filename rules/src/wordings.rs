@@ -19,7 +19,6 @@ impl Message {
             return 4;
         }
         match self {
-            Self::Test => 1,
             Self::NudgeAfterLater
             | Self::WaterMidday
             | Self::WaterAfternoon
@@ -76,9 +75,6 @@ impl Wordings {
         let message = push.message;
         let with_note = push.note.is_some();
         let count = message.wordings(with_note);
-        if count == FIRST {
-            return;
-        }
         let is_shared = with_note && !message.has_own_with_note();
         let last = if is_shared {
             &mut self.shared_above_note

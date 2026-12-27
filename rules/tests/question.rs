@@ -6,7 +6,7 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::civil::time;
 use mavie_rules::{
-    Action::{CheckIn, StartTestWeek, TakeBackSkip, UndoCheckIn},
+    Action::{CheckIn, TakeBackSkip, UndoCheckIn},
     Answer::{Skip, Slot},
     DayKind::{Home, Office},
     Habit::Movement,
@@ -261,15 +261,4 @@ fn a_fresh_screen_tells_whether_a_lost_answer_was_saved() {
             .screen("2026-12-25 09:03")
             .lacks(&TakeBackSkip, &tapped)
     );
-}
-
-#[test]
-fn answering_leaves_the_wake_time_of_a_running_test_week_alone() {
-    let mut mavie = Mavie::new();
-    let before = mavie.owner("2026-12-24 20:00", StartTestWeek).next_wake;
-    assert!(before.is_some());
-
-    for action in [pick(Lunch), answer(Skip), TakeBackSkip] {
-        assert_eq!(mavie.owner("2026-12-24 20:01", action).next_wake, before);
-    }
 }

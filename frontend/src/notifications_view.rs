@@ -2,16 +2,15 @@
 //! warning when they stop.
 
 use crate::{
-    app::Backend,
     components::{
-        Banner, BannerAction, MainAction, QuietAction, SettingsAction, SettingsGroup, SettingsRow,
-        SettingsSection, SettingsText,
+        Banner, BannerAction, MainAction, QuietAction, SettingsGroup, SettingsRow, SettingsSection,
+        SettingsText,
     },
     i18n::*,
     notifications::{Notifications, Status},
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, PushTrouble};
+use mavie_rules::PushTrouble;
 
 /// Says that pushes stopped working, with one tap to repair them where that is possible.
 #[component]
@@ -79,18 +78,14 @@ pub fn PushInvitationView(notifications: Notifications) -> impl IntoView {
     }
 }
 
-/// Where the owner allows notifications and tests them. Why they stopped working is already
-/// said above every page, so it isn't explained here again.
+/// Whether this phone allows notifications, and where the owner allows them. Why they stopped
+/// working is already said above every page, so it isn't explained here again.
 #[component]
 pub fn NotificationsView(
     notifications: Notifications,
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
-    backend: Backend,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let Backend {
-        busy, test_sent, ..
-    } = backend;
     let setting_up = notifications.busy;
     // It is looked up again each time the app resumes, mostly with the same result.
     let status = Memo::new(move |_| notifications.status.get());
@@ -106,7 +101,7 @@ pub fn NotificationsView(
     };
     let what_to_do = move || match status.get() {
         _ if has_trouble.get() => ().into_any(),
-        Status::Checking | Status::Failed => ().into_any(),
+        Status::Checking | Status::Failed | Status::On => ().into_any(),
         Status::NotInstalled => {
             view! { <SettingsText text=t_string!(i18n, notifications.not_installed) /> }.into_any()
         }
@@ -124,21 +119,6 @@ pub fn NotificationsView(
                     disabled=setting_up
                     on_tap=move |_| notifications.allow()
                 />
-            </div>
-        }
-        .into_any(),
-        Status::On => view! {
-            <div>
-                <SettingsAction
-                    label=t_string!(i18n, notifications.test)
-                    disabled=busy
-                    on_tap=move |_| backend.act(Action::SendTest)
-                />
-                <div role="status">
-                    <Show when=move || test_sent.get()>
-                        <p class="pb-3.5 text-small">{t!(i18n, notifications.sent)}</p>
-                    </Show>
-                </div>
             </div>
         }
         .into_any(),

@@ -8,7 +8,6 @@ A brief has only what this file can't know: the ticket, the integration branch, 
 
 - Mavie has no scores, streaks or history. They never show or hint at missed water or meals, and give no diet or medical advice.
 - When pushes come, and which note they carry, changes only if the ticket says so.
-- Nothing about a running push test changes (`docs/pushes.md`).
 - What the owner typed is never lost, whichever way they leave.
 - What the owner taps counts, also on a screen that is out of date because something changed on another device or while Mavie was open. Where it can't count, Mavie says so, and never the opposite.
 - New visible text is in Mavie's voice (`DESIGN.md`), and listed in your report.

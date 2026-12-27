@@ -7,9 +7,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Page {
     Home,
-    /// The settings. Notifications were the first of them, and the pushes of the running test week
-    /// know the page by that name, so it stays until that is over (`docs/pushes.md`).
-    Notifications,
+    /// What the owner can set, and whether this phone allows pushes.
+    Settings,
     /// The owner's Fuel notes.
     Fuel,
     /// Where the owner writes one of them.
@@ -31,7 +30,7 @@ impl Page {
     pub fn path(self) -> &'static str {
         match self {
             Self::Home => "/",
-            Self::Notifications => "/notifications",
+            Self::Settings => "/settings",
             Self::Fuel => "/fuel",
             Self::WriteFuel => "/write_fuel",
             Self::Times => "/times",
@@ -42,7 +41,7 @@ impl Page {
     /// Any other path is home.
     pub fn at(path: &str) -> Self {
         let pages = [
-            Self::Notifications,
+            Self::Settings,
             Self::Fuel,
             Self::WriteFuel,
             Self::Times,

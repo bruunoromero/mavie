@@ -235,110 +235,68 @@ You should see Mavie, usually on a hill. The picture, the words and the buttons 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
 11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If Mavie is asleep and doesn't ask, or you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
-12. Tap that icon, then **Enviar um teste**. A notification should arrive within seconds.
-13. Leave the notification where it is. In Mavie, close **Ajustes** with the **X**, so that you see Mavie again, then lock the iPhone.
-14. Wake the iPhone and tap the notification. Mavie should open **Ajustes** by itself.
-15. Tap **Enviar um teste** again, wait for the notification, but don't tap it. Close **Ajustes**, close the app completely, as in step 9, then tap the notification in Notification Center. Mavie should open on **Ajustes** again.
+12. Tap that icon. Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**.
 
-**Done.** Mavie is on your phone. Next comes the [week-long push test](#week-long-push-test).
+**Done.** Mavie is on your phone. Now see that the [next push arrives](#see-that-pushes-arrive).
 
 ---
 
-## Week-long push test
+## See that pushes arrive
 
-This decides whether Mavie stays a Home Screen app or becomes a native one. It takes a week, and about five minutes of your time. The goal: at least 95% of the pushes arrive within 2 minutes.
+There is nothing to tap for this. Mavie is ready to send you pushes when **Ajustes** says **Ligadas**, as in step 12 above. Whether they arrive shows with the next one of the day:
 
-### Start
-
-1. On the iPhone, open **Mavie** from the Home Screen and tap the right icon at the top (**Ajustes**).
-2. Tap **Enviar um teste** and check that it arrives. If not, fix that first.
-3. Tap **Começar a semana de teste**.
-
-### During the week
-
-- **Use the phone as usual.** Let it lock, and don't keep Mavie open. About 6 pushes come each day, between 10:30 and midnight. You don't have to tap them.
-- **On Home Days, Mavie also asks at 10:30 when you want to move, and calls you a few times around the time you pick, or your usual one if you don't answer.** On some days it offers something small instead, at the same times. If you tap **Mais tarde**, a call also comes half an hour after that. Around 22:00, also on Office Days, it asks whether you ate in a way that did you good, unless you already answered. A push about water can come around 13:00, 17:00 and 21:00, unless you had enough bottles by then or a call to move is close. Neither comes on a day you told Mavie that you aren't feeling well, and both wait for that half hour too. None of these pushes are part of the test or count in its result. The times are those that Mavie comes with; if you changed some under **Ajustes**, those hold instead. The test keeps its own times whatever you set.
-- **Don't open Mavie on another device where you allowed its notifications.** The pushes go to the device that opened it last, so the week would stop measuring your iPhone. If it happens, open Mavie on the iPhone again.
-- **Focus and Do Not Disturb** may hide a push, but it still counts as arrived. That is fine: the test is about delivery.
-- **If you turn the phone off, are without internet or travel by plane,** write down when. Pushes planned in that time will count as late or lost, though it isn't Mavie's fault.
-- **If Mavie says that notifications stopped arriving,** tap the button it shows and write down the day.
-- **Don't set the iPhone's clock by hand.** It may be a little wrong, but changing it can falsify an arrival that Mavie hasn't reported yet. Another time zone is fine.
-- **Don't stop and start the test.** Each start begins a new result, shown separately.
-- Tap a few of them, to see whether opening Mavie that way feels good.
-- **On day 2 or 3, check the CPU time**, as described below. Cloudflare deletes its logs after a few days.
-
-### Compare the two kinds of push
-
-Mavie sends its pushes in two ways. Those of the test week need Mavie to wake up on the iPhone before anything shows. All others, also **Enviar um teste**, are shown by the iPhone itself. If only the first kind comes late, that wake is the likely cause, and going native isn't the only way out.
-
-Only the pushes of the test week are in the list under **Ver cada aviso**. For the others, compare two times yourself, a few times during the week. The table has the times that Mavie starts with. If you changed them in **Ajustes**, yours count:
-
-| Push | Planned for |
+| Push | When it comes |
 | --- | --- |
-| **Enviar um teste** | The moment you tap it |
-| The question, or the offer of something small in its place, on Home Days | 10:30 |
-| The first call for the time you picked, or your usual one | A quarter of an hour before it |
-| The evening's question about how you ate, unless you already answered or are resting | 22:00, or later if you tapped **Mais tarde** just before or a call to move is close |
-| A push about water, unless you had enough by then, are resting, or a call to move is close | 13:00, 17:00 or 21:00, or half an hour after you tapped **Mais tarde** |
-| The test week's **Passei para dar um oi.** | **Previsto**, under **Ver cada aviso** |
+| The question about when you will move, or the offer of something small in its place | On Home Days at 10:30, unless you already answered |
+| The first call to move | On Home Days, a quarter of an hour before the time you picked, or before your usual one |
+| An invitation to drink water | Around 13:00, 17:00 and 21:00, unless you had enough bottles by then or a call to move is close |
+| The question about how you ate | Every day around 22:00, unless you already answered |
 
-1. Leave the notification in Notification Center, and look at the time the iPhone shows on it. A recent one says how long ago it came, so subtract that from the time now.
-2. Compare that with the planned time. More than 2 minutes later is late.
-3. Write down the late ones, with both times and which kind they were. Note too if one only came together with another push.
+These are the times that Mavie comes with. If you changed them in **Ajustes**, yours count. After **Mais tarde**, everything waits for half an hour. On a day that you called off, or after two weeks without opening Mavie, fewer pushes come.
 
-**Enviar um teste** alone proves little: the iPhone is awake while you tap. What counts are pushes that come while it has been locked for a while.
+1. Close Mavie and lock the iPhone.
+2. When the time comes, a notification should show by itself.
+3. Tap it. Mavie should open where the notification leads: the question about how you ate opens that question, and all others open Mavie as usual.
 
-### After the week
+If none comes:
 
-1. Connect to the internet and open Mavie on the iPhone. Wait a few seconds: it reports any arrival it couldn't report before.
-2. Tap the right icon at the top (**Ajustes**) and look under **Resultado do teste**. The big number is the share that arrived within 2 minutes. **Ver cada aviso** lists every push.
-3. Take a screenshot, and write your decision in [issue #14](https://github.com/bruunoromero/mavie/issues/14).
+- **Mavie says above every page that notifications stopped arriving:** tap **Consertar** there, and wait for the next push.
+- **Ajustes** says anything but **Ligadas**: it also says what to do.
+- **You opened Mavie on another device where you allowed its notifications:** pushes go to the device that opened it last. Open Mavie on the iPhone again.
+- **Focus or Do Not Disturb is on:** the iPhone may hide the notification. Look in Notification Center.
+- **None of these:** look for "Push not sent" in the logs of `mavie` in Cloudflare, which say why. [Check the CPU time](#check-the-cpu-time) describes where they are.
 
-| What the list says | What it means |
-| --- | --- |
-| A time under **Enviado** | When Apple accepted the push. Whether it arrived is the next column |
-| A time under **Recebido** | When it reached the iPhone, even if it was locked and you didn't tap |
-| **atrasado** | It arrived more than 2 minutes after the planned time |
-| **não recebido** | It was sent, but the iPhone never reported it |
-| **não enviado** | As far as Mavie knows, it never left. See below for why |
-| **aguardando** | It isn't counted yet, because its 2 minutes aren't over |
+---
 
-All pushes count in the share, also the ones that were never sent. If **não enviado** is what keeps you below 95%, find out why before you decide:
-
-- **Mavie said that notifications stopped arriving:** the iPhone had dropped them, which counts against the web app. Tap **Consertar** as soon as you see that message, and note the day.
-- **Otherwise** the problem is in the backend. Going native would not help; it needs a fix first. The logs described below say "Push not sent" and why.
-
-### Add Mavie again
+## Add Mavie again
 
 The app updates itself, but the iPhone reads two things only when you add the app:
 
 - **The icon.** It may keep an old one on the Home Screen.
 - **A clear top.** An app that was added with a version from before Milestone 11 keeps a pale haze over the top of the picture, and a white clock that is hard to read over a light sky.
 
-To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times, settings, and the test week with its log. Only a note that you are still writing is on the phone alone, so save it first.
+To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times and settings. Only a note that you are still writing is on the phone alone, so save it first.
 
-No pushes arrive meanwhile. While the push test runs, write down when you delete the app and when pushes arrive again, and put both times in [issue #14](https://github.com/bruunoromero/mavie/issues/14). Between midnight and 10:30 you miss no test push.
+No pushes arrive meanwhile.
 
-1. Open **Mavie** from the Home Screen, with internet, and wait a few seconds until you see the usual screen. It now reports the pushes that already arrived. Close it.
-2. Note the time. Hold your finger on the **Mavie** icon, tap **Remover App**, then **Apagar App**, then **Apagar**. The words can be a little different for a web app. Don't choose **Remover da Tela de Início**: Mavie would stay on the phone.
-3. Open your app's address in **Safari**. Don't sign in there.
-4. Wait about ten seconds, then load the page again. Safari may first show an old copy of Mavie, and the iPhone would take the old settings from it.
-5. Do [part 5](#part-5-on-the-iphone) again from step 2, up to step 12. If Mavie doesn't ask about notifications, the button is under the right icon at the top (**Ajustes**). When the test notification arrives, note the time again.
-6. While the push test runs, look at **Semana de teste** in **Ajustes**. It still says **Em andamento**. Don't tap **Começar a semana de teste** or **Parar a semana de teste**.
+1. Hold your finger on the **Mavie** icon, tap **Remover App**, then **Apagar App**, then **Apagar**. The words can be a little different for a web app. Don't choose **Remover da Tela de Início**: Mavie would stay on the phone.
+2. Open your app's address in **Safari**. Don't sign in there.
+3. Wait about ten seconds, then load the page again. Safari may first show an old copy of Mavie, and the iPhone would take the old settings from it.
+4. Do [part 5](#part-5-on-the-iphone) again from step 2 to the end. If Mavie doesn't ask about notifications, the button is under the right icon at the top (**Ajustes**).
 
-### Check the CPU time
+---
+
+## Check the CPU time
 
 Cloudflare's free plan limits how much computing each run may use. Its documentation says 10 ms for requests and 30 seconds for the part of Mavie that sends pushes, but not clearly what holds for that part on the free plan. So look at what really happens:
 
 1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and click **mavie**.
-2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. On Home Days, those from 10:30 and from a quarter of an hour before to a quarter of an hour after your slot, or half an hour after you tapped **Mais tarde**, are usually not about the test, and neither are those at 13:00, 17:00, 21:00 and 22:00 on any day, or at the times you set instead, so pick another.
+2. Click **Observability**. Every run is in the list, and the ones that send pushes have a date and time as their message instead of an address. Cloudflare deletes its logs after a few days.
 3. Click one of those and find `cpuTimeMs`, under `$workers`. That is its CPU time in milliseconds. To see only those runs, add the filter `$workers.eventType` = `alarm`.
 4. Find `outcome` there too. It should say `ok`.
-5. For the whole week at once, click **Metrics** and look at **CPU time**. That mixes the test pushes with Mavie's other pushes and every other request.
+5. For a whole week at once, click **Metrics** and look at **CPU time**. That mixes the pushes with every other request.
 
-Write the usual and the highest value of `cpuTimeMs` in issue #14.
-
-If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts it as **Exceeded CPU limit** under **Errors by outcome**. In Mavie, a test push from that run is normally **não enviado**. It can also have a time under **Recebido** but none under **Enviado**, if it was stopped just after sending.
+If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts it as **Exceeded CPU limit** under **Errors by outcome**. Its push may not have been sent then.
 
 ---
 
@@ -356,7 +314,6 @@ If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts i
 | "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
 | "As notificações estão bloqueadas" | On the iPhone, open **Settings**, then **Notifications**, choose **Mavie** and turn on **Allow Notifications**. Then go back to Mavie |
 | "No iPhone, as notificações só funcionam no app da Tela de Início" | You are in Safari. Open Mavie from the Home Screen |
-| "Não sei se o teste foi enviado" | Try once more. If it repeats, look at the logs of `mavie` in Cloudflare for "Push not sent" |
 | "Não consegui carregar" | Check your connection. If it repeats, open the last run in part 4 and look for **Deployed** |
 
 To replace a value in GitHub, click the pencil next to its name and paste the new one. It reaches the app only after you do part 4 again.

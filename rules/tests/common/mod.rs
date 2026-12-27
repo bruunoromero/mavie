@@ -215,24 +215,6 @@ impl Mavie {
         at.strftime("%Y-%m-%d %H:%M").to_string()
     }
 
-    /// Lets the alarms of other pushes fire until the next one is a test push's, and
-    /// tells when that is. `None` if no test runs any more.
-    pub fn next_test_push(&mut self, mut wake: Option<Timestamp>) -> Option<Zoned> {
-        let time_zone = self.now("2026-12-24 12:00").time_zone().clone();
-        loop {
-            let at = wake?.to_zoned(time_zone.clone());
-            let local_time = at.datetime().to_string();
-            self.screen(&local_time).test_week_ends?;
-            let before = self.stored.clone();
-            let outcome = self.event(&local_time, Event::AlarmFired);
-            if outcome.pushes.iter().any(|push| push.test_push.is_some()) {
-                self.stored = before;
-                return Some(at);
-            }
-            wake = outcome.next_wake;
-        }
-    }
-
     pub fn screen(&self, local_time: &str) -> Screen {
         screen(&self.state(), &self.now(local_time))
     }

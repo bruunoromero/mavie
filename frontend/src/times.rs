@@ -2,7 +2,6 @@
 //! lead there. Beside them are the targets.
 
 use crate::{
-    app::Backend,
     components::{SettingsAction, SettingsGroup, SettingsSection, SettingsText},
     i18n::*,
     pages::Pages,
@@ -11,11 +10,11 @@ use crate::{
 };
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{MovementSlot, Page, Screen, Setting, Settings, WaterTime};
+use mavie_rules::{MovementSlot, Page, Setting, Settings, WaterTime};
 
 /// The page, with the slots first.
 #[component]
-pub fn Times(backend: Backend, changes: Changes) -> impl IntoView {
+pub fn Times(changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let slot = move |label, slot| {
         let saved = changes.saved(move |settings| settings.slot_times.of(slot));
@@ -29,18 +28,6 @@ pub fn Times(backend: Backend, changes: Changes) -> impl IntoView {
     };
     let first_nudges = Settings::first_nudges()
         .map(|minutes| (minutes, t_string!(i18n, times.minutes_before, minutes)));
-    let is_testing = Memo::new(move |_| {
-        let screen = backend.screen;
-        screen.with(|screen| screen.as_ref().is_some_and(Screen::has_pushes_in_silence))
-    });
-    let silence_intro = move || {
-        let text = if is_testing.get() {
-            t_string!(i18n, times.silence_in_test_week)
-        } else {
-            t_string!(i18n, times.silence_intro)
-        };
-        view! { <SettingsText text /> }
-    };
     on_cleanup(move || changes.leave());
 
     view! {
@@ -62,7 +49,7 @@ pub fn Times(backend: Backend, changes: Changes) -> impl IntoView {
             </SettingsSection>
             <SettingsSection title=t_string!(i18n, times.silence)>
                 <SettingsGroup>
-                    {silence_intro}
+                    <SettingsText text=t_string!(i18n, times.silence_intro) />
                     <TimeField
                         label=t_string!(i18n, times.from)
                         changes

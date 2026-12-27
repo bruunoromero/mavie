@@ -257,14 +257,12 @@ pub fn SettingsText(text: impl IntoView + 'static) -> impl IntoView {
 #[component]
 pub fn SettingsAction(
     label: impl IntoView + 'static,
-    #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <button
             class="pressable flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 py-2 text-left font-medium"
-            disabled=disabled
             on:click=on_tap
         >
             <span class="wrap-anywhere">{label}</span>

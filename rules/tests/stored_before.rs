@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use std::{fs, path::Path};
 
 /// What has another name now, or is gone. All else must stay as it was stored.
-const CHANGED: [&str; 11] = [
+const CHANGED: [&str; 12] = [
     "anime",
     "boredom",
     "meeting",
@@ -24,6 +24,7 @@ const CHANGED: [&str; 11] = [
     "resting",
     "set_aside",
     "set_off",
+    "test_weeks",
     "themes",
     "wordings",
 ];
@@ -153,7 +154,7 @@ fn notes_now(list: &Value) -> Value {
 }
 
 #[test]
-fn they_see_the_same_and_the_log_of_their_test_week() {
+fn they_see_the_same_but_nothing_of_their_test_week() {
     for owner in owners() {
         let screen = serde_json::to_value(owner.mavie().screen(&owner.at)).unwrap();
         for (field, now) in screen.as_object().unwrap() {
@@ -165,34 +166,33 @@ fn they_see_the_same_and_the_log_of_their_test_week() {
             };
             assert_eq!(*now, before, "{field} of {}", owner.name);
         }
-        assert_eq!(screen["test_logs"], owner.screen["test_logs"]);
+        for gone in ["test_week_ends", "test_logs"] {
+            assert!(screen.get(gone).is_none(), "{gone} of {}", owner.name);
+        }
     }
 }
 
 #[test]
-fn the_same_pushes_come_at_the_same_times_with_the_same_words() {
+fn the_same_pushes_come_at_the_same_times_with_the_same_words_but_no_test_push() {
     let zone = TimeZone::get(SAO_PAULO).unwrap();
     for owner in owners() {
+        let mut before = owner.pushes.clone();
+        // A test push had a number, before how long each push is worth delivering.
+        before.retain_mut(|push| push.as_array_mut().unwrap().remove(4).is_null());
+        assert!(!before.is_empty());
         let (mut mavie, mut wake) = (owner.mavie(), owner.wake);
         let mut sent = Vec::new();
-        while sent.len() < owner.pushes.len() {
+        while sent.len() < before.len() {
             let at = wake.unwrap();
             let local: DateTime = at.to_zoned(zone.clone()).datetime();
             let outcome = mavie.event(&local.to_string(), Event::AlarmFired);
             wake = outcome.next_wake;
             sent.extend(outcome.pushes.into_iter().map(|push| {
                 let useful_for = push.useful_for.as_secs();
-                json!([
-                    at,
-                    push.message,
-                    push.wording,
-                    push.note,
-                    push.test_push,
-                    useful_for
-                ])
+                json!([at, push.message, push.wording, push.note, useful_for])
             }));
         }
-        let before = json!(owner.pushes).to_string();
+        let before = json!(before).to_string();
         let before = before.replace("nudge_after_meeting", "nudge_after_later");
         assert_eq!(json!(sent).to_string(), before, "{}", owner.name);
     }

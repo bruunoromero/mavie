@@ -47,8 +47,8 @@ jobs:
           fetch-depth: 0 # for the version that is online
       - uses: ./.github/actions/setup
       - run: npm run check
-      # The state of the version that is online must load, or the owner has no Mavie. Test pushes
-      # must stay the same too. Other differences are only shown (docs/stored.md).
+      # The state of the version that is online must load, or the owner has no Mavie. Differences
+      # are only shown (docs/stored.md).
       - name: Live on with what the version online stored
         run: |
           if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then

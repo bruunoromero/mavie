@@ -79,7 +79,6 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         wording: wordings::FIRST,
         opens: Page::Meals,
         useful_for: state.settings.silence.begins_in(now),
-        test_push: None,
         note: None,
     })
 }

@@ -93,9 +93,6 @@ const TRIES: usize = 4;
 const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
 const HISTORY: usize = 16;
-/// The kinds of lines in a record that must never differ, because the owner is measuring with
-/// them whether pushes arrive.
-const NEVER_DIFFERENT: [&str; 2] = ["test_push", "test_log"];
 
 /// The places that are ticked on a screen.
 fn places(screen: &Value) -> Vec<&'static str> {
@@ -267,21 +264,6 @@ impl Owner {
             steps,
             sets,
             updates_before,
-        }
-    }
-
-    /// The same life, but only opening the app where they changed a setting.
-    fn without_settings(&self) -> Self {
-        let steps = self.steps.iter().map(|step| Step {
-            at: step.at.clone(),
-            doing: match &step.doing {
-                it if it.sets() => Doing::Opened,
-                it => it.clone(),
-            },
-        });
-        Self {
-            steps: steps.collect(),
-            ..*self
         }
     }
 
@@ -500,14 +482,11 @@ impl Doing {
             39..=43 | 59..=64 => json!("set_off"),
             44..=46 => shrink(),
             47..=58 => later(),
-            65..=66 => json!("start_test_week"),
-            67 if dice.percent(20) => json!("stop_test_week"),
-            67..=69 => {
+            65..=68 => {
                 let text = format!("nota {number}");
                 json!({ "write_fuel": { "id": number, "text": text, "original": "" } })
             }
-            70 => json!("send_test"),
-            71..=74 => return Self::Phone(dice.below(3)),
+            69..=74 => return Self::Phone(dice.below(3)),
             75 => return Self::PhoneGone(dice.below(3)),
             76..=84 => {
                 let day = yesterday_or_today(dice);
@@ -568,10 +547,6 @@ impl Doing {
 
     fn sets_time(&self) -> bool {
         matches!(self, Self::Action(action) if sets_time(action))
-    }
-
-    fn asks_for_test(&self) -> bool {
-        matches!(self, Self::Action(action) if action == "send_test")
     }
 }
 
@@ -783,7 +758,7 @@ struct Life<'a> {
     used: Date,
     /// The time of the last Nudge for Movement.
     last_nudge: Option<Timestamp>,
-    /// What came on each day by itself, apart from a test week.
+    /// What came on each day.
     came: BTreeMap<Date, Vec<String>>,
     /// What was set on each day that had a push.
     set: BTreeMap<Date, Set>,
@@ -900,11 +875,9 @@ impl<'a> Life<'a> {
         self.look_at_review(false);
         let mut others = 0;
         for push in &pushes {
-            if push.test_push.is_none() {
-                // Only an alarm that is hours late brings the morning's together with another.
-                others += usize::from(!MORNING.contains(&name(push).as_str()));
-                self.check(push);
-            }
+            // Only an alarm that is hours late brings the morning's together with another.
+            others += usize::from(!MORNING.contains(&name(push).as_str()));
+            self.check(push);
         }
         if others > 1 {
             self.problem("two pushes at the same moment");
@@ -954,8 +927,8 @@ impl<'a> Life<'a> {
         if let Some(before) = before_setting {
             self.check_setting(&before);
         }
-        if pushes.len() != usize::from(step.doing.asks_for_test()) {
-            self.problem("a push at once that nobody asked for");
+        if !pushes.is_empty() {
+            self.problem("a push at once");
         }
         let screen = screen(&self.state, &self.now);
         let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
@@ -1093,8 +1066,6 @@ impl<'a> Life<'a> {
             "meal_answer",
             "days_moved",
             "last_celebration",
-            "test_logs",
-            "test_week_ends",
             "note_of_day",
         ];
         if untouched.iter().any(|it| before[it] != after[it]) {
@@ -1169,32 +1140,26 @@ impl<'a> Life<'a> {
         self.state = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
         self.wake = next_wake;
         for push in &pushes {
-            let kind = match push.test_push {
-                Some(_) => "test_push".to_owned(),
-                None => name(push),
-            };
+            let kind = name(push);
             self.totals.count(&kind);
             self.note(&format!("  sent {kind}"));
-            let mut sent = serde_json::to_string(push).unwrap();
-            if push.test_push.is_none() {
-                // Another wording is a difference of its own, so that one doesn't hide the other.
-                sent = without_wording(push);
-                let wording = u64::from(push.wording);
-                let places = places(&screen_json(&self.state, &self.now));
-                let has_note = push.note.is_some();
-                if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
-                    self.problem(problem);
-                }
-                let line = format!("{} {kind} {wording}", self.now);
-                self.record.push(("wording".to_owned(), line));
+            let wording = u64::from(push.wording);
+            let places = places(&screen_json(&self.state, &self.now));
+            let has_note = push.note.is_some();
+            if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
+                self.problem(problem);
             }
+            // Another wording is a difference of its own, so that one doesn't hide the other.
+            let line = format!("{} {kind} {wording}", self.now);
+            self.record.push(("wording".to_owned(), line));
+            let sent = without_wording(push);
             let line = format!("{} {sent} {:?}", self.now, push.useful_for);
             self.record.push((kind.clone(), line));
         }
         pushes
     }
 
-    /// What must hold for every push that comes by itself, apart from those of a test week.
+    /// What must hold for every push.
     fn check(&mut self, push: &Push) {
         let name = name(push);
         let now = self.now.timestamp();
@@ -1220,9 +1185,6 @@ impl<'a> Life<'a> {
         }
         if push.useful_for.is_zero() {
             self.problem("a push that is worth nothing");
-        }
-        if !push.is_declarative() {
-            self.problem("a push that isn't declarative");
         }
         if screen["resting"] == true {
             self.problem("a push on a day of Rest");
@@ -1282,10 +1244,6 @@ impl<'a> Life<'a> {
 
     /// On a day that the owner didn't touch, with alarms on time, all that belongs to it came.
     fn look_back(&mut self, start: &Zoned) {
-        let logs = screen_json(&self.state, &self.now);
-        let logs = logs["test_logs"].to_string();
-        self.record.push(("test_log".to_owned(), logs));
-
         let (first, last) = (day_of(start), day_of(&self.now));
         let days = first.series(1.day()).take_while(|day| *day < last);
         let used: Vec<Date> = self
@@ -1404,14 +1362,6 @@ fn proposes_two_days(screen: &Value) -> bool {
     screen["proposal"] == "two_days" || screen["proposes_two_days"] == true
 }
 
-/// What the owner measures in a test week.
-fn measured(record: &Record) -> Vec<&(String, String)> {
-    let lines = record.iter();
-    lines
-        .filter(|(kind, _)| NEVER_DIFFERENT.contains(&kind.as_str()))
-        .collect()
-}
-
 /// Lines of `kind` that only one of the two versions has.
 fn compare(seed: u64, old: &[(String, String)], new: &Record, totals: &mut Totals) {
     let set = |record: &[(String, String)]| record.iter().cloned().collect::<BTreeSet<_>>();
@@ -1483,14 +1433,6 @@ fn main() -> ExitCode {
             let owner = Owner::new(seed);
             totals.count("owners");
             let (record, handover) = Life::live(&owner, None, &mut totals);
-            if owner.sets && owner.alarms == Alarms::OnTime {
-                let without = owner.without_settings();
-                let (without, _) = Life::live(&without, None, &mut Totals::default());
-                if measured(&record) != measured(&without) {
-                    let example = format!("  owner {seed}");
-                    totals.problem("a test week that goes by a setting", example);
-                }
-            }
             if owner.sets || owner.alarms != Alarms::OnTime {
                 continue;
             }
@@ -1533,9 +1475,7 @@ fn main() -> ExitCode {
             println!("Nothing differs.");
         }
     }
-    let is_measured = |what: &String| NEVER_DIFFERENT.iter().any(|it| what.starts_with(it));
-    let breaks_test_week = differences.problems.keys().any(is_measured);
-    if totals.problems.is_empty() && !breaks_test_week {
+    if totals.problems.is_empty() {
         println!("\nAll of it holds.");
         ExitCode::SUCCESS
     } else {

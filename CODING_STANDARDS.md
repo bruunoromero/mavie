@@ -18,7 +18,7 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 ## Does each word mean one thing?
 
 - One name for one concept, in code, documents and glossary. "Silent" once meant both the quiet hours and a day without an answer.
-- A term of `GLOSSARY.md` means only what it says there. A test push is not a Nudge.
+- A term of `GLOSSARY.md` means only what it says there. The Meal Question's push is not a Nudge.
 - A new concept of the domain without an entry there is a finding.
 
 ## Is it checked where it can break?

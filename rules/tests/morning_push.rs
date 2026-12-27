@@ -76,7 +76,7 @@ fn it_goes_out_at_half_past_ten_on_home_days_only() {
 }
 
 #[test]
-fn it_opens_the_home_and_belongs_to_no_test_week() {
+fn it_opens_the_home() {
     let pushes = alarm(&mut Mavie::new(), "2026-12-25 10:30");
 
     assert_eq!(pushes[0].message, Message::Question);

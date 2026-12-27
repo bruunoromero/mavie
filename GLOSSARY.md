@@ -133,5 +133,5 @@ The one push a week in an **Absence**: Mavie is still there, with strong **Fuel*
 _Avoid_: Reminder, win-back, newsletter
 
 **Silent Hours**:
-The part of the night in which Mavie sends nothing, from 00:00 to 10:30 unless the owner changes it. A test week keeps those two times whatever the owner sets.
+The part of the night in which Mavie sends nothing, from 00:00 to 10:30 unless the owner changes it.
 _Avoid_: Quiet hours, do not disturb, bedtime

@@ -346,7 +346,7 @@ test("nothing that happens during a swipe or a slide leaves a page half open", a
   await isEditor(mavie);
 
   finger = await swipe();
-  await mavie.tapPush("notifications");
+  await mavie.tapPush("settings");
   await mavie.says("Ajustes");
   await mavie.pageRests();
   await finger.rest(200);
@@ -360,7 +360,7 @@ test("nothing that happens during a swipe or a slide leaves a page half open", a
   await mavie.tap("Ajustes");
   const open = mavie.main.getByRole("button", { name: /^Para se mexer/ });
   await open.evaluate((it) => it.click());
-  await mavie.tapPush("notifications");
+  await mavie.tapPush("settings");
   await mavie.pageRests();
   await mavie.says("Ajustes");
   await open.evaluate((it) => it.click());

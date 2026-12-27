@@ -12,8 +12,6 @@ pub enum Problem {
     NotSaved,
     /// The last action no longer makes sense, and trying again won't help.
     TooLate,
-    /// Nobody knows whether the test push was sent, and no screen can tell.
-    MaybeNotSent,
 }
 
 impl Problem {
@@ -37,10 +35,6 @@ impl Problem {
             Self::TooLate => (
                 t_string!(i18n, fuel.too_late.title),
                 t_string!(i18n, fuel.too_late.lead),
-            ),
-            Self::MaybeNotSent => (
-                t_string!(i18n, notifications.not_sent.title),
-                t_string!(i18n, notifications.not_sent.lead),
             ),
         };
         Some(words)

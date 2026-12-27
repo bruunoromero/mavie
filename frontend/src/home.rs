@@ -402,7 +402,7 @@ pub fn Home(
                         <IconButton
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
-                            on_tap=move |_| pages.open(Page::Notifications)
+                            on_tap=move |_| pages.open(Page::Settings)
                         />
                     </nav>
                 </Show>
