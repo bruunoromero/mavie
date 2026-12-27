@@ -35,8 +35,8 @@ pub fn BottleButton(backend: Backend, node_ref: NodeRef<html::Button>) -> impl I
     };
     let level = Signal::derive(move || match count.get() {
         Some((bottles, Some(target))) => f64::from(bottles) / f64::from(target),
-        Some((_, None)) => 1.,
-        None => 0.,
+        Some((1.., None)) => 1.,
+        Some((0, None)) | None => 0.,
     });
     let on_tap = move |_| {
         if let Some(add) = screen.with_untracked(|screen| Some(screen.as_ref()?.add_bottle())) {

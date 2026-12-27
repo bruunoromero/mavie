@@ -12,6 +12,7 @@ use crate::{
     setting_fields::Changes,
     test_week::TestWeek,
     times::TimesAndTargets,
+    vacation::Vacation,
 };
 use leptos::prelude::*;
 use mavie_rules::PushTrouble;
@@ -44,6 +45,7 @@ pub fn Settings(
             <PushLog logs />
             <HomeWeekdaysSetting backend changes />
             <Days backend />
+            <Vacation backend changes />
             <MovementPlacesSetting changes />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />

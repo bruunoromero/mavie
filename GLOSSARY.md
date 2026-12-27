@@ -128,6 +128,10 @@ _Avoid_: Restart, reset, penalty
 At least 14 days without a **Check-in** or any use of the app. Mavie then stops asking and nudging, and only sends the **Weekly Message**. Any use ends it, and nothing the owner sees tells that there was one.
 _Avoid_: Silence, inactivity, churn
 
+**Vacation**:
+The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
+_Avoid_: Holiday, break, pause, away mode
+
 **Weekly Message**:
 The one push a week in an **Absence**: Mavie is still there, with strong **Fuel** if there is any. It asks for nothing.
 _Avoid_: Reminder, win-back, newsletter

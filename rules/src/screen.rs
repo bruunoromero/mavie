@@ -5,7 +5,7 @@ use crate::{
     Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
     Settings, State, TestLog, answer_on, comeback, day_of, days, days_moved, fuel, later,
     later::LaterShown, launch_sequence, nudges, proposal, skip, sky::NIGHT_FROM, timestamp,
-    unanswered_slot, water,
+    unanswered_slot, vacation, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -48,6 +48,8 @@ pub struct Screen {
     pub answer: Option<Answer>,
     /// Whether `answer` is a skip because the owner rests, which covers what they answered.
     pub(crate) resting: bool,
+    /// The first day after the Vacation that today belongs to, if there is one.
+    pub(crate) back_on: Option<Date>,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
     /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
     /// was left.
@@ -111,10 +113,15 @@ impl Screen {
     /// The places for flowers on the hill, in order, and whether each is in bloom or a bud.
     ///
     /// There is always a bud for today until the owner moved, so that undoing the check-in
-    /// finds one again. It says nothing about the days before, and neither may anything else.
+    /// finds one again. It says nothing about the days before, and neither may anything else. In a
+    /// Vacation nothing is to come, so there are no buds.
     pub fn flowers(&self) -> Vec<bool> {
         let today = usize::from(!self.checked_in);
-        let places = usize::from(self.settings.movement_target()).max(self.days_moved + today);
+        let places = if self.is_on_vacation() {
+            self.days_moved
+        } else {
+            usize::from(self.settings.movement_target()).max(self.days_moved + today)
+        };
         (0..places).map(|place| place < self.days_moved).collect()
     }
 
@@ -207,6 +214,9 @@ impl Screen {
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
             }
+            // Only a day that is still ahead can be shown as the day back.
+            Action::GoOnVacation { back } => *back > self.day && self.back_on != Some(*back),
+            Action::EndVacation => self.is_on_vacation(),
             _ if !self.is_for(at) => false,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
@@ -218,7 +228,9 @@ impl Screen {
             // It does nothing after a check-in, which the screen shows.
             Action::TakeBackShrink => self.is_tiny && !self.checked_in,
             // These hide a Later, so nothing proves that it is missing.
-            Action::Later if self.checked_in || self.is_office_day() => false,
+            Action::Later if self.checked_in || self.is_on_vacation() || self.is_office_day() => {
+                false
+            }
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
             Action::StartTestWeek => self.test_week_ends.is_none(),
             Action::StopTestWeek => self.test_week_ends.is_some(),
@@ -266,6 +278,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days: days::flippable(state, day_of(now)),
         answer: answer_on(state, day_of(now)),
         resting: skip::is_resting(state, day_of(now)),
+        back_on: vacation::back_on(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),

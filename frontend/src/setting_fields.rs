@@ -18,13 +18,16 @@ use mavie_rules::{Action, Clash, Conflict, Setting, Settings};
 pub struct Changes {
     backend: Backend,
     /// One request runs at a time, and none of these may get lost meanwhile.
-    waiting: RwSignal<Vec<Setting>>,
+    waiting: RwSignal<Vec<Action>>,
     /// The last one that couldn't be, as long as it stands.
     conflict: RwSignal<Option<(Setting, Conflict)>>,
     /// What the owner wanted last, unless they left it.
     latest: StoredValue<Option<Setting>>,
     /// Whether a field holds something that they typed and didn't leave yet.
     is_typed: RwSignal<bool>,
+    /// Whether the field for the day back from a Vacation holds another one than what is saved. A
+    /// day that they only chose stays there until they start.
+    pub is_day_open: RwSignal<bool>,
 }
 
 impl Changes {
@@ -36,6 +39,7 @@ impl Changes {
             conflict: RwSignal::new(None),
             latest: StoredValue::new(None),
             is_typed: RwSignal::new(false),
+            is_day_open: RwSignal::new(false),
         };
         Effect::new(move |_| {
             let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());
@@ -49,7 +53,12 @@ impl Changes {
     pub fn want(self, setting: Setting) {
         self.latest.set_value(Some(setting));
         self.conflict.set(None);
-        self.waiting.update(|waiting| waiting.push(setting));
+        self.want_action(Action::Set(setting));
+    }
+
+    /// Something else than a setting, which may follow one right away.
+    pub fn want_action(self, action: Action) {
+        self.waiting.update(|waiting| waiting.push(action));
     }
 
     fn save_next(self) {
@@ -62,9 +71,11 @@ impl Changes {
         let Some(next) = next else {
             return;
         };
-        match settings.conflict(next) {
-            Some(conflict) => self.conflict.set(Some((next, conflict))),
-            None => self.backend.act(Action::Set(next)),
+        match next {
+            Action::Set(setting) if let Some(conflict) = settings.conflict(setting) => {
+                self.conflict.set(Some((setting, conflict)));
+            }
+            next => self.backend.act(next),
         }
     }
 
@@ -89,7 +100,7 @@ impl Changes {
             // Below a switch there is nothing to answer, and nothing was typed.
             clash.is_some_and(|clash| clash != Clash::NoPlaceLeft)
         });
-        self.is_typed.get() | is_waiting | has_conflict
+        self.is_typed.get() | self.is_day_open.get() | is_waiting | has_conflict
     }
 
     /// What couldn't be, if it is about the same as `about`, whose value doesn't matter.
@@ -111,7 +122,7 @@ impl Changes {
     }
 }
 
-const FIELD: &str = "min-h-11 min-w-0 rounded-card border-2 border-line bg-sheet px-3 text-right tabular-nums outline-none focus:border-ink";
+pub const FIELD: &str = "min-h-11 min-w-0 rounded-card border-2 border-line bg-sheet px-3 text-right tabular-nums outline-none focus:border-ink";
 
 /// A name and its field, which carries that name too: a `select` would add all its choices to it.
 /// Below them is what Mavie says if it can't be. `reset` puts back what is saved.
@@ -170,11 +181,30 @@ fn Field(
             }
             None => leave.into_any(),
         };
-        Some(view! {
-            <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {instead_of_it}</p>
-            <div class="mt-2 grid pb-1.5">{answers}</div>
-        })
+        Some(
+            view! {
+                <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {instead_of_it}</p>
+                <div class="mt-2 grid pb-1.5">{answers}</div>
+            }
+            .into_any(),
+        )
     };
+    view! {
+        <FieldRow label place explanation>
+            {children()}
+        </FieldRow>
+    }
+}
+
+/// A name and its field, and below them what Mavie says about it, if anything.
+#[component]
+pub fn FieldRow(
+    label: &'static str,
+    /// Where the focus goes when an answer to that goes away under the finger.
+    place: NodeRef<html::Div>,
+    explanation: impl Fn() -> Option<AnyView> + Send + 'static,
+    children: Children,
+) -> impl IntoView {
     view! {
         <div node_ref=place tabindex="-1" class="py-1.5 outline-none">
             <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">

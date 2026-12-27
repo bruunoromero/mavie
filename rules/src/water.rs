@@ -33,7 +33,7 @@ pub enum BottleResponse {
     First,
     /// It reached the target.
     Target,
-    /// Beyond it.
+    /// Beyond it, or simply another one in a Vacation.
     More,
 }
 
@@ -60,10 +60,10 @@ impl Screen {
     }
 
     /// How many bottles to show today's against. Beyond the target there is nothing left to
-    /// measure, so the count stands alone.
+    /// measure, and in a Vacation nothing may seem to be missing, so the count stands alone.
     pub fn bottles_target(&self) -> Option<u8> {
         let target = self.settings.water_target;
-        (self.bottles <= target).then_some(target)
+        (self.bottles <= target && !self.is_on_vacation()).then_some(target)
     }
 
     /// What Mavie says now that this newer screen shows that `action` was saved, if it added
@@ -74,6 +74,9 @@ impl Screen {
         };
         let is_saved = *day == self.day && self.bottles == bounded(*makes);
         is_saved.then_some(match self.bottles.cmp(&self.settings.water_target) {
+            // There is no target to speak of.
+            _ if self.is_on_vacation() && self.bottles > 1 => BottleResponse::More,
+            _ if self.is_on_vacation() => BottleResponse::First,
             Ordering::Less => BottleResponse::First,
             Ordering::Equal => BottleResponse::Target,
             Ordering::Greater => BottleResponse::More,

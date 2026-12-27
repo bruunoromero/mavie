@@ -174,6 +174,8 @@ struct Owner {
     steps: Vec<Step>,
     /// Whether they ever change a setting. Then an older version may do something else.
     sets: bool,
+    /// Whether they ever go on Vacation, which an older version doesn't know.
+    goes_away: bool,
     /// The step before which a newer version takes over from the one it is compared with.
     updates_before: usize,
 }
@@ -186,6 +188,7 @@ impl Owner {
         let alarms = alarms[[0, 0, 1, 2][dice.below(4) as usize]];
         let travels = dice.percent(30);
         let sets = dice.percent(40);
+        let goes_away = dice.percent(30);
         // They have a phone, use the app all the same, and hardly ever say a word about Movement.
         let ignores = dice.percent(30);
         // Some stay for months, for what needs that. They rest and do less, or few of their weeks
@@ -218,6 +221,8 @@ impl Owner {
                 Doing::Phone(0)
             } else if sets && dice.percent(15) {
                 Doing::Action(json!({ "set": setting(&mut dice) }))
+            } else if goes_away && dice.percent(6) {
+                Doing::Action(vacation(&mut dice, day_of(&now)))
             } else if ignores && dice.percent(95) {
                 Doing::draw_without_movement(&mut dice, day_of(&now))
             } else if stays && dice.percent(15) {
@@ -266,6 +271,7 @@ impl Owner {
             alarms,
             steps,
             sets,
+            goes_away,
             updates_before,
         }
     }
@@ -299,6 +305,17 @@ impl Owner {
         };
         (wake + late, dice.percent(20))
     }
+}
+
+/// Goes on one, changes its day back or ends it, whether or not there is one. Some days can't be.
+fn vacation(dice: &mut Dice, today: Date) -> Value {
+    let days = match dice.below(10) {
+        0..=2 => return json!("end_vacation"),
+        3 => [-1, 0, 400][dice.below(3) as usize],
+        4 => 20 + dice.below(40) as i64,
+        _ => 1 + dice.below(9) as i64,
+    };
+    json!({ "go_on_vacation": { "back": (today + days.days()).to_string() } })
 }
 
 /// Ticks some places and no others, one after the other.
@@ -787,6 +804,8 @@ struct Life<'a> {
     came: BTreeMap<Date, Vec<String>>,
     /// What was set on each day that had a push.
     set: BTreeMap<Date, Set>,
+    /// The days back of all Vacations, by the day each began on.
+    vacations: BTreeMap<Date, Date>,
     /// Days that something other than an alarm happened on, or that travelling touched.
     eventful: BTreeSet<Date>,
     /// The bottles and the answer about meals, as the owner knows them.
@@ -827,6 +846,7 @@ impl<'a> Life<'a> {
             last_nudge: None,
             came: BTreeMap::new(),
             set: BTreeMap::new(),
+            vacations: BTreeMap::new(),
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
@@ -899,6 +919,9 @@ impl<'a> Life<'a> {
         self.look_at_places();
         self.look_at_review(false);
         let mut others = 0;
+        if self.is_away() && !pushes.is_empty() {
+            self.problem("a push during a Vacation");
+        }
         for push in &pushes {
             if push.test_push.is_none() {
                 // Only an alarm that is hours late brings the morning's together with another.
@@ -953,6 +976,10 @@ impl<'a> Life<'a> {
         self.look_at_review(step.doing.is_use());
         if let Some(before) = before_setting {
             self.check_setting(&before);
+        }
+        let is_covered = screen_json(&self.state, &self.now)["back_on"].is_string();
+        if is_covered != self.is_away() {
+            self.problem("a Vacation that isn't as the owner said");
         }
         if pushes.len() != usize::from(step.doing.asks_for_test()) {
             self.problem("a push at once that nobody asked for");
@@ -1087,6 +1114,7 @@ impl<'a> Life<'a> {
             "checked_in",
             "answer",
             "resting",
+            "back_on",
             "set_off",
             "is_tiny",
             "bottles",
@@ -1146,6 +1174,23 @@ impl<'a> Life<'a> {
     }
 
     fn learn(&mut self, action: &Value, today: Date) {
+        if let Some(it) = action.get("go_on_vacation") {
+            let back = it["back"].as_str().unwrap().parse().unwrap();
+            // No other day can be the day back.
+            if today < back && back <= today + 1.year() {
+                let began = self.runs_since().unwrap_or(today);
+                self.vacations.insert(began, back);
+            }
+        }
+        if action == "end_vacation"
+            && let Some(began) = self.runs_since()
+        {
+            if today <= began {
+                self.vacations.remove(&began);
+            } else {
+                self.vacations.insert(began, today);
+            }
+        }
         let is_today = |it: &Value| it["day"] == today.to_string();
         if let Some(it) = action.get("add_bottle").filter(|it| is_today(it)) {
             self.bottles.insert(today, it["makes"].as_u64().unwrap());
@@ -1156,6 +1201,16 @@ impl<'a> Life<'a> {
         if action.get("answer_meals").is_some_and(is_today) {
             self.ate.insert(today);
         }
+    }
+
+    /// The day on which the Vacation began that runs now.
+    fn runs_since(&self) -> Option<Date> {
+        let (began, back) = self.vacations.last_key_value()?;
+        (day_of(&self.now) < *back).then_some(*began)
+    }
+
+    fn is_away(&self) -> bool {
+        self.runs_since().is_some()
     }
 
     /// Stores the state and reads it back, as the backend does.
@@ -1299,6 +1354,11 @@ impl<'a> Life<'a> {
             self.totals.count("days");
             let last_used = used.iter().filter(|it| **it <= day).max().unwrap_or(&first);
             let is_absent = (day - *last_used).get_days() >= ABSENT_AFTER_DAYS;
+            let mut vacations = self.vacations.iter();
+            if vacations.any(|(began, back)| (*began..*back).contains(&day)) {
+                self.totals.count("days of a Vacation");
+                continue;
+            }
             // The first day after an update can be half over.
             let is_plain = day > first + 1.day() && !self.eventful.contains(&day) && !is_absent;
             if self.owner.alarms != Alarms::OnTime || !is_plain {
@@ -1491,7 +1551,7 @@ fn main() -> ExitCode {
                     totals.problem("a test week that goes by a setting", example);
                 }
             }
-            if owner.sets || owner.alarms != Alarms::OnTime {
+            if owner.sets || owner.goes_away || owner.alarms != Alarms::OnTime {
                 continue;
             }
             if is_recording {

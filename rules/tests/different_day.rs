@@ -9,7 +9,7 @@ use mavie_rules::{
     DayKind::Office,
     DifferentDay::{self, AlreadyStarted, AtOffice, NotToday},
     Habit::Movement,
-    MovementSlot::{AfterWork, Lunch},
+    MovementSlot::{AfterWork, BeforeWork, Lunch},
     Situation::{self, Comeback, Night, Planned, Question},
 };
 
@@ -28,7 +28,7 @@ fn after(actions: &[Action], at: &str) -> Mavie {
 }
 
 #[test]
-fn it_is_there_wherever_mavie_asks_for_a_time() {
+fn it_is_there_when_mavie_asks_for_a_time_and_when_a_planned_one_changes() {
     let all = [NotToday, AtOffice, AlreadyStarted];
     let at = "2026-12-25 09:00";
 
@@ -39,10 +39,24 @@ fn it_is_there_wherever_mavie_asks_for_a_time() {
     let planned = after(&[pick(Lunch)], at);
     assert_eq!(planned.situation(at), Planned(Lunch));
     assert_eq!(offered(&planned, at), all);
+}
 
-    let later = after(&[SetOff, Later], at);
+#[test]
+fn only_a_planned_time_can_be_changed_to_a_different_day() {
+    let at = "2026-12-25 09:00";
+    let choices = |mavie: &Mavie| mavie.screen(at).slots_to_change_to(&mavie.now(at));
+
+    // The current time is among the choices, and leads back with a tap.
+    let planned = after(&[pick(Lunch)], at);
+    assert_eq!(choices(&planned), [BeforeWork, Lunch, AfterWork]);
+    assert_eq!(planned.screen(at).slot(), Some(Lunch));
+    assert_eq!(offered(&planned, at), [NotToday, AtOffice, AlreadyStarted]);
+
+    // After a Later it isn't, so the one quiet action has to lead back.
+    let later = after(&[pick(Lunch), SetOff, Later], at);
     assert_eq!(later.situation(at), Situation::Later);
-    assert_eq!(offered(&later, at), all);
+    assert_eq!(choices(&later), [BeforeWork, AfterWork]);
+    assert_eq!(offered(&later, at), []);
 }
 
 #[test]

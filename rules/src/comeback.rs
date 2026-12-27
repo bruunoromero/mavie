@@ -8,6 +8,7 @@ use crate::{
     nudge_notes::shorten,
     skip,
     turns::Turns,
+    vacation,
 };
 use jiff::{ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -48,10 +49,12 @@ pub(crate) fn note_in_push(state: &State, today: Date) -> Option<String> {
 }
 
 /// Must come before any change of the notes, or today's could change too. In an Absence nobody
-/// sees the note, so its turn waits for the Weekly Message, or for the owner.
+/// sees the note, so its turn waits for the Weekly Message, or for the owner. In a Vacation it
+/// waits for the end of that.
 pub(crate) fn remember_note(state: &mut State, now: &Zoned) {
     let today = day_of(now);
-    if is_due(state, today) && !absence::is_absent(state, today) {
+    let is_seen = !absence::is_absent(state, today) && !vacation::is_away(state, today);
+    if is_due(state, today) && is_seen {
         take_note(state, today);
     }
 }
