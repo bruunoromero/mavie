@@ -131,13 +131,15 @@ for (const width of WIDTHS) {
       ["Voltar", QUESTION, "higher"],
       ["19:00 Depois", "Combinado: às 19:00"],
       ["Mudar o horário", "Qual horário fica melhor?", width < 400 && "higher"],
-      ["Deixar como está", "Combinado: às 19:00"],
+      ["19:00 Depois", "Combinado: às 19:00"],
       ["Já quero ir", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
       [SMALLER, "10 minutos bastam."],
       ["Voltar", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
       [LATER, "Combinado!"],
+      ["Mudar o horário", "Qual horário fica melhor?", width < 400 && "higher"],
+      ["Deixar como está", "Combinado!"],
       ["Já posso ir", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
       [SKIP, "Tudo bem, hoje não."],
@@ -229,7 +231,7 @@ test("another change in the middle of a glide goes on from there", async ({ mavi
   const { panel } = await measure(page);
   expect(panel).toBeLessThan(before.panel);
   // What came can be tapped before it is there.
-  const { x, y, width, height } = await mavie.button("Deixar como está").boundingBox();
+  const { x, y, width, height } = await mavie.button("19:00 Depois").boundingBox();
   const glide = await watchGlide(page);
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   const seen = await glide();

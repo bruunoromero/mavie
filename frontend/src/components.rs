@@ -158,6 +158,9 @@ pub fn Choice(
     /// Of a word or two, in smaller letters, so that three fit side by side.
     #[prop(optional)]
     is_short: bool,
+    /// Whether it is what holds already. The outline and the tick take no room.
+    #[prop(optional)]
+    is_current: bool,
     #[prop(into)] label: String,
     /// What it means, or what follows.
     detail: impl IntoView + 'static,
@@ -169,8 +172,9 @@ pub fn Choice(
             class=if is_short {
                 "pressable min-h-14.5 grow rounded-action bg-card px-1 py-2 text-center text-small font-medium"
             } else {
-                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere"
+                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere aria-[current]:inset-ring-2 aria-[current]:inset-ring-ink"
             }
+            aria-current=is_current.then_some("true")
             disabled=disabled
             on:click=on_tap
         >
@@ -178,7 +182,25 @@ pub fn Choice(
                 "block text-lead font-semibold"
             } else {
                 "block text-button"
-            }>{label}</span>
+            }>
+                <span class="relative">
+                    {is_current
+                        .then(|| {
+                            view! {
+                                <svg
+                                    class="absolute top-1/2 right-full mr-1 size-4 -translate-y-1/2 fill-none stroke-current"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="4"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M4 13l5 5L20 6" />
+                                </svg>
+                            }
+                        })} {label}
+                </span>
+            </span>
             " "
             {detail}
         </button>

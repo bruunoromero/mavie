@@ -65,7 +65,7 @@ enum Topic {
     Now(Situation),
     /// From this situation.
     ChangeSlot(Situation),
-    /// From this situation, or from changing its slot.
+    /// From this situation, or from changing its planned slot.
     Different(Situation),
     /// From this situation.
     CannotNow(Situation),
@@ -626,15 +626,16 @@ fn actions(
         let on_tap = move |_| detour.set(Some(Detour::Different));
         view! { <QuietAction label=t_string!(i18n, question.different) disabled=busy on_tap /> }
     };
-    let choices = move |slots, is_changing| {
+    // Picking the current one only leads back.
+    let choices = move |slots, current: Option<MovementSlot>| {
         let pick = move |picked| {
-            if is_changing && slot == Some(picked) {
+            if current == Some(picked) {
                 detour.set(None);
             } else {
                 backend.act(Action::Answer(Answer::Slot(picked)));
             }
         };
-        view! { <Slots slots times=slot_times disabled=busy on_pick=pick /> }
+        view! { <Slots slots times=slot_times current disabled=busy on_pick=pick /> }
     };
     let short = move |label: &'static str, detail: Option<&'static str>, action: Action| {
         let on_tap = move |_| backend.act(action.clone());
@@ -693,14 +694,13 @@ fn actions(
     let situation = match topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
-            // Side by side, so that the panel stays as high as at any other step.
-            return view! {
-                {choices(other_slots, true)}
-                <div class="flex flex-wrap *:grow">
-                    {different()} {go_back(t_string!(i18n, question.keep))}
-                </div>
-            }
-            .into_any();
+            // Only one of them. Where the first is offered, the current slot leads back.
+            let quiet = if different_days.is_empty() {
+                go_back(t_string!(i18n, question.keep)).into_any()
+            } else {
+                different().into_any()
+            };
+            return view! { {choices(other_slots, slot)} {quiet} }.into_any();
         }
         Topic::Different(_) => return differ(different_days).into_any(),
         Topic::CannotNow(_) => return ways_out().into_any(),
@@ -710,7 +710,7 @@ fn actions(
         }
     };
     match situation {
-        Situation::Question => view! { {choices(slots, false)} {different()} }.into_any(),
+        Situation::Question => view! { {choices(slots, None)} {different()} }.into_any(),
         Situation::Comeback => view! { {begin()} {different()} }.into_any(),
         Situation::Started => {
             quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()

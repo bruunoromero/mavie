@@ -118,6 +118,9 @@ test("VoiceOver hears what takes the place of a tapped answer", async ({ mavie }
   await hears("Combinado! Quando der, me avisa aqui.");
   await mavie.tap("Mudar o horário");
   await hears("Qual horário fica melhor? Dá para mudar depois.");
+  await mavie.tap("19:00 Depois");
+  await hears("Combinado: às 19:00 Até lá, o dia é seu.");
+  await mavie.tap("Mudar o horário");
   await mavie.tap("Hoje é diferente");
   await hears("Como é hoje? Eu me ajeito.");
   await mavie.tap("Hoje não");
@@ -134,7 +137,21 @@ test("a day is planned, changed, skipped and started", async ({ mavie }) => {
 
   await mavie.tap("Mudar o horário");
   await mavie.says("Qual horário fica melhor?");
-  expect((await mavie.screen()).answer).toEqual({ slot: "lunch" });
+  const times = ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"];
+  await mavie.offers(times);
+  // The current one says so, not by its colour alone, and leads back.
+  const current = mavie.main.locator("[aria-current]");
+  await expect(current).toHaveAccessibleName("13:00 Almoço");
+  await expect(current.locator("svg")).toBeVisible();
+  await mavie.tap("Hoje é diferente");
+  await mavie.says("Como é hoje?");
+  await mavie.tap("Voltar");
+  await mavie.offers(times);
+  const before = await mavie.state();
+  await mavie.tap("13:00 Almoço");
+  await mavie.says("Combinado: às 13:00");
+  expect(await mavie.state()).toEqual(before);
+  await mavie.tap("Mudar o horário");
   await mavie.tap("19:00 Depois");
   await mavie.says("Combinado: às 19:00");
 
