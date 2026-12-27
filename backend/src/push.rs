@@ -141,7 +141,7 @@ fn push_service(subscription: &Subscription) -> Option<Url> {
     let url = Url::parse(&subscription.endpoint).ok()?;
     // Lets a fake push service on the same computer stand in for the real ones.
     #[cfg(debug_assertions)]
-    if url.host_str() == Some("localhost") {
+    if url.host_str() == Some("127.0.0.1") {
         return Some(url);
     }
     let host = url.host_str()?;
