@@ -50,6 +50,9 @@ pub struct Screen {
     pub(crate) resting: bool,
     /// The first day after the Vacation that today belongs to, if there is one.
     pub(crate) back_on: Option<Date>,
+    /// Whether today is the day back from one, and the welcome isn't over. When to say it is up to
+    /// [`Screen::welcomes_back`].
+    pub(crate) is_welcome: bool,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
     /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
     /// was left.
@@ -279,6 +282,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         answer: answer_on(state, day_of(now)),
         resting: skip::is_resting(state, day_of(now)),
         back_on: vacation::back_on(state, day_of(now)),
+        is_welcome: vacation::welcomes_on(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),

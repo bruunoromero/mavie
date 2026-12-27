@@ -5,7 +5,10 @@ mod common;
 use common::{Mavie, answer, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Rest, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{
+        self, CheckIn, EndVacation, GoOnVacation, Later, Rest, SetOff, Shrink, TakeBackSkip,
+        UndoCheckIn,
+    },
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -60,6 +63,11 @@ fn lived(weeks: &[usize]) -> Mavie {
     mavie.event(&format!("{FIRST_DAY} 09:00"), AppOpened);
     live(&mut mavie, FIRST_WEEK, weeks);
     mavie
+}
+
+fn go_until(back: &str) -> Action {
+    let back = back.parse().unwrap();
+    GoOnVacation { back }
 }
 
 fn answered(mavie: &mut Mavie, at: &str, answer: Setting) {
@@ -128,6 +136,43 @@ fn a_week_with_rest_is_left_out() {
         let proposal = proposed_on(&mut mavie, "2027-02-01");
         assert_eq!(proposal.filter(|it| *it == TwoDays), last);
     }
+}
+
+#[test]
+fn every_week_that_a_vacation_touches_is_left_out() {
+    // The second week, from the 4th to the 10th, would make it half of them.
+    for (from, back, is_left_out) in [
+        ("2027-01-04", "2027-01-05", true),
+        ("2027-01-06", "2027-01-08", true),
+        ("2027-01-10", "2027-01-11", true),
+        // Turned off on the day it began.
+        ("2027-01-06", "2027-01-06", false),
+    ] {
+        let mut mavie = lived(&[3]);
+        mavie.owner(&format!("{from} 08:00"), go_until("2027-01-20"));
+        mavie.owner(&format!("{back} 08:00"), EndVacation);
+        live(&mut mavie, "2027-01-04", &[3, 0, 0]);
+        let proposal = proposed_on(&mut mavie, REVIEW);
+        assert_ne!(proposal, Some(TwoDays), "{from}");
+        live(&mut mavie, REVIEW, &[0]);
+        let is_due = proposed_on(&mut mavie, "2027-02-01") == Some(TwoDays);
+        assert_eq!(is_due, is_left_out, "{from} until {back}");
+    }
+}
+
+#[test]
+fn the_weeks_around_several_vacations_count() {
+    // From a Friday until a Monday three weeks later, and used again only that Wednesday.
+    let mut mavie = lived(&[0]);
+    mavie.owner("2027-01-08 09:00", go_until("2027-01-25"));
+    mavie.event("2027-01-27 09:00", AppOpened);
+    live(&mut mavie, "2027-02-01", &[0]);
+    // And one more, which leaves out a single week.
+    mavie.owner("2027-02-10 09:00", go_until("2027-02-11"));
+    assert_ne!(proposed_on(&mut mavie, "2027-02-15"), Some(TwoDays));
+    live(&mut mavie, "2027-02-15", &[0]);
+
+    assert_eq!(proposed_on(&mut mavie, "2027-02-22"), Some(TwoDays));
 }
 
 #[test]

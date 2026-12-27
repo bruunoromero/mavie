@@ -1,7 +1,7 @@
 //! The Target Review: once, after four full weeks, Mavie may propose a lower target for Movement.
 //! Nothing the owner sees tells what it goes by.
 
-use crate::{Proposal, State, days_moved, skip};
+use crate::{Proposal, State, days_moved, skip, vacation};
 use jiff::{ToSpan, civil::Date};
 use std::ops::RangeInclusive;
 
@@ -39,8 +39,11 @@ fn full_weeks(state: &State, today: Date) -> impl Iterator<Item = RangeInclusive
         .take_while(move |week| *week.end() < today)
 }
 
-/// Whether the owner could go by their target in that week: neither Rest nor an Absence is in it.
+/// Whether the owner could go by their target in that week: neither Rest, nor a Vacation, nor
+/// an Absence is in it.
 fn counts(state: &State, week: &RangeInclusive<Date>) -> bool {
     let mut days = week.start().series(1.day()).take(7);
-    !days.any(|day| skip::is_resting(state, day)) && !state.absences.touch(week)
+    !days.any(|day| skip::is_resting(state, day))
+        && !vacation::touches(state, week)
+        && !state.absences.touch(week)
 }

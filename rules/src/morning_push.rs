@@ -108,7 +108,6 @@ fn message(state: &State, day: Date) -> Option<Message> {
 fn is_weekly_due(state: &State, day: Date) -> bool {
     let last = state.morning_push.last_weekly;
     absence::is_absent(state, day)
-        && !vacation::is_away(state, day)
         && (days::kind(state, day) == DayKind::Home || !state.settings.home_weekdays.has_any())
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }

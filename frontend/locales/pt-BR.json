@@ -210,6 +210,7 @@
     "title": "Boas férias!",
     "lead": "Aproveita. A gente se vê dia {{ day }}.",
     "end": "Já voltei",
+    "welcome": "Que bom que você voltou!",
     "day": "{{ day }} de {{ month }}",
     "first": "1º",
     "months": {

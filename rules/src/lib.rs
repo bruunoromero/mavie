@@ -310,6 +310,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
     comeback::remember_note(&mut state, now);
+    let welcoming = vacation::situation_to_welcome(&state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             let check_in = CheckIn::today(habit, now);
@@ -400,6 +401,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     nudges::plan(&mut state, now);
     meal_push::plan(&mut state, now);
     water_nudges::plan(&mut state, now);
+    vacation::end_welcome(&mut state, welcoming, now);
     if is_use {
         proposal::make(&mut state, now);
     }

@@ -96,6 +96,8 @@ struct Today {
     calls_again_at: Option<Time>,
     /// Whether the question is a good morning too.
     is_good_morning: bool,
+    /// Whether Mavie is glad to have the owner back from a Vacation.
+    welcomes_back: bool,
     /// Whether the slot of the first step has come.
     slot_came: bool,
     /// Whether Mavie offers to call again after "later".
@@ -223,6 +225,7 @@ pub fn Home(
                     promises_nudge: screen.promises_nudge(push_trouble.get(), &now),
                     calls_again_at: screen.calls_again_at(push_trouble.get(), &now),
                     is_good_morning: screen.says_good_morning(&now),
+                    welcomes_back: screen.welcomes_back(&now),
                     slot_came: screen.slot_came(&now),
                     can_call_later: screen.can_call_later(push_trouble.get(), &now),
                     slot: screen.slot(),
@@ -436,6 +439,25 @@ pub fn Home(
 
 /// What Mavie says when nothing is wrong.
 fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
+    let (title, lead) = words_of_topic(i18n, today);
+    let Topic::Now(situation) = today.topic else {
+        return (title, lead);
+    };
+    if !today.welcomes_back {
+        return (title, lead);
+    }
+    // The welcome takes the place of the title, but the times below need their question.
+    let lead = match lead {
+        Some(lead) if situation == Situation::Question => {
+            Some(format!("{} {lead}", t_string!(i18n, question.ask)))
+        }
+        lead => lead,
+    };
+    (t_string!(i18n, vacation.welcome).to_owned(), lead)
+}
+
+/// The same without a welcome.
+fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
     let start = |slot| clock_time(today.slot_times.of(slot));
     let situation = match today.topic {
         Topic::Now(situation) => situation,

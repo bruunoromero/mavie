@@ -3,6 +3,7 @@ import { FRIDAY, expect, isUpdated, openBeforeUpdate, test } from "./mavie.mjs";
 
 const TITLE = "Boas férias!";
 const QUESTION = "Quando a gente se mexe hoje?";
+const WELCOME = "Que bom que você voltou!";
 const AWAY = { vacations: [{ from: FRIDAY, back: "2026-12-29" }] };
 const CANNOT_BE = "Esse dia não dá. Pode ser de amanhã até daqui a um ano.";
 const START = "Começar as férias";
@@ -51,7 +52,7 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   await mavie.tap("Já voltei");
   await expect(mavie.button(START)).toBeVisible();
   await mavie.tap("Fechar");
-  await mavie.says(QUESTION);
+  await mavie.says(WELCOME);
 });
 
 test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {
@@ -138,5 +139,29 @@ test("it ends by itself, also in an open app", async ({ mavie }) => {
   await mavie.passUntil("2026-12-29 04:01");
   await expect(mavie.button("Já voltei")).toHaveCount(0);
   await mavie.passUntil("2026-12-29 09:00");
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says(WELCOME);
+  await expect(mavie.main.getByText(`${QUESTION} Sem resposta, fica às 19:00.`, { exact: true })).toBeVisible();
+
+  // Once there was an answer, the question is the usual one again.
+  await mavie.tap("19:00 Depois");
+  await mavie.says("Combinado: às 19:00");
+  await mavie.passUntil("2026-12-30 09:00");
+  await mavie.says("Hoje é dia de escritório.");
+});
+
+test("an Office Day and one without a slot left welcome the owner too", async ({ mavie }) => {
+  await mavie.setUp("2026-12-28 12:00", AWAY);
+  await mavie.open();
+  await mavie.tap("Já voltei");
+  await mavie.says(WELCOME);
+  await expect(mavie.main.getByText("Hoje a gente só cuida da água e da comida.", { exact: true })).toBeVisible();
+  // Another answer is another situation, and there is no second welcome.
+  await mavie.tap("Hoje estou em casa");
+  await mavie.says(QUESTION);
+
+  await mavie.setUp("2026-12-26 19:30", AWAY);
+  await mavie.open();
+  await mavie.tap("Já voltei");
+  await mavie.says(WELCOME);
+  await expect(mavie.main.getByText("Do jeito que der. Começar já vale.", { exact: true })).toBeVisible();
 });

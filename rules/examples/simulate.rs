@@ -52,6 +52,8 @@ const WATER: [&str; 3] = ["water_midday", "water_afternoon", "water_evening"];
 const MORNING: [&str; 3] = ["question", "comeback", "weekly"];
 const HALF_AN_HOUR: SignedDuration = SignedDuration::from_mins(30);
 const ABSENT_AFTER_DAYS: i32 = 14;
+/// How many Home Days at least go by before a Comeback.
+const LAPSE_DAYS: i32 = 3;
 /// How many alarms in a row may fire at the same moment. More would never end.
 const MOST_AT_ONCE: usize = 5;
 /// The words of all pushes.
@@ -699,6 +701,11 @@ impl Wordings {
     }
 }
 
+fn is_in_one(vacations: &BTreeMap<Date, Date>, day: Date) -> bool {
+    let mut all = vacations.iter();
+    all.any(|(began, back)| (*began..*back).contains(&day))
+}
+
 /// What the owner knows that the Target Review goes by, since their first day.
 struct Review {
     first_day: Date,
@@ -706,6 +713,8 @@ struct Review {
     rested: BTreeSet<Date>,
     /// On which they used the app. The first day counts as one.
     used: BTreeSet<Date>,
+    /// The days back of all Vacations, by the day each began on.
+    vacations: BTreeMap<Date, Date>,
     /// On which two days a week were proposed.
     proposed: BTreeSet<Date>,
 }
@@ -717,6 +726,7 @@ impl Review {
             moved: BTreeSet::new(),
             rested: BTreeSet::new(),
             used: BTreeSet::from([first_day]),
+            vacations: BTreeMap::new(),
             proposed: BTreeSet::new(),
         }
     }
@@ -740,7 +750,10 @@ impl Review {
 
     /// Whether three days a week were too many. `None` until enough weeks went by.
     fn finds_too_much(&self, today: Date) -> Option<bool> {
-        let used: Vec<_> = self.used.iter().collect();
+        // The two weeks of an Absence begin anew with each day back that has come.
+        let backs = self.vacations.values().filter(|back| **back <= today);
+        let used: BTreeSet<_> = self.used.iter().chain(backs).collect();
+        let used: Vec<_> = used.into_iter().collect();
         let absent: BTreeSet<Date> = used
             .windows(2)
             .filter(|uses| (*uses[1] - *uses[0]).get_days() >= ABSENT_AFTER_DAYS)
@@ -749,6 +762,7 @@ impl Review {
                 after.take_while(|day| day < uses[1])
             })
             .collect();
+        let is_away = |day: &Date| is_in_one(&self.vacations, *day);
         let days: Vec<_> = self.first_day.series(1.day()).take(500).collect();
         let is_monday = |day: &&Date| day.weekday() == jiff::civil::Weekday::Monday;
         let from = days.iter().position(|day| is_monday(&day)).unwrap();
@@ -757,7 +771,7 @@ impl Review {
             .filter(|week| {
                 !week
                     .iter()
-                    .any(|day| self.rested.contains(day) || absent.contains(day))
+                    .any(|day| self.rested.contains(day) || absent.contains(day) || is_away(day))
             })
             .map(|week| week.iter().filter(|day| self.moved.contains(day)).count() >= 3)
             .take(REVIEWED_WEEKS)
@@ -1151,6 +1165,9 @@ impl<'a> Life<'a> {
     fn look_at_review(&mut self, is_use: bool) {
         let screen = screen_json(&self.state, &self.now);
         let today = day_of(&self.now);
+        if let Some(review) = &mut self.review {
+            review.vacations.clone_from(&self.vacations);
+        }
         let review = self.review.as_mut();
         if let Some(problem) = review.and_then(|it| it.problem_on(&screen, today, is_use)) {
             self.problem(problem);
@@ -1282,7 +1299,17 @@ impl<'a> Life<'a> {
         if screen["resting"] == true {
             self.problem("a push on a day of Rest");
         }
-        let is_absent = (today - self.used).get_days() >= ABSENT_AFTER_DAYS;
+        let last_back = self.vacations.values().max().copied();
+        // Before that day comes, there is no push at all.
+        let is_new_start = |after: i32| last_back.is_some_and(|it| (today - it).get_days() < after);
+        let is_absent =
+            (today - self.used).get_days() >= ABSENT_AFTER_DAYS && !is_new_start(ABSENT_AFTER_DAYS);
+        if name == "weekly" && is_new_start(ABSENT_AFTER_DAYS) {
+            self.problem("a Weekly Message that follows from a Vacation");
+        }
+        if name.ends_with("comeback") && is_new_start(LAPSE_DAYS) {
+            self.problem("a Comeback that follows from a Vacation");
+        }
         if is_absent != (name == "weekly") {
             self.problem("another push than the Weekly Message in an Absence, or that one outside");
         }
@@ -1352,10 +1379,11 @@ impl<'a> Life<'a> {
             .collect();
         for day in days {
             self.totals.count("days");
-            let last_used = used.iter().filter(|it| **it <= day).max().unwrap_or(&first);
+            let backs = self.vacations.values();
+            let last_used = used.iter().chain(backs).filter(|it| **it <= day);
+            let last_used = last_used.max().unwrap_or(&first);
             let is_absent = (day - *last_used).get_days() >= ABSENT_AFTER_DAYS;
-            let mut vacations = self.vacations.iter();
-            if vacations.any(|(began, back)| (*began..*back).contains(&day)) {
+            if is_in_one(&self.vacations, day) {
                 self.totals.count("days of a Vacation");
                 continue;
             }
