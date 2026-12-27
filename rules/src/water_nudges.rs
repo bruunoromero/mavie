@@ -1,6 +1,6 @@
 //! The Nudges for Water. Each time of the day has at most one, and nothing follows it up.
 
-use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, wordings};
+use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, vacation, wordings};
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, time::Duration};
@@ -79,10 +79,11 @@ impl WaterNudges {
 /// Plans the next one again, because anything may have changed whether and when to nudge. One
 /// whose time has come is left for its alarm. Any other time is in the future.
 pub(crate) fn plan(state: &mut State, now: &Zoned) {
-    if due(state, now).is_some() {
+    let is_kept = |it: Planned| vacation::keeps_plan(state, it.nudge.day, it.at, now);
+    if due(state, now).is_some() || state.water_nudges.planned.is_some_and(is_kept) {
         return;
     }
-    state.water_nudges.planned = day_of(now)
+    state.water_nudges.planned = vacation::first_day_there(state, day_of(now))
         .series(1.day())
         .take(DAYS_TO_SEARCH)
         .flat_map(of_day)

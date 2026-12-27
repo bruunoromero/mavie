@@ -1,6 +1,6 @@
 //! The push that asks about the owner's meals, once a day.
 
-use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, wordings};
+use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, vacation, wordings};
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
@@ -55,10 +55,11 @@ pub(crate) fn follow_silence(state: &mut State, now: &Zoned) {
 /// Plans the next one again, because anything may have changed whether and when to ask. One whose
 /// time has come is left for its alarm. Any other time is in the future.
 pub(crate) fn plan(state: &mut State, now: &Zoned) {
-    if is_due(state, now) {
+    let is_kept = |it: Planned| vacation::keeps_plan(state, it.day, it.at, now);
+    if is_due(state, now) || state.meal_push.planned.is_some_and(is_kept) {
         return;
     }
-    state.meal_push.planned = day_of(now)
+    state.meal_push.planned = vacation::first_day_there(state, day_of(now))
         .series(1.day())
         .take(DAYS_TO_SEARCH)
         .filter(|day| is_open(state, *day))

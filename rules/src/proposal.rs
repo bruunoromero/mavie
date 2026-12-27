@@ -73,7 +73,8 @@ impl Screen {
             | Situation::Started
             | Situation::Skipped
             | Situation::HomeDay => true,
-            Situation::Night
+            Situation::Vacation(_)
+            | Situation::Night
             | Situation::Comeback
             | Situation::GetUp(_)
             | Situation::OnTheWay

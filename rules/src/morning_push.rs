@@ -3,7 +3,8 @@
 
 use crate::{
     DayKind, Message, Page, Push, State, absence, answer_on, comeback, day_of, days, later,
-    launch_sequence::is_at_second_step, timestamp, unanswered_slot, wants_movement, wordings,
+    launch_sequence::is_at_second_step, timestamp, unanswered_slot, vacation, wants_movement,
+    wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -39,7 +40,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
     }
-    state.morning_push.planned = day_of(now)
+    state.morning_push.planned = vacation::first_day_there(state, day_of(now))
         .series(1.day())
         .take(DAYS_TO_SEARCH)
         .filter(|day| message(state, *day).is_some())
@@ -106,6 +107,7 @@ fn message(state: &State, day: Date) -> Option<Message> {
 fn is_weekly_due(state: &State, day: Date) -> bool {
     let last = state.morning_push.last_weekly;
     absence::is_absent(state, day)
+        && !vacation::is_away(state, day)
         && (days::kind(state, day) == DayKind::Home || !state.settings.home_weekdays.has_any())
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }

@@ -5,7 +5,7 @@ use crate::{
     Answer, Message, MovementSlot, Page, Push, Settings, State, answer_on, comeback, day_of,
     later::{Later, later_on, slot_on},
     launch_sequence::{is_at_second_step, is_tiny, set_off_at},
-    on_day, timestamp, unanswered_slot, wants_movement, wordings,
+    on_day, timestamp, unanswered_slot, vacation, wants_movement, wordings,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
@@ -142,7 +142,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
     }
-    state.nudges.planned = day_of(now)
+    state.nudges.planned = vacation::first_day_there(state, day_of(now))
         .series(1.day())
         .take(DAYS_TO_SEARCH)
         .flat_map(|day| left(state, day, now.time_zone()))

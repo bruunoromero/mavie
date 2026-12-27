@@ -24,6 +24,7 @@ use crate::{
     scene::Scene,
     slots::{Slots, clock_time},
     status_bar::TopEdge,
+    vacation::day_in_words,
 };
 use jiff::{
     Zoned,
@@ -32,7 +33,7 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, Company, DayKind, DifferentDay, Habit, InBloom, MealView,
+    Action, Answer, Celebration, Company, DayKind, DifferentDay, Habit, InBloom, MealView, Mood,
     MovementPlace, MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion,
     WayToMeals, day_of,
 };
@@ -258,7 +259,7 @@ pub fn Home(
     let flowers = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
     });
-    let in_bloom = Memo::new(move |_| screen.with(|screen| Some(screen.as_ref()?.in_bloom())));
+    let in_bloom = Memo::new(move |_| screen.with(|screen| screen.as_ref()?.in_bloom()));
     let place = Memo::new(move |shown: Option<&Place>| match subject.get() {
         Subject::Welcome => Place::Hill,
         // Mavie stays where they are while the screen is loaded again, but not into another day.
@@ -314,14 +315,17 @@ pub fn Home(
             },
         };
         match situation {
+            Situation::Vacation(_) if mood.get() == Some(Mood::Asleep) => Pose::Sleeping,
             Situation::Night | Situation::Resting => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
             Situation::Comeback | Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
             Situation::Tiny => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
-            Situation::OfficeDay | Situation::Question | Situation::Later | Situation::Skipped => {
-                Pose::Sitting
-            }
+            Situation::Vacation(_)
+            | Situation::OfficeDay
+            | Situation::Question
+            | Situation::Later
+            | Situation::Skipped => Pose::Sitting,
             Situation::Planned(_) | Situation::HomeDay => Pose::Standing,
         }
     });
@@ -520,6 +524,13 @@ fn words(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<String>) {
             t_string!(i18n, check_in.invite),
             t_string!(i18n, check_in.invite_lead),
         ),
+        Situation::Vacation(back) => {
+            let day = day_in_words(i18n, back);
+            return says(
+                t_string!(i18n, vacation.title),
+                t_string!(i18n, vacation.lead, day),
+            );
+        }
         Situation::OfficeDay => (
             t_string!(i18n, days.office),
             t_string!(i18n, days.office_lead),
@@ -748,6 +759,10 @@ fn actions(
         .into_any(),
         Situation::Resting => {
             quiet(t_string!(i18n, launch.resting_undo), Action::TakeBackSkip).into_any()
+        }
+        Situation::Vacation(_) => {
+            let end = quiet(t_string!(i18n, vacation.end), Action::EndVacation);
+            view! { <ActionPair>{end} {start_early()}</ActionPair> }.into_any()
         }
         Situation::OfficeDay => {
             view! { <ActionPair>{to_home()} {start_early()}</ActionPair> }.into_any()

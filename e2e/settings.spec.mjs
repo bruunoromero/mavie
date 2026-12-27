@@ -1,5 +1,5 @@
 // What the owner can set: when Mavie speaks, which weekdays are Home Days, and the targets.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, movingAt, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, isUpdated, movingAt, openBeforeUpdate, test } from "./mavie.mjs";
 
 const field = (mavie, name) => mavie.main.getByLabel(name, { exact: true });
 
@@ -102,23 +102,6 @@ test("a setting that isn't saved is not shown as one", async ({ mavie }) => {
   await enter(mavie, "Almoço", "14:30");
   await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:30:00");
 });
-
-/** The app of before, for which a new build takes over when the function given back is called. */
-const openBeforeUpdate = async (mavie, path) => {
-  await mavie.context.addInitScript(() => {
-    const registration = Object.assign(new EventTarget(), { active: {}, update: async () => {} });
-    navigator.serviceWorker.register = async () => registration;
-    window.update = () => {
-      registration.installing = Object.assign(new EventTarget(), { state: "activated" });
-      registration.dispatchEvent(new Event("updatefound"));
-    };
-  });
-  const page = await mavie.open(path);
-  await page.evaluate(() => (window.isOld = true));
-  return () => page.evaluate(() => window.update());
-};
-/** Unlike a look at `isOld`, this may be under way while the app reloads. */
-const isUpdated = (mavie) => mavie.page.waitForFunction(() => window.isOld !== true);
 
 test("a new build waits until nothing typed or said about a setting would get lost", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);

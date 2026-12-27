@@ -44,6 +44,7 @@ mod status_bar;
 mod storage;
 mod times;
 mod updates;
+mod vacation;
 mod water;
 
 use std::time::Duration;

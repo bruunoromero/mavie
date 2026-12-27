@@ -18,21 +18,25 @@ pub enum InBloom {
 }
 
 impl Screen {
-    /// The flowers of this week, whichever day opened them.
-    pub fn in_bloom(&self) -> InBloom {
+    /// The flowers of this week, whichever day opened them. `None` if there is nothing to say, not
+    /// even that there is room for some.
+    pub fn in_bloom(&self) -> Option<InBloom> {
         let target = self.settings.movement_target();
         // A week has seven days.
         let moved = self.days_moved.min(7) as u8;
-        match moved.cmp(&target) {
+        if moved == 0 && self.is_on_vacation() {
+            return None;
+        }
+        Some(match moved.cmp(&target) {
             _ if moved == 0 => InBloom::None(target),
             Ordering::Less => InBloom::Open(moved),
             Ordering::Equal => InBloom::Target(moved),
             Ordering::Greater => InBloom::More(target),
-        }
+        })
     }
 
     /// The newest flower, if today's check-in opened it.
     pub fn opened_today(&self) -> Option<InBloom> {
-        self.checked_in.then(|| self.in_bloom())
+        self.in_bloom().filter(|_| self.checked_in)
     }
 }

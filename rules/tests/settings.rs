@@ -303,7 +303,7 @@ fn the_hill_has_as_many_places_as_the_target() {
     ] {
         let mut mavie = having_set(&[MovementTarget(target)]);
         let words_before = mavie.screen("2026-12-24 12:00").in_bloom();
-        assert_eq!(words_before, InBloom::None(target));
+        assert_eq!(words_before, Some(InBloom::None(target)));
 
         mavie.owner("2026-12-24 12:00", CheckIn(Movement));
 
@@ -313,7 +313,7 @@ fn the_hill_has_as_many_places_as_the_target() {
             .iter()
             .map(|blooms| if *blooms { '*' } else { '.' })
             .collect();
-        assert_eq!((shown.as_str(), screen.in_bloom()), (hill, words));
+        assert_eq!((shown.as_str(), screen.in_bloom()), (hill, Some(words)));
     }
 }
 

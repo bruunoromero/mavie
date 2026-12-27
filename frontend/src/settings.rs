@@ -10,6 +10,7 @@ use crate::{
     pages::Pages,
     setting_fields::Changes,
     times::TimesAndTargets,
+    vacation::Vacation,
 };
 use leptos::prelude::*;
 use mavie_rules::PushTrouble;
@@ -27,6 +28,7 @@ pub fn Settings(
             <NotificationsView notifications push_trouble />
             <HomeWeekdaysSetting backend changes />
             <Days backend />
+            <Vacation backend changes />
             <MovementPlacesSetting changes />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />

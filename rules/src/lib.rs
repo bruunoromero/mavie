@@ -41,6 +41,7 @@ mod stored_names;
 mod target_review;
 mod tiny_version;
 mod turns;
+mod vacation;
 mod water;
 mod water_nudges;
 mod wordings;
@@ -87,6 +88,7 @@ pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
 pub use tiny_version::TinyVersion;
+use vacation::Vacations;
 pub use water::BottleResponse;
 use water::Bottles;
 use water_nudges::WaterNudges;
@@ -139,6 +141,13 @@ pub enum Action {
         day: Date,
         answer: MealAnswer,
     },
+    /// Goes on Vacation until `back`, which is the first day after it, or changes that day while
+    /// one runs. It changes nothing if `back` isn't one of [`Screen::days_back`].
+    GoOnVacation {
+        back: Date,
+    },
+    /// Says that the owner is back early.
+    EndVacation,
     /// Adds a note, or changes the one with the same id if it still has the text that the
     /// draft started from. If not, it changes nothing.
     WriteFuel(FuelDraft),
@@ -214,6 +223,7 @@ pub struct State {
     set_aside: SetAside,
     /// The days of Rest. All of them, because a Lapse passes over them.
     rested: BTreeSet<Date>,
+    vacations: Vacations,
     morning_push: MorningPush,
     meals: Meals,
     meal_push: MealPush,
@@ -316,6 +326,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             skip::take_back(&mut state, now);
         }
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
+        Event::Owner(Action::GoOnVacation { back }) => vacation::go(&mut state, back, now),
+        Event::Owner(Action::EndVacation) => vacation::end(&mut state, now),
         Event::Owner(Action::WriteFuel(draft)) => state.fuel.write(draft, now),
         Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
@@ -392,17 +404,22 @@ fn has_moved(state: &State, day: Date) -> bool {
 }
 
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
-/// neither started nor skipped, and not in an Absence.
+/// neither started nor skipped, and neither in a Vacation nor in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
     days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)
         && answer_on(state, day) != Some(Answer::Skip)
+        && !vacation::is_away(state, day)
         && !absence::is_absent(state, day)
 }
 
 /// The slot that `today` goes by without an answer.
 fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
-    let reasons = [state.home_since, state.skip_taken_back];
+    let reasons = [
+        state.home_since,
+        state.skip_taken_back,
+        vacation::ended_at(state),
+    ];
     let of_today = reasons
         .into_iter()
         .flatten()

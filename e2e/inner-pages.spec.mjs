@@ -1,6 +1,6 @@
 // A page that was opened from another one slides in over it, and leads back to where it was left.
 import { makeUpTouch, putFinger } from "./finger.mjs";
-import { FRIDAY, LINE, expect, notes, test } from "./mavie.mjs";
+import { FRIDAY, LINE, expect, isUpdated, notes, test } from "./mavie.mjs";
 
 const EDGE = [12, 500];
 /** Of the page below, as a part of the width. */
@@ -409,9 +409,12 @@ test("a day that turns under the finger takes neither the swipe nor the pull alo
 test("a reload in the middle of a slide ends at the page that was asked for", async ({ mavie }) => {
   await openEditor(mavie, { text: LINE });
   await mavie.button("Voltar").evaluate((it) => {
+    window.isOld = true;
     it.click();
     location.reload();
   });
+  // Or the look at the page below could break off in the middle of the reload.
+  await isUpdated(mavie);
   await isList(mavie);
   await mavie.tap("Escrever uma nota");
   await expect(field(mavie)).toHaveValue(LINE);

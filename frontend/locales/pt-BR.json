@@ -206,6 +206,33 @@
     "saturday": "Sábado",
     "sunday": "Domingo"
   },
+  "vacation": {
+    "title": "Boas férias!",
+    "lead": "Aproveita. A gente se vê dia {{ day }}.",
+    "end": "Já voltei",
+    "day": "{{ day }} de {{ month }}",
+    "first": "1º",
+    "months": {
+      "january": "janeiro",
+      "february": "fevereiro",
+      "march": "março",
+      "april": "abril",
+      "may": "maio",
+      "june": "junho",
+      "july": "julho",
+      "august": "agosto",
+      "september": "setembro",
+      "october": "outubro",
+      "november": "novembro",
+      "december": "dezembro"
+    },
+    "settings": "Férias",
+    "intro": "Até o dia da volta, eu não pergunto nada nem mando avisos.",
+    "running_intro": "Boas férias! Até o dia da volta, eu não pergunto nada nem mando avisos.",
+    "back": "Dia da volta",
+    "start": "Começar as férias",
+    "cannot_be": "Esse dia não dá. Pode ser de amanhã até daqui a um ano."
+  },
   "weekdays": {
     "title": "Dias em casa",
     "intro": "Os dias em que você costuma ficar em casa.",
