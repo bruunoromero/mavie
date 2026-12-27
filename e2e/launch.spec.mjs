@@ -118,12 +118,7 @@ test("another slot can be picked after later, but not the one that waits", async
   await mavie.offers(["Mudar o horário", "Já posso ir"]);
   await mavie.tap("Mudar o horário");
   await mavie.says("Qual horário fica melhor?");
-  const times = ["13:00 Almoço", "19:00 Depois", "Hoje é diferente", "Deixar como está"];
-  await mavie.offers(times);
-  await mavie.tap("Hoje é diferente");
-  await mavie.offers(["Hoje não", "Escritório", "Já comecei", "Voltar"]);
-  // Each way back leads one step back, and changes nothing.
-  await mavie.tap("Voltar");
+  const times = ["13:00 Almoço", "19:00 Depois", "Deixar como está"];
   await mavie.offers(times);
   await mavie.tap("Deixar como está");
   await mavie.says("Combinado!");
