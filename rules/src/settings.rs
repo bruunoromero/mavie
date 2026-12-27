@@ -459,6 +459,10 @@ pub(crate) fn change(state: &mut State, setting: Setting, now: &Zoned) {
             state.settings = new;
             meal_push::follow_silence(state, now);
         }
+        Setting::MealsAt(_) => {
+            state.settings = new;
+            meal_push::follow_time(state, now);
+        }
         _ => state.settings = new,
     }
     // A late alarm must not bring what only the change makes due.

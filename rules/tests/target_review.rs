@@ -2,10 +2,10 @@
 
 mod common;
 
-use common::{Mavie, answer, pick, set_day};
+use common::{Mavie, TOKYO, answer, go_until, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, EndVacation, GoOnVacation, Later, SetOff, Shrink, UndoCheckIn},
+    Action::{self, CheckIn, EndVacation, Later, SetOff, Shrink, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -34,8 +34,7 @@ fn proposed_on(mavie: &mut Mavie, day: &str) -> Option<Proposal> {
 }
 
 fn days_after(day: &str, days: usize) -> String {
-    let day: jiff::civil::Date = day.parse().unwrap();
-    (day + (days as i64).days()).to_string()
+    (common::day(day) + (days as i64).days()).to_string()
 }
 
 /// The owner opens the app each Monday from that one on, and moves on so many days of each week.
@@ -60,11 +59,6 @@ fn lived(weeks: &[usize]) -> Mavie {
     mavie.event(&format!("{FIRST_DAY} 09:00"), AppOpened);
     live(&mut mavie, FIRST_WEEK, weeks);
     mavie
-}
-
-fn go_until(back: &str) -> Action {
-    let back = back.parse().unwrap();
-    GoOnVacation { back }
 }
 
 fn answered(mavie: &mut Mavie, at: &str, answer: Setting) {
@@ -172,6 +166,23 @@ fn the_weeks_around_several_vacations_count() {
     live(&mut mavie, "2027-02-15", &[0]);
 
     assert_eq!(proposed_on(&mut mavie, "2027-02-22"), Some(TwoDays));
+}
+
+#[test]
+fn a_vacation_holds_it_back_also_after_a_check_in() {
+    let mut mavie = lived(&[0, 0, 0, 0]);
+    mavie.owner(&format!("{REVIEW} 08:00"), go_until("2027-02-08"));
+    for day in [REVIEW, "2027-01-26", "2027-01-27"] {
+        assert_eq!(proposed_on(&mut mavie, day), None, "{day}");
+        let at = format!("{day} 12:00");
+        mavie.owner(&at, CheckIn(Movement));
+        assert_eq!(proposed(&mavie, &at), None, "{day}");
+    }
+
+    // None of its three days is used up.
+    for day in ["2027-02-08", "2027-02-10", "2027-02-15"] {
+        assert_eq!(proposed_on(&mut mavie, day), Some(TwoDays), "{day}");
+    }
 }
 
 #[test]
@@ -306,7 +317,7 @@ fn an_answer_that_brings_a_calm_home_brings_it_too_and_what_matters_more_hides_i
 #[test]
 fn travelling_back_a_day_brings_no_other() {
     let mut mavie = lived(&[0, 0, 0, 0]);
-    mavie.travel_to("Asia/Tokyo");
+    mavie.travel_to(TOKYO);
     assert_eq!(proposed_on(&mut mavie, "2027-01-26"), None, "a Comeback");
     assert_eq!(proposed_on(&mut mavie, "2027-01-27"), Some(TwoDays));
     mavie.travel_to(common::SAO_PAULO);

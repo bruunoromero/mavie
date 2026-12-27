@@ -4,9 +4,10 @@
 //! the new names when an event stores it, and loading a screen is none. In an Absence, the only
 //! event may be the push of the Weekly Message.
 //!
-//! With it go `remote` at [`State`], `serde_json` among the dependencies of this crate,
-//! `rules/tests/stored_before.rs` with its folder and `stored_before_12.json`, and what
-//! `rules/examples/simulate.rs` marks as "before Milestone 11" and "before Milestone 12".
+//! With it go the line about it in `skip.rs`, `remote` at [`State`], `serde_json` among the
+//! dependencies of this crate, `rules/tests/stored_before.rs` with its folder and
+//! `stored_before_12.json`, and what `rules/examples/simulate.rs` marks as "before Milestone 11"
+//! and "before Milestone 12".
 
 use crate::State;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};

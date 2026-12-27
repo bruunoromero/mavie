@@ -91,7 +91,7 @@ pub(crate) fn back_on(state: &State, day: Date) -> Option<Date> {
 }
 
 /// The same for whoever doesn't need to know until when.
-pub(crate) fn is_away(state: &State, day: Date) -> bool {
+pub(crate) fn is_on_vacation(state: &State, day: Date) -> bool {
     back_on(state, day).is_some()
 }
 
@@ -106,10 +106,17 @@ pub(crate) fn touches(state: &State, days: &RangeInclusive<Date>) -> bool {
     all.any(|it| it.from <= *days.end() && it.back > *days.start())
 }
 
-/// `today`, or the day back in a Vacation. Pushes are planned from then on, or one that is longer
-/// than they look ahead would leave them without an alarm.
-pub(crate) fn first_day_there(state: &State, today: Date) -> Date {
-    back_on(state, today).unwrap_or(today)
+/// The next `count` days that can have pushes: from today on, or in a Vacation from the day back
+/// on. Pushes are planned on these, or a Vacation that is longer than they look ahead would leave
+/// them without an alarm.
+pub(crate) fn days_to_plan(
+    state: &State,
+    count: usize,
+    now: &Zoned,
+) -> impl Iterator<Item = Date> + use<> {
+    let today = day_of(now);
+    let first = back_on(state, today).unwrap_or(today);
+    first.series(1.day()).take(count)
 }
 
 /// Whether what was planned for `day` at that time stays planned, although nothing is sent then. On
@@ -117,7 +124,7 @@ pub(crate) fn first_day_there(state: &State, today: Date) -> Date {
 /// couldn't be planned anew.
 pub(crate) fn keeps_plan(state: &State, day: Date, at: Timestamp, now: &Zoned) -> bool {
     let today = day_of(now);
-    is_away(state, today) && day == today && at > now.timestamp()
+    is_on_vacation(state, today) && day == today && at > now.timestamp()
 }
 
 /// When the owner ended the last one early, by the phone's clock.

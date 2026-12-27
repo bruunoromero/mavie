@@ -43,8 +43,8 @@ pub fn FlowersInWords(in_bloom: InBloom) -> impl IntoView {
         _ => capitalized(&t_string!(i18n, week.open, number = number(i18n, flowers))),
     };
     let name = match in_bloom {
-        InBloom::None(1) => t_string!(i18n, week.room_for_one).to_owned(),
-        InBloom::None(target) => t_string!(i18n, week.room, number = number(i18n, target)),
+        InBloom::Room(1) => t_string!(i18n, week.room_for_one).to_owned(),
+        InBloom::Room(target) => t_string!(i18n, week.room, number = number(i18n, target)),
         InBloom::Open(flowers) => open(flowers),
         InBloom::Target(flowers) => t_string!(i18n, week.target, open = open(flowers)),
         InBloom::More(1) => t_string!(i18n, week.more_than_one).to_owned(),
@@ -84,7 +84,7 @@ pub fn opened_in_words(i18n: I18nContext<Locale>, in_bloom: InBloom) -> String {
         7.. => t_string!(i18n, check_in.opened.ordinal.seventh),
     };
     match in_bloom {
-        InBloom::None(_) => t_string!(i18n, check_in.done_lead).to_owned(),
+        InBloom::Room(_) => t_string!(i18n, check_in.done_lead).to_owned(),
         InBloom::Open(1) => t_string!(i18n, check_in.opened.first).to_owned(),
         InBloom::Open(it) => t_string!(i18n, check_in.opened.another, ordinal = ordinal(it)),
         InBloom::Target(it) => t_string!(i18n, check_in.opened.target, ordinal = ordinal(it)),

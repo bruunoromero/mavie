@@ -146,7 +146,7 @@ fn the_words_for_the_day_go_with_its_check_in_but_the_flowers_before_stay() {
     // The first flower of a new week is the first one again.
     assert_eq!(
         mavie.screen("2026-12-28 12:00").in_bloom(),
-        Some(InBloom::None(3))
+        Some(InBloom::Room(3))
     );
     mavie.owner("2026-12-28 12:00", CheckIn(Movement));
     assert_eq!(

@@ -735,13 +735,17 @@ impl Review {
                 after.take_while(|day| day < uses[1])
             })
             .collect();
-        let is_away = |day: &Date| is_in_one(&self.vacations, *day);
+        let is_on_vacation = |day: &Date| is_in_one(&self.vacations, *day);
         let days: Vec<_> = self.first_day.series(1.day()).take(500).collect();
         let is_monday = |day: &&Date| day.weekday() == jiff::civil::Weekday::Monday;
         let from = days.iter().position(|day| is_monday(&day)).unwrap();
         let weeks = days[from..].chunks_exact(7).filter(|week| week[6] < today);
         let met: Vec<bool> = weeks
-            .filter(|week| !week.iter().any(|day| absent.contains(day) || is_away(day)))
+            .filter(|week| {
+                !week
+                    .iter()
+                    .any(|day| absent.contains(day) || is_on_vacation(day))
+            })
             .map(|week| week.iter().filter(|day| self.moved.contains(day)).count() >= 3)
             .take(REVIEWED_WEEKS)
             .collect();
@@ -902,7 +906,7 @@ impl<'a> Life<'a> {
         self.look_at_places();
         self.look_at_review(false);
         let mut others = 0;
-        if self.is_away() && !pushes.is_empty() {
+        if self.is_on_vacation() && !pushes.is_empty() {
             self.problem("a push during a Vacation");
         }
         for push in &pushes {
@@ -959,7 +963,7 @@ impl<'a> Life<'a> {
             self.check_setting(&before);
         }
         let is_covered = screen_json(&self.state, &self.now)["back_on"].is_string();
-        if is_covered != self.is_away() {
+        if is_covered != self.is_on_vacation() {
             self.problem("a Vacation that isn't as the owner said");
         }
         if !pushes.is_empty() {
@@ -1190,7 +1194,7 @@ impl<'a> Life<'a> {
         (day_of(&self.now) < *back).then_some(*began)
     }
 
-    fn is_away(&self) -> bool {
+    fn is_on_vacation(&self) -> bool {
         self.runs_since().is_some()
     }
 

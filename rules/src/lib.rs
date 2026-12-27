@@ -396,7 +396,7 @@ fn wants_movement(state: &State, day: Date) -> bool {
     days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)
         && state.answers.on(day) != Some(Answer::Skip)
-        && !vacation::is_away(state, day)
+        && !vacation::is_on_vacation(state, day)
         && !absence::is_absent(state, day)
 }
 

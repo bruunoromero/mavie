@@ -40,9 +40,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
     }
-    state.morning_push.planned = vacation::first_day_there(state, day_of(now))
-        .series(1.day())
-        .take(DAYS_TO_SEARCH)
+    state.morning_push.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .filter(|day| message(state, *day).is_some())
         .filter_map(|day| timestamp(day, state.settings.silence.until, now))
         .find(|time| *time > now.timestamp());

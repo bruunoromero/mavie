@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InBloom {
     /// There is only room for them: for as many as this, which is the target.
-    None(u8),
+    Room(u8),
     /// So many, for which there was room.
     Open(u8),
     /// The hill is as full as the owner wanted this week, with so many.
@@ -28,7 +28,7 @@ impl Screen {
             return None;
         }
         Some(match moved.cmp(&target) {
-            _ if moved == 0 => InBloom::None(target),
+            _ if moved == 0 => InBloom::Room(target),
             Ordering::Less => InBloom::Open(moved),
             Ordering::Equal => InBloom::Target(moved),
             Ordering::Greater => InBloom::More(target),

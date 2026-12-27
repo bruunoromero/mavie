@@ -1,7 +1,7 @@
 //! The push that asks about the owner's meals, once a day.
 
 use crate::{Message, Page, Push, State, day_of, giving_way, timestamp, vacation, wordings};
-use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
+use jiff::{Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
 /// How far to look for the next day that gets one. An answer or travelling keep only
@@ -52,16 +52,34 @@ pub(crate) fn follow_silence(state: &mut State, now: &Zoned) {
     }
 }
 
+/// Call it once the time to ask has changed. In a Vacation, today's stays planned as it was, and
+/// whoever then turns that off would still be asked at the time from before.
+pub(crate) fn follow_time(state: &mut State, now: &Zoned) {
+    let Some(kept) = state
+        .meal_push
+        .planned
+        .filter(|it| is_kept(state, *it, now))
+    else {
+        return;
+    };
+    if let Some(at) = time_on(state, kept.day, now) {
+        state.meal_push.planned = Some(Planned { at, ..kept });
+    }
+}
+
+/// Whether a Vacation leaves it planned.
+fn is_kept(state: &State, it: Planned, now: &Zoned) -> bool {
+    vacation::keeps_plan(state, it.day, it.at, now)
+}
+
 /// Plans the next one again, because anything may have changed whether and when to ask. One whose
 /// time has come is left for its alarm. Any other time is in the future.
 pub(crate) fn plan(state: &mut State, now: &Zoned) {
-    let is_kept = |it: Planned| vacation::keeps_plan(state, it.day, it.at, now);
+    let is_kept = |it: Planned| is_kept(state, it, now);
     if is_due(state, now) || state.meal_push.planned.is_some_and(is_kept) {
         return;
     }
-    state.meal_push.planned = vacation::first_day_there(state, day_of(now))
-        .series(1.day())
-        .take(DAYS_TO_SEARCH)
+    state.meal_push.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .filter(|day| is_open(state, *day))
         .find_map(|day| {
             let at = time_on(state, day, now)?;
@@ -75,13 +93,15 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         return None;
     }
     state.meal_push.last_sent = Some(day_of(now));
-    Some(Push {
+    let silence = state.settings.silence;
+    let push = Push {
         message: Message::Meals,
         wording: wordings::FIRST,
         opens: Page::Meals,
-        useful_for: state.settings.silence.begins_in(now),
+        useful_for: silence.begins_in(now),
         note: None,
-    })
+    };
+    Some(push.only_before(silence, now))
 }
 
 /// Whether its time has come and nothing keeps it. After a late alarm something else can than at

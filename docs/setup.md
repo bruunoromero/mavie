@@ -234,7 +234,7 @@ You should see Mavie, usually on a hill. The picture, the words and the buttons 
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
-11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If Mavie is asleep and doesn't ask, or you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
+11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If Mavie is asleep or you are on Vacation, so that Mavie doesn't ask, or you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
 12. Tap that icon. Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**.
 
 **Done.** Mavie is on your phone. Now see that the [next push arrives](#see-that-pushes-arrive).

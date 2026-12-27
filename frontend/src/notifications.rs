@@ -76,7 +76,7 @@ impl Notifications {
     }
 
     /// Whether to ask on the home for what `allow` does.
-    pub fn is_invitation_due(self, mood: Mood) -> bool {
+    pub fn is_invitation_due(self, mood: Mood, is_on_vacation: bool) -> bool {
         let put_off = self.put_off.get();
         self.status.get().permission().is_some_and(|permission| {
             let invitation = PushInvitation {
@@ -85,6 +85,7 @@ impl Notifications {
                 had_pushes: had_pushes(),
                 put_off,
                 mood,
+                is_on_vacation,
             };
             invitation.is_due()
         })

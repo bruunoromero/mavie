@@ -5,7 +5,7 @@
 Before you change something, read what covers it. Each says what the code can't tell you, such as what must never happen.
 
 - What the owner sees or reads: `DESIGN.md`
-- What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals: `docs/home.md`
+- What the home shows, days, the question, the Launch Sequence, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals, Vacations: `docs/home.md`
 - Pushes, notifications, alarms, the phone's subscription: `docs/pushes.md`
 - Fingers, focus, the keyboard, selecting, or going back on an iPhone: `docs/iphone.md`
 - A field, name or type in `State`, or anything in it: `docs/stored.md`

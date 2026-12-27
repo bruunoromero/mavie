@@ -256,8 +256,10 @@ fn such_a_day_is_not_today_until_the_owner_takes_that_back() {
     let at = "2026-12-29 10:00";
     assert_eq!(mavie.situation(at), Situation::Skipped);
 
-    mavie.owner(at, Action::TakeBackSkip);
+    let state = mavie.owner(at, Action::TakeBackSkip).state;
 
+    let state = serde_json::to_value(state).unwrap();
+    assert_eq!(state["passed_over"], json!(["2026-12-25", "2026-12-26"]));
     assert_eq!(mavie.situation(at), Situation::Question);
     assert!(!mavie.screen(at).welcomes_back(&mavie.now(at)));
 }

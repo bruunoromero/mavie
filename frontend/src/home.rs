@@ -106,8 +106,8 @@ struct Today {
     slot: Option<MovementSlot>,
     /// What the owner can still pick.
     slots: Vec<MovementSlot>,
-    /// What they can still change that to.
-    other_slots: Vec<MovementSlot>,
+    /// What they can change a planned one to, with the current one among them.
+    slots_to_change_to: Vec<MovementSlot>,
     different_days: Vec<DifferentDay>,
     slot_times: SlotTimes,
     /// The slot that the question names, which stands if it gets no answer.
@@ -160,8 +160,10 @@ pub fn Home(
         screen.with(|screen| Some(screen.as_ref()?.mood(&now())))
     });
     let is_inviting = Memo::new(move |_| {
-        mood.get()
-            .is_some_and(|mood| notifications.is_invitation_due(mood))
+        let mood = mood.get();
+        let is_on_vacation =
+            screen.with(|screen| screen.as_ref().is_some_and(Screen::is_on_vacation));
+        mood.is_some_and(|mood| notifications.is_invitation_due(mood, is_on_vacation))
     });
     let situation = Memo::new(move |_| {
         // It changes with nothing but the screen and this.
@@ -198,10 +200,10 @@ pub fn Home(
             Some((screen, situation)) => {
                 let now = now();
                 let about_meals = meals.get().filter(|_| is_about_meals.get());
-                let other_slots = screen.slots_to_change_to(&now);
+                let slots_to_change_to = screen.slots_to_change_to(&now);
                 let different_days = screen.different_days(&now);
                 let topic = match detour.get() {
-                    Some(Detour::ChangeSlot) if !other_slots.is_empty() => {
+                    Some(Detour::ChangeSlot) if !slots_to_change_to.is_empty() => {
                         Topic::ChangeSlot(situation)
                     }
                     Some(Detour::Different) if !different_days.is_empty() => {
@@ -230,7 +232,7 @@ pub fn Home(
                     can_call_later: screen.can_call_later(push_trouble.get(), &now),
                     slot: screen.slot(),
                     slots: screen.slots_left(&now),
-                    other_slots,
+                    slots_to_change_to,
                     different_days,
                     slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
@@ -620,7 +622,7 @@ fn actions(
         can_call_later,
         slot,
         slots,
-        other_slots,
+        slots_to_change_to,
         different_days,
         slot_times,
         ..
@@ -635,7 +637,7 @@ fn actions(
         let on_tap = move |_| backend.act(action.clone());
         view! { <QuietAction label disabled=busy on_tap /> }
     };
-    let has_other_slots = !other_slots.is_empty();
+    let can_change_slot = !slots_to_change_to.is_empty();
     let start_early = move || quiet(t_string!(i18n, check_in.make_early), Action::CheckIn(habit));
     let set_today = move |label, kind| quiet(label, Action::SetDay { day, kind });
     let to_office = move || set_today(t_string!(i18n, days.to_office), DayKind::Office);
@@ -692,7 +694,7 @@ fn actions(
             short(label, None, action)
         };
         // Whoever has a plan came from changing its slot.
-        let back = has_other_slots.then_some(Detour::ChangeSlot);
+        let back = can_change_slot.then_some(Detour::ChangeSlot);
         view! {
             <ShortChoices>{days.into_iter().map(answer).collect_view()}</ShortChoices>
             <QuietAction label=t_string!(i18n, question.back) on_tap=move |_| detour.set(back) />
@@ -730,7 +732,7 @@ fn actions(
             } else {
                 different().into_any()
             };
-            return view! { {choices(other_slots, slot)} {quiet} }.into_any();
+            return view! { {choices(slots_to_change_to, slot)} {quiet} }.into_any();
         }
         Topic::Different(_) => return differ(different_days).into_any(),
         Topic::CannotNow(_) => return ways_out().into_any(),
@@ -763,7 +765,7 @@ fn actions(
         }
         Situation::Later => {
             let set_off = set_off(t_string!(i18n, launch.can_go));
-            if has_other_slots {
+            if can_change_slot {
                 view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
             } else {
                 set_off.into_any()

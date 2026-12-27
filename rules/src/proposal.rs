@@ -81,7 +81,7 @@ impl Screen {
             | Situation::Tiny
             | Situation::Later => false,
         };
-        // A check-in, or a late Later, keeps Mavie up.
-        is_quiet && sky(now) != Sky::Night
+        // A check-in hides a Vacation, and keeps Mavie up at night, as a late Later does.
+        is_quiet && !self.is_on_vacation() && sky(now) != Sky::Night
     }
 }

@@ -9,7 +9,7 @@ const APART: SignedDuration = SignedDuration::from_mins(30);
 
 /// Whether `day` gets none of them.
 pub(crate) fn gets_none(state: &State, day: Date) -> bool {
-    vacation::is_away(state, day) || absence::is_absent(state, day)
+    vacation::is_on_vacation(state, day) || absence::is_absent(state, day)
 }
 
 /// `at`, or the end of the Later that runs then.

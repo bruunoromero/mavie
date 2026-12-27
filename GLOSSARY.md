@@ -93,7 +93,7 @@ The owner's one tap that now isn't the moment. Mavie calls again half an hour af
 _Avoid_: Meeting, snooze, delay, postponement
 
 **Meal Question**:
-What Mavie asks once a day, on every kind of day, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
+What Mavie asks once a day, on every kind of day but those of a **Vacation**, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
 _Avoid_: Meal log, diet, food tracking
 
 **Fuel**:

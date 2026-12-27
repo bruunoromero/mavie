@@ -1,5 +1,5 @@
 // Pushes, from the rules to the notification. Apple's part of the way isn't checked.
-import { EPISODE_OR_AT_HOME, FRIDAY, LATER_CALLED, SKIP, expect, test } from "./mavie.mjs";
+import { EPISODE_OR_AT_HOME, FRIDAY, LATER_CALLED, SKIP, expect, show, test } from "./mavie.mjs";
 import { shownByPhone } from "./push-service.mjs";
 
 test.use({ serviceWorkers: "allow", permissions: ["notifications"] });
@@ -50,10 +50,6 @@ async function deliver(mavie, push) {
   // Chromium loses a notification if it is asked for them before this one is on the screen.
   await new Promise((resolve) => setTimeout(resolve, 300));
 }
-
-/** Comes back to the app, which then asks what is new. */
-const resume = ({ page }) =>
-  page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
 
 /** Loads the address of a declarative push, as an iPhone does when it is tapped. */
 const load = async ({ page }, text) => {
@@ -253,7 +249,7 @@ test("Mavie promises to call only while pushes arrive", async ({ mavie, pushServ
   pushService.drop();
   // The push about water can't be sent.
   await mavie.passUntil(`${FRIDAY} 13:00`);
-  await resume(mavie);
+  await show(mavie.page, true);
   await expect(mavie.button("Consertar")).toBeVisible();
   await mavie.says("Combinado: às 19:00");
   await expect(mavie.main.getByText("Até lá, o dia é seu.", { exact: true })).toBeVisible();
@@ -687,7 +683,7 @@ test("a dead subscription is told above the editor, and one tap repairs it", asy
   // The push about water can't be sent.
   await mavie.passUntil(`${FRIDAY} 17:00`);
   await mavie.tap("Ajustes");
-  await resume(mavie);
+  await show(mavie.page, true);
   const banner = mavie.main.getByText("As notificações pararam de chegar neste aparelho.").first();
   await expect(banner).toBeVisible();
   await mavie.tap("Fechar");

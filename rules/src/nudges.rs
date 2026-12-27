@@ -153,9 +153,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
     }
-    state.nudges.planned = vacation::first_day_there(state, day_of(now))
-        .series(1.day())
-        .take(DAYS_TO_SEARCH)
+    state.nudges.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .flat_map(|day| left(state, day, now.time_zone()))
         .find(|nudge| nudge.at > now.timestamp());
 }

@@ -3,17 +3,27 @@
 // Each test file compiles its own copy and uses only part of it.
 #![allow(dead_code)]
 
-use jiff::{Timestamp, ToSpan, Zoned, civil::Time};
+use jiff::{
+    Timestamp, ToSpan, Zoned,
+    civil::{Date, Time},
+};
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
     MovementSlot, Outcome, Push, Screen, Setting, Situation, State, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
+/// Twelve hours ahead of it.
+pub const TOKYO: &str = "Asia/Tokyo";
+
+/// A day such as `2026-12-24`.
+pub fn day(day: &str) -> Date {
+    day.parse().unwrap()
+}
 
 /// Says what a day is, such as `2026-12-24`.
 pub fn set_day(day: &str, kind: DayKind) -> Action {
-    let day = day.parse().unwrap();
+    let day = self::day(day);
     Action::SetDay { day, kind }
 }
 
@@ -38,8 +48,13 @@ pub fn mark(id: FuelId, strong: bool) -> Action {
 
 /// Says how the owner ate on a day, such as `2026-12-24`.
 pub fn ate(day: &str, answer: MealAnswer) -> Action {
-    let day = day.parse().unwrap();
+    let day = self::day(day);
     Action::AnswerMeals { day, answer }
+}
+
+/// Goes on Vacation until a day such as `2026-12-24`, or changes that day.
+pub fn go_until(back: &str) -> Action {
+    Action::GoOnVacation { back: day(back) }
 }
 
 /// A time of day, such as `11:00`.

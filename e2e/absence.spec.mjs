@@ -1,15 +1,9 @@
 // What counts as using the app. After two weeks without it, Mavie only writes once a week, so
 // what the app does by itself must not count, and coming back must.
-import { FRIDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, expect, show, test } from "./mavie.mjs";
 
 const SATURDAY = "2026-12-26";
 const lastUsed = async (mavie) => (await mavie.state()).last_used;
-/** The phone shows or hides the app. */
-const show = (page, visible) =>
-  page.evaluate((visible) => {
-    Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
-    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
-  }, visible);
 const hideFromStart = (mavie) =>
   mavie.context.addInitScript(() =>
     Object.defineProperty(document, "hidden", { configurable: true, value: true }),

@@ -2,10 +2,9 @@
 
 mod common;
 
-use common::{Mavie, SAO_PAULO, answer, set_day, write_fuel};
-use jiff::civil::Date;
+use common::{Mavie, SAO_PAULO, TOKYO, answer, day, go_until, set_day, write_fuel};
 use mavie_rules::{
-    Action::{self, AddBottle, CheckIn, EndVacation, GoOnVacation, TakeBackSkip, UndoCheckIn},
+    Action::{self, AddBottle, CheckIn, EndVacation, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
@@ -16,16 +15,6 @@ use mavie_rules::{
 
 // The 24th of December is a Thursday, and so an Office Day, like Mondays and Wednesdays. Fridays,
 // Saturdays, Sundays and Tuesdays are Home Days.
-
-const TOKYO: &str = "Asia/Tokyo";
-
-fn day(day: &str) -> Date {
-    day.parse().unwrap()
-}
-
-fn go_until(back: &str) -> Action {
-    GoOnVacation { back: day(back) }
-}
 
 /// Mavie in a Lapse since Tuesday the 22nd, after three Home Days without a check-in.
 fn in_lapse() -> Mavie {
