@@ -73,6 +73,7 @@ for (const sky of SKIES) {
     const page = await mavie.open();
     await expect(mavie.button("Suas notas")).toBeVisible();
     await stripFits(mavie, "hill");
+    const { backgroundColor: ofSky } = await strip(page);
 
     await mavie.tap("Suas notas");
     await mavie.pageRests();
@@ -88,6 +89,13 @@ for (const sky of SKIES) {
       // It fades in, while the strip has its colour at once.
       await expect(async () => stripFits(mavie, place)).toPass();
     }
+
+    await mavie.act({ go_on_vacation: { back: "2026-12-29" } });
+    await page.reload();
+    await expect(page.locator("main .fill-parasol")).toBeVisible();
+    await expect(async () => stripFits(mavie, "beach")).toPass();
+    // A place that is taken for a room has a wall there, in the strip and in the picture.
+    expect((await strip(page)).backgroundColor).toBe(ofSky);
   });
 }
 
