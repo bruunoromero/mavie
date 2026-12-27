@@ -14,6 +14,7 @@ shift || true
 # Apart from other builds, which are slow here or tuned for size.
 export CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=off
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true
+export CARGO_PROFILE_RELEASE_INCREMENTAL=true
 
 # In the checkout given, which is this one or a copy of an older one. Each needs a target
 # directory of its own, or cargo runs the program of the other.

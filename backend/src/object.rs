@@ -8,7 +8,7 @@ use mavie_rules::{Action, Event, Outcome, Receipt, State, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
-    Date, DurableObject, Env, Error, Method, Request, Response, Result, console_error,
+    Date, DurableObject, Env, Error, Method, Request, Response, Result, console_error, console_log,
     durable_object, wasm_bindgen,
 };
 
@@ -149,7 +149,11 @@ impl Mavie {
             let news = match send(&self.object.storage(), &push).await {
                 Ok(()) => push.test_push.map(Event::TestPushSent),
                 Err(reason) => {
-                    console_error!("Push not sent: {reason}");
+                    match &reason {
+                        // Nothing is wrong, and most browser checks are such an owner.
+                        NotSent::NoPhone => console_log!("Push not sent: {reason}"),
+                        _ => console_error!("Push not sent: {reason}"),
+                    }
                     all_sent = false;
                     match reason {
                         NotSent::Gone(subscription) => Some(Event::PhoneGone(subscription)),

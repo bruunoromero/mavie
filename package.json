@@ -5,10 +5,12 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath scripts/hooks",
     "setup": "cargo install --locked --root .tools trunk@0.22.3 worker-build@0.9.0",
     "dev": "wrangler dev",
     "build": "scripts/build.sh",
     "check": "scripts/check.sh",
+    "finish": "scripts/finish.sh",
     "built": "scripts/wait-for-build.sh",
     "simulate": "scripts/simulate.sh",
     "e2e": "playwright test --project=chromium",

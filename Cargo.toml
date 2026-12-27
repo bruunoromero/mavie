@@ -34,3 +34,5 @@ opt-level = 1
 lto = false
 codegen-units = 16
 incremental = true
+# Without the names of functions, which were two thirds of the file that every check loads.
+strip = true

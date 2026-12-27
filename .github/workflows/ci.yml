@@ -44,8 +44,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # for the version that is online
       - uses: ./.github/actions/setup
       - run: npm run check
+      # The state of the version that is online must load, or the owner has no Mavie. Test pushes
+      # must stay the same too. Other differences are only shown (docs/stored.md).
+      - name: Live on with what the version online stored
+        run: |
+          if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            online=$BEFORE
+          else
+            online=origin/$DEFAULT_BRANCH
+          fi
+          # Run again by hand, there is nothing before it.
+          [ -n "$online" ] || exit 0
+          npm run simulate -- 300 "$online"
+        env:
+          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Keep the checked build for the deployment
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

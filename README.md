@@ -92,6 +92,8 @@ npm run e2e
 
 This opens the app in Chromium and goes through what matters most, with a time and data of its own for each check. CI runs both, and deploys nothing that fails one. The first time, it needs `npx playwright install chromium`. `npm run e2e:webkit` does the same in WebKit, the engine of iPhones, after `npx playwright install --with-deps webkit`. Neither can tell all that a real iPhone does. [`docs/agents/browser-checks.md`](docs/agents/browser-checks.md) says how to write one.
 
+`npm run finish` runs all of the above, for a change that is done.
+
 `npm run simulate` lets more of those owners live with Mavie, and `npm run simulate -- 2000 origin/main` also shows which pushes a change moved ([`scripts/simulate.sh`](scripts/simulate.sh)).
 
 `npm run build` runs only the builds and the size check.

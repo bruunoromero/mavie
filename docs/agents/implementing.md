@@ -19,7 +19,7 @@ A brief has only what this file can't know: the ticket, the integration branch, 
 In a worktree of your own:
 
 1. Check that it is based on the tip of the integration branch you were given. If not, reset your own branch onto it. Never edit files in the main checkout.
-2. Copy `.tools/`, and `target/` if there is one, from the checkout you were pointed to. That saves about ten minutes. Then run `npm ci`.
+2. Copy `.tools/`, and `target/` if there is one, from the checkout you were pointed to. That saves about ten minutes. Then run `npm ci`, which also makes git check the form of every commit.
 3. Read your ticket and its parent (`docs/agents/issue-tracker.md`), then what `AGENTS.md` names for your area. Skim the sibling tickets, so that you leave their part to them.
 
 ## Build
@@ -32,17 +32,19 @@ In a worktree of your own:
 
 - Run the app as `docs/agents/browser-checks.md` says, on your own port. `npm run built -- <port>` waits until it has what you saved.
 - Whatever depends on fingers, focus, fields, history or loading is checked in WebKit too: `npm run e2e:webkit -- <file>`. Chromium has let real faults of iPhones pass.
-- Run slow parts that don't depend on each other side by side, but never two browser suites: a busy computer makes them fail.
+- Checks took nine tenths of the time of past tickets. While you build, run only the files and checks your change can touch. The full suites run once, in `npm run finish`.
+- Start what takes over a minute in the background and go on with something else. With nothing else to do, wait with one command that ends when it does (`tail --pid=<pid> -f /dev/null`), not by looking at its log every few minutes.
+- Never run two browser suites at once: a busy computer makes them fail. `npm run finish` waits for its turn by itself.
 - A screen that is new or changed is looked at, not only asserted: in all four skies, at 375px, with text at 150%, with reduced motion, and offline where that matters.
 - Add a check to `e2e/` for what a mistake would make the owner lose. Leave the rest as scripts of your own, outside the repository.
-- To see whether a check is reliable, repeat only the new or changed ones: `npm run e2e -- meals.spec --repeat-each 10`. All of them ten times take ten minutes.
+- To see whether a check is reliable, repeat only the new or changed ones: `npm run e2e -- meals.spec -g "is offered" --repeat-each 10`. One that watches a movement, or taps during one, also runs with `E2E_SLOWER=4` before it: it makes everything move slower, which shows checks that act too early. Such ones have failed only in CI.
 - If the change is about when a push comes, compare with `npm run simulate` (`AGENTS.md`) and explain each difference in your report. A new kind of push, or a new rule for all of them, gets its check in `rules/examples/simulate.rs`.
 - Real iPhones, their gestures and keyboard, VoiceOver and Apple's push service can't be checked here. Name what stays unverified.
 
 ## Finish
 
 1. Merge the integration branch into yours.
-2. Run what `AGENTS.md` lists under "Before finishing", on the merged code.
+2. Run `npm run finish -- <port>` on the merged code. If something fails, fix it and run that part alone again; everything once more only if the fix reaches further. CI repeats it all on the integration branch.
 3. Stop the servers you started, by their process id: others may be running theirs.
 4. Commit on your branch. Start no agents of your own. Pushing, issues and pull requests are left to whoever gave you the ticket.
 5. Report in under 40 lines: each acceptance criterion with how it was verified, what is unverified, and where your screenshots are. What the next developer must know goes into the document of its area, not only into the report.

@@ -1,7 +1,7 @@
 # Checking the app in a browser
 
 ```sh
-npm run e2e                            # all of it
+npm run e2e                            # all of it, for which there is `npm run finish`
 npm run e2e -- home.spec -g "skipped"  # one file, one check
 npm run e2e:webkit                     # in the engine of iPhones
 ```
@@ -16,11 +16,15 @@ npx wrangler dev --port 8790 --inspector-port 0 --persist-to .wrangler/e2e
 
 `npm run built` waits until that server has what you saved last, which takes seconds, and fails if the build did. It takes another port as `npm run built -- 8803`.
 
+`npm run finish` runs all of it when a change is done, together with `npm run check`. While you work, run the files your change can touch. `E2E_SLOWER=4 npm run e2e -- panel.spec` makes everything move four times slower in Chromium, which shows a check that acts before a movement is over. Without it, that may only fail in CI.
+
 `npm run check` fills the folders that the server reads with a release build, in which no browser check can sign in, and puts the server's own build back at the end. So never run the two at once.
 
 WebKit needs `npx playwright install --with-deps webkit` once. It is the engine of iPhones without what iOS adds, so it knows their fields, focus, history and service worker, but not their gestures, keyboard or pushes: `pushes.spec.mjs` runs only in Chromium. What it can't do in a check is skipped there with `test.skip(browserName === "webkit", "why")`. What else is known about iPhones is in `docs/iphone.md`.
 
 When others work on the same computer, take another port, for the server and as `E2E_PORT`. Otherwise you would check their build.
+
+A push that is missing for no reason may be the fault of `wrangler dev`: once in CI, its own connection broke, with "RPC connection broken" and "Push not sent: Error: Network connection lost" right before the failure. Only then, run the failed job again.
 
 ## Writing one
 

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# `npm ci` makes git use this folder (`prepare` in package.json), in every worktree.
+exec scripts/check-form.sh >&2

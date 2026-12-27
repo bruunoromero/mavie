@@ -6,6 +6,9 @@ import { PushService } from "./push-service.mjs";
 
 export { expect };
 
+/** How many times slower everything moves, only in Chromium (docs/agents/browser-checks.md). */
+const SLOWER = Number(process.env.E2E_SLOWER ?? 1);
+
 /** A Home Day. The day before it, a Thursday, is an Office Day. */
 export const FRIDAY = "2026-12-25";
 export const THURSDAY = "2026-12-24";
@@ -166,6 +169,11 @@ class Mavie {
       if (!/reading 'active'|evaluating 'arg0\.active'/.test(message)) this.pageErrors.push(message);
     });
     await this.page.clock.install({ time: this.now });
+    if (SLOWER > 1) {
+      const browser = await this.context.newCDPSession(this.page);
+      await browser.send("Animation.enable");
+      await browser.send("Animation.setPlaybackRate", { playbackRate: 1 / SLOWER });
+    }
     await this.page.goto(new URL(path, this.url).href);
     return this.page;
   }
