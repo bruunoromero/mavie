@@ -30,12 +30,22 @@ run() {
   echo "$name: $result in $((SECONDS - start)) s"
 }
 
+serves_latest() {
+  # 7 is that nothing listens there. A server with a broken build leaves a request unanswered.
+  curl -s --max-time 5 --output /dev/null "http://localhost:$E2E_PORT/"
+  [ $? -eq 7 ] || run "$1" scripts/wait-for-build.sh "$E2E_PORT"
+}
+
+# `check` puts the server's build back as it found it, so it must not find half of one.
+serves_latest built
 run check scripts/check.sh
-if curl -s --max-time 5 --output /dev/null "http://localhost:$E2E_PORT/"; then
-  run built scripts/wait-for-build.sh "$E2E_PORT"
+serves_latest built-again
+if [[ " ${failed[*]} " == *" built"* ]]; then
+  echo "chromium, webkit: not run, because the server doesn't serve what was saved last"
+else
+  run chromium npx playwright test --project=chromium
+  run webkit npx playwright test --project=webkit
 fi
-run chromium npx playwright test --project=chromium
-run webkit npx playwright test --project=webkit
 
 for name in "${failed[@]}"; do
   echo

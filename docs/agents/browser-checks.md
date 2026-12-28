@@ -52,6 +52,7 @@ test("the last slot comes", async ({ mavie }) => {
 - Service workers are blocked unless a file or group allows them with `test.use({ serviceWorkers: "allow" })`.
 - Only `Date` and timers of the page follow the set clock. The service worker, the login and push signatures keep the real time.
 - Prove a new check: break what it guards, and see it fail.
+- Look at a movement from inside the page: start to record it in the `evaluate` that begins it, as "the X slides the page away" in `e2e/gestures.spec.mjs` does. A look from outside can come after it is over, which has failed only in CI. Prove it with a wait of a second before the look.
 
 ## Looking at a screen
 

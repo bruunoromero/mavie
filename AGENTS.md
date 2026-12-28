@@ -42,6 +42,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - Browser checks: `npm run e2e -- home.spec`, and `npm run e2e:webkit` in the engine of iPhones
 - Wait until the running server has what you saved: `npm run built`
 - Rules about when pushes come: `npm run simulate -- 2000 origin/main` lives through weeks with the old and the new version and shows what differs
+- After a push or a merge: `npm run ci`, in the background. It waits for the CI of the commit you are on, or of the one you name, and ends with what failed, or with whether the app is live.
 - Before finishing: `npm run finish`, once and in the background. It runs all that CI checks, about ten minutes, and ends with what failed. Without a change to the app, the backend or `e2e/`, `npm run check` is enough.
 
 ## Conventions

@@ -12,6 +12,7 @@
     "check": "scripts/check.sh",
     "finish": "scripts/finish.sh",
     "built": "scripts/wait-for-build.sh",
+    "ci": "scripts/watch-ci.sh",
     "simulate": "scripts/simulate.sh",
     "e2e": "playwright test --project=chromium",
     "e2e:webkit": "playwright test --project=webkit"

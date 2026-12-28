@@ -1,22 +1,37 @@
 #!/usr/bin/env bash
-# Prints `run=<id>` for a run of CI in which this very commit passed every check, and whose build
-# can still be downloaded. Prints `run=` if there is none, or if GitHub doesn't tell: then CI
-# checks everything itself.
+# Prints `run=<id>` for a run of CI in which these very files passed every check, and whose build
+# can still be downloaded: those of this commit, or of the branch that it merged without changing
+# a file. Prints `run=` if there is none, or if GitHub doesn't tell: then CI checks everything
+# itself.
 set -euo pipefail
 
-runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=20"
-# After an error, gh prints GitHub's answer as well, so only numbers count.
-ids=$(gh api "$runs" --jq '.workflow_runs[] | select(.head_sha == env.GITHUB_SHA) | .id' | grep -xE '[0-9]+' || true)
+# After an error, gh prints GitHub's answer as well, so only what looks right counts.
+commit() {
+  gh api "repos/$GITHUB_REPOSITORY/git/commits/$1" --jq "$2" | grep -xE '[0-9a-f]{40}' || true
+}
+runs_of() {
+  local runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$1&event=push&status=success&per_page=20"
+  gh api "$runs" --jq ".workflow_runs[] | select(.head_sha == \"$1\") | .id" | grep -xE '[0-9]+' || true
+}
+
+ids=$(runs_of "$GITHUB_SHA")
+merged=$(commit "$GITHUB_SHA" '.parents[1].sha // empty')
+if [ -n "$merged" ]; then
+  files=$(commit "$GITHUB_SHA" .tree.sha)
+  if [ -n "$files" ] && [ "$files" = "$(commit "$merged" .tree.sha)" ]; then
+    ids+=" $(runs_of "$merged")"
+  fi
+fi
 for id in $ids; do
   passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
     --jq '["check", "browser", "webkit"] - [.jobs[] | select(.conclusion == "success") | .name] == []' || true)
   kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?name=build" \
     --jq 'any(.artifacts[]; .expired | not)' || true)
   if [ "$passed" = true ] && [ "$kept" = true ]; then
-    echo "Run $id already checked this commit." >&2
+    echo "Run $id already checked these files." >&2
     echo "run=$id"
     exit 0
   fi
 done
-echo "No earlier run checked this commit." >&2
+echo "No earlier run checked these files." >&2
 echo "run="
