@@ -170,10 +170,10 @@ test("the menu works with the keyboard alone, and the rest is out of reach", asy
   await expect(mavie.button("Desfazer")).toBeVisible();
 });
 
-for (const textSize of TEXT_SIZES) {
-  test(`the menu fits the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
-    const long = "Uma linha comprida sobre a serra.\n".repeat(60);
-    await openNotes(mavie, ["Primeira.", long, "Última."]);
+test("the menu fits the smallest iPhone with normal and large text", async ({ mavie }) => {
+  const long = "Uma linha comprida sobre a serra.\n".repeat(60);
+  await openNotes(mavie, ["Primeira.", long, "Última."]);
+  for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     const { width, height } = mavie.page.viewportSize();
     for (const button of await mavie.page.getByRole("button", { name: "Opções da nota" }).all()) {
@@ -190,5 +190,5 @@ for (const textSize of TEXT_SIZES) {
       await mavie.page.keyboard.press("Escape");
       await expect(menu(mavie)).toHaveCount(0);
     }
-  });
-}
+  }
+});

@@ -118,12 +118,11 @@ class Mavie {
       const lost = () => response.destroy();
       if (this.isOffline) return lost();
       try {
-        const cookies = await this.context.cookies("https://localhost");
-        const headers = {
-          ...request.headers,
-          host: server.host,
-          cookie: request.headers.cookie ?? cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
-        };
+        const headers = { ...request.headers, host: server.host };
+        if (request.url?.startsWith("/api/") && !headers.cookie) {
+          const cookies = await this.context.cookies("https://localhost");
+          headers.cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+        }
         if (headers.origin) headers.origin = server.origin;
         const { method, url: path } = request;
         const onward = http.request({ host: server.hostname, port: server.port, method, path, headers }, (answer) => {
@@ -322,16 +321,21 @@ class Mavie {
   /** Nothing goes over the side, and everything to tap is large enough. */
   async fits() {
     const { width: room } = this.page.viewportSize();
-    expect(await this.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(room);
-    // Without the one that nobody sees until the keyboard gets there.
-    for (const button of await this.main.locator("button:not([data-unseen], [data-leaving] button)").all()) {
+    const { scrollWidth, buttons } = await this.main.evaluate((main) => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      // Without the one that nobody sees until the keyboard gets there.
+      buttons: [...main.querySelectorAll("button:not([data-unseen], [data-leaving] button)")].map((it) => {
+        const { x, width: across } = it.getBoundingClientRect();
+        return { text: it.innerText, x, across, width: it.offsetWidth, height: it.offsetHeight };
+      }),
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(room);
+    for (const { text, x, across, width, height } of buttons) {
       // The home cuts off what is too wide, so the page stays as wide as the phone.
-      const { x, width: across } = await button.boundingBox();
-      expect(x, await button.innerText()).toBeGreaterThanOrEqual(0);
-      expect(x + across, await button.innerText()).toBeLessThanOrEqual(room);
+      expect(x, text).toBeGreaterThanOrEqual(0);
+      expect(x + across, text).toBeLessThanOrEqual(room);
       // Layout size: an entrance or a press may scale it for a moment.
-      const [width, height] = await button.evaluate((it) => [it.offsetWidth, it.offsetHeight]);
-      expect(Math.min(width, height), await button.innerText()).toBeGreaterThanOrEqual(44);
+      expect(Math.min(width, height), text).toBeGreaterThanOrEqual(44);
     }
   }
 

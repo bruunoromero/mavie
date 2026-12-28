@@ -1,6 +1,6 @@
 //! The hill has a flower for each day of this week that the owner moved.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO};
 use mavie_rules::{

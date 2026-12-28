@@ -1,7 +1,7 @@
 //! On the way, Mavie names something to enjoy along it: another one each day, and only what fits
 //! the places where the owner moves.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, all_choices, answer, moving_at, pick, set_day};
 use jiff::ToSpan;

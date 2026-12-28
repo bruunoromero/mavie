@@ -6,7 +6,7 @@
 //! pushes it sent in the days after. `stored_before_12.json` is what the version before
 //! Milestone 12 stored for an owner who tapped "Não estou bem" on two Home Days and today.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO};
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};

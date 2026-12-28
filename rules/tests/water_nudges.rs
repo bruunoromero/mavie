@@ -1,7 +1,7 @@
 //! Water is nudged about at 13:00, 17:00 and 21:00, but only while the owner is behind: with no
 //! bottle by 13:00 or 17:00, or fewer than two by 21:00. Movement always comes first.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, is_about_water, pick, sent_on, set_day};
 use mavie_rules::{

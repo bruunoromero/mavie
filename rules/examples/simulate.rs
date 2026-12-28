@@ -12,7 +12,7 @@ use jiff::{
     tz::TimeZone,
 };
 use mavie_rules::{
-    Action, Event, Outcome, Push, State, SubscriptionFingerprint, day_of, handle, screen,
+    Action, Event, Outcome, Push, Screen, State, SubscriptionFingerprint, day_of, handle, screen,
 };
 use serde_json::{Value, json};
 use std::{
@@ -632,12 +632,47 @@ impl Totals {
     }
 }
 
+/// Precomputed rules for one push message: whether a note uses shared wordings, and the place
+/// requirements of each wording number.
+struct MessageWords {
+    shares_with_note: bool,
+    wordings: Vec<(u64, Vec<&'static [&'static str]>)>,
+}
+
+static PUSH_WORDS: std::sync::LazyLock<BTreeMap<String, MessageWords>> =
+    std::sync::LazyLock::new(|| {
+        let locale: Value = serde_json::from_str(&names_now(LOCALE)).unwrap();
+        let mut by_name = BTreeMap::new();
+        for (name, words) in locale["push"].as_object().unwrap() {
+            let shares_with_note = !words.to_string().contains("_with_note");
+            let mut wordings = Vec::new();
+            for (key, value) in words.as_object().unwrap() {
+                let number = key.strip_prefix("wording_").unwrap().parse().unwrap();
+                let lower = value.to_string().to_lowercase();
+                let needed: Vec<_> = NAMES_A_PLACE
+                    .iter()
+                    .filter(|(it, _)| lower.contains(it))
+                    .map(|(_, places)| *places)
+                    .collect();
+                wordings.push((number, needed));
+            }
+            by_name.insert(
+                name.clone(),
+                MessageWords {
+                    shares_with_note,
+                    wordings,
+                },
+            );
+        }
+        by_name
+    });
+
 /// The words of each message, and when each of its wordings came. Those that messages share with
 /// one of the owner's notes take turns of their own.
+#[derive(Default)]
 struct Wordings {
-    push: Value,
     /// By the name in the locale file.
-    turns: BTreeMap<String, WordingTurns>,
+    turns: BTreeMap<&'static str, WordingTurns>,
 }
 
 #[derive(Default)]
@@ -651,11 +686,7 @@ struct WordingTurns {
 
 impl Wordings {
     fn new() -> Self {
-        let mut locale: Value = serde_json::from_str(&names_now(LOCALE)).unwrap();
-        Self {
-            push: locale["push"].take(),
-            turns: BTreeMap::new(),
-        }
+        Self::default()
     }
 
     /// What is wrong with these words for an owner who moves at these places, if anything.
@@ -666,21 +697,21 @@ impl Wordings {
         has_note: bool,
         places: &[&str],
     ) -> Option<&'static str> {
-        let own = &self.push[message];
-        let shares = has_note && !own.to_string().contains("_with_note");
-        let name = if shares { "with_note" } else { message };
-        let wordings = self.push[name].as_object().unwrap();
-        let turns = self.turns.entry(name.to_owned()).or_default();
+        let all = &*PUSH_WORDS;
+        let (name, entry) = if has_note && all[message].shares_with_note {
+            ("with_note", &all["with_note"])
+        } else {
+            let (key, val) = all.get_key_value(message).unwrap();
+            (key.as_str(), val)
+        };
+        let turns = self.turns.entry(name).or_default();
         turns.count += 1;
         let now = turns.count;
-        for (name, words) in wordings {
-            let number = name.strip_prefix("wording_").unwrap().parse().unwrap();
-            let words = words.to_string().to_lowercase();
-            let mut named = NAMES_A_PLACE.iter().filter(|(it, _)| words.contains(it));
-            if named.all(|(_, needed)| has_any(places, needed)) {
-                turns.fits_since.entry(number).or_insert(now);
+        for (number, needed) in &entry.wordings {
+            if needed.iter().all(|req| has_any(places, req)) {
+                turns.fits_since.entry(*number).or_insert(now);
             } else {
-                turns.fits_since.remove(&number);
+                turns.fits_since.remove(number);
             }
         }
         if !turns.fits_since.contains_key(&wording) {
@@ -916,8 +947,10 @@ impl<'a> Life<'a> {
     fn alarm(&mut self) {
         self.note("alarm");
         let pushes = self.handle(Event::AlarmFired);
-        self.look_at_places();
-        self.look_at_review(false);
+        let shown = screen(&self.state, &self.now);
+        let after = serde_json::to_value(&shown).unwrap();
+        self.look_at_places(&after);
+        self.look_at_review(&shown, &after, false);
         let mut others = 0;
         if self.is_on_vacation() && !pushes.is_empty() {
             self.problem("a push during a Vacation");
@@ -925,7 +958,7 @@ impl<'a> Life<'a> {
         for push in &pushes {
             // Only an alarm that is hours late brings the morning's together with another.
             others += usize::from(!MORNING.contains(&name(push).as_str()));
-            self.check(push);
+            self.check(push, &shown, &after);
         }
         if others > 1 {
             self.problem("two pushes at the same moment");
@@ -970,20 +1003,21 @@ impl<'a> Life<'a> {
             self.check_place(&event);
         }
         let pushes = self.handle(event);
-        self.look_at_places();
-        self.look_at_review(step.doing.is_use());
+        let shown = screen(&self.state, &self.now);
+        let after = serde_json::to_value(&shown).unwrap();
+        self.look_at_places(&after);
+        self.look_at_review(&shown, &after, step.doing.is_use());
         if let Some(before) = before_setting {
-            self.check_setting(&before);
+            self.check_setting(&before, &after);
         }
-        let is_covered = screen_json(&self.state, &self.now)["back_on"].is_string();
+        let is_covered = after["back_on"].is_string();
         if is_covered != self.is_on_vacation() {
             self.problem("a Vacation that isn't as the owner said");
         }
         if !pushes.is_empty() {
             self.problem("a push at once");
         }
-        let screen = screen(&self.state, &self.now);
-        let situation = format!("{} {:?}", self.now, screen.situation(&self.now));
+        let situation = format!("{} {:?}", self.now, shown.situation(&self.now));
         self.record
             .push(("situation".to_owned(), situation_now(&situation)));
     }
@@ -1101,9 +1135,8 @@ impl<'a> Life<'a> {
     }
 
     /// What no setting may do.
-    fn check_setting(&mut self, opened: &Outcome) {
+    fn check_setting(&mut self, opened: &Outcome, after: &Value) {
         let before = &screen_json(&opened.state, &self.now);
-        let after = screen_json(&self.state, &self.now);
         let was_flipped = before["days"][0] != after["days"][0];
         if before["comeback"] != after["comeback"] && !was_flipped {
             self.problem("a setting that brings or ends a Comeback");
@@ -1132,9 +1165,8 @@ impl<'a> Life<'a> {
     }
 
     /// Whatever Mavie offers can be done where the owner moves.
-    fn look_at_places(&mut self) {
-        let screen = screen_json(&self.state, &self.now);
-        let places = places(&screen);
+    fn look_at_places(&mut self, screen: &Value) {
+        let places = places(screen);
         if places.is_empty() {
             self.problem("no place left");
         }
@@ -1143,19 +1175,18 @@ impl<'a> Life<'a> {
         }
     }
 
-    fn look_at_review(&mut self, is_use: bool) {
+    fn look_at_review(&mut self, shown: &Screen, screen: &Value, is_use: bool) {
         // Also after a check-in, which takes the place of the Vacation on the home.
-        let is_asked = screen(&self.state, &self.now).proposal(&self.now).is_some();
+        let is_asked = shown.proposal(&self.now).is_some();
         if is_asked && self.is_on_vacation() {
             self.problem("a Proposal during a Vacation");
         }
-        let screen = screen_json(&self.state, &self.now);
         let today = day_of(&self.now);
         if let Some(review) = &mut self.review {
             review.vacations.clone_from(&self.vacations);
         }
         let review = self.review.as_mut();
-        if let Some(problem) = review.and_then(|it| it.problem_on(&screen, today, is_use)) {
+        if let Some(problem) = review.and_then(|it| it.problem_on(screen, today, is_use)) {
             self.problem(problem);
         }
     }
@@ -1247,14 +1278,12 @@ impl<'a> Life<'a> {
     }
 
     /// What must hold for every push.
-    fn check(&mut self, push: &Push) {
+    fn check(&mut self, push: &Push, shown: &Screen, screen: &Value) {
         let name = name(push);
         let now = self.now.timestamp();
         let today = day_of(&self.now);
         let at = into_day(self.now.time());
-        let shown = screen(&self.state, &self.now);
-        let screen = serde_json::to_value(&shown).unwrap();
-        let set = Set::read(&screen);
+        let set = Set::read(screen);
         let is_nudge = name.starts_with("nudge");
         let is_for_movement = is_nudge || name == "question" || name == "comeback";
 
@@ -1290,7 +1319,7 @@ impl<'a> Life<'a> {
         if is_for_movement && (screen["checked_in"] == true || screen["answer"] == "skip") {
             self.problem("Movement after a check-in or a skip");
         }
-        let later = later_on(&screen);
+        let later = later_on(screen);
         let back_at = later["back_at"].as_str();
         let back_at = back_at.map(|it| it.parse::<Timestamp>().unwrap());
         if later["ended"] == false && back_at.is_some_and(|back_at| back_at > now) {
@@ -1540,9 +1569,13 @@ fn main() -> ExitCode {
         let seeds = (1..=owners).filter(|seed| seed % threads == thread);
         for seed in seeds.filter(|seed| only.is_none_or(|only| only == *seed)) {
             let owner = Owner::new(seed);
+            let is_comparable = !owner.sets && !owner.goes_away && owner.alarms == Alarms::OnTime;
+            if is_recording && !is_comparable {
+                continue;
+            }
             totals.count("owners");
             let (record, handover) = Life::live(&owner, None, &mut totals);
-            if owner.sets || owner.goes_away || owner.alarms != Alarms::OnTime {
+            if !is_comparable {
                 continue;
             }
             if is_recording {

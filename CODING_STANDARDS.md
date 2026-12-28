@@ -27,3 +27,11 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 - What only shows in a browser, such as focus, movement around an open editor, a lost answer or being offline, has a check in `e2e/`, not skipped in WebKit without need, if a mistake there would cost the owner words, a check-in or a push.
 - For each new condition in `handle` that ignores an action, ask which screen could still offer it, and what the app says after that tap. "Combinado!" once followed an offer that had just been dropped.
 - Helpers that tests repeat go to `rules/tests/common/` or `e2e/mavie.mjs`.
+
+## Does it keep checks fast?
+
+- A new check in `e2e/` guards something only a browser can break, not a rule permutation already covered by `rules/tests/`.
+- Variants such as `TEXT_SIZES`, phone widths or skies loop inside one `test(...)` rather than launching a fresh browser per variant (`docs/agents/browser-checks.md`).
+- No `waitForTimeout` or real-time polling where `page.clock` works, and no per-element IPC loops where one `evaluate()` can measure everything at once.
+- Multi-day loops in `rules/tests/` use `event_at` / `screen_at` instead of repeatedly formatting and parsing timestamp strings, and any new file in `rules/tests/` is registered in `rules/tests/main.rs`.
+- CI changes build WebAssembly once in `build`, keep browser shards Rust-free, and keep `.github/workflows/ci.yml` and `scripts/earlier-run.sh` in sync (`docs/building.md`).

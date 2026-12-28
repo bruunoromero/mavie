@@ -1,6 +1,6 @@
 //! Some Nudges say why the owner is doing this, in their own words.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, pick, with_notes, write_fuel};
 use mavie_rules::{

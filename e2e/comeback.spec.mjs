@@ -67,39 +67,42 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
   await mavie.says("Boa noite!");
 });
 
-for (const textSize of TEXT_SIZES) {
-  test(`it is all within reach on the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
-    await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home", "outside") });
-    await mavie.open();
+test("it is all within reach on the smallest iPhone with normal and large text", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home", "outside") });
+  await mavie.open();
+  await mavie.says("Que bom te ver!");
+  await mavie.offers(["Comecei", "Hoje é diferente"]);
+  for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
-    await mavie.says("Que bom te ver!");
-    await mavie.offers(["Comecei", "Hoje é diferente"]);
     await mavie.fits();
     for (const button of [...(await mavie.actions.all()), mavie.foot]) {
       await button.scrollIntoViewIfNeeded();
       // Browsers scroll to whole pixels, and leave out the last part of one.
       await expect(button).toBeInViewport({ ratio: 0.99 });
     }
-  });
-}
+  }
+});
 
-// Those of whole iPhones, and what is left of them between the clock and the line at the bottom.
-const PHONES = [[375, 812], [402, 874], [375, 748], [402, 798], [440, 880]];
+// Tightest and widest iPhone viewports between the clock and the line at the bottom.
+const PHONES = [[375, 748], [440, 880]];
 
-for (const [width, height] of PHONES) {
-  test(`a long note leaves everything in its place, ${width} by ${height}`, async ({ mavie }) => {
-    const text = "Subir a serra com eles sem parar no caminho, e chegar lá em cima com fôlego para rir de tudo. ".repeat(5);
-    // These come with the longest words of Mavie.
-    await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home"), fuel: [note(1, text, true)] });
-    const page = await mavie.open();
+test("a long note leaves everything in its place across phone sizes", async ({ mavie }) => {
+  const text = "Subir a serra com eles sem parar no caminho, e chegar lá em cima com fôlego para rir de tudo. ".repeat(5);
+  // These come with the longest words of Mavie.
+  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home"), fuel: [note(1, text, true)] });
+  const page = await mavie.open();
+  await mavie.says("Que bom te ver!");
+  await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
+
+  for (const [width, height] of PHONES) {
     await page.setViewportSize({ width, height });
-    await mavie.says("Que bom te ver!");
-    await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
     // The glide may still be under way.
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector("[data-picture]")).transform)).toBe("none");
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 
-    const waves = await page.evaluate(seeWaving);
+    const waving = page.evaluate(seeWaving);
+    await page.clock.runFor(1600);
+    const waves = await waving;
     const icons = await Promise.all(["Suas notas", "Ajustes"].map((name) => mavie.button(name).boundingBox()));
     // Above that, the picture fades into the colour behind the clock.
     expect(Math.min(waves.head, waves.arm)).toBeGreaterThan(24);
@@ -112,8 +115,10 @@ for (const [width, height] of PHONES) {
     await mavie.tap("Hoje é diferente");
     await mavie.says("Como é hoje?");
     expect(await bottle()).toBeCloseTo(beside, 0);
-  });
-}
+    await mavie.tap("Voltar");
+    await mavie.says("Que bom te ver!");
+  }
+});
 
 /** How far up and to the right Mavie reaches while waving, with the thickness of their arm. */
 const seeWaving = async () => {

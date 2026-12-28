@@ -1,7 +1,7 @@
 //! Once a day the owner says whether they ate in a way that did them good. Mavie asks at 22:00,
 //! and the home does from 20:00 until the day ends.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, ate};
 use mavie_rules::{

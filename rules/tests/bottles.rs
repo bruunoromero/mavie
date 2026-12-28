@@ -1,6 +1,6 @@
 //! Water: the owner counts bottles of 890 ml, with two a day as the target.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO};
 use mavie_rules::{

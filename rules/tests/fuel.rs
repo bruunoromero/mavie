@@ -1,6 +1,6 @@
 //! The owner's notes to themselves about why they are doing this.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, mark};
 use mavie_rules::{

@@ -8,14 +8,16 @@ const CHOICES = ["Sim", "Mais ou menos", "Não"];
 const onTheWay = { set_off: { day: FRIDAY, at: "2026-12-25T23:50:00Z" } };
 const started = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
-for (const [name, state, title] of [
-  ["at night", {}, "Boa noite!"],
-  ["on the way", onTheWay, "Me avisa quando chegar."],
-  ["after a start", started, "Você começou!"],
-]) {
-  test(`the home leads to the question ${name}, and back to where it was`, async ({ mavie }) => {
+test("the home leads to the question from any evening situation, and back to where it was", async ({ mavie }) => {
+  let page;
+  for (const [name, state, title] of [
+    ["at night", {}, "Boa noite!"],
+    ["on the way", onTheWay, "Me avisa quando chegar."],
+    ["after a start", started, "Você começou!"],
+  ]) {
     await mavie.setUp(`${FRIDAY} 21:00`, state);
-    await mavie.open();
+    if (!page) page = await mavie.open();
+    else await page.reload();
     await mavie.says(title);
     await mavie.tap(WAY_IN);
     await mavie.says(QUESTION);
@@ -27,9 +29,9 @@ for (const [name, state, title] of [
     await mavie.says(title);
     await expect(mavie.button(WAY_TO_CHANGE)).toBeVisible();
     // It is no check-in for Movement.
-    expect((await mavie.screen()).checked_in).toBe(name === "after a start");
-  });
-}
+    expect((await mavie.screen()).checked_in, name).toBe(name === "after a start");
+  }
+});
 
 test("it is offered from 20:00 until the day ends, also in an app that stays open", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 19:55`);

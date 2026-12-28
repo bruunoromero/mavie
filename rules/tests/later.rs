@@ -1,6 +1,6 @@
 //! Later: the owner can't move now. Mavie calls again after half an hour, and nothing is skipped.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, clock, pick, set_day};
 use mavie_rules::{

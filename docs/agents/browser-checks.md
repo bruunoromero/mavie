@@ -54,6 +54,16 @@ test("the last slot comes", async ({ mavie }) => {
 - Prove a new check: break what it guards, and see it fail.
 - Look at a movement from inside the page: start to record it in the `evaluate` that begins it, as "the X slides the page away" in `e2e/gestures.spec.mjs` does. A look from outside can come after it is over, which has failed only in CI. Prove it with a wait of a second before the look.
 
+## Keeping checks fast
+
+Every `test(...)` opens a fresh browser context, signs in and loads WebAssembly, in both Chromium and WebKit. Keep the suite small and direct:
+
+- Don't re-test pure rules in a browser. Scheduling, validation, counts and state transitions belong in `rules/tests/` (which runs hundreds of checks in seconds). Add a browser check only where layout, focus, gestures, offline caching, push wiring or lost requests can break.
+- Sweep variants inside one `test(...)` rather than `for (...) test(...)`. Text sizes (`TEXT_SIZES`), phone widths, skies and screen states can share one open page.
+- Set up state directly instead of driving unrelated UI in `beforeEach` (use `mavie.setUp(...)`, or build declarative push payloads directly instead of subscribing and firing alarms for every check).
+- Drive timers with `page.clock` (`passUntil`, `passInApp`, `page.clock.runFor`) rather than `waitForTimeout`; use real waits only when observing real scroll inertia or native gesture timing.
+- Batch repeated DOM measurements into one `evaluate()` call (as `mavie.fits()` does) instead of looping Playwright IPC calls per element, and call `mavie.pageRests()` before measuring `boundingBox()` after a page opens.
+
 ## Looking at a screen
 
 Use the same `mavie` in a check of your own and `mavie.page.screenshot(...)`, in a file you don't commit. The sky follows the time you set: 08:00, 14:00, 18:30 and 22:00 show all four.

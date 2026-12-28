@@ -1,6 +1,6 @@
 //! After four full weeks, Mavie may propose two days a week instead of three, once.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, TOKYO, answer, go_until, pick, set_day};
 use jiff::ToSpan;

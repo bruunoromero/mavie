@@ -6,64 +6,54 @@ const tiny = { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:0
 const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
-  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"]],
+  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"], ["Hoje é diferente", "Já comecei"]],
   ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje é diferente"]],
-  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já quero ir"]],
-  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"]],
+  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já quero ir"], ["Já quero ir", "Cheguei"]],
+  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"], ["Tô indo", "Cheguei"]],
   ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
-  ["on the way", `${FRIDAY} 14:00`, { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } }, "Me avisa quando chegar.", ["Cheguei", "Não dá agora"]],
-  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Comecei", "Voltar"]],
-  ["something smaller at night", `${FRIDAY} 22:00`, tiny, "10 minutos bastam.", ["Comecei", "Voltar"]],
-  ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Comecei", "Hoje é diferente"]],
-  ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"]],
-  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"]],
-  ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"]],
-  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"]],
-  ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"]],
+  ["on the way", `${FRIDAY} 14:00`, { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } }, "Me avisa quando chegar.", ["Cheguei", "Não dá agora"], ["Cheguei"]],
+  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Comecei", "Voltar"], ["Comecei"]],
+  ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Comecei", "Hoje é diferente"], ["Comecei"]],
+  ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"], ["Comecei"]],
+  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"], ["Já comecei"]],
+  ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"], ["Já comecei"]],
+  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"], ["Já posso ir", "Cheguei"]],
+  ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"], ["Comecei"]],
   ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
 ];
 
-for (const [name, time, state, title, actions] of SITUATIONS) {
-  test(name, async ({ mavie }) => {
-    await mavie.setUp(time, state);
-    await mavie.open();
-    await mavie.says(title);
-    await mavie.offers(actions);
-    await expect(mavie.bottle("0 de 2")).toBeVisible();
+const half = Math.ceil(SITUATIONS.length / 2);
+for (const [part, group] of [["first", SITUATIONS.slice(0, half)], ["rest", SITUATIONS.slice(half)]]) {
+  test(`every situation fits and a check-in is at most two taps away (${part})`, async ({ mavie }) => {
+    let page;
+    for (const [name, time, state, title, actions, taps] of group) {
+      await mavie.setUp(time, state);
+      if (!page) {
+        page = await mavie.open();
+      } else {
+        await page.clock.setSystemTime(mavie.now);
+        await page.reload();
+      }
+      await mavie.says(title);
+      await mavie.offers(actions);
+      await expect(mavie.bottle("0 de 2"), name).toBeVisible();
 
-    for (const size of TEXT_SIZES) {
-      await mavie.useSmallestPhone(size);
-      await mavie.fits();
-      const [action, bottle] = await Promise.all([mavie.actions.last(), mavie.foot].map((it) => it.boundingBox()));
-      expect(bottle.y).toBeGreaterThanOrEqual(action.y + action.height);
+      for (const size of TEXT_SIZES) {
+        await mavie.useSmallestPhone(size);
+        await mavie.fits();
+        const [action, bottle] = await Promise.all([mavie.actions.last(), mavie.foot].map((it) => it.boundingBox()));
+        expect(bottle.y, `${name} at ${size}`).toBeGreaterThanOrEqual(action.y + action.height);
+      }
+
+      await page.setViewportSize({ width: 393, height: 852 });
+      if (taps) {
+        expect(taps.length, name).toBeLessThanOrEqual(2);
+        await page.evaluate(() => (document.documentElement.style.fontSize = "100%"));
+        for (const tap of taps) await mavie.tap(tap);
+        await expect(mavie.button("Desfazer"), name).toBeVisible();
+        expect((await mavie.screen()).checked_in, name).toBe(true);
+      }
     }
-  });
-}
-
-// Every situation from which the owner can start, and the taps that lead there.
-const STARTS = [
-  ["question in the morning", ["Hoje é diferente", "Já comecei"]],
-  ["slot ahead", ["Já quero ir", "Cheguei"]],
-  ["slot about to come", ["Tô indo", "Cheguei"]],
-  ["on the way", ["Cheguei"]],
-  ["something smaller", ["Comecei"]],
-  ["Comeback", ["Comecei"]],
-  ["Home Day without a slot", ["Comecei"]],
-  ["skipped", ["Já comecei"]],
-  ["Office Day", ["Já comecei"]],
-  ["later", ["Já posso ir", "Cheguei"]],
-  ["night", ["Comecei"]],
-];
-
-for (const [name, taps] of STARTS) {
-  test(`a check-in is at most two taps away: ${name}`, async ({ mavie }) => {
-    const [, time, state] = SITUATIONS.find(([it]) => it === name);
-    await mavie.setUp(time, state);
-    await mavie.open();
-    expect(taps.length).toBeLessThanOrEqual(2);
-    for (const tap of taps) await mavie.tap(tap);
-    await expect(mavie.button("Desfazer")).toBeVisible();
-    expect((await mavie.screen()).checked_in).toBe(true);
   });
 }
 

@@ -1,6 +1,6 @@
 //! Not answering Mavie's question doesn't cancel the day: it goes by the Usual Slot.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{

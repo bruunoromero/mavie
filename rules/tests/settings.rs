@@ -1,7 +1,7 @@
 //! What the owner can set: every value has a default, holds from now on, and goes together with the
 //! others, or Mavie says what would.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO, clock, pick, set_day};
 use mavie_rules::{

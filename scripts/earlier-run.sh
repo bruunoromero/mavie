@@ -24,7 +24,7 @@ if [ -n "$merged" ]; then
 fi
 for id in $ids; do
   passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
-    --jq '["check", "browser", "webkit"] - [.jobs[] | select(.conclusion == "success") | .name] == []' || true)
+    --jq '["build", "check", "browser-1", "browser-2", "browser-3", "webkit-1", "webkit-2", "webkit-3"] - [.jobs[] | select(.conclusion == "success") | .name] == []' || true)
   kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?name=build" \
     --jq 'any(.artifacts[]; .expired | not)' || true)
   if [ "$passed" = true ] && [ "$kept" = true ]; then

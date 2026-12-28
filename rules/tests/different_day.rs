@@ -1,6 +1,6 @@
 //! "Today is different": the rare answers, one tap behind the times.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{

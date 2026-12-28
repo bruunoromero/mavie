@@ -1,7 +1,7 @@
 //! A time that the owner changes holds for what is still to come. Nothing comes at once because of
 //! it, and nothing twice, unless the whole slot is ahead again.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, clock, is_about_water, move_slot, pick};
 use mavie_rules::{

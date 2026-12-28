@@ -1,6 +1,6 @@
 //! The app shows one thing, the one that matters now.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, set_day};
 use mavie_rules::{

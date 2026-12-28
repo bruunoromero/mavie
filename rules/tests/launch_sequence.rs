@@ -1,6 +1,6 @@
 //! Two short steps carry the owner to the check-in: get up, then say when they arrive.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{

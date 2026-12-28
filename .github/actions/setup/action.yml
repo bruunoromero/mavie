@@ -1,10 +1,16 @@
 name: Set up the tools
-description: Everything the build needs. Check out the code first.
+description: Rust toolchain and optional Node/WASM build tools. Check out the code first.
+
+inputs:
+  build-tools:
+    description: Whether to install Node, npm dependencies, and Rust WASM build tools (.tools).
+    default: "true"
 
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      if: inputs.build-tools == 'true'
       with:
         node-version: 22
         cache: npm
@@ -13,16 +19,21 @@ runs:
       shell: bash
     - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.build-tools == 'true'
       id: tools
       with:
-        path: .tools
-        key: tools-${{ runner.os }}-${{ hashFiles('package.json', 'rust-toolchain.toml') }}
+        path: |
+          .tools
+          ~/.cache/trunk
+          ~/.cache/worker-build
+        key: tools-${{ runner.os }}-${{ hashFiles('package.json', 'rust-toolchain.toml', 'frontend/Trunk.toml') }}
         # Compiling the tools takes over ten minutes. From an older cache, the install step
         # below only compiles the ones whose version changed.
         restore-keys: tools-${{ runner.os }}-
     - run: npm ci
+      if: inputs.build-tools == 'true'
       shell: bash
     - name: Install build tools
-      if: steps.tools.outputs.cache-hit != 'true'
+      if: inputs.build-tools == 'true' && steps.tools.outputs.cache-hit != 'true'
       run: npm run setup
       shell: bash

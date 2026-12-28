@@ -1,7 +1,7 @@
 //! An app that stays open changes what it shows by itself, without asking the backend. It asks
 //! when to look again.
 
-mod common;
+use crate::common;
 
 use common::Mavie;
 use mavie_rules::next_moment;

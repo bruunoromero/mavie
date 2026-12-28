@@ -32,14 +32,10 @@ for (const { answer, reply, target } of [
     await expect(mavie.proposal).toContainText(reply);
     expect(await saved(mavie)).toBe(target);
 
-    // Calm days.
-    for (const day of [MONDAY, "2027-01-27", "2027-01-28"]) {
-      await page.close();
-      await mavie.setUp(`${day} 09:30`);
-      page = await mavie.open();
-      await expect(mavie.foot).toBeVisible();
-      await expect(mavie.proposal).toHaveCount(0);
-    }
+    await mavie.setUp("2027-01-27 09:30");
+    await page.reload();
+    await expect(mavie.foot).toBeVisible();
+    await expect(mavie.proposal).toHaveCount(0);
   });
 }
 
@@ -55,13 +51,13 @@ test("a target set in the settings answers it too", async ({ mavie }) => {
   await expect(mavie.proposal).toHaveCount(0);
 });
 
-for (const size of TEXT_SIZES) {
-  test(`it fits, and nothing moves under the finger, with text at ${size}`, async ({ mavie }) => {
-    await mavie.setUp(`${MONDAY} 09:00`, LIVED);
-    await mavie.open();
+test("it fits, and nothing moves under the finger, with normal and large text", async ({ mavie }) => {
+  await mavie.setUp(`${MONDAY} 09:00`, LIVED);
+  await mavie.open();
+  await expect(mavie.proposal).toContainText(TITLE);
+  for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
-    await expect(mavie.proposal).toContainText(TITLE);
     await mavie.fits();
-    await mavie.answersInPlace("Bora de dois", "Combinado!");
-  });
-}
+  }
+  await mavie.answersInPlace("Bora de dois", "Combinado!");
+});

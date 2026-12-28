@@ -1,7 +1,7 @@
 //! On a Home Day Mavie asks when the owner will move. One tap answers, and the answer can
 //! change until Mavie sleeps.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, pick, set_day};
 use jiff::civil::time;

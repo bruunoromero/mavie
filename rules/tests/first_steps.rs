@@ -1,6 +1,6 @@
 //! On a new phone, Mavie asks once whether they may send notifications.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, go_until};
 use mavie_rules::{

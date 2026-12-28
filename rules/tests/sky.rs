@@ -1,6 +1,6 @@
 //! The sky over the hill follows the time of day where the phone is.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO};
 use mavie_rules::{

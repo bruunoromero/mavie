@@ -119,18 +119,6 @@ test("a check-in is celebrated on the hill, and its undo leads back to the beach
   await expect(flower).toHaveCount(0);
 });
 
-test("what is tapped on a screen from before counts, and ends no Vacation", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 12:00`);
-  await mavie.open();
-  await mavie.says(QUESTION);
-  // On another device.
-  await mavie.act({ go_on_vacation: { back: "2026-12-29" } });
-  await mavie.tap("19:00 Depois");
-  await mavie.says(TITLE);
-  await mavie.tap("Já voltei");
-  await mavie.says("Combinado: às 19:00");
-});
-
 test("it ends by itself, also in an open app", async ({ mavie }) => {
   await mavie.setUp("2026-12-29 03:58", AWAY);
   await mavie.open("/meals");
@@ -151,7 +139,7 @@ test("it ends by itself, also in an open app", async ({ mavie }) => {
 
 test("an Office Day and one without a slot left welcome the owner too", async ({ mavie }) => {
   await mavie.setUp("2026-12-28 12:00", AWAY);
-  await mavie.open();
+  const page = await mavie.open();
   await mavie.tap("Já voltei");
   await mavie.says(WELCOME);
   await expect(mavie.main.getByText("Hoje a gente só cuida da água e da comida.", { exact: true })).toBeVisible();
@@ -160,7 +148,8 @@ test("an Office Day and one without a slot left welcome the owner too", async ({
   await mavie.says(QUESTION);
 
   await mavie.setUp("2026-12-26 19:30", AWAY);
-  await mavie.open();
+  await page.clock.setSystemTime(mavie.now);
+  await page.reload();
   await mavie.tap("Já voltei");
   await mavie.says(WELCOME);
   await expect(mavie.main.getByText("Do jeito que der. Começar já vale.", { exact: true })).toBeVisible();

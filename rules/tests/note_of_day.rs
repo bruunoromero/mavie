@@ -1,6 +1,6 @@
 //! The home shows one of the owner's notes each day.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO, mark, with_notes, write_fuel};
 use jiff::{ToSpan, civil::date};

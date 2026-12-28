@@ -72,15 +72,16 @@ const putMadeUpFinger = async (page, x, y) => {
     move: async (byX, byY, ms) => {
       const [fromAcross, fromDown] = [across, down];
       const steps = 8;
+      const points = [];
       for (let step = 1; step <= steps; step += 1) {
         [across, down] = [fromAcross + (byX * step) / steps, fromDown + (byY * step) / steps];
         now += ms / steps;
-        await touch.moveTo(across, down, { ms: now });
+        points.push([across, down, now]);
       }
+      await touch.moveSteps(points);
     },
     rest: async (ms) => {
       now += ms;
-      await page.waitForTimeout(100);
     },
     addSecond: (x2, y2) => touch.addSecond(x2, y2, { ms: now }),
     lift: () => touch.lift({ ms: now }),
@@ -114,10 +115,30 @@ export const makeUpTouch = async (page, x, y) => {
       },
       { moment, at: { clientX: x + across, clientY: y + down }, ms, cancelable, second },
     );
+  const moveSteps = (points) =>
+    target.evaluate(
+      (target, { x, y, points }) => {
+        const how = { bubbles: true, cancelable: true };
+        for (const [across, down, ms] of points) {
+          const at = { clientX: x + across, clientY: y + down };
+          const touches = [at];
+          touches.item = (which) => touches[which] ?? null;
+          for (const event of [
+            new PointerEvent("pointermove", { ...how, ...at, isPrimary: true, pointerType: "touch" }),
+            Object.defineProperty(new TouchEvent("touchmove", how), "touches", { value: touches }),
+          ]) {
+            Object.defineProperty(event, "timeStamp", { value: 1_000 + ms, configurable: true });
+            target.dispatchEvent(event);
+          }
+        }
+      },
+      { x, y, points },
+    );
   await tell("start", 0, 0);
   return {
     /** To so far from where it began, so many milliseconds after that. */
     moveTo: (across, down, how) => tell("move", across, down, how),
+    moveSteps,
     lift: (how) => tell("end", 0, 0, how),
     interrupt: (how) => tell("cancel", 0, 0, how),
     addSecond: (x2, y2, how) => tell("start", 0, 0, { ...how, second: { clientX: x2, clientY: y2 } }),

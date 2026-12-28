@@ -140,7 +140,9 @@ pub fn with_notes(texts: &[&str], strong: &[u64]) -> Mavie {
 #[derive(Clone)]
 pub struct Mavie {
     stored: String,
+    state: State,
     time_zone: &'static str,
+    zone: jiff::tz::TimeZone,
 }
 
 impl Mavie {
@@ -152,7 +154,9 @@ impl Mavie {
     pub fn stored(state: &str) -> Self {
         Self {
             stored: state.to_owned(),
+            state: serde_json::from_str(state).unwrap(),
             time_zone: SAO_PAULO,
+            zone: jiff::tz::TimeZone::get(SAO_PAULO).unwrap(),
         }
     }
 
@@ -164,10 +168,12 @@ impl Mavie {
             .unwrap()
             .push(day.into());
         self.stored = state.to_string();
+        self.state = serde_json::from_str(&self.stored).unwrap();
     }
 
     pub fn travel_to(&mut self, time_zone: &'static str) {
         self.time_zone = time_zone;
+        self.zone = jiff::tz::TimeZone::get(time_zone).unwrap();
     }
 
     /// The owner does something at a local time such as `2026-12-24 11:00`.
@@ -195,8 +201,14 @@ impl Mavie {
     }
 
     pub fn event(&mut self, local_time: &str, event: Event) -> Outcome {
-        let outcome = handle(self.state(), &self.now(local_time), event);
+        let now = self.now(local_time);
+        self.event_at(&now, event)
+    }
+
+    pub fn event_at(&mut self, now: &Zoned, event: Event) -> Outcome {
+        let outcome = handle(self.state.clone(), now, event);
         self.stored = serde_json::to_string(&outcome.state).unwrap();
+        self.state = serde_json::from_str(&self.stored).unwrap();
         outcome
     }
 
@@ -210,10 +222,13 @@ impl Mavie {
         let last = self.now(local_time).timestamp();
         let mut sent = Vec::new();
         while let Some(at) = wake.filter(|at| *at <= last) {
-            let at = self.local(Some(at));
-            let outcome = self.event(&at, Event::AlarmFired);
+            let zoned = at.to_zoned(self.zone.clone());
+            let outcome = self.event_at(&zoned, Event::AlarmFired);
             wake = outcome.next_wake;
-            sent.extend(outcome.pushes.into_iter().map(|push| (at.clone(), push)));
+            if !outcome.pushes.is_empty() {
+                let label = zoned.strftime("%Y-%m-%d %H:%M").to_string();
+                sent.extend(outcome.pushes.into_iter().map(|push| (label.clone(), push)));
+            }
         }
         sent
     }
@@ -235,22 +250,26 @@ impl Mavie {
 
     /// A wake time by the phone's clock, such as `2026-12-24 11:00`.
     pub fn local(&self, wake: Option<Timestamp>) -> String {
-        let zone = self.now("2026-12-24 12:00").time_zone().clone();
-        let at = wake.unwrap().to_zoned(zone);
+        let at = wake.unwrap().to_zoned(self.zone.clone());
         at.strftime("%Y-%m-%d %H:%M").to_string()
     }
 
     pub fn screen(&self, local_time: &str) -> Screen {
-        screen(&self.state(), &self.now(local_time))
+        self.screen_at(&self.now(local_time))
+    }
+
+    pub fn screen_at(&self, now: &Zoned) -> Screen {
+        screen(&self.state, now)
     }
 
     /// What the app shows at that time.
     pub fn situation(&self, local_time: &str) -> Situation {
-        self.screen(local_time).situation(&self.now(local_time))
+        let now = self.now(local_time);
+        self.screen_at(&now).situation(&now)
     }
 
-    fn state(&self) -> State {
-        serde_json::from_str(&self.stored).unwrap()
+    pub fn zone(&self) -> &jiff::tz::TimeZone {
+        &self.zone
     }
 
     pub fn now(&self, local_time: &str) -> Zoned {

@@ -19,3 +19,57 @@ if git ls-files --cached --others --exclude-standard '*.rs' | while read -r file
   echo "Wrap the comments above." >&2
   exit 1
 fi
+
+echo "== Every file in rules/tests/ is included in rules/tests/main.rs"
+missing_tests=0
+for file in rules/tests/*.rs; do
+  name=$(basename "$file" .rs)
+  [ "$name" = main ] && continue
+  if ! grep -qx "mod $name;" rules/tests/main.rs; then
+    echo "$file is not listed in rules/tests/main.rs (autotests = false skips it)." >&2
+    missing_tests=1
+  fi
+done
+[ "$missing_tests" -eq 0 ]
+
+echo "== CI job names have no spaces and match scripts/earlier-run.sh"
+if grep -E '^    name: ' .github/workflows/ci.yml | sed -E 's/\$\{\{[^}]*\}\}/X/g' | grep -E '^    name: .+ '; then
+  echo "CI job names must not contain spaces (scripts/watch-ci.sh splits on whitespace)." >&2
+  exit 1
+fi
+earlier_jobs=$(grep -oE '\[("[a-z0-9-]+",? *)+\]' scripts/earlier-run.sh | grep -oE '"[a-z0-9-]+"' | tr -d '"' | sort)
+ci_jobs=$(awk '
+  /^jobs:$/ { in_jobs = 1; next }
+  !in_jobs { next }
+  /^  [a-z0-9_-]+:$/ {
+    job = substr($1, 1, length($1) - 1)
+    if (cur != "" && !printed) print cur
+    if (job != "earlier" && job != "deploy") {
+      cur = job; name = job; printed = 0
+    } else {
+      cur = ""; printed = 1
+    }
+    next
+  }
+  cur != "" && /^    name: / {
+    name = $0
+    sub(/^    name: /, "", name)
+  }
+  cur != "" && /^        shard: \[/ {
+    line = $0
+    sub(/.*\[/, "", line); sub(/\].*/, "", line)
+    n = split(line, shards, /,[ ]*/)
+    for (i = 1; i <= n; i++) {
+      out = name
+      gsub(/\$\{\{ *matrix\.shard *\}\}/, shards[i], out)
+      print out
+    }
+    printed = 1
+  }
+  END { if (cur != "" && !printed) print cur }
+' .github/workflows/ci.yml | sort)
+if [ "$earlier_jobs" != "$ci_jobs" ]; then
+  echo "scripts/earlier-run.sh jobs do not match .github/workflows/ci.yml:" >&2
+  diff -u <(echo "$ci_jobs") <(echo "$earlier_jobs") >&2 || true
+  exit 1
+fi

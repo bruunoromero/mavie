@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO, answer, is_about_another_habit, pick, set_day};
 use mavie_rules::{
