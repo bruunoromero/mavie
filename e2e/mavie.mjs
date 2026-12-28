@@ -136,7 +136,8 @@ class Mavie {
         lost();
       }
     });
-    await new Promise((ready) => this.door.listen(0, "localhost", ready));
+    // Omit host so Node binds dual-stack and accepts both 127.0.0.1 and ::1 for localhost.
+    await new Promise((ready) => this.door.listen(0, ready));
     this.url = `http://localhost:${this.door.address().port}`;
   }
 
