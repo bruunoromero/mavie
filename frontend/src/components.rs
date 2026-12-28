@@ -240,51 +240,57 @@ pub fn ActionPair(children: Children) -> impl IntoView {
     }
 }
 
-/// One subject on the page of settings: a heading, then its [`SettingsGroup`]s.
+/// One subject on the page of settings: a heading, its [`SettingsGroup`]s, and an optional
+/// [`SettingsFooter`].
 #[component]
 pub fn SettingsSection(title: &'static str, children: Children) -> impl IntoView {
     view! {
-        <section class="grid grid-cols-1 gap-3">
-            <h2 class="mt-2 text-lead font-semibold">{title}</h2>
+        <section class="grid grid-cols-1 gap-2">
+            <h2 class="mt-2 px-4 text-lead font-semibold">{title}</h2>
             {children()}
         </section>
     }
 }
 
-/// Rows that belong together, with a line between them. A row can also be a [`SettingsText`]
-/// or anything else that brings its own height.
+/// Rows that belong together, with leading-inset dividers flush to the trailing edge.
 #[component]
 pub fn SettingsGroup(children: Children) -> impl IntoView {
-    view! { <div class="divide-y divide-line rounded-card bg-card px-4 py-1">{children()}</div> }
+    view! { <div class="grouped-list overflow-hidden rounded-card bg-card">{children()}</div> }
 }
 
 /// What is set, and to what. Nothing to tap.
 #[component]
 pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
     view! {
-        <p class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 py-2">
+        <p class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">
             <span class="wrap-anywhere">{label}</span>
             <span class="wrap-anywhere opacity-80">{children()}</span>
         </p>
     }
 }
 
-/// Explains the rows around it.
+/// Explains the group above it, outside the card in secondary text.
 #[component]
-pub fn SettingsText(text: impl IntoView + 'static) -> impl IntoView {
-    view! { <p class="py-3.5 text-pretty">{text}</p> }
+pub fn SettingsFooter(text: impl IntoView + 'static) -> impl IntoView {
+    view! { <p class="px-4 text-small text-pretty opacity-80">{text}</p> }
 }
 
 /// A row that does something when tapped. What it changes can go inside, after the label.
 #[component]
 pub fn SettingsAction(
     label: impl IntoView + 'static,
+    /// Accent-tinted text for standalone settings commands (e.g. enabling notifications).
+    #[prop(optional)]
+    is_tinted: bool,
     on_tap: impl FnMut(MouseEvent) + 'static,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
+    let color = if is_tinted { "text-tint" } else { "" };
     view! {
         <button
-            class="pressable flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 py-2 text-left font-medium"
+            class=format!(
+                "pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium {color}"
+            )
             on:click=on_tap
         >
             <span class="wrap-anywhere">{label}</span>
@@ -293,6 +299,50 @@ pub fn SettingsAction(
                     view! { " " <span class="wrap-anywhere opacity-80">{children()}</span> }
                 })}
         </button>
+    }
+}
+
+/// A row that pushes an inner page, with a trailing disclosure chevron.
+#[component]
+pub fn SettingsNav(
+    label: impl IntoView + 'static,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
+    view! {
+        <button
+            class="pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium"
+            on:click=on_tap
+        >
+            <span class="wrap-anywhere">{label}</span>
+            <span class="ml-auto flex min-w-0 items-center gap-1.5">
+                {children
+                    .map(|children| {
+                        view! { " " <span class="wrap-anywhere opacity-80">{children()}</span> }
+                    })}
+                <svg
+                    class="size-4 shrink-0 fill-none stroke-current opacity-50"
+                    viewBox="0 0 24 24"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M9 6l6 6-6 6" />
+                </svg>
+            </span>
+        </button>
+    }
+}
+
+/// Indeterminate circular activity indicator while content loads.
+#[component]
+pub fn Spinner() -> impl IntoView {
+    view! {
+        <span
+            class="inline-block size-5 shrink-0 animate-spin rounded-full border-2 border-ink/25 border-t-ink"
+            aria-hidden="true"
+        ></span>
     }
 }
 

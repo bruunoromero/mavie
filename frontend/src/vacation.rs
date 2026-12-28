@@ -1,18 +1,19 @@
-//! The Vacation in the settings: the day back, and one tap to start or end it.
+//! The Vacation in the settings: a switch to start or end it, and the day back while it runs.
 
 use crate::{
     app::Backend,
-    components::{QuietAction, SettingsAction, SettingsGroup, SettingsSection, SettingsText},
+    components::{QuietAction, SettingsFooter, SettingsGroup, SettingsSection},
     i18n::*,
-    setting_fields::{Changes, FIELD, FieldRow},
+    setting_fields::{COMPACT_FIELD, Changes, FieldRow, SwitchRow},
 };
 use jiff::civil::Date;
 use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{Action, Screen};
 
-/// Before it, the day back is only chosen, and starting saves it. While one runs, another day is
-/// saved once its field is left: an iPhone's own wheel tells each step on the way as a change.
+/// Turning it on starts a Vacation with the suggested day back and reveals the date field. While
+/// one runs, another day is saved once its field is left: an iPhone's own wheel tells each step on
+/// the way as a change.
 #[component]
 pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
@@ -46,7 +47,7 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
     on_cleanup(move || changes.set_day_open(false));
 
     // An iPhone may offer any day, whatever the limits of the field say. One that can't be stays
-    // there, or a tap on the start right after it would go by another.
+    // there until the owner fixes it or leaves it as it is.
     let chosen = move || {
         let day: Option<Date> = field.get_untracked()?.value().parse().ok();
         let limits = limits.try_get_untracked().flatten()?;
@@ -61,7 +62,7 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
         };
         match chosen() {
             Some(back) if back == before => changes.set_day_open(false),
-            Some(back) if is_running.get_untracked() => {
+            Some(back) if is_running.try_get_untracked() == Some(true) => {
                 changes.set_day_open(false);
                 changes.want_action(Action::GoOnVacation { back });
             }
@@ -72,11 +73,11 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
         changes.set_day_open(true);
         is_refused.set(false);
     };
-    let on_tap = move |_| {
+    let on_toggle = move |_| {
         if is_running.get_untracked() {
+            reset();
             changes.want_action(Action::EndVacation);
-        } else if let Some(back) = chosen() {
-            changes.set_day_open(false);
+        } else if let Some(back) = day_back.get_untracked() {
             changes.want_action(Action::GoOnVacation { back });
         }
     };
@@ -106,35 +107,35 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
             t_string!(i18n, vacation.intro)
         }
     };
-    let action = move || {
-        if is_running.get() {
-            t_string!(i18n, vacation.end)
-        } else {
-            t_string!(i18n, vacation.start)
-        }
-    };
-    // A tap would take the focus from a row that is really disabled.
-    let is_waiting = move || backend.busy.get().to_string();
+    // A tap would take the focus from a switch that is really disabled.
+    let is_waiting = Signal::derive(move || backend.busy.get());
     let label = t_string!(i18n, vacation.back);
     view! {
         <SettingsSection title=t_string!(i18n, vacation.settings)>
             <SettingsGroup>
-                <SettingsText text=intro />
-                <FieldRow label place explanation>
-                    <input
-                        node_ref=field
-                        class=FIELD
-                        type="date"
-                        aria-label=label
-                        min=limit(|days| days.start())
-                        max=limit(|days| days.end())
-                        prop:value=shown
-                        on:input=on_input
-                        on:blur=leave
-                    />
-                </FieldRow>
-                <SettingsAction attr:aria-disabled=is_waiting label=action on_tap />
+                <SwitchRow
+                    label=t_string!(i18n, vacation.settings)
+                    is_on=is_running
+                    disabled=is_waiting
+                    on_toggle
+                />
+                <Show when=move || is_running.get()>
+                    <FieldRow label place explanation>
+                        <input
+                            node_ref=field
+                            class=COMPACT_FIELD
+                            type="date"
+                            aria-label=label
+                            min=limit(|days| days.start())
+                            max=limit(|days| days.end())
+                            prop:value=shown
+                            on:input=on_input
+                            on:blur=leave
+                        />
+                    </FieldRow>
+                </Show>
             </SettingsGroup>
+            <SettingsFooter text=intro />
         </SettingsSection>
     }
 }

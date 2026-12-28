@@ -185,7 +185,7 @@
   },
   "days": {
     "title": "Seus dias",
-    "intro": "Nos dias em casa, a gente se mexe. Um toque troca só aquele dia.",
+    "intro": "Nos dias em casa, a gente se mexe.",
     "to_office": "Vou ao escritório",
     "to_home": "Hoje estou em casa",
     "office": "Hoje é dia de escritório.",
@@ -227,20 +227,19 @@
     "intro": "Até o dia da volta, eu não pergunto nada nem mando avisos.",
     "running_intro": "Boas férias! Até o dia da volta, eu não pergunto nada nem mando avisos.",
     "back": "Dia da volta",
-    "start": "Começar as férias",
     "cannot_be": "Esse dia não dá. Pode ser de amanhã até daqui a um ano."
   },
   "weekdays": {
     "title": "Dias em casa",
     "intro": "Os dias em que você costuma ficar em casa.",
-    "initial": {
-      "monday": "S",
-      "tuesday": "T",
-      "wednesday": "Q",
-      "thursday": "Q",
-      "friday": "S",
-      "saturday": "S",
-      "sunday": "D"
+    "short": {
+      "monday": "Seg",
+      "tuesday": "Ter",
+      "wednesday": "Qua",
+      "thursday": "Qui",
+      "friday": "Sex",
+      "saturday": "Sáb",
+      "sunday": "Dom"
     }
   },
   "movement_places": {
@@ -286,6 +285,7 @@
     "bottles": "{{ bottles }} garrafas por dia",
     "bottle_size": "Tamanho da garrafa",
     "ml": "ml",
+    "confirm": "OK",
     "water_total_one": "1 garrafa, cerca de {{ litres }}",
     "water_total": "{{ bottles }} garrafas, cerca de {{ litres }}",
     "litre": "{{ amount }} litro",
@@ -332,6 +332,9 @@
     "save_anyway": "Salvar mesmo assim",
     "cancel": "Cancelar",
     "discard": "Descartar o que você escreveu?",
+    "discard_action": "Descartar",
+    "keep_draft": "Manter rascunho",
+    "keep_editing": "Continuar editando",
     "too_long": "Esta nota ficou longa demais. Que tal dividir em duas?",
     "full": "Não cabem mais notas. Para salvar esta, dá para apagar uma que não serve mais.",
     "changed": "Esta nota mudou enquanto você escrevia. Se você salvar, o seu texto fica no lugar do que está lá.",

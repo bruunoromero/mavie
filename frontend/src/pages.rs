@@ -20,6 +20,8 @@ pub struct Pages {
     /// The pages that the current one was opened over, the lowest first. All of them lie over
     /// the home, which isn't named.
     below: RwSignal<Vec<Page>>,
+    /// The section of the times page to scroll into view when it opens.
+    times_section: RwSignal<Option<&'static str>>,
     /// Goes off each time a tapped push opened a page, also the one that was already open.
     pub tapped: Trigger,
     /// Goes off after `tapped` where an iPhone would have loaded the app again.
@@ -35,6 +37,7 @@ impl Pages {
         let pages = Self {
             current: RwSignal::new(in_address()),
             below: RwSignal::new(kept_below()),
+            times_section: RwSignal::new(None),
             tapped: Trigger::new(),
             tapped_on_phone: Trigger::new(),
             loaded_by_push: window().location().search().as_deref() == Ok(FROM_PUSH),
@@ -46,8 +49,12 @@ impl Pages {
         // Mavie adds no steps, but the browser may.
         _ = window_event_listener(ev::popstate, move |_| {
             leave_field();
+            let page = in_address();
+            if page != Page::Times {
+                pages.times_section.set(None);
+            }
             pages.below.set(kept_below());
-            pages.current.set(in_address());
+            pages.current.set(page);
         });
         // A tapped push asks for a page (`openPage` in service-worker.js). It is kept there
         // until this app takes it, because a message only reaches a running app.
@@ -133,6 +140,17 @@ impl Pages {
         self.show(page, below);
     }
 
+    /// Opens the times page and asks it to scroll to `section`.
+    pub fn open_times_at(self, section: &'static str) {
+        self.times_section.set(Some(section));
+        self.open(Page::Times);
+    }
+
+    /// The section of the times page waiting to be scrolled into view.
+    pub fn times_section(self) -> RwSignal<Option<&'static str>> {
+        self.times_section
+    }
+
     /// Opens a page in place of the current one.
     pub fn replace(self, page: Page) {
         self.show(page, self.below.get_untracked());
@@ -159,6 +177,9 @@ impl Pages {
 
     fn show(self, page: Page, mut below: Vec<Page>) {
         leave_field();
+        if page != Page::Times {
+            self.times_section.set(None);
+        }
         if is_home(page) {
             below.clear();
         }

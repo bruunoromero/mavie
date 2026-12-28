@@ -1,7 +1,7 @@
 //! Where the owner moves, in the settings.
 
 use crate::{
-    components::{SettingsGroup, SettingsSection, SettingsText},
+    components::{SettingsFooter, SettingsGroup, SettingsSection},
     i18n::*,
     setting_fields::{Changes, SwitchField},
 };
@@ -25,10 +25,8 @@ pub fn MovementPlacesSetting(changes: Changes) -> impl IntoView {
     };
     view! {
         <SettingsSection title=t_string!(i18n, movement_places.title)>
-            <SettingsGroup>
-                <SettingsText text=t_string!(i18n, movement_places.intro) />
-                {MovementPlace::ALL.map(switch).collect_view()}
-            </SettingsGroup>
+            <SettingsGroup>{MovementPlace::ALL.map(switch).collect_view()}</SettingsGroup>
+            <SettingsFooter text=t_string!(i18n, movement_places.intro) />
         </SettingsSection>
     }
 }

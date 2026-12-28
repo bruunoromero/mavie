@@ -123,7 +123,7 @@ test("what isn't a swipe from the edge goes back nowhere", async ({ mavie }) => 
   await does([60, 500], [300, 0]);
   await does([20, 600], [10, -100], [300, 0]);
   await does([300, 500], [-250, 0]);
-  await mavie.tap("Voltar");
+  await mavie.tap("Cancelar");
   await isList(mavie);
   // Only an inner page goes back.
   const finger = await putFinger(mavie.page, ...EDGE);
@@ -138,7 +138,7 @@ test("an inner page slides in, and what is typed meanwhile moves nothing", async
   await openEditor(mavie);
   const place = () => field(mavie).evaluate((it) => JSON.stringify(it.getBoundingClientRect()));
   const atRest = await place();
-  await mavie.tap("Voltar");
+  await mavie.tap("Cancelar");
   await isList(mavie);
   await mavie.page.evaluate(() => {
     window.scrolls = [];
@@ -206,9 +206,6 @@ test("saving and cancelling lead back the same way", async ({ mavie }) => {
     await isList(mavie);
     expect(await scrollTop(mavie)).toBe(333);
   };
-  await goesBack("Voltar");
-  await mavie.tap("Escrever uma nota");
-  await isEditor(mavie);
   await goesBack("Cancelar");
   await mavie.tap("Escrever uma nota");
   await field(mavie).fill("Mais uma.");
@@ -271,11 +268,11 @@ test("an edited note leaves the list where it was, and a new one is shown, also 
 
 test("a button goes straight home from an inner page, for VoiceOver and the keyboard", async ({ mavie }) => {
   await openEditor(mavie, { text: LINE });
-  const [back, close] = [mavie.button("Voltar"), mavie.button("Fechar")];
+  const [save, close] = [mavie.button("Salvar"), mavie.button("Fechar")];
   // Not seen, and nothing else looks different for it.
   const seen = await mavie.main.locator("header").boundingBox();
   expect((await close.boundingBox()).width).toBeLessThan(2);
-  await back.focus();
+  await save.focus();
   await mavie.page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   const { x, width, height } = await close.boundingBox();
@@ -302,7 +299,7 @@ test("at the edge nothing scrolls from the first pixel on, but the page waits fo
   expect((await offsets(mavie))[1] * width).toBeCloseTo(100, 0);
   await finger.lift({ ms: 2_000 });
   await isEditor(mavie);
-  await mavie.tap("Voltar");
+  await mavie.tap("Cancelar");
   await isList(mavie);
   const other = await makeUpTouch(mavie.page, ...EDGE);
   expect(await other.moveTo(1, 0)).toBe(false);
@@ -313,7 +310,8 @@ test("the list stays where it was while a save fails and is found out about", as
   await mavie.page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Salvar");
   await expect(mavie.main.getByText("Não consegui salvar.")).toBeVisible();
-  await mavie.tap("Voltar");
+  await mavie.tap("Cancelar");
+  await mavie.page.getByRole("dialog").getByRole("button", { name: "Manter rascunho", exact: true }).tap();
   await isList(mavie);
   expect(await scrollTop(mavie)).toBe(333);
 });
@@ -408,11 +406,15 @@ test("a day that turns under the finger takes neither the swipe nor the pull alo
 
 test("a reload in the middle of a slide ends at the page that was asked for", async ({ mavie }) => {
   await openEditor(mavie, { text: LINE });
-  await mavie.button("Voltar").evaluate((it) => {
-    window.isOld = true;
-    it.click();
-    location.reload();
-  });
+  await mavie.tap("Cancelar");
+  await mavie.page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Manter rascunho", exact: true })
+    .evaluate((it) => {
+      window.isOld = true;
+      it.click();
+      location.reload();
+    });
   // Or the look at the page below could break off in the middle of the reload.
   await isUpdated(mavie);
   await isList(mavie);
@@ -435,7 +437,7 @@ test("pulled down, an inner page and the one below leave together", async ({ mav
 test("with reduced motion inner pages come and go at once, but follow a finger", async ({ mavie }) => {
   await openEditor(mavie);
   await mavie.page.emulateMedia({ reducedMotion: "reduce" });
-  await mavie.button("Voltar").evaluate((it) => it.click());
+  await mavie.button("Cancelar").evaluate((it) => it.click());
   await expect(mavie.frame.locator("main")).toHaveCount(1, { timeout: 50 });
   const slide = await offsetsAfter(mavie, mavie.button("Escrever uma nota"));
   expect(slide.at(0)).toEqual([-ALONG, 0]);

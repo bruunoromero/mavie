@@ -76,37 +76,49 @@ where
         }
         is
     });
-    let title = view! {
-        <h1
-            id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
-            class="min-w-0 text-title wrap-anywhere hyphens-auto"
-        >
-            {title}
-        </h1>
-    };
     let on_tap = move |_| gestures.close();
     // Its padding lines up the drawing of the icon with the content, not the room to tap.
-    let header = if layer.is_inner {
+    let header = if layer.page == Page::WriteFuel {
+        ().into_any()
+    } else if layer.is_inner {
         view! {
-            <Header class="pr-5 pl-1.25">
-                <IconButton icon=Icon::Back label=t_string!(i18n, back) on_tap />
-                // What pulling the page down does, for VoiceOver and the keyboard.
+            <PageHeader class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 px-1.25 pt-1 pb-1.5">
                 <IconButton
-                    attr:data-unseen="true"
-                    class="order-last -mr-3.75 ml-auto not-focus-visible:sr-only"
-                    icon=Icon::Close
-                    label=t_string!(i18n, close)
-                    on_tap=move |_| gestures.close_all()
+                    class="justify-self-start"
+                    icon=Icon::Back
+                    label=t_string!(i18n, back)
+                    on_tap
                 />
-                {title}
-            </Header>
+                <h1
+                    id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
+                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto"
+                >
+                    {title}
+                </h1>
+                // What pulling the page down does, for VoiceOver and the keyboard.
+                <div class="flex min-w-11.5 justify-end">
+                    <IconButton
+                        attr:data-unseen="true"
+                        class="not-focus-visible:sr-only"
+                        icon=Icon::Close
+                        label=t_string!(i18n, close)
+                        on_tap=move |_| gestures.close_all()
+                    />
+                </div>
+            </PageHeader>
         }
         .into_any()
     } else {
         view! {
-            <Header class="justify-between gap-2 pr-1.25 pl-5">
-                {title} <IconButton icon=Icon::Close label=t_string!(i18n, close) on_tap />
-            </Header>
+            <PageHeader class="flex items-center justify-between gap-2 pt-1.5 pr-1.25 pb-1.5 pl-5">
+                <h1
+                    id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
+                    class="min-w-0 text-title wrap-anywhere hyphens-auto"
+                >
+                    {title}
+                </h1>
+                <IconButton icon=Icon::Close label=t_string!(i18n, close) on_tap />
+            </PageHeader>
         }
         .into_any()
     };
@@ -116,6 +128,9 @@ where
             inert=is_covered
             class="absolute inset-0 flex flex-col bg-sheet shadow-page"
         >
+            <div class="flex shrink-0 touch-none justify-center pt-2 pb-0.5" aria-hidden="true">
+                <span class="h-1.25 w-9 rounded-full bg-ink/20"></span>
+            </div>
             {header}
             {view(layer.page, is_covered)}
         </main>
@@ -124,9 +139,9 @@ where
 
 /// It never scrolls, so no finger on it is the browser's.
 #[component]
-fn Header(class: &'static str, children: Children) -> impl IntoView {
+pub fn PageHeader(class: &'static str, children: Children) -> impl IntoView {
     view! {
-        <header class=format!("flex shrink-0 touch-none items-center pt-3.5 pb-1.5 {class}")>
+        <header class=format!("shrink-0 touch-none {class}")>
             {children()}
         </header>
     }

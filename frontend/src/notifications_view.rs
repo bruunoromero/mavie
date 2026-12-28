@@ -3,8 +3,8 @@
 
 use crate::{
     components::{
-        Banner, BannerAction, MainAction, QuietAction, SettingsGroup, SettingsRow, SettingsSection,
-        SettingsText,
+        Banner, BannerAction, QuietAction, SettingsAction, SettingsFooter, SettingsGroup,
+        SettingsRow, SettingsSection,
     },
     i18n::*,
     notifications::{Notifications, Status},
@@ -99,37 +99,39 @@ pub fn NotificationsView(
         Status::On if !has_trouble.get() => t_string!(i18n, notifications.on),
         Status::On | Status::Failed => t_string!(i18n, notifications.failing),
     };
-    let what_to_do = move || match status.get() {
-        _ if has_trouble.get() => ().into_any(),
-        Status::Checking | Status::Failed | Status::On => ().into_any(),
-        Status::NotInstalled => {
-            view! { <SettingsText text=t_string!(i18n, notifications.not_installed) /> }.into_any()
-        }
-        Status::Unsupported => {
-            view! { <SettingsText text=t_string!(i18n, notifications.unsupported) /> }.into_any()
-        }
-        Status::Refused => {
-            view! { <SettingsText text=t_string!(i18n, notifications.refused) /> }.into_any()
-        }
-        Status::NotAsked => view! {
-            <div class="pb-3">
-                <SettingsText text=t_string!(i18n, notifications.intro) />
-                <MainAction
+    let allow = move || {
+        (status.get() == Status::NotAsked && !has_trouble.get()).then(|| {
+            view! {
+                <SettingsAction
                     label=t_string!(i18n, notifications.allow)
-                    disabled=setting_up
+                    is_tinted=true
+                    attr:aria-disabled=move || setting_up.get().to_string()
                     on_tap=move |_| notifications.allow()
                 />
-            </div>
+            }
+        })
+    };
+    let footer = move || {
+        if has_trouble.get() {
+            return None;
         }
-        .into_any(),
+        let text = match status.get() {
+            Status::Checking | Status::Failed | Status::On => return None,
+            Status::NotInstalled => t_string!(i18n, notifications.not_installed),
+            Status::Unsupported => t_string!(i18n, notifications.unsupported),
+            Status::Refused => t_string!(i18n, notifications.refused),
+            Status::NotAsked => t_string!(i18n, notifications.intro),
+        };
+        Some(view! { <SettingsFooter text /> })
     };
 
     view! {
         <SettingsSection title=t_string!(i18n, notifications.title)>
             <SettingsGroup>
                 <SettingsRow label=t_string!(i18n, notifications.this_device)>{standing}</SettingsRow>
-                {what_to_do}
+                {allow}
             </SettingsGroup>
+            {footer}
         </SettingsSection>
     }
 }

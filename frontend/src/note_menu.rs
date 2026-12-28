@@ -247,11 +247,13 @@ pub fn NoteMenuView(
         };
         Some(view! {
             <Opened menu open>
-                <MenuItem label=t_string!(i18n, fuel.copy) on_tap=copy />
-                <MenuItem label=edit_label on_tap=edit />
+                <MenuItem label=t_string!(i18n, fuel.copy) icon=MenuIcon::Copy on_tap=copy />
+                <MenuItem label=edit_label icon=MenuIcon::Edit on_tap=edit />
                 <MenuItem
                     attr:aria-disabled=move || backend.busy.get().to_string()
                     label=t_string!(i18n, fuel.delete)
+                    icon=MenuIcon::Trash
+                    is_destructive=true
                     on_tap=delete
                 />
             </Opened>
@@ -282,7 +284,7 @@ pub fn NoteMenuView(
         // Outside the page, which is out of reach meanwhile.
         <Portal>
             <div
-                class="pointer-events-none fixed inset-0 z-20 bg-dim transition-opacity"
+                class="pointer-events-none fixed inset-0 z-20 bg-dim backdrop-blur-dim transition-opacity"
                 class:opacity-0=move || !is_open.get()
             ></div>
             {opened_view}
@@ -368,7 +370,7 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
                     node_ref=items
                     role="menu"
                     aria-label=t_string!(i18n, fuel.menu)
-                    class="pointer-events-auto min-w-52 animate-rise divide-y divide-line overflow-hidden rounded-card border border-line bg-sheet shadow-lifted"
+                    class="pointer-events-auto min-w-52 max-w-full animate-rise overflow-hidden rounded-card border border-line bg-sheet shadow-lifted"
                 >
                     {children()}
                 </div>
@@ -377,16 +379,50 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
     }
 }
 
+/// A trailing icon in the note menu, on a square of 24.
+#[derive(Clone, Copy)]
+enum MenuIcon {
+    Copy,
+    Edit,
+    Trash,
+}
+
 #[component]
-fn MenuItem(label: &'static str, on_tap: impl FnMut(MouseEvent) + 'static) -> impl IntoView {
+fn MenuItem(
+    label: &'static str,
+    icon: MenuIcon,
+    #[prop(optional)] is_destructive: bool,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    let class = if is_destructive {
+        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t-4 border-line px-4 py-2 text-left font-medium text-destructive -outline-offset-3"
+    } else {
+        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t border-line px-4 py-2 text-left font-medium first:border-t-0 -outline-offset-3"
+    };
+    let lines = match icon {
+        MenuIcon::Copy => {
+            "M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z\
+             M6 15a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2"
+        }
+        MenuIcon::Edit => "M16.5 4.5a2.12 2.12 0 0 1 3 3L8 19l-4 1 1-4zM14.5 6.5l3 3",
+        MenuIcon::Trash => {
+            "M4 6h16M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2\
+             M6 6l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M10 11v6M14 11v6"
+        }
+    };
     view! {
-        <button
-            role="menuitem"
-            tabindex="-1"
-            class="pressable flex min-h-12.5 w-full items-center px-4 py-2 text-left font-medium -outline-offset-3"
-            on:click=on_tap
-        >
-            {label}
+        <button role="menuitem" tabindex="-1" class=class on:click=on_tap>
+            <span>{label}</span>
+            <svg
+                class="size-5 shrink-0 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d=lines />
+            </svg>
         </button>
     }
 }

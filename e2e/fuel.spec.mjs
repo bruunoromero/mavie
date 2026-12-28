@@ -84,3 +84,27 @@ test("a new day or a failed save leaves the cursor in the note", async ({ mavie 
   await expect(field(mavie)).toHaveValue(`${LINE} Quero subir.`);
   expect(await mavie.page.evaluate(() => window.left)).toBe(0);
 });
+
+test("cancelling an edited note offers discarding, keeping the draft, or staying", async ({ mavie }) => {
+  const sheet = mavie.page.getByRole("dialog");
+  const choose = (name) => sheet.getByRole("button", { name, exact: true }).tap();
+
+  await mavie.tap("Cancelar");
+  await expect(sheet).toBeVisible();
+  await choose("Continuar editando");
+  await expect(sheet).toHaveCount(0);
+  await expect(field(mavie)).toBeFocused();
+  await expect(field(mavie)).toHaveValue(LINE);
+
+  await mavie.tap("Cancelar");
+  await choose("Manter rascunho");
+  await expect(sheet).toHaveCount(0);
+  await mavie.tap("Escrever uma nota");
+  await expect(field(mavie)).toHaveValue(LINE);
+
+  await mavie.tap("Cancelar");
+  await choose("Descartar");
+  await expect(sheet).toHaveCount(0);
+  await mavie.tap("Escrever uma nota");
+  await expect(field(mavie)).toHaveValue("");
+});

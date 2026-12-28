@@ -140,7 +140,8 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await mavie.tap("Ajustes");
   await expect(mavie.main.getByText("2 garrafas, cerca de 1,8 litro")).toBeVisible();
   await field(mavie, "Água").selectOption({ label: "3 garrafas por dia" });
-  await enter(mavie, "Tamanho da garrafa", "750");
+  await field(mavie, "Tamanho da garrafa").fill("750");
+  await mavie.tap("OK");
   await expect(mavie.main.getByText("3 garrafas, cerca de 2,3 litros")).toBeVisible();
   await enter(mavie, "Tamanho da garrafa", "9000");
   await expect(mavie.main.getByText("Eu conto garrafas de 100 a 3000 ml.")).toBeVisible();
@@ -148,6 +149,10 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await expect(field(mavie, "Tamanho da garrafa")).toHaveValue("750");
   await field(mavie, "Movimento").selectOption({ label: "2 dias por semana" });
   await expect.poll(async () => (await mavie.settings()).movement_target).toBe(2);
+  await mavie.main.getByRole("button", { name: /^Pergunta da comida/ }).tap();
+  await mavie.pageRests();
+  await expect(mavie.main.locator("#times-meals")).toBeInViewport();
+  await mavie.tap("Voltar");
   await mavie.tap("Fechar");
   await expect(mavie.bottle("0 de 3")).toBeVisible();
   await mavie.tap("Comecei");

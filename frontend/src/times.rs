@@ -2,7 +2,7 @@
 //! lead there. Beside them are the targets.
 
 use crate::{
-    components::{SettingsAction, SettingsGroup, SettingsSection, SettingsText},
+    components::{SettingsFooter, SettingsGroup, SettingsNav, SettingsSection},
     i18n::*,
     pages::Pages,
     setting_fields::{Changes, NumberField, PickField, TimeField},
@@ -10,12 +10,28 @@ use crate::{
 };
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{MovementSlot, Page, Setting, Settings, WaterTime};
+use mavie_rules::{MovementSlot, Setting, Settings, WaterTime};
 
 /// The page, with the slots first.
 #[component]
 pub fn Times(changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
+    let pages = expect_context::<Pages>();
+    Effect::new(move |_| {
+        let Some(section) = pages.times_section().get() else {
+            return;
+        };
+        pages.times_section().set(None);
+        if section == "movement" {
+            return;
+        }
+        let id = format!("times-{section}");
+        request_animation_frame(move || {
+            if let Some(el) = document().get_element_by_id(&id) {
+                el.scroll_into_view();
+            }
+        });
+    });
     let slot = move |label, slot| {
         let saved = changes.saved(move |settings| settings.slot_times.of(slot));
         let setting = move |at| Setting::SlotTime { slot, at };
@@ -32,56 +48,64 @@ pub fn Times(changes: Changes) -> impl IntoView {
 
     view! {
         <div class="grid shrink-0 grid-cols-1 gap-3">
-            <SettingsSection title=t_string!(i18n, times.movement)>
-                <SettingsGroup>
-                    <SettingsText text=t_string!(i18n, times.movement_intro) />
-                    {slot(t_string!(i18n, times.before_work), MovementSlot::BeforeWork)}
-                    {slot(t_string!(i18n, times.lunch), MovementSlot::Lunch)}
-                    {slot(t_string!(i18n, times.after_work), MovementSlot::AfterWork)}
-                    <PickField
-                        label=t_string!(i18n, times.first_nudge)
-                        changes
-                        saved=changes.saved(|settings| settings.first_nudge)
-                        choices=first_nudges.into()
-                        setting=Setting::FirstNudge
-                    />
-                </SettingsGroup>
-            </SettingsSection>
-            <SettingsSection title=t_string!(i18n, times.silence)>
-                <SettingsGroup>
-                    <SettingsText text=t_string!(i18n, times.silence_intro) />
-                    <TimeField
-                        label=t_string!(i18n, times.from)
-                        changes
-                        saved=changes.saved(|settings| settings.silence.from)
-                        setting=Setting::SilentFrom
-                    />
-                    <TimeField
-                        label=t_string!(i18n, times.until)
-                        changes
-                        saved=changes.saved(|settings| settings.silence.until)
-                        setting=Setting::SilentUntil
-                    />
-                </SettingsGroup>
-            </SettingsSection>
-            <SettingsSection title=t_string!(i18n, times.water)>
-                <SettingsGroup>
-                    <SettingsText text=t_string!(i18n, times.water_intro) />
-                    {water(t_string!(i18n, times.first), WaterTime::Midday)}
-                    {water(t_string!(i18n, times.second), WaterTime::Afternoon)}
-                    {water(t_string!(i18n, times.third), WaterTime::Evening)}
-                </SettingsGroup>
-            </SettingsSection>
-            <SettingsSection title=t_string!(i18n, times.meals)>
-                <SettingsGroup>
-                    <TimeField
-                        label=t_string!(i18n, times.meals_at)
-                        changes
-                        saved=changes.saved(|settings| settings.meals_at)
-                        setting=Setting::MealsAt
-                    />
-                </SettingsGroup>
-            </SettingsSection>
+            <div id="times-movement" class="scroll-mt-2">
+                <SettingsSection title=t_string!(i18n, times.movement)>
+                    <SettingsGroup>
+                        {slot(t_string!(i18n, times.before_work), MovementSlot::BeforeWork)}
+                        {slot(t_string!(i18n, times.lunch), MovementSlot::Lunch)}
+                        {slot(t_string!(i18n, times.after_work), MovementSlot::AfterWork)}
+                        <PickField
+                            label=t_string!(i18n, times.first_nudge)
+                            changes
+                            saved=changes.saved(|settings| settings.first_nudge)
+                            choices=first_nudges.into()
+                            setting=Setting::FirstNudge
+                        />
+                    </SettingsGroup>
+                    <SettingsFooter text=t_string!(i18n, times.movement_intro) />
+                </SettingsSection>
+            </div>
+            <div id="times-silence" class="scroll-mt-2">
+                <SettingsSection title=t_string!(i18n, times.silence)>
+                    <SettingsGroup>
+                        <TimeField
+                            label=t_string!(i18n, times.from)
+                            changes
+                            saved=changes.saved(|settings| settings.silence.from)
+                            setting=Setting::SilentFrom
+                        />
+                        <TimeField
+                            label=t_string!(i18n, times.until)
+                            changes
+                            saved=changes.saved(|settings| settings.silence.until)
+                            setting=Setting::SilentUntil
+                        />
+                    </SettingsGroup>
+                    <SettingsFooter text=t_string!(i18n, times.silence_intro) />
+                </SettingsSection>
+            </div>
+            <div id="times-water" class="scroll-mt-2">
+                <SettingsSection title=t_string!(i18n, times.water)>
+                    <SettingsGroup>
+                        {water(t_string!(i18n, times.first), WaterTime::Midday)}
+                        {water(t_string!(i18n, times.second), WaterTime::Afternoon)}
+                        {water(t_string!(i18n, times.third), WaterTime::Evening)}
+                    </SettingsGroup>
+                    <SettingsFooter text=t_string!(i18n, times.water_intro) />
+                </SettingsSection>
+            </div>
+            <div id="times-meals" class="scroll-mt-2">
+                <SettingsSection title=t_string!(i18n, times.meals)>
+                    <SettingsGroup>
+                        <TimeField
+                            label=t_string!(i18n, times.meals_at)
+                            changes
+                            saved=changes.saved(|settings| settings.meals_at)
+                            setting=Setting::MealsAt
+                        />
+                    </SettingsGroup>
+                </SettingsSection>
+            </div>
         </div>
     }
 }
@@ -90,11 +114,11 @@ pub fn Times(changes: Changes) -> impl IntoView {
 #[component]
 pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
-    let row = move |label, value: Memo<Option<String>>| {
+    let row = move |label, section, value: Memo<Option<String>>| {
         view! {
-            <SettingsAction label on_tap=move |_| pages.open(Page::Times)>
+            <SettingsNav label on_tap=move |_| pages.open_times_at(section)>
                 {value}
-            </SettingsAction>
+            </SettingsNav>
         }
     };
     let slots = changes.saved(|settings| {
@@ -131,10 +155,10 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
     view! {
         <SettingsSection title=t_string!(i18n, times.and_targets)>
             <SettingsGroup>
-                {row(t_string!(i18n, times.movement), slots)}
-                {row(t_string!(i18n, times.silence), silence)}
-                {row(t_string!(i18n, times.water), water)}
-                {row(t_string!(i18n, times.meals), meals)}
+                {row(t_string!(i18n, times.movement), "movement", slots)}
+                {row(t_string!(i18n, times.silence), "silence", silence)}
+                {row(t_string!(i18n, times.water), "water", water)}
+                {row(t_string!(i18n, times.meals), "meals", meals)}
             </SettingsGroup>
             <SettingsGroup>
                 <PickField
@@ -158,8 +182,8 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
                     saved=changes.saved(|settings| settings.bottle_ml)
                     setting=Setting::BottleMl
                 />
-                <SettingsText text=total />
             </SettingsGroup>
+            <SettingsFooter text=total />
         </SettingsSection>
     }
 }
