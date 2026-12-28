@@ -22,14 +22,19 @@ runs:
       if: inputs.build-tools == 'true'
       id: tools
       with:
+        path: .tools
+        key: tools-${{ runner.os }}-${{ hashFiles('scripts/setup.sh', 'frontend/Trunk.toml', 'rust-toolchain.toml') }}
+        # From an older cache, scripts/setup.sh skips tools already at the right version and
+        # downloads Trunk's prebuilt binary instead of compiling it from source.
+        restore-keys: tools-${{ runner.os }}-
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.build-tools == 'true'
+      with:
         path: |
-          .tools
           ~/.cache/trunk
           ~/.cache/worker-build
-        key: tools-${{ runner.os }}-${{ hashFiles('package.json', 'rust-toolchain.toml', 'frontend/Trunk.toml') }}
-        # Compiling the tools takes over ten minutes. From an older cache, the install step
-        # below only compiles the ones whose version changed.
-        restore-keys: tools-${{ runner.os }}-
+        key: wasm-tools-${{ runner.os }}-${{ hashFiles('frontend/Trunk.toml', 'scripts/setup.sh') }}
+        restore-keys: wasm-tools-${{ runner.os }}-
     - run: npm ci
       if: inputs.build-tools == 'true'
       shell: bash
