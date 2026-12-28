@@ -1,7 +1,7 @@
 //! Whole days with the app, from one thing that matters to the next. Whatever the owner does and
 //! whatever time it gets, exactly one of them is shown.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, move_slot, pick, set_day};
 use jiff::ToSpan;
@@ -272,14 +272,13 @@ fn only_a_question_in_the_morning_says_good_morning() {
 /// The app looks again only then. Whatever changed at another time would come late.
 #[test]
 fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
-    let shown = |mavie: &Mavie, screen: &Screen, local_time: &str| {
-        let now = mavie.now(local_time);
+    let shown = |screen: &Screen, now: &jiff::Zoned| {
         (
-            screen.situation(&now),
-            screen.slots_left(&now),
-            screen.slots_to_change_to(&now),
-            screen.says_good_morning(&now),
-            screen.slot_came(&now),
+            screen.situation(now),
+            screen.slots_left(now),
+            screen.slots_to_change_to(now),
+            screen.says_good_morning(now),
+            screen.slot_came(now),
         )
     };
     let mornings: [&[Action]; 11] = [
@@ -305,19 +304,17 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         for action in morning {
             mavie.owner("2026-12-25 04:00", action.clone());
         }
-        let kept = mavie.screen("2026-12-25 04:00");
-        let mut before = shown(&mavie, &kept, "2026-12-25 04:00");
-        let mut look_again = kept.next_moment(&mavie.now("2026-12-25 04:00"));
+        let start = mavie.now("2026-12-25 04:00");
+        let kept = mavie.screen_at(&start);
+        let mut before = shown(&kept, &start);
+        let mut look_again = kept.next_moment(&start);
         for minutes in 1..24 * 60 {
-            let now = mavie.now("2026-12-25 04:00") + minutes.minutes();
-            let local_time = now.strftime("%Y-%m-%d %H:%M").to_string();
-
-            let by_itself = shown(&mavie, &kept, &local_time);
-
-            let loaded = shown(&mavie, &mavie.screen(&local_time), &local_time);
-            assert_eq!(by_itself, loaded, "{morning:?} at {local_time}");
+            let now = &start + minutes.minutes();
+            let by_itself = shown(&kept, &now);
+            let loaded = shown(&mavie.screen_at(&now), &now);
+            assert_eq!(by_itself, loaded, "{morning:?} at {now}");
             if by_itself != before {
-                assert_eq!(look_again, now.timestamp(), "{morning:?} at {local_time}");
+                assert_eq!(look_again, now.timestamp(), "{morning:?} at {now}");
             }
             before = by_itself;
             look_again = kept.next_moment(&now);

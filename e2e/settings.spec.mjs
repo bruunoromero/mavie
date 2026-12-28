@@ -48,19 +48,6 @@ test("a time that can't be is said kindly, and one tap takes another", async ({ 
   await expect.poll(saved).toBe("11:00:00");
 });
 
-test("the question about meals needs room after the calls for a slot", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
-  await mavie.open();
-  await mavie.openTimes();
-  await enter(mavie, "Depois do trabalho", "23:30");
-  await expect.poll(async () => (await mavie.settings()).slot_times.after_work).toBe("23:30:00");
-  await enter(mavie, "Horário", "23:30");
-  const words = "A pergunta da comida precisa de um espaço depois que eu te chamo. Que tal às";
-  await expect(mavie.main.getByText(words)).toBeVisible();
-  await mavie.tap("Pode ser");
-  await expect.poll(async () => (await mavie.settings()).meals_at).not.toBe("22:00:00");
-});
-
 test("a time that can't be doesn't stay in its field", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
@@ -167,39 +154,43 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await expect(mavie.main.getByText("A segunda flor abriu. Semana feita!", { exact: true })).toBeVisible();
 });
 
-for (const textSize of TEXT_SIZES) {
-  test(`the settings fit the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
-    await mavie.setUp(`${FRIDAY} 09:00`);
-    await mavie.open();
+test("the settings fit the smallest iPhone with normal and large text", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.open();
+  const fieldsFit = async () => {
+    for (const input of await mavie.main.locator("input, select").all()) {
+      const { x, width, height } = await input.boundingBox();
+      const group = await input.locator("xpath=ancestor::section[1]").boundingBox();
+      expect(x).toBeGreaterThan(group.x);
+      expect(x + width).toBeLessThan(group.x + group.width);
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+    // A field that is too narrow cuts off its choice without a sign.
+    for (const select of await mavie.main.locator("select").all()) {
+      const [room, longest] = await select.evaluate((it) => {
+        const { fontSize, fontFamily, fontWeight, paddingLeft, paddingRight } = getComputedStyle(it);
+        const context = document.createElement("canvas").getContext("2d");
+        context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const words = [...it.options].map((option) => context.measureText(option.text).width);
+        return [it.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), Math.max(...words)];
+      });
+      expect(room).toBeGreaterThanOrEqual(longest);
+    }
+  };
+  await mavie.tap("Ajustes");
+  await mavie.pageRests();
+  for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
-    const fieldsFit = async () => {
-      for (const input of await mavie.main.locator("input, select").all()) {
-        const { x, width, height } = await input.boundingBox();
-        const group = await input.locator("xpath=ancestor::section[1]").boundingBox();
-        expect(x).toBeGreaterThan(group.x);
-        expect(x + width).toBeLessThan(group.x + group.width);
-        expect(height).toBeGreaterThanOrEqual(44);
-      }
-      // A field that is too narrow cuts off its choice without a sign.
-      for (const select of await mavie.main.locator("select").all()) {
-        const [room, longest] = await select.evaluate((it) => {
-          const { fontSize, fontFamily, fontWeight, paddingLeft, paddingRight } = getComputedStyle(it);
-          const context = document.createElement("canvas").getContext("2d");
-          context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-          const words = [...it.options].map((option) => context.measureText(option.text).width);
-          return [it.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), Math.max(...words)];
-        });
-        expect(room).toBeGreaterThanOrEqual(longest);
-      }
-    };
-    await mavie.tap("Ajustes");
     await mavie.fits();
     await fieldsFit();
-    await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
-    await enter(mavie, "Almoço", "11:30");
-    await expect(mavie.button("Pode ser")).toBeVisible();
-    await mavie.pageRests();
+  }
+  await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
+  await enter(mavie, "Almoço", "11:30");
+  await expect(mavie.button("Pode ser")).toBeVisible();
+  await mavie.pageRests();
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
     await mavie.fits();
     await fieldsFit();
-  });
-}
+  }
+});

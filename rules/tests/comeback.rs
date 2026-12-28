@@ -1,7 +1,7 @@
 //! The Comeback: after three Home Days without a check-in, Mavie leads with a note of the owner
 //! and suggests something tiny.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, is_about_another_habit, mark, set_day, with_notes, write_fuel};
 use mavie_rules::{

@@ -1,7 +1,7 @@
 //! On Home Days Mavie asks for Movement and on Office Days not. The owner can flip any day of
 //! the coming week.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO, set_day};
 use jiff::civil::Weekday;

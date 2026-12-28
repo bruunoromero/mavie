@@ -1,6 +1,6 @@
 //! Whoever comes back from a Vacation is welcomed and starts anew, whatever was before.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO, TOKYO, answer, day, go_until, set_day, write_fuel};
 use mavie_rules::{

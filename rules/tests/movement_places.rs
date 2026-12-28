@@ -1,6 +1,6 @@
 //! Where the owner moves: a Tiny Version names no other place.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, all_choices, moving_at, pick};
 use mavie_rules::{

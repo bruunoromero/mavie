@@ -1,6 +1,6 @@
 //! Each check-in is celebrated in another way than the one before.
 
-mod common;
+use crate::common;
 
 use common::Mavie;
 use jiff::{ToSpan, civil::date};
@@ -10,17 +10,19 @@ use mavie_rules::{
     Habit::Movement,
 };
 
+use std::sync::LazyLock;
+
 /// The owner does something, and the app gets the screen that follows.
 fn celebrated(mavie: &mut Mavie, local_time: &str, action: Action) -> Option<Celebration> {
     mavie.owner(local_time, action.clone());
     let now = mavie.now(local_time);
-    mavie.screen(local_time).celebration(&action, &now, &now)
+    mavie.screen_at(&now).celebration(&action, &now, &now)
 }
 
-/// What the check-ins of 200 days in a row get, all at the same time of day.
-fn daily(time: &str) -> Vec<Celebration> {
+/// What the check-ins of `count` days in a row get, all at the same time of day.
+fn daily(time: &str, count: i64) -> Vec<Celebration> {
     let mut mavie = Mavie::new();
-    let days = (0..200).map(|day| date(2026, 12, 1) + day.days());
+    let days = (0..count).map(|day| date(2026, 12, 1) + day.days());
     days.map(|day| {
         let celebration = celebrated(&mut mavie, &format!("{day} {time}"), CheckIn(Movement));
         celebration.expect("every check-in is celebrated")
@@ -28,47 +30,47 @@ fn daily(time: &str) -> Vec<Celebration> {
     .collect()
 }
 
+static BY_DAY: LazyLock<Vec<Celebration>> = LazyLock::new(|| daily("11:00", 200));
+static AT_NIGHT: LazyLock<Vec<Celebration>> = LazyLock::new(|| daily("22:00", 200));
+
 #[test]
 fn no_celebration_comes_twice_in_a_row() {
-    for time in ["11:00", "22:00"] {
-        let celebrations = daily(time);
+    for celebrations in [&*BY_DAY, &*AT_NIGHT] {
         assert!(celebrations.windows(2).all(|two| two[0] != two[1]));
     }
 }
 
 #[test]
 fn every_celebration_comes_up() {
-    let by_day = daily("11:00");
-    let at_night = daily("22:00");
     for celebration in [Leaves, Dance, Birds, Somersault] {
-        assert!(by_day.contains(&celebration), "no {celebration:?} by day");
+        assert!(BY_DAY.contains(&celebration), "no {celebration:?} by day");
         assert!(
-            at_night.contains(&celebration),
+            AT_NIGHT.contains(&celebration),
             "no {celebration:?} at night"
         );
     }
-    assert!(at_night.contains(&Fireflies));
+    assert!(AT_NIGHT.contains(&Fireflies));
 }
 
 #[test]
 fn fireflies_come_only_at_night() {
-    for time in ["05:00", "11:00", "14:00", "19:59"] {
-        assert!(!daily(time).contains(&Fireflies), "fireflies at {time}");
+    for time in ["05:00", "14:00", "19:59"] {
+        assert!(!daily(time, 60).contains(&Fireflies), "fireflies at {time}");
     }
+    assert!(!BY_DAY.contains(&Fireflies));
     for time in ["20:00", "00:30", "04:59"] {
-        assert!(daily(time).contains(&Fireflies), "no fireflies at {time}");
+        assert!(
+            daily(time, 60).contains(&Fireflies),
+            "no fireflies at {time}"
+        );
     }
 }
 
 #[test]
 fn nobody_can_tell_which_celebration_is_next() {
-    let celebrations = daily("11:00");
     for celebration in [Leaves, Dance, Birds, Somersault] {
         let others = [Leaves, Dance, Birds, Somersault].map(|next| {
-            next == celebration
-                || celebrations
-                    .windows(2)
-                    .any(|two| two == [celebration, next])
+            next == celebration || BY_DAY.windows(2).any(|two| two == [celebration, next])
         });
         assert_eq!(others, [true; 4], "after {celebration:?}");
     }

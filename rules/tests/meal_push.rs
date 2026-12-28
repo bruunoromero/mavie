@@ -1,6 +1,6 @@
 //! The question about meals goes out once a day, at 22:00, unless something keeps it.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, ate, sent_on, set_day};
 use mavie_rules::{

@@ -1,7 +1,7 @@
 //! "Something smaller", in place of the way there, and the way back from it. What Mavie suggests
 //! then is in `movement_places.rs`.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, pick, set_day, write_fuel};
 use mavie_rules::{

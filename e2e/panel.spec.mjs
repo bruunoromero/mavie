@@ -3,7 +3,7 @@
 import { AFTER_WORK, FRIDAY, LATER, SKIP, SMALLER, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
 const QUESTION = "Bom dia! Quando a gente se mexe hoje?";
-const WIDTHS = [375, 402, 440];
+const WIDTHS = [375, 440];
 const LONG_NOTE = "Subir a serra com eles sem parar no caminho, e chegar lá em cima com fôlego para rir. ".repeat(2);
 
 /** Where things are, in pixels from the top of the screen, and how large. */
@@ -328,10 +328,10 @@ test("with reduced motion everything is in its new place at once", async ({ mavi
   expect(await page.evaluate(() => window.moves)).toBe(0);
 });
 
-for (const size of TEXT_SIZES) {
-  test(`all of it can be read and reached while the page scrolls, with text at ${size}`, async ({ mavie }) => {
-    await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel: [{ id: 2, text: LONG_NOTE, strong: true }] });
-    const page = await mavie.open();
+test("all of it can be read and reached while the page scrolls, with normal and large text", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel: [{ id: 2, text: LONG_NOTE, strong: true }] });
+  const page = await mavie.open();
+  for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
     for (const [tap, title] of [[null, "Que bom te ver!"], ["Hoje é diferente", "Como é hoje?"], ["Hoje não", "Tudo bem, hoje não."]]) {
       if (tap) await mavie.tap(tap);
@@ -350,8 +350,12 @@ for (const size of TEXT_SIZES) {
       const last = await mavie.actions.last().boundingBox();
       expect(last.y + last.height).toBeLessThanOrEqual(foot + 0.1);
     }
-  });
-}
+    if (size === "100%") {
+      await mavie.tap("Mudei de ideia");
+      await mavie.says("Que bom te ver!");
+    }
+  }
+});
 
 test("a check-in, a bottle, their undo and loading again move nothing else", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);

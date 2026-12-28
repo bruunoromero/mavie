@@ -1,6 +1,6 @@
 //! Which page a tapped push opens, by the address that it has.
 
-mod common;
+use crate::common;
 
 use common::sent_on;
 use mavie_rules::{FROM_PUSH, Message, Page};

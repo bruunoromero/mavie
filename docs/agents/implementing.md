@@ -35,7 +35,7 @@ In a worktree of your own:
 - Start what takes over a minute in the background and go on with something else. With nothing else to do, wait with one command that ends when it does (`tail --pid=<pid> -f /dev/null`), not by looking at its log every few minutes.
 - Never run two browser suites at once: a busy computer makes them fail. `npm run finish` waits for its turn by itself.
 - A screen that is new or changed is looked at, not only asserted: in all four skies, at 375px, with text at 150%, with reduced motion, and offline where that matters.
-- Add a check to `e2e/` for what a mistake would make the owner lose. Leave the rest as scripts of your own, outside the repository.
+- Add a check to `e2e/` only for what a browser mistake would make the owner lose; put rule permutations in `rules/tests/` (using `event_at`/`screen_at` in multi-day loops, and registering new test files in `rules/tests/main.rs`), and sweep browser layout variants in one test (`docs/agents/browser-checks.md`). Leave exploratory checks outside the repository.
 - To see whether a check is reliable, repeat only the new or changed ones: `npm run e2e -- meals.spec -g "is offered" --repeat-each 10`. One that watches a movement, or taps during one, also runs with `E2E_SLOWER=4` before it: it makes everything move slower, which shows checks that act too early. Such ones have failed only in CI.
 - If the change is about when a push comes, compare with `npm run simulate` (`AGENTS.md`) and explain each difference in your report. A new kind of push, or a new rule for all of them, gets its check in `rules/examples/simulate.rs`.
 - Real iPhones, their gestures and keyboard, VoiceOver and Apple's push service can't be checked here. Name what stays unverified.

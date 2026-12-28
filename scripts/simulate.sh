@@ -17,16 +17,17 @@ export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_DEBUG_ASSERT
 export CARGO_PROFILE_RELEASE_INCREMENTAL=true
 
 # In the checkout given, which is this one or a copy of an older one. Each needs a target
-# directory of its own, or cargo runs the program of the other.
+# directory of its own, or cargo runs the program of the other. Keeping both under `target/`
+# lets CI cache the older build's dependencies as well.
 simulate() {
-  local checkout=$1
-  shift
-  CARGO_TARGET_DIR="$checkout/target/simulate" cargo run --quiet --release --locked \
+  local checkout=$1 target=$2
+  shift 2
+  CARGO_TARGET_DIR="$PWD/target/$target" cargo run --quiet --release --locked \
     --manifest-path "$checkout/Cargo.toml" -p mavie-rules --example simulate -- "$@"
 }
 
 if [ $# -eq 0 ] || [ "$1" = only ]; then
-  simulate "$PWD" "$owners" "$@"
+  simulate "$PWD" simulate "$owners" "$@"
   exit
 fi
 
@@ -37,5 +38,5 @@ git archive "$commit" | tar -x -C "$older"
 # The same owners for both versions.
 mkdir -p "$older/rules/examples"
 cp rules/examples/simulate.rs "$older/rules/examples/"
-simulate "$older" "$owners" record "$older/record"
-simulate "$PWD" "$owners" against "$older/record"
+simulate "$older" simulate-older "$owners" record "$older/record"
+simulate "$PWD" simulate "$owners" against "$older/record"

@@ -1,7 +1,7 @@
 //! After two weeks without a check-in or any use of the app, the Weekly Message takes the place
 //! of all others.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, is_about_another_habit, set_day, with_notes, write_fuel};
 use mavie_rules::{

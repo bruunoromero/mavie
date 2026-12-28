@@ -1,6 +1,6 @@
 //! On Vacation Mavie leaves the owner alone, and forgets nothing that they come back to.
 
-mod common;
+use crate::common;
 
 use common::{
     Mavie, SAO_PAULO, TOKYO, answer, ate, clock, day, go_until, pick, set_day, write_fuel,
@@ -62,14 +62,17 @@ fn neither_late_or_repeated_alarms_nor_another_time_zone_bring_anything() {
         let away = mavie.owner(&going, go_until("2026-12-28"));
         assert!(away.pushes.is_empty());
         let start = mavie.now(&going);
+        let back = day("2026-12-28");
         for zone in [SAO_PAULO, TOKYO, "Pacific/Auckland", "America/New_York"] {
             mavie.travel_to(zone);
+            let tz = mavie.zone().clone();
             for minutes in (0..2 * 24 * 60).step_by(17) {
-                let now = (&start + minutes.minutes()).timestamp();
-                let at = mavie.local(Some(now));
-                if at[..10] < *"2026-12-28" {
-                    let outcome = mavie.event(&at, AlarmFired);
-                    assert_eq!(outcome.pushes, [], "{at} in {zone} after {going}");
+                let now = (&start + minutes.minutes())
+                    .timestamp()
+                    .to_zoned(tz.clone());
+                if now.date() < back {
+                    let outcome = mavie.event_at(&now, AlarmFired);
+                    assert_eq!(outcome.pushes, [], "{now} in {zone} after {going}");
                 }
             }
         }

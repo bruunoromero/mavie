@@ -1,6 +1,6 @@
 //! Pushes can stop reaching the phone. The app says so, and how to fix it.
 
-mod common;
+use crate::common;
 
 use common::Mavie;
 use mavie_rules::{

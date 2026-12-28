@@ -90,45 +90,42 @@ const subscribe = async (mavie, pushService) => {
   expect(await saved).toBe(true);
 };
 
-for (const [name, change, words] of [
-  ["the usual places", [], ["Chegou a nossa hora! Levanta, calça o tênis e vem.", "Bora só um pouquinho? Um episódio na esteira já conta."]],
-  [
-    "only the street",
-    ["Na rua", "Academia", "Esteira", "Em casa"],
-    ["Vamos dar uma volta? É só abrir a porta e andar.", "Dá para ir pequeno hoje. O mais fácil já conta. Vem?"],
-  ],
-]) {
-  test(`pushes speak of ${name}`, async ({ mavie, pushService }) => {
-    // The next ones are about the street and the treadmill.
-    const wordings = { own: { nudge_after: 7, nudge_last: 2 } };
-    const state = { answers: { [FRIDAY]: { slot: "lunch" } }, wordings };
-    await mavie.setUp(`${FRIDAY} 09:00`, state);
-    await mavie.open("/settings");
-    await subscribe(mavie, pushService);
-    for (const switched of change) await mavie.switch(switched).tap();
-    const chosen = change.length ? ["Na rua"] : ["Academia", "Esteira", "Em casa"];
-    await areOn(mavie, chosen);
-    await expect.poll(async () => (await storedPlaces(mavie)).home).toBe(!change.length);
-    expect(pushService.pushes).toEqual([]);
+test("pushes speak only of ticked places", async ({ mavie, pushService, browserName }) => {
+  test.skip(browserName === "webkit", "push delivery is checked in Chromium");
+  // The next ones are about the street and the treadmill.
+  const wordings = { own: { nudge_after: 7, nudge_last: 2 } };
+  const state = { answers: { [FRIDAY]: { slot: "lunch" } }, wordings };
+  await mavie.setUp(`${FRIDAY} 09:00`, state);
+  await mavie.open("/settings");
+  await subscribe(mavie, pushService);
+  for (const switched of ["Na rua", "Academia", "Esteira", "Em casa"]) await mavie.switch(switched).tap();
+  await areOn(mavie, ["Na rua"]);
+  await expect.poll(async () => (await storedPlaces(mavie)).home).toBe(false);
+  expect(pushService.pushes).toEqual([]);
 
-    for (const time of ["12:45", "12:55", "13:05", "13:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
-    const shown = pushService.texts.map(shownByPhone).map(({ title, body }) => `${title} ${body}`);
-    expect(shown).toHaveLength(4);
-    expect(shown.slice(2)).toEqual(words);
-  });
-}
+  for (const time of ["12:45", "12:55", "13:05", "13:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
+  const shown = pushService.texts.map(shownByPhone).map(({ title, body }) => `${title} ${body}`);
+  expect(shown).toHaveLength(4);
+  expect(shown.slice(2)).toEqual([
+    "Vamos dar uma volta? É só abrir a porta e andar.",
+    "Dá para ir pequeno hoje. O mais fácil já conta. Vem?",
+  ]);
+});
 
-for (const textSize of TEXT_SIZES) {
-  test(`something smaller and the switches fit the smallest iPhone with text at ${textSize}`, async ({ mavie }) => {
-    await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("treadmill", "home", "outside") });
-    await mavie.open();
+test("something smaller and the switches fit the smallest iPhone with normal and large text", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("treadmill", "home", "outside") });
+  await mavie.open();
+  await mavie.shrink();
+  for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
-    await mavie.shrink();
     await mavie.fits();
-    await mavie.tap("Ajustes");
-    for (const name of ["Esteira", "Em casa", "Na rua"]) await mavie.switch(name).tap();
-    await expect(mavie.objection).toHaveText(LAST_ONE);
-    await mavie.pageRests();
+  }
+  await mavie.tap("Ajustes");
+  for (const name of ["Esteira", "Em casa", "Na rua"]) await mavie.switch(name).tap();
+  await expect(mavie.objection).toHaveText(LAST_ONE);
+  await mavie.pageRests();
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
     await mavie.fits();
-  });
-}
+  }
+});

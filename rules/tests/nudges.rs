@@ -1,7 +1,7 @@
 //! Around the Movement Slot of a Home Day, Mavie calls up to four times, until the owner
 //! responds.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, SAO_PAULO, answer, pick, set_day};
 use jiff::civil::time;

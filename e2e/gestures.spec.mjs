@@ -13,10 +13,10 @@ const offset = (mavie) =>
 const scrolled = (mavie) => mavie.main.locator("> div").last().evaluate((body) => body.scrollTop);
 const bottleMl = async (mavie) => (await mavie.settings()).bottle_ml;
 
-for (const [part, place] of [["header", HEADER], ["content", BESIDE]]) {
-  test(`pulled from its ${part}, the page follows the finger, and closes when it is far down`, async ({ mavie }) => {
-    await mavie.openNotes(notes(20));
-    const steps = await mavie.steps();
+test("pulled from its header or content, the page follows the finger and closes when far down", async ({ mavie }) => {
+  await mavie.openNotes(notes(20));
+  const steps = await mavie.steps();
+  for (const place of [HEADER, BESIDE]) {
     const finger = await putFinger(mavie.page, ...place);
     await finger.move(0, 100, 200);
     const before = await offset(mavie);
@@ -36,8 +36,8 @@ for (const [part, place] of [["header", HEADER], ["content", BESIDE]]) {
     expect(await mavie.steps()).toBe(steps);
     await mavie.tap("Suas notas");
     await mavie.pageRests();
-  });
-}
+  }
+});
 
 test("let go early it springs back, and a flick closes it", async ({ mavie }) => {
   await mavie.openNotes(notes(20));

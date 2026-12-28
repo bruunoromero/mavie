@@ -44,7 +44,11 @@ if [[ " ${failed[*]} " == *" built"* ]]; then
   echo "chromium, webkit: not run, because the server doesn't serve what was saved last"
 else
   run chromium npx playwright test --project=chromium
-  run webkit npx playwright test --project=webkit
+  if grep -rqsF mavie-debug-setup backend/build --include='*.wasm'; then
+    run webkit env MAVIE_PREBUILT=true npx playwright test --project=webkit
+  else
+    run webkit npx playwright test --project=webkit
+  fi
 fi
 
 for name in "${failed[@]}"; do

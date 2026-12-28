@@ -147,23 +147,6 @@ test("another slot can be picked after later, but not the one that waits", async
   expect((await mavie.state()).later.ended).toBe(true);
 });
 
-test("not today offers a way back and a start, and lasts until the day is over", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 13:01`, { answers: { [FRIDAY]: { slot: "lunch" } } });
-  const page = await mavie.open();
-  await mavie.tap("Não dá agora");
-  await mavie.tap(SKIP);
-  await mavie.says("Tudo bem, hoje não.");
-  await page.reload();
-  await mavie.says("Tudo bem, hoje não.");
-  await mavie.offers(["Mudei de ideia", "Já comecei"]);
-  await mavie.tap("Mudei de ideia");
-  await mavie.says("Quando a gente se mexe hoje?");
-  expect(await mavie.screen()).toMatchObject({ answer: null });
-  await mavie.act({ answer: "skip" });
-  await mavie.passUntil("2026-12-26 09:00");
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
-});
-
 test("later only puts the first step off, also into the night", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 19:46`, { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T22:40:00Z" } });
   const page = await mavie.open();

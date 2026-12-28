@@ -24,8 +24,7 @@ all = { level = "warn", priority = -1 }
 
 [profile.release]
 opt-level = "z"
-lto = true
-codegen-units = 1
+lto = "thin"
 
 # The app for `wrangler dev` (scripts/build.sh): a changed line takes seconds instead of a minute.
 [profile.app-dev]
@@ -36,3 +35,10 @@ codegen-units = 16
 incremental = true
 # Without the names of functions, which were two thirds of the file that every check loads.
 strip = true
+
+# Time zone and JSON work dominate the rules tests; optimizing these two crates makes tests fast.
+[profile.dev.package.jiff]
+opt-level = 2
+
+[profile.dev.package.serde_json]
+opt-level = 2

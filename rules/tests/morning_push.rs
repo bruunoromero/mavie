@@ -1,6 +1,6 @@
 //! The question comes as a push at 10:30 on Home Days that have no answer yet.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;

@@ -1,6 +1,6 @@
 //! How Mavie is doing follows the time of day and the check-in, never what is missing.
 
-mod common;
+use crate::common;
 
 use common::Mavie;
 use mavie_rules::{

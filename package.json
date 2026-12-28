@@ -6,7 +6,7 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath scripts/hooks",
-    "setup": "cargo install --locked --root .tools trunk@0.22.3 worker-build@0.9.0",
+    "setup": "scripts/setup.sh",
     "dev": "wrangler dev",
     "build": "scripts/build.sh",
     "check": "scripts/check.sh",

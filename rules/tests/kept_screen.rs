@@ -1,6 +1,6 @@
 //! The app keeps showing a screen while the phone sleeps or a request gets lost.
 
-mod common;
+use crate::common;
 
 use common::Mavie;
 use mavie_rules::{

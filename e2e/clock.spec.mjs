@@ -65,65 +65,79 @@ const stripFits = async (mavie, where) => {
   expect(bars, where).toEqual(color);
 };
 
-for (const sky of SKIES) {
-  test(`the strip behind the clock goes on with the picture and with a page, at ${sky}`, async ({ mavie }) => {
-    const time = `${FRIDAY} ${sky}`;
-    const set_off = { day: FRIDAY, at: new Date(`${FRIDAY}T${sky}:00-03:00`) };
-    await mavie.setUp(time, { fuel: notes(3) });
-    const page = await mavie.open();
-    await expect(mavie.button("Suas notas")).toBeVisible();
-    await stripFits(mavie, "hill");
-    const { backgroundColor: ofSky } = await strip(page);
+const settled = (page) =>
+  expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("main [data-place]")].every((it) =>
+          it.getAnimations().every((anim) => anim.playState !== "running"),
+        ),
+      ),
+    )
+    .toBe(true);
 
-    await mavie.tap("Suas notas");
-    await mavie.pageRests();
-    await stripFits(mavie, "page");
-    await mavie.tap("Fechar");
-    await mavie.isHome();
+test("the strip behind the clock follows every sky", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 08:00`, { fuel: notes(1) });
+  await mavie.open();
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await stripFits(mavie, "08:00");
+  for (const sky of SKIES.slice(1)) {
+    await mavie.passUntil(`${FRIDAY} ${sky}`);
+    await expect(async () => stripFits(mavie, sky)).toPass();
+  }
+});
 
-    for (const [place, seen] of [["gym", ".fill-treadmill"], ["home", ".fill-mat"], ["outside", ".fill-trail"]]) {
-      await mavie.setUp(time, { answers: { [FRIDAY]: { slot: "lunch" } }, set_off, ...movingAt(place) });
-      await page.reload();
-      await mavie.says("Me avisa quando chegar.");
-      await expect(page.locator(`main ${seen}`).first()).toBeVisible();
-      // It fades in, while the strip has its colour at once.
-      await expect(async () => stripFits(mavie, place)).toPass();
-    }
+test("the strip behind the clock goes on with every place and with a page", async ({ mavie }) => {
+  const time = `${FRIDAY} 18:30`;
+  const set_off = { day: FRIDAY, at: new Date(`${FRIDAY}T18:30:00-03:00`) };
+  await mavie.setUp(time, { fuel: notes(3) });
+  const page = await mavie.open();
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await stripFits(mavie, "hill");
+  const { backgroundColor: ofSky } = await strip(page);
 
-    await mavie.act({ go_on_vacation: { back: "2026-12-29" } });
+  await mavie.tap("Suas notas");
+  await mavie.pageRests();
+  await stripFits(mavie, "page");
+  await mavie.tap("Fechar");
+  await mavie.isHome();
+
+  for (const [place, seen] of [["gym", ".fill-treadmill"], ["home", ".fill-mat"], ["outside", ".fill-trail"]]) {
+    await mavie.setUp(time, { answers: { [FRIDAY]: { slot: "after_work" } }, set_off, ...movingAt(place) });
     await page.reload();
-    await expect(page.locator("main .fill-parasol")).toBeVisible();
-    await expect(async () => stripFits(mavie, "beach")).toPass();
-    // A place that is taken for a room has a wall there, in the strip and in the picture.
-    expect((await strip(page)).backgroundColor).toBe(ofSky);
-  });
-}
+    await mavie.says("Me avisa quando chegar.");
+    await expect(page.locator(`main ${seen}`).first()).toBeVisible();
+    await settled(page);
+    await expect(async () => stripFits(mavie, place)).toPass();
+  }
+
+  await mavie.act({ go_on_vacation: { back: "2026-12-29" } });
+  await page.reload();
+  await expect(page.locator("main .fill-parasol")).toBeVisible();
+  await settled(page);
+  await expect(async () => stripFits(mavie, "beach")).toPass();
+  // A place that is taken for a room has a wall there, in the strip and in the picture.
+  expect((await strip(page)).backgroundColor).toBe(ofSky);
+});
 
 test("a tall panel moves the picture up, but nothing is cut off below the clock", async ({ mavie }) => {
-  // It takes many pictures.
-  test.slow();
   const fuel = [{ id: 1, text: "Subir a serra com eles sem parar no caminho, até lá em cima. ".repeat(8), strong: true }];
-  let page;
-  for (const sky of SKIES) {
-    // The note is in what a Comeback says, and beside the bottle at night.
-    await mavie.setUp(`${FRIDAY} ${sky}`, { remembers_since: "2026-12-18", fuel });
-    // Until then the question about meals is there instead.
-    if (sky === "22:00") await mavie.act({ answer_meals: { day: FRIDAY, answer: "yes" } });
-    if (page) await page.close();
-    page = await mavie.open();
-    await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
-    await expect(async () => stripFits(mavie, sky)).toPass();
-    // Mavie is still seen.
-    const top = await page.evaluate(() => document.querySelector("[data-mavie] circle").getBoundingClientRect().top);
-    expect(top).toBeGreaterThan(0);
-  }
+  await mavie.setUp(`${FRIDAY} 14:00`, { remembers_since: "2026-12-18", fuel });
+  const page = await mavie.open();
+  await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
+  await settled(page);
+  await expect(async () => stripFits(mavie, "14:00")).toPass();
+  // Mavie is still seen.
+  const top = await page.evaluate(() => document.querySelector("[data-mavie] circle").getBoundingClientRect().top);
+  expect(top).toBeGreaterThan(0);
+
   // A room, with a window that gets there first.
   const set_off = { day: FRIDAY, at: new Date(`${FRIDAY}T14:00:00-03:00`) };
   await mavie.setUp(`${FRIDAY} 14:00`, { answers: { [FRIDAY]: { slot: "lunch" } }, set_off });
-  await page.close();
-  page = await mavie.open();
+  await page.reload();
   await mavie.says("Me avisa quando chegar.");
   await mavie.useSmallestPhone("150%");
+  await settled(page);
   await expect(async () => stripFits(mavie, "gym with large text")).toPass();
 });
 

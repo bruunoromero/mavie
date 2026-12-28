@@ -1,6 +1,6 @@
 //! What a push says changes from one to the next, so that it doesn't become wallpaper.
 
-mod common;
+use crate::common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
@@ -309,35 +309,45 @@ fn only_words_about_places_that_are_ticked_take_turns() {
         .filter(|name| !["with_note", "unknown"].contains(&name.as_str()))
         .map(|name| serde_json::from_value(name.as_str().into()).unwrap())
         .collect();
-    for choice in all_choices() {
-        for notes in [&[][..], &["Subir a serra"]] {
-            let lives = sent_at(&choice, notes);
-            for message in &messages {
-                let message = *message;
-                let fitting = that_fit(message, &choice);
-                assert!(!fitting.is_empty(), "{message:?} at {choice:?}");
-                let mut most = 0;
-                for sent in &lives {
-                    // Above a note, the others share words that name none.
-                    let own = sent
-                        .iter()
-                        .filter(|push| has_own(message) || push.note.is_none());
-                    let own: Vec<_> = own.cloned().collect();
-                    let said = wordings(&own, message);
-                    let in_turn = fitting.iter().copied().cycle().take(said.len());
-                    let in_turn: Vec<_> = in_turn.collect();
-                    assert_eq!(said, in_turn, "{message:?} at {choice:?}");
-                    most = most.max(said.len());
+    let choices = all_choices();
+    let threads = std::thread::available_parallelism().map_or(1, |it| it.get());
+    let chunk = choices.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        for slice in choices.chunks(chunk) {
+            let messages = &messages;
+            scope.spawn(move || {
+                for choice in slice {
+                    for notes in [&[][..], &["Subir a serra"]] {
+                        let lives = sent_at(choice, notes);
+                        for message in messages {
+                            let message = *message;
+                            let fitting = that_fit(message, choice);
+                            assert!(!fitting.is_empty(), "{message:?} at {choice:?}");
+                            let mut most = 0;
+                            for sent in &lives {
+                                // Above a note, the others share words that name none.
+                                let own = sent
+                                    .iter()
+                                    .filter(|push| has_own(message) || push.note.is_none());
+                                let own: Vec<_> = own.cloned().collect();
+                                let said = wordings(&own, message);
+                                let in_turn = fitting.iter().copied().cycle().take(said.len());
+                                let in_turn: Vec<_> = in_turn.collect();
+                                assert_eq!(said, in_turn, "{message:?} at {choice:?}");
+                                most = most.max(said.len());
+                            }
+                            // A note takes the place of some.
+                            let is_whole = most >= fitting.len();
+                            assert!(
+                                is_whole || !notes.is_empty(),
+                                "{message:?} came only {most} times"
+                            );
+                        }
+                    }
                 }
-                // A note takes the place of some.
-                let is_whole = most >= fitting.len();
-                assert!(
-                    is_whole || !notes.is_empty(),
-                    "{message:?} came only {most} times"
-                );
-            }
+            });
         }
-    }
+    });
 }
 
 #[test]

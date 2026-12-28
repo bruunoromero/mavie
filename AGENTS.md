@@ -43,13 +43,13 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - Wait until the running server has what you saved: `npm run built`
 - Rules about when pushes come: `npm run simulate -- 2000 origin/main` lives through weeks with the old and the new version and shows what differs
 - After a push or a merge: `npm run ci`, in the background. It waits for the CI of the commit you are on, or of the one you name, and ends with what failed, or with whether the app is live.
-- Before finishing: `npm run finish`, once and in the background. It runs all that CI checks, about ten minutes, and ends with what failed. Without a change to the app, the backend or `e2e/`, `npm run check` is enough.
+- Before finishing: `npm run finish`, once and in the background. It runs all that CI checks, about seven minutes, and ends with what failed. Without a change to the app, the backend or `e2e/`, `npm run check` is enough.
 
 ## Conventions
 
 These hold for every change. A new one goes into the document of its area above, and only here if every task needs it.
 
-- Test only through the public functions of `rules/`, in `rules/tests/`. The one exception is `push/tests/`, which checks the encryption against the example published in RFC 8291. Keep product decisions out of `backend/` and `frontend/`: only the browser checks in `e2e/` cover those.
+- Test only through the public functions of `rules/`, in `rules/tests/` (registered in `rules/tests/main.rs`). The one exception is `push/tests/`, which checks the encryption against the example published in RFC 8291. Keep product decisions out of `backend/` and `frontend/`: only the browser checks in `e2e/` cover those.
 - Types shared by backend and frontend live in `rules/`. `npm run check` fails if `rules/` depends on platform crates, or on `push/`.
 - Visible text goes in `frontend/locales/pt-BR.json` under English keys and is read with `t!` or `t_string!`. The backend sends data, never text to display. The one exception, on purpose, is a declarative push, which iPhones show without the app (`docs/pushes.md`). The words of all pushes are there too, under `push`: `backend/src/declarative.rs` builds them into the backend, and `scripts/service-worker.mjs` copies the first wording of each into the service worker.
 - Styles are Tailwind classes in the components, with only the theme in `frontend/style/theme.css`. `scripts/build.sh` makes the stylesheet before Trunk runs, and it only finds class names that are written out whole in `frontend/src/`. What every button shares is `pressable` in `frontend/style/main.css`.
