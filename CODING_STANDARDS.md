@@ -34,4 +34,4 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 - Variants such as `TEXT_SIZES`, phone widths or skies loop inside one `test(...)` rather than launching a fresh browser per variant (`docs/agents/browser-checks.md`).
 - No `waitForTimeout` or real-time polling where `page.clock` works, and no per-element IPC loops where one `evaluate()` can measure everything at once.
 - Multi-day loops in `rules/tests/` use `event_at` / `screen_at` instead of repeatedly formatting and parsing timestamp strings, and any new file in `rules/tests/` is registered in `rules/tests/main.rs`.
-- CI changes build WebAssembly once in `build`, keep browser shards Rust-free, and keep `.github/workflows/ci.yml` and `scripts/earlier-run.sh` in sync (`docs/building.md`).
+- CI changes build WebAssembly once in `build-frontend` / `build-backend`, keep browser shards Rust-free, and keep `.github/workflows/ci.yml` and `scripts/earlier-run.sh` in sync (`docs/building.md`).

@@ -35,9 +35,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # Builds the release frontend once, together with the release Worker (for deployment) and the
-  # debug Worker (for browser checks). Browser jobs reuse these files without compiling Rust.
-  build:
+  # Builds the release frontend once in parallel with the Workers; reused by browser shards and deploy.
+  build-frontend:
     needs: earlier
     if: ${{ !cancelled() && !needs.earlier.outputs.run }}
     runs-on: ubuntu-24.04
@@ -47,29 +46,48 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Build release app and Worker
-        run: npx wrangler deploy --dry-run
-      - name: Keep the checked build for the deployment
+      - name: Build release frontend
+        run: MAVIE_ONLY=frontend scripts/build.sh
+      - name: Keep built frontend for browser checks and deployment
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build
-          path: |
-            backend/build
-            frontend/dist
+          name: frontend-dist
+          path: frontend/dist
           if-no-files-found: error
           retention-days: 7
-      - name: Build debug Worker for browser checks
-        run: |
-          rm -rf backend/build
-          (cd backend && ../.tools/bin/worker-build --dev)
-          WRANGLER_COMMAND=dev MAVIE_PREBUILT=true scripts/build.sh
-      - name: Share built app with browser jobs
+
+  # Builds the release Worker (for deployment) and debug Worker (for browser checks) in parallel
+  # with the frontend, without needing Node packages.
+  build-backend:
+    needs: earlier
+    if: ${{ !cancelled() && !needs.earlier.outputs.run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          node: "false"
+      - name: Build and check release Worker
+        run: MAVIE_ONLY=backend scripts/build.sh
+      - name: Keep checked release Worker for deployment
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-build
-          path: |
-            backend/build
-            frontend/dist
+          name: backend-release
+          path: backend/build
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build and check debug Worker for browser checks
+        run: |
+          rm -rf backend/build
+          WRANGLER_COMMAND=dev MAVIE_ONLY=backend scripts/build.sh
+      - name: Share debug Worker with browser jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-debug
+          path: backend/build
           if-no-files-found: error
           retention-days: 1
 
@@ -85,7 +103,8 @@ jobs:
           fetch-depth: 0 # for the version that is online
       - uses: ./.github/actions/setup
         with:
-          build-tools: "false"
+          node: "false"
+          tools: "false"
       - name: Format, lint and rules tests
         run: |
           scripts/check-form.sh
@@ -110,39 +129,42 @@ jobs:
           BEFORE: ${{ github.event.before }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
-  # On the debug Worker and release frontend from `build`, split across shards.
+  # On the debug Worker and release frontend from the build jobs, split across 6 shards inside
+  # Playwright's prebuilt container (Chromium, WebKit, Node 22 and OS deps already installed).
   browser:
     name: browser-${{ matrix.shard }}
-    needs: [earlier, build]
-    if: ${{ !cancelled() && !needs.earlier.outputs.run && needs.build.result == 'success' }}
+    needs: [earlier, build-frontend, build-backend]
+    if: >-
+      ${{ !cancelled() && !needs.earlier.outputs.run
+      && needs.build-frontend.result == 'success' && needs.build-backend.result == 'success' }}
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: 22
-          cache: npm
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
       - run: npm ci
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: e2e-build
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: playwright
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install-deps chromium
-        if: steps.playwright.outputs.cache-hit == 'true'
-      - run: npx playwright install --with-deps --no-shell chromium
-        if: steps.playwright.outputs.cache-hit != 'true'
-      - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/3
+          name: backend-debug
+          path: backend/build
+      - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/6
         env:
           MAVIE_PREBUILT: true
       - name: Keep the screenshots of what failed
@@ -157,36 +179,38 @@ jobs:
   # The same in the engine of iPhones, as far as it can be had without one.
   webkit:
     name: webkit-${{ matrix.shard }}
-    needs: [earlier, build]
-    if: ${{ !cancelled() && !needs.earlier.outputs.run && needs.build.result == 'success' }}
+    needs: [earlier, build-frontend, build-backend]
+    if: >-
+      ${{ !cancelled() && !needs.earlier.outputs.run
+      && needs.build-frontend.result == 'success' && needs.build-backend.result == 'success' }}
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: 22
-          cache: npm
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
       - run: npm ci
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: e2e-build
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: playwright
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install-deps webkit
-        if: steps.playwright.outputs.cache-hit == 'true'
-      - run: npx playwright install --with-deps webkit
-        if: steps.playwright.outputs.cache-hit != 'true'
-      - run: npx playwright test --project=webkit --shard=${{ matrix.shard }}/3
+          name: backend-debug
+          path: backend/build
+      - run: npx playwright test --project=webkit --shard=${{ matrix.shard }}/6
         env:
           MAVIE_PREBUILT: true
       - name: Keep the screenshots of what failed
@@ -201,11 +225,12 @@ jobs:
   # Uploads exactly the files that passed the checks. The secrets reach only the last
   # step, so no build tool, crate or action ever sees them.
   deploy:
-    needs: [earlier, build, check, browser, webkit]
+    needs: [earlier, build-frontend, build-backend, check, browser, webkit]
     if: >-
       ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       && (needs.earlier.outputs.run
-      || (needs.build.result == 'success' && needs.check.result == 'success'
+      || (needs.build-frontend.result == 'success' && needs.build-backend.result == 'success'
+      && needs.check.result == 'success'
       && needs.browser.result == 'success' && needs.webkit.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -220,8 +245,15 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: build
+          name: frontend-dist
+          path: frontend/dist
           # This run's own, unless an earlier one checked the same files.
+          run-id: ${{ needs.earlier.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-release
+          path: backend/build
           run-id: ${{ needs.earlier.outputs.run || github.run_id }}
           github-token: ${{ github.token }}
       # No newer run can deploy between this and the next step: it waits for this one.

@@ -18,33 +18,48 @@ trap '[ $? -eq 0 ] && mv "$marks/building" "$marks/built" || touch "$marks/faile
 trap 'trap - EXIT; exit 143' TERM
 
 build_frontend() {
-  for tool in trunk worker-build; do
-    if [ ! -x "$tools/$tool" ]; then
-      echo "$tool is missing. Run: npm run setup" >&2
-      exit 1
-    fi
-  done
+  if [ ! -x "$tools/trunk" ]; then
+    echo "trunk is missing. Run: npm run setup" >&2
+    exit 1
+  fi
   npx --no-install tailwindcss --input frontend/style/main.css --output frontend/target/style.css --minify
   (cd frontend && "$tools/trunk" build "$@")
   node scripts/service-worker.mjs
 }
 
+build_backend() {
+  if [ ! -x "$tools/worker-build" ]; then
+    echo "worker-build is missing. Run: npm run setup" >&2
+    exit 1
+  fi
+  (cd backend && "$tools/worker-build" "$@")
+}
+
 # Wrangler itself sets WRANGLER_COMMAND, to "dev" only for `wrangler dev`. That is the
 # only debug build, and the local login exists only in debug builds. The app is built for
-# speed there; CI checks the release app from the `build` job via MAVIE_PREBUILT.
+# speed there; CI checks the release app from `build-frontend` via MAVIE_PREBUILT.
+if [ "${MAVIE_ONLY:-}" = frontend ]; then
+  if [ "${WRANGLER_COMMAND:-}" = dev ]; then
+    build_frontend --release false --cargo-profile app-dev
+  else
+    build_frontend
+  fi
+  exit 0
+fi
+
 if [ "${WRANGLER_COMMAND:-}" = dev ]; then
   if [ "${MAVIE_PREBUILT:-}" = true ]; then
     [ -f frontend/dist/index.html ] || { echo "The built frontend is missing." >&2; exit 1; }
   else
-    build_frontend --release false --cargo-profile app-dev
-    (cd backend && "$tools/worker-build" --dev)
+    [ "${MAVIE_ONLY:-}" = backend ] || build_frontend --release false --cargo-profile app-dev
+    build_backend --dev
   fi
 else
   if [ "${MAVIE_PREBUILT:-}" = true ]; then
     [ -f frontend/dist/index.html ] || { echo "The built frontend is missing." >&2; exit 1; }
   else
-    build_frontend
-    (cd backend && "$tools/worker-build" --release)
+    [ "${MAVIE_ONLY:-}" = backend ] || build_frontend
+    build_backend --release
   fi
   node scripts/worker-size.mjs
 fi
