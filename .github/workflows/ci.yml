@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A merge to the main branch mostly brings a commit that has just passed all checks on its own
-  # branch. Then it isn't checked again: `deploy` takes the files of that run. Without a clear
+  # A merge to the main branch mostly brings files that have just passed all checks on their own
+  # branch. Then they aren't checked again: `deploy` takes the files of that run. Without a clear
   # answer everything is checked.
   earlier:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -141,7 +141,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build
-          # This run's own, unless an earlier one checked the same commit.
+          # This run's own, unless an earlier one checked the same files.
           run-id: ${{ needs.earlier.outputs.run || github.run_id }}
           github-token: ${{ github.token }}
       # No newer run can deploy between this and the next step: it waits for this one.

@@ -201,6 +201,8 @@ impl Owner {
         } else {
             [3, 8, 20][dice.below(3) as usize]
         };
+        // Some of them first go on Vacation after that, when a Proposal can be due.
+        let goes_away_after = if stays && dice.percent(70) { 5 * 7 } else { 0 };
         let mut zone = zone(ZONES[0]);
         let first = Date::constant(2026, 1 + dice.below(12) as i8, 1 + dice.below(28) as i8);
         let mut now = at(first, time(8, 0, 0, 0), &zone);
@@ -223,7 +225,8 @@ impl Owner {
                 Doing::Phone(0)
             } else if sets && dice.percent(15) {
                 Doing::Action(json!({ "set": setting(&mut dice) }))
-            } else if goes_away && dice.percent(6) {
+            } else if goes_away && day_of(&now) >= first + goes_away_after.days() && dice.percent(6)
+            {
                 Doing::Action(vacation(&mut dice, day_of(&now)))
             } else if ignores && dice.percent(95) {
                 Doing::draw_without_movement(&mut dice, day_of(&now))
@@ -237,6 +240,8 @@ impl Owner {
                 }
             };
             let sets_time = doing.sets_time();
+            let goes_late = goes_away_after > 0
+                && matches!(&doing, Doing::Action(it) if it.get("go_on_vacation").is_some());
             let shrinks = matches!(&doing, Doing::Action(it) if *it == shrink());
             steps.push(Step {
                 at: now.clone(),
@@ -256,6 +261,14 @@ impl Owner {
                 steps.push(Step {
                     at: now.clone(),
                     doing: Doing::Action(json!("take_back_shrink")),
+                });
+            }
+            // A check-in hides the Vacation, and then only the rules keep a Proposal back.
+            if goes_late {
+                now = &now + dice.minutes(5 * 60);
+                steps.push(Step {
+                    at: now.clone(),
+                    doing: Doing::Action(json!({ "check_in": "movement" })),
                 });
             }
             let next = next_time(&mut dice, &now, a_day);
@@ -1131,6 +1144,11 @@ impl<'a> Life<'a> {
     }
 
     fn look_at_review(&mut self, is_use: bool) {
+        // Also after a check-in, which takes the place of the Vacation on the home.
+        let is_asked = screen(&self.state, &self.now).proposal(&self.now).is_some();
+        if is_asked && self.is_on_vacation() {
+            self.problem("a Proposal during a Vacation");
+        }
         let screen = screen_json(&self.state, &self.now);
         let today = day_of(&self.now);
         if let Some(review) = &mut self.review {
