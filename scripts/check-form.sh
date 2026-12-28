@@ -37,7 +37,7 @@ if grep -E '^    name: ' .github/workflows/ci.yml | sed -E 's/\$\{\{[^}]*\}\}/X/
   echo "CI job names must not contain spaces (scripts/watch-ci.sh splits on whitespace)." >&2
   exit 1
 fi
-earlier_jobs=$(grep -oE '\[("[a-z0-9-]+",? *)+\]' scripts/earlier-run.sh | grep -oE '"[a-z0-9-]+"' | tr -d '"' | sort)
+earlier_jobs=$(grep 'conclusion == "success"' scripts/earlier-run.sh | grep -oE '\[("[a-z0-9-]+",? *)+\]' | grep -oE '"[a-z0-9-]+"' | tr -d '"' | sort)
 ci_jobs=$(awk '
   /^jobs:$/ { in_jobs = 1; next }
   !in_jobs { next }
@@ -71,5 +71,13 @@ ci_jobs=$(awk '
 if [ "$earlier_jobs" != "$ci_jobs" ]; then
   echo "scripts/earlier-run.sh jobs do not match .github/workflows/ci.yml:" >&2
   diff -u <(echo "$ci_jobs") <(echo "$earlier_jobs") >&2 || true
+  exit 1
+fi
+
+echo "== CI Playwright container version matches package.json"
+pw_pkg=$(sed -nE 's/.*"@playwright\/test": *"([^"]+)".*/\1/p' package.json)
+pw_ci=$(sed -nE 's/.*mcr\.microsoft\.com\/playwright:v([0-9.]+)-.*/\1/p' .github/workflows/ci.yml | sort -u)
+if [ "$pw_pkg" != "$pw_ci" ]; then
+  echo "Playwright version in package.json ($pw_pkg) does not match .github/workflows/ci.yml ($pw_ci)." >&2
   exit 1
 fi

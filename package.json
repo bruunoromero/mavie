@@ -5,7 +5,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "prepare": "git config core.hooksPath scripts/hooks",
+    "prepare": "[ -n \"${CI:-}\" ] || git config core.hooksPath scripts/hooks",
     "setup": "scripts/setup.sh",
     "dev": "wrangler dev",
     "build": "scripts/build.sh",
