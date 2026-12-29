@@ -25,8 +25,7 @@ pub struct Changes {
     latest: StoredValue<Option<Setting>>,
     /// Whether a field holds something that they typed and didn't leave yet.
     is_typed: RwSignal<bool>,
-    /// Whether the field for the day back from a Vacation holds another one than what is saved. A
-    /// day that they only chose stays there until they start.
+    /// Whether the field for the day back from a Vacation holds an uncommitted or invalid date.
     is_day_open: RwSignal<bool>,
 }
 
@@ -134,7 +133,7 @@ pub const COMPACT_FIELD: &str = "min-h-11 min-w-0 rounded-card bg-sheet px-3 tab
 const NUMBER_FIELD: &str = "min-h-11 w-22 min-w-0 rounded-card bg-sheet px-3 text-right tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ink";
 
 /// Borderless native `<select>` styled as an iOS Settings pop-up button with room for its chevron.
-pub const POPUP_SELECT: &str = "min-h-11 min-w-0 appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-none focus-visible:outline-2 focus-visible:outline-ink";
+pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-none focus-visible:outline-2 focus-visible:outline-ink";
 
 /// Trailing up/down chevron for iOS pop-up buttons (`<select>`).
 #[component]
@@ -162,6 +161,7 @@ fn Field(
     about: Setting,
     changes: Changes,
     reset: impl Fn() + Copy + Send + 'static,
+    #[prop(default = None)] trailing: Option<AnyView>,
     children: Children,
 ) -> impl IntoView {
     let i18n = use_i18n();
@@ -219,7 +219,7 @@ fn Field(
         )
     };
     view! {
-        <FieldRow label place explanation>
+        <FieldRow label place explanation trailing>
             {children()}
         </FieldRow>
     }
@@ -232,14 +232,18 @@ pub fn FieldRow(
     /// Where the focus goes when an answer to that goes away under the finger.
     place: NodeRef<html::Div>,
     explanation: impl Fn() -> Option<AnyView> + Send + 'static,
+    #[prop(default = None)] trailing: Option<AnyView>,
     children: Children,
 ) -> impl IntoView {
     view! {
         <div node_ref=place tabindex="-1" class="px-4 py-1.5 outline-none">
-            <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span class="font-medium wrap-anywhere">{label}</span>
-                {children()}
-            </label>
+            <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <label class="flex min-h-11 min-w-0 grow flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span class="font-medium wrap-anywhere">{label}</span>
+                    {children()}
+                </label>
+                {trailing}
+            </div>
             <div role="alert">{explanation}</div>
         </div>
     }
@@ -333,8 +337,24 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
         }
     };
     let is_numeric = unit.is_some();
+    // Placed outside `<label>` so the label stays tied only to `<input>` and tapping OK blurs it.
+    let trailing = is_numeric.then(|| {
+        view! {
+            <Show when=move || is_editing.get()>
+                <button
+                    type="button"
+                    class="pressable min-h-11 min-w-11 rounded-card bg-sheet px-2.5 text-small font-semibold text-tint"
+                    on:mousedown=move |event| event.prevent_default()
+                    on:click=confirm
+                >
+                    {t_string!(i18n, targets.confirm)}
+                </button>
+            </Show>
+        }
+        .into_any()
+    });
     view! {
-        <Field label about=setting(example) changes reset>
+        <Field label about=setting(example) changes reset trailing>
             <span class="flex items-center gap-2">
                 <input
                     node_ref=field
@@ -344,6 +364,7 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
                     inputmode=unit.map(|_| "numeric")
                     autocomplete="off"
                     prop:value=shown
+                    on:focus=move |_| is_editing.set(true)
                     on:input=move |_| {
                         is_editing.set(true);
                         changes.is_typed.set(true);
@@ -352,15 +373,6 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
                     on:keydown=on_key
                 />
                 {unit}
-                <Show when=move || is_numeric && is_editing.get()>
-                    <button
-                        type="button"
-                        class="pressable min-h-11 min-w-11 rounded-card bg-sheet px-2.5 text-small font-semibold text-tint"
-                        on:click=confirm
-                    >
-                        {t_string!(i18n, targets.confirm)}
-                    </button>
-                </Show>
             </span>
         </Field>
     }
@@ -431,7 +443,7 @@ pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     });
     view! {
         <Field label about changes reset>
-            <span class="relative inline-flex items-center">
+            <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
                 <select
                     node_ref=field
                     class=POPUP_SELECT
@@ -456,23 +468,23 @@ pub fn SwitchRow(
 ) -> impl IntoView {
     let track = move || {
         if is_on.get() {
-            "relative block h-7.75 w-12.75 rounded-full bg-ink transition-colors duration-quick"
+            "relative block h-7.75 w-12.75 rounded-full bg-switch-on transition-colors duration-quick"
         } else {
             "relative block h-7.75 w-12.75 rounded-full bg-switch-off transition-colors duration-quick"
         }
     };
     let thumb = move || {
         if is_on.get() {
-            "absolute top-0.5 left-0.5 block size-6.75 translate-x-5 rounded-full bg-sheet shadow-thumb transition-transform duration-quick"
+            "absolute top-0.5 left-0.5 block size-6.75 translate-x-5 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
         } else {
-            "absolute top-0.5 left-0.5 block size-6.75 translate-x-0 rounded-full bg-sheet shadow-thumb transition-transform duration-quick"
+            "absolute top-0.5 left-0.5 block size-6.75 translate-x-0 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
         }
     };
     view! {
         <div class="flex min-h-14 items-center justify-between gap-x-3 px-4 py-1.5">
-            <span class="font-medium wrap-anywhere">{label}</span>
+            <span class="font-medium wrap-anywhere" aria-hidden="true">{label}</span>
             <button
-                class="grid min-h-11 min-w-13 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
+                class="pressable grid min-h-11 min-w-13 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
                 role="switch"
                 aria-label=label
                 aria-checked=move || is_on.get().to_string()

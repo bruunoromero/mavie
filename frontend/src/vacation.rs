@@ -74,6 +74,9 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
         is_refused.set(false);
     };
     let on_toggle = move |_| {
+        if backend.busy.get_untracked() {
+            return;
+        }
         if is_running.get_untracked() {
             reset();
             changes.want_action(Action::EndVacation);
@@ -114,7 +117,7 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
         <SettingsSection title=t_string!(i18n, vacation.settings)>
             <SettingsGroup>
                 <SwitchRow
-                    label=t_string!(i18n, vacation.settings)
+                    label=t_string!(i18n, vacation.toggle)
                     is_on=is_running
                     disabled=is_waiting
                     on_toggle

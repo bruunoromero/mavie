@@ -17,10 +17,10 @@ test("it is turned on in the settings and ended on the home", async ({ mavie }) 
   await mavie.open();
   await mavie.says(QUESTION);
   await mavie.tap("Ajustes");
-  await expect(mavie.switch("Férias")).toHaveAttribute("aria-checked", "false");
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "false");
   await expect(field(mavie)).toHaveCount(0);
-  await mavie.switch("Férias").tap();
-  await expect(mavie.switch("Férias")).toHaveAttribute("aria-checked", "true");
+  await mavie.switch("Em férias").tap();
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "true");
   await expect(field(mavie)).toHaveValue("2027-01-01");
   expect(await backOn(mavie)).toBe("2027-01-01");
 
@@ -42,7 +42,7 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   await mavie.says(TITLE);
   await meetsAgain(mavie, "29 de dezembro");
   await mavie.tap("Ajustes");
-  await expect(mavie.switch("Férias")).toHaveAttribute("aria-checked", "true");
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "true");
   await expect(field(mavie)).toHaveValue("2026-12-29");
   // Closing the page leaves the field too, and saves it.
   await field(mavie).fill("2027-01-05");
@@ -51,8 +51,8 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   expect(await backOn(mavie)).toBe("2027-01-05");
 
   await mavie.tap("Ajustes");
-  await mavie.switch("Férias").tap();
-  await expect(mavie.switch("Férias")).toHaveAttribute("aria-checked", "false");
+  await mavie.switch("Em férias").tap();
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "false");
   await expect(field(mavie)).toHaveCount(0);
   await mavie.tap("Fechar");
   await mavie.says(WELCOME);
@@ -62,7 +62,7 @@ test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 14:00`);
   await mavie.open();
   await mavie.tap("Ajustes");
-  await mavie.switch("Férias").tap();
+  await mavie.switch("Em férias").tap();
   await expect(field(mavie)).toHaveValue("2027-01-01");
   for (const day of [FRIDAY, "2027-12-26", ""]) {
     await field(mavie).fill(day);
@@ -78,7 +78,7 @@ test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {
   await field(mavie).fill("2027-12-25");
   await field(mavie).blur();
   await expect.poll(() => backOn(mavie)).toBe("2027-12-25");
-  await expect(mavie.switch("Férias")).toHaveAttribute("aria-disabled", "false");
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-disabled", "false");
   await field(mavie).fill(FRIDAY);
   await field(mavie).blur();
   await expect(mavie.objection).toContainText(CANNOT_BE);

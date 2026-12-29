@@ -140,13 +140,18 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await mavie.tap("Ajustes");
   await expect(mavie.main.getByText("2 garrafas, cerca de 1,8 litro")).toBeVisible();
   await field(mavie, "Água").selectOption({ label: "3 garrafas por dia" });
-  await field(mavie, "Tamanho da garrafa").fill("750");
+  const bottle = field(mavie, "Tamanho da garrafa");
+  await bottle.focus();
+  await expect(mavie.button("OK")).toBeVisible();
+  await bottle.fill("750");
   await mavie.tap("OK");
+  await expect(bottle).not.toBeFocused();
+  await expect(mavie.button("OK")).toHaveCount(0);
   await expect(mavie.main.getByText("3 garrafas, cerca de 2,3 litros")).toBeVisible();
   await enter(mavie, "Tamanho da garrafa", "9000");
   await expect(mavie.main.getByText("Eu conto garrafas de 100 a 3000 ml.")).toBeVisible();
   await mavie.tap("Deixar como está");
-  await expect(field(mavie, "Tamanho da garrafa")).toHaveValue("750");
+  await expect(bottle).toHaveValue("750");
   await field(mavie, "Movimento").selectOption({ label: "2 dias por semana" });
   await expect.poll(async () => (await mavie.settings()).movement_target).toBe(2);
   await mavie.main.getByRole("button", { name: /^Pergunta da comida/ }).tap();
@@ -157,6 +162,18 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await expect(mavie.bottle("0 de 3")).toBeVisible();
   await mavie.tap("Comecei");
   await expect(mavie.main.getByText("A segunda flor abriu. Semana feita!", { exact: true })).toBeVisible();
+});
+
+test("coming days changed faster than they are saved all get there", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.open();
+  await mavie.tap("Ajustes");
+  await mavie.savesSlowly();
+  await field(mavie, "Hoje, 25/12").selectOption({ label: "No escritório" });
+  await field(mavie, "Sábado, 26/12").selectOption({ label: "No escritório" });
+  await expect
+    .poll(async () => (await mavie.screen()).days.slice(0, 2).map((day) => day.kind))
+    .toEqual(["office", "office"]);
 });
 
 test("the settings fit the smallest iPhone with normal and large text", async ({ mavie }) => {
@@ -183,11 +200,23 @@ test("the settings fit the smallest iPhone with normal and large text", async ({
     }
   };
   await mavie.tap("Ajustes");
+  await mavie.switch("Em férias").tap();
+  await expect(field(mavie, "Dia da volta")).toBeVisible();
   await mavie.pageRests();
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     await mavie.fits();
     await fieldsFit();
+    const pills = await Promise.all(
+      ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"].map((name) =>
+        mavie.button(name).locator("span").boundingBox(),
+      ),
+    );
+    for (let i = 1; i < pills.length; i += 1) {
+      if (Math.abs(pills[i].y - pills[i - 1].y) < 4) {
+        expect(pills[i].x).toBeGreaterThanOrEqual(pills[i - 1].x + pills[i - 1].width - 0.5);
+      }
+    }
   }
   await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
   await enter(mavie, "Almoço", "11:30");

@@ -13,7 +13,7 @@ use mavie_rules::{Action, DayKind, PlannedDay, Setting, Weekday};
 
 /// Lets the owner change whether each coming day is a Home Day or an Office Day.
 #[component]
-pub fn Days(backend: Backend) -> impl IntoView {
+pub fn Days(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let days = Memo::new(move |_| {
         backend.screen.with(|screen| {
@@ -33,7 +33,7 @@ pub fn Days(backend: Backend) -> impl IntoView {
             <SettingsSection title=t_string!(i18n, days.title)>
                 <SettingsGroup>
                     <For each=dates key=|it| *it let((place, day))>
-                        <Day day is_today=place == 0 days backend />
+                        <Day day is_today=place == 0 days changes />
                     </For>
                 </SettingsGroup>
                 <SettingsFooter text=t_string!(i18n, days.intro) />
@@ -44,7 +44,7 @@ pub fn Days(backend: Backend) -> impl IntoView {
 
 /// Stays in place when changed, so that it keeps the focus.
 #[component]
-fn Day(day: Date, is_today: bool, days: Memo<Vec<PlannedDay>>, backend: Backend) -> impl IntoView {
+fn Day(day: Date, is_today: bool, days: Memo<Vec<PlannedDay>>, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let name = if is_today {
         t_string!(i18n, days.today)
@@ -61,24 +61,15 @@ fn Day(day: Date, is_today: bool, days: Memo<Vec<PlannedDay>>, backend: Backend)
             "office" => DayKind::Office,
             _ => return,
         };
-        if kind.get_untracked() != Some(chosen) {
-            backend.act(Action::SetDay { day, kind: chosen });
-        }
+        changes.want_action(Action::SetDay { day, kind: chosen });
     };
 
-    // Each change would take the focus from a field that is really disabled.
-    let is_waiting = move || backend.busy.get().to_string();
     view! {
         <div class="px-4 py-1.5">
             <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span class="font-medium wrap-anywhere">{date.clone()}</span>
-                <span class="relative inline-flex items-center">
-                    <select
-                        class=POPUP_SELECT
-                        aria-label=date
-                        aria-disabled=is_waiting
-                        on:change=pick
-                    >
+                <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
+                    <select class=POPUP_SELECT aria-label=date on:change=pick>
                         <option
                             value="home"
                             prop:selected=move || kind.get() == Some(DayKind::Home)
@@ -118,9 +109,9 @@ pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView 
         };
         let look = move || {
             if is_home.get() {
-                "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-ink bg-ink px-1.5 text-small text-sheet"
+                "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-ink bg-ink px-1 text-small text-sheet"
             } else {
-                "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-line px-1.5 text-small"
+                "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-line px-1 text-small"
             }
         };
         // Each tap would take the focus from a button that is really disabled.

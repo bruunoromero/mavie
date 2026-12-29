@@ -27,7 +27,7 @@ pub fn Settings(
         <div class="grid shrink-0 grid-cols-1 gap-3">
             <NotificationsView notifications push_trouble />
             <HomeWeekdaysSetting backend changes />
-            <Days backend />
+            <Days backend changes />
             <Vacation backend changes />
             <MovementPlacesSetting changes />
             <TimesAndTargets changes pages />

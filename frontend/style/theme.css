@@ -218,7 +218,9 @@
   --color-line: #c5dfcb;
   --color-tint: #b83a14;
   --color-destructive: #b42318;
-  --color-switch-off: #b8d2be;
+  --color-switch-off: #6e8b7a;
+  --color-switch-on: #17453b;
+  --color-switch-thumb: #fff;
   --color-row-press: color-mix(in srgb, var(--color-ink) 9%, transparent);
   --color-chrome: rgb(255 250 240 / 0.45);
   --color-wall: #cfe6d6;
@@ -250,7 +252,8 @@
     --color-line: #ead5b2;
     --color-tint: #b43812;
     --color-destructive: #b42318;
-    --color-switch-off: #dfc7a3;
+    --color-switch-off: #8c7456;
+    --color-switch-on: #17453b;
     --color-chrome: rgb(255 248 234 / 0.45);
     --color-wall: #f7dcb4;
     --color-floor: #c98f62;
@@ -277,8 +280,9 @@
     --color-line: #eec1ab;
     --color-tint: #a83210;
     --color-destructive: #a61c24;
-    --color-switch-off: #e0b4a0;
-    --color-chrome: rgb(59 35 72 / 0.32);
+    --color-switch-off: #936961;
+    --color-switch-on: #3b2348;
+    --color-chrome: rgb(59 35 72 / 0.52);
     --color-wall: #94587e;
     --color-floor: #5a3658;
     --color-wood: #3b2348;
@@ -305,7 +309,8 @@
     --color-line: #2f5a63;
     --color-tint: #ff9d78;
     --color-destructive: #ff8a80;
-    --color-switch-off: #3a6570;
+    --color-switch-off: #628f99;
+    --color-switch-on: #35a685;
     --color-row-press: color-mix(in srgb, var(--color-ink) 12%, transparent);
     --color-chrome: rgb(233 243 230 / 0.14);
     --color-wall: #1f424d;

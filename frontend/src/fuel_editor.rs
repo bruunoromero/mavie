@@ -3,7 +3,7 @@
 use crate::{
     action_sheet::{ActionSheet, ActionSheetButton},
     app::Backend,
-    components::{Icon, IconButton, QuietAction},
+    components::{Icon, IconButton, MainAction, QuietAction},
     fuel_drafts::Drafts,
     i18n::*,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
@@ -87,10 +87,7 @@ pub fn FuelEditor(
             Some(FuelRefusal::Changed | FuelRefusal::Deleted)
         )
     });
-    let cannot_save = move || {
-        let is_refused = refusal.get().is_some() && !is_overtaken.get();
-        busy.get() || is_refused || screen.with(Option::is_none)
-    };
+    let cannot_save = move || busy.get() || refusal.get().is_some() || screen.with(Option::is_none);
     let show_all = move || pages.replace(Page::Fuel);
     let save = move |_| {
         if is_overtaken.get_untracked() {
@@ -127,19 +124,18 @@ pub fn FuelEditor(
         }
     });
 
-    let save_label = move || {
-        if is_overtaken.get() {
-            t_string!(i18n, fuel.save_anyway)
+    let save_class = move || {
+        if busy.get() {
+            "pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint disabled:opacity-40"
         } else {
-            t_string!(i18n, fuel.save)
+            "min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint transition duration-press active:opacity-60 disabled:opacity-40"
         }
     };
-    let leads_to_list = move || is_overtaken.get() || refusal.get() == Some(FuelRefusal::Full);
 
     view! {
-        <PageHeader class="relative flex items-center gap-1 px-3 pt-1 pb-1.5">
+        <PageHeader class="flex items-center gap-1 px-3 pt-1 pb-1.5">
             <button
-                class="pressable min-h-11 min-w-11 px-2 text-left font-medium"
+                class="pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-left font-medium"
                 disabled=busy
                 on:click=cancel
             >
@@ -153,17 +149,17 @@ pub fn FuelEditor(
             </h1>
             // Prevent mousedown from stealing focus from `#fuel` when a save fails.
             <button
-                class="pressable min-h-11 min-w-11 px-2 text-right font-semibold text-tint disabled:opacity-40"
+                class=save_class
                 disabled=Signal::derive(cannot_save)
                 on:mousedown=move |event| event.prevent_default()
                 on:click=save
             >
-                {save_label}
+                {t_string!(i18n, fuel.save)}
             </button>
             // What pulling the page down does, for VoiceOver and the keyboard.
             <IconButton
                 attr:data-unseen="true"
-                class="absolute top-1/2 right-1.25 -translate-y-1/2 bg-sheet not-focus-visible:sr-only"
+                class="shrink-0 not-focus-visible:sr-only"
                 icon=Icon::Close
                 label=t_string!(i18n, close)
                 on_tap=move |_| gestures.close_all()
@@ -193,7 +189,22 @@ pub fn FuelEditor(
                 }}
             </p>
             // The text stays, and so does the way back to it: writing or editing goes on with it.
-            <Show when=leads_to_list>
+            <Show when=move || is_overtaken.get()>
+                <div class="mt-3 shrink-0 grid gap-2">
+                    <MainAction
+                        label=t_string!(i18n, fuel.save_anyway)
+                        disabled=busy
+                        on_tap=save
+                    />
+                    <div class="-ml-2.5 self-start">
+                        <QuietAction
+                            label=t_string!(i18n, fuel.title)
+                            on_tap=move |_| show_all()
+                        />
+                    </div>
+                </div>
+            </Show>
+            <Show when=move || refusal.get() == Some(FuelRefusal::Full)>
                 <div class="mt-2 -ml-2.5 shrink-0 self-start">
                     <QuietAction
                         label=t_string!(i18n, fuel.title)

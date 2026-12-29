@@ -105,7 +105,7 @@ pub fn NotificationsView(
                 <SettingsAction
                     label=t_string!(i18n, notifications.allow)
                     is_tinted=true
-                    attr:aria-disabled=move || setting_up.get().to_string()
+                    disabled=setting_up
                     on_tap=move |_| notifications.allow()
                 />
             }

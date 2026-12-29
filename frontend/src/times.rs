@@ -21,7 +21,7 @@ pub fn Times(changes: Changes) -> impl IntoView {
         let Some(section) = pages.times_section().get() else {
             return;
         };
-        pages.times_section().set(None);
+        pages.times_section().update_untracked(|slot| *slot = None);
         if section == "movement" {
             return;
         }

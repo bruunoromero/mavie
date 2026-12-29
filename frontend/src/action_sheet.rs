@@ -61,7 +61,7 @@ pub fn ActionSheet(
         open.get().then(|| {
             let actions = children.with_value(|children| children());
             view! {
-                <div class="pointer-events-none fixed inset-0 z-20 animate-appear bg-dim backdrop-blur-dim transition-opacity"></div>
+                <div class="pointer-events-none fixed inset-0 z-20 animate-appear bg-dim backdrop-blur-dim"></div>
                 <Sheet title cancel_label on_cancel=dismiss>
                     {actions}
                 </Sheet>
@@ -80,17 +80,45 @@ fn Sheet(
     children: Children,
 ) -> impl IntoView {
     let dialog = NodeRef::<html::Div>::new();
+    let cancel_button = NodeRef::<html::Button>::new();
+    // Focus the safe cancel choice, never a destructive action above it.
     Effect::new(move |_| {
-        if let Some(dialog) = dialog.get()
-            && let Ok(Some(first)) = dialog.query_selector("button")
-        {
-            focus(first.unchecked_ref());
+        if let Some(cancel_button) = cancel_button.get() {
+            focus(&cancel_button);
         }
     });
     let key = window_event_listener(ev::keydown, move |event| {
         if event.key() == "Escape" {
             event.prevent_default();
             on_cancel.run(());
+            return;
+        }
+        if event.key() == "Tab"
+            && let Some(dialog) = dialog.get_untracked()
+            && let Ok(buttons) = dialog.query_selector_all("button")
+        {
+            let count = buttons.length();
+            if count == 0 {
+                return;
+            }
+            let active = document().active_element();
+            let current = (0..count).find(|&index| {
+                buttons.get(index).is_some_and(|node| {
+                    node.is_same_node(active.as_deref().map(JsCast::unchecked_ref))
+                })
+            });
+            let next = match current {
+                Some(index) if event.shift_key() => (index + count - 1) % count,
+                Some(index) => (index + 1) % count,
+                None if event.shift_key() => count - 1,
+                None => 0,
+            };
+            if let Some(target) = buttons.get(next)
+                && let Ok(target) = target.dyn_into::<leptos::web_sys::HtmlElement>()
+            {
+                event.prevent_default();
+                focus(&target);
+            }
         }
     });
     on_cleanup(move || key.remove());
@@ -100,7 +128,7 @@ fn Sheet(
             <button
                 class="absolute inset-0"
                 tabindex="-1"
-                aria-label=cancel_label
+                aria-hidden="true"
                 on:click=move |_| on_cancel.run(())
             ></button>
             <div
@@ -118,6 +146,7 @@ fn Sheet(
                 </div>
                 <div class="mt-2 overflow-hidden rounded-card bg-sheet shadow-lifted">
                     <button
+                        node_ref=cancel_button
                         class="pressable-row min-h-14 w-full px-4 py-2 text-center text-lead font-semibold -outline-offset-3"
                         on:click=move |_| on_cancel.run(())
                     >

@@ -275,29 +275,26 @@ pub fn SettingsFooter(text: impl IntoView + 'static) -> impl IntoView {
     view! { <p class="px-4 text-small text-pretty opacity-80">{text}</p> }
 }
 
-/// A row that does something when tapped. What it changes can go inside, after the label.
+/// A row that runs a command when tapped.
 #[component]
 pub fn SettingsAction(
     label: impl IntoView + 'static,
     /// Accent-tinted text for standalone settings commands (e.g. enabling notifications).
     #[prop(optional)]
     is_tinted: bool,
+    #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
-    #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     let color = if is_tinted { "text-tint" } else { "" };
     view! {
         <button
             class=format!(
-                "pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium {color}"
+                "pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium -outline-offset-3 {color}"
             )
+            disabled=disabled
             on:click=on_tap
         >
             <span class="wrap-anywhere">{label}</span>
-            {children
-                .map(|children| {
-                    view! { " " <span class="wrap-anywhere opacity-80">{children()}</span> }
-                })}
         </button>
     }
 }
@@ -311,7 +308,7 @@ pub fn SettingsNav(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium"
+            class="pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium -outline-offset-3"
             on:click=on_tap
         >
             <span class="wrap-anywhere">{label}</span>
@@ -321,7 +318,7 @@ pub fn SettingsNav(
                         view! { " " <span class="wrap-anywhere opacity-80">{children()}</span> }
                     })}
                 <svg
-                    class="size-4 shrink-0 fill-none stroke-current opacity-50"
+                    class="size-4 shrink-0 fill-none stroke-current opacity-60"
                     viewBox="0 0 24 24"
                     stroke-width="2.5"
                     stroke-linecap="round"

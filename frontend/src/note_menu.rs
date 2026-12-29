@@ -237,7 +237,6 @@ pub fn NoteMenuView(
             backend.act(Action::DeleteFuel(id));
         }
     };
-    let is_open = Memo::new(move |_| menu.open.with(Option::is_some));
     let opened_view = move || {
         let open = menu.open.get()?;
         let edit_label = if drafts.unfinished(open.id).is_some() {
@@ -246,6 +245,7 @@ pub fn NoteMenuView(
             t_string!(i18n, fuel.edit)
         };
         Some(view! {
+            <div class="pointer-events-none fixed inset-0 z-20 animate-appear bg-dim backdrop-blur-dim"></div>
             <Opened menu open>
                 <MenuItem label=t_string!(i18n, fuel.copy) icon=MenuIcon::Copy on_tap=copy />
                 <MenuItem label=edit_label icon=MenuIcon::Edit on_tap=edit />
@@ -282,13 +282,7 @@ pub fn NoteMenuView(
             }}
         </div>
         // Outside the page, which is out of reach meanwhile.
-        <Portal>
-            <div
-                class="pointer-events-none fixed inset-0 z-20 bg-dim backdrop-blur-dim transition-opacity"
-                class:opacity-0=move || !is_open.get()
-            ></div>
-            {opened_view}
-        </Portal>
+        <Portal>{opened_view}</Portal>
     }
 }
 
