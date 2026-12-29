@@ -268,7 +268,7 @@ test("the question about meals comes at 22:00, once, and leads straight to it", 
   await tapOnPhone(mavie, push);
   await mavie.says(question);
   await expect(mavie.page).toHaveURL(`${mavie.url}/meals`);
-  await mavie.tap("Voltar");
+  await mavie.tap("Fechar");
   await mavie.tap("Suas notas");
   await mavie.tap("Escrever uma nota");
   await mavie.page.locator("#fuel").fill("Quero subir a serra");
@@ -276,7 +276,7 @@ test("the question about meals comes at 22:00, once, and leads straight to it", 
   await mavie.says(question);
 
   // Where the service worker shows it.
-  await mavie.tap("Voltar");
+  await mavie.tap("Fechar");
   await mavie.tap("Ajustes");
   await deliver(mavie, JSON.parse(push));
   await expect.poll(() => shown(mavie)).toEqual([question]);

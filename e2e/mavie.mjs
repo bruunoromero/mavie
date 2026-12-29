@@ -229,7 +229,8 @@ class Mavie {
   async suggests(suggestion) {
     await this.says(ENOUGH);
     await expect(this.main.getByText(suggestion, { exact: true })).toBeVisible();
-    await this.offers(["Comecei", "Voltar"]);
+    await this.offers(["Comecei"]);
+    await expect(this.button("Voltar")).toBeVisible();
   }
 
   /** What the owner does from now on takes a moment to be saved. */
@@ -267,9 +268,9 @@ class Mavie {
   /** How many steps the browser's history has, with those ahead. */
   steps = () => this.page.evaluate(() => history.length);
 
-  /** The home, or the upper page over it. */
+  /** The home, the upper page over it, or the open Meals half-sheet. */
   get main() {
-    return this.page.locator("main:not([inert], [inert] *)");
+    return this.page.locator("main:not([inert], [inert] *), [data-meals-sheet]");
   }
 
   /** What all pages over the home are in. */
@@ -289,9 +290,16 @@ class Mavie {
       )
       .toBe(true);
 
-  /** What the home offers now, without the icons over the picture, a proposal and the foot below. */
+  /** What the home offers now, without chrome over the picture, header dismiss, a proposal and the foot below. */
   get actions() {
-    return this.main.locator("button:not(nav button, [data-proposal] button, [data-foot] button, [data-leaving] button)");
+    return this.main.locator(
+      "button:not(nav button, [data-sky-note], [data-dismiss], [data-proposal] button, [data-foot] button, [data-leaving] button)",
+    );
+  }
+
+  /** The Note of the Day pill over the sky. */
+  get skyNote() {
+    return this.main.locator("[data-sky-note]");
   }
 
   /** What Mavie proposes by themselves on a calm home, such as two days a week. */

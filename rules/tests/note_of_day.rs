@@ -6,7 +6,7 @@ use common::{Mavie, SAO_PAULO, mark, with_notes, write_fuel};
 use jiff::{ToSpan, civil::date};
 use mavie_rules::{
     Action::{CheckIn, DeleteFuel, RestoreFuel, SetOff, WriteFuel},
-    Fuel, FuelDraft, FuelEntry, FuelId,
+    Fuel, FuelDraft, FuelId,
     Habit::Movement,
     Screen,
 };
@@ -26,11 +26,13 @@ fn shown(mavie: &Mavie, local_time: &str) -> Option<String> {
 
 /// The id of the note with this text.
 fn id_of(screen: &Screen, text: &str) -> FuelId {
-    let mut notes = screen.fuel.iter().filter_map(|entry| match entry {
-        FuelEntry::Note { fuel, .. } => Some(fuel),
-        FuelEntry::Deleted(_) => None,
-    });
-    notes.find(|fuel| fuel.text == text).unwrap().id
+    screen
+        .fuel
+        .iter()
+        .find(|entry| entry.fuel.text == text)
+        .unwrap()
+        .fuel
+        .id
 }
 
 /// Noon on this many days from 2026-12-24 on.

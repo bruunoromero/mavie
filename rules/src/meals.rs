@@ -52,13 +52,6 @@ pub enum WayToMeals {
     Change,
 }
 
-impl WayToMeals {
-    /// Whether it stands where the note of the day would be, instead of below it.
-    pub fn replaces_note(self) -> bool {
-        self == Self::Answer
-    }
-}
-
 fn asked_from(settings: &Settings) -> Time {
     let before_push = settings.meals_at.wrapping_sub(ASKED_BEFORE_PUSH);
     if minutes_into_day(before_push) < minutes_into_day(ASKED_FROM) {

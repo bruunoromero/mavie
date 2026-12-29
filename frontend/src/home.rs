@@ -6,12 +6,13 @@ use crate::{
     celebrations::Celebrations,
     clock::now,
     components::{
-        ActionPair, Choice, Icon, IconButton, MainAction, Message, QuietAction, ShortChoices,
+        ActionPair, Choice, HeaderDismiss, Icon, IconButton, MainAction, Message, QuietAction,
+        ShortChoices, UndoPill,
     },
-    flowers::{FlowersInWords, opened_in_words},
+    flowers::{FlowersInWords, Petals, opened_in_words},
     foot::Foot,
     i18n::*,
-    meals::{self, MealAnswers},
+    meals::{self, MealsSheet},
     motion::Pose,
     no_screen::{NoScreen, Welcome, waiting_pose},
     notifications::Notifications,
@@ -35,7 +36,7 @@ use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Answer, Celebration, Company, DayKind, DifferentDay, Habit, InBloom, MealView, Mood,
     MovementPlace, MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion,
-    WayToMeals, day_of,
+    day_of,
 };
 
 /// What the panel is about.
@@ -70,8 +71,6 @@ enum Topic {
     Different(Situation),
     /// From this situation.
     CannotNow(Situation),
-    /// On the page of its own, whatever the situation is.
-    Meals(MealView),
 }
 
 /// What VoiceOver says by itself.
@@ -151,9 +150,20 @@ pub fn Home(
         ..
     } = backend;
     let is_about_meals = Memo::new(move |_| pages.current() == Page::Meals);
-    let is_elsewhere = Memo::new(move |_| is_covered.get() || is_about_meals.get());
-    let celebrations = Celebrations::new(backend.celebration, is_elsewhere);
     let has_screen = Memo::new(move |_| screen.with(Option::is_some));
+    let meals = Memo::new(move |_| {
+        time.track();
+        screen.with(|screen| screen.as_ref()?.meals(&now()))
+    });
+    let active_meals = Memo::new(move |_| {
+        if !is_about_meals.get() || is_covered.get() {
+            return None;
+        }
+        meals.get()
+    });
+    let is_meals_open = Memo::new(move |_| active_meals.get().is_some());
+    let is_elsewhere = Memo::new(move |_| is_covered.get() || is_meals_open.get());
+    let celebrations = Celebrations::new(backend.celebration, is_elsewhere);
     let has_icons = Memo::new(move |_| has_screen.get() && !is_covered.get());
     let mood = Memo::new(move |_| {
         time.track();
@@ -181,10 +191,6 @@ pub fn Home(
         pages.tapped.track();
         detour.set(None);
     });
-    let meals = Memo::new(move |_| {
-        time.track();
-        screen.with(|screen| screen.as_ref()?.meals(&now()))
-    });
     Effect::new(move |_| {
         if is_about_meals.get() && has_screen.get() && meals.get().is_none() {
             pages.replace(Page::Home);
@@ -194,12 +200,12 @@ pub fn Home(
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
         time.track();
-        let problem = problem.get();
+        // A save failure while the Meals half-sheet is open belongs to that sheet, not Movement.
+        let problem = problem.get().filter(|_| !is_meals_open.get());
         let situation = situation.get();
         screen.with(|screen| match screen.as_ref().zip(situation) {
             Some((screen, situation)) => {
                 let now = now();
-                let about_meals = meals.get().filter(|_| is_about_meals.get());
                 let slots_to_change_to = screen.slots_to_change_to(&now);
                 let different_days = screen.different_days(&now);
                 let topic = match detour.get() {
@@ -213,11 +219,6 @@ pub fn Home(
                         Topic::CannotNow(situation)
                     }
                     _ => Topic::Now(situation),
-                };
-                let topic = match about_meals {
-                    Some(_) if is_changing_meals.get() => Topic::Meals(MealView::Question),
-                    Some(view) => Topic::Meals(view),
-                    None => topic,
                 };
                 let is_asked = situation == Situation::Question;
                 Subject::Today(Today {
@@ -265,42 +266,41 @@ pub fn Home(
         screen.with(|screen| screen.as_ref().map(Screen::flowers).unwrap_or_default())
     });
     let in_bloom = Memo::new(move |_| screen.with(|screen| screen.as_ref()?.in_bloom()));
-    let place = Memo::new(move |shown: Option<&Place>| match subject.get() {
-        Subject::Welcome => Place::Hill,
-        // Mavie stays where they are while the screen is loaded again, but not into another day.
-        Subject::NoScreen(_) => {
-            let day = last_known.get().map(|(day, _)| day);
-            let is_today = day == Some(day_of(&now()));
-            shown.copied().filter(|_| is_today).unwrap_or_default()
+    let place = Memo::new(move |shown: Option<&Place>| {
+        if is_meals_open.get() {
+            return Place::Hill;
         }
-        Subject::Today(today) => match today.topic {
-            // Whoever can't right now is still where they were.
-            Topic::Now(Situation::OnTheWay) | Topic::CannotNow(Situation::OnTheWay) => {
-                Place::to_move(today.way_leads_to)
+        match subject.get() {
+            Subject::Welcome => Place::Hill,
+            // Mavie stays where they are while the screen is loaded again, but not into another
+            // day.
+            Subject::NoScreen(_) => {
+                let day = last_known.get().map(|(day, _)| day);
+                let is_today = day == Some(day_of(&now()));
+                shown.copied().filter(|_| is_today).unwrap_or_default()
             }
-            Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
-            Topic::Now(Situation::Vacation(_)) => Place::Beach,
-            Topic::Now(_)
-            | Topic::ChangeSlot(_)
-            | Topic::Different(_)
-            | Topic::CannotNow(_)
-            | Topic::Meals(_) => Place::Hill,
-        },
+            Subject::Today(today) => match today.topic {
+                // Whoever can't right now is still where they were.
+                Topic::Now(Situation::OnTheWay) | Topic::CannotNow(Situation::OnTheWay) => {
+                    Place::to_move(today.way_leads_to)
+                }
+                Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
+                Topic::Now(Situation::Vacation(_)) => Place::Beach,
+                Topic::Now(_)
+                | Topic::ChangeSlot(_)
+                | Topic::Different(_)
+                | Topic::CannotNow(_) => Place::Hill,
+            },
+        }
     });
     let edge = expect_context::<TopEdge>();
     Effect::new(move |_| edge.place.set(place.get()));
     let way_to_meals = Memo::new(move |_| {
         time.track();
-        if is_about_meals.get() {
-            return None;
-        }
         screen.with(|screen| screen.as_ref()?.way_to_meals(&now()))
     });
     let note = Memo::new(move |_| {
         time.track();
-        if way_to_meals.get().is_some_and(WayToMeals::replaces_note) {
-            return None;
-        }
         // Then they decide what to do instead.
         if matches!(topic.get(), Some(Topic::CannotNow(_))) {
             return None;
@@ -309,6 +309,14 @@ pub fn Home(
     });
 
     let pose = Memo::new(move |_| {
+        if let Some(view) = active_meals.get() {
+            let shown = if is_changing_meals.get() {
+                MealView::Question
+            } else {
+                view
+            };
+            return meals::pose(shown);
+        }
         let situation = match subject.get() {
             Subject::Welcome => return Pose::Waving,
             Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
@@ -317,7 +325,6 @@ pub fn Home(
                 | Topic::ChangeSlot(situation)
                 | Topic::Different(situation) => situation,
                 Topic::CannotNow(_) => return Pose::Sitting,
-                Topic::Meals(view) => return meals::pose(view),
             },
         };
         match situation {
@@ -373,9 +380,10 @@ pub fn Home(
             let has_quote = !is_alert && today.topic == Topic::Now(Situation::Comeback);
             let quote = today.comeback_note.clone().filter(|_| has_quote);
             let lead = lead.map(IntoAny::into_any);
-            let actions = actions(i18n, today, backend, detour, is_changing_meals, pages);
+            let trailing = header_action(i18n, &today, backend, detour);
+            let actions = actions(i18n, today, backend, detour);
             view! {
-                <Message title quote lead is_alert>
+                <Message title trailing quote lead is_alert>
                     {actions}
                 </Message>
             }
@@ -396,7 +404,7 @@ pub fn Home(
     view! {
         <main
             class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip"
-            inert=is_covered
+            inert=is_elsewhere
             on:pointerdown:capture=move |_| celebrations.touched()
             on:click:capture=move |tap| celebrations.tapped(&tap)
         >
@@ -422,11 +430,29 @@ pub fn Home(
                     {move || in_bloom.get().map(|in_bloom| view! { <FlowersInWords in_bloom /> })}
                 </Show>
                 // Below the icons, and leaves room for Mavie.
-                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-mavie *:animate-rise">
-                    {move || trouble.run()}
-                    <Show when=move || is_inviting.get()>
-                        <PushInvitationView notifications />
-                    </Show>
+                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-mavie grid gap-2.5">
+                    <div class="empty:hidden *:animate-rise">
+                        {move || trouble.run()}
+                        <Show when=move || is_inviting.get()>
+                            <PushInvitationView notifications />
+                        </Show>
+                    </div>
+                    {move || {
+                        note.get().map(|text| {
+                            view! {
+                                <button
+                                    data-sky-note=""
+                                    class="pressable flex min-h-11 w-full items-start gap-2.5 rounded-card border border-sky-note-line bg-sky-note px-4 py-3 text-left text-on-sky backdrop-blur-chrome"
+                                    on:click=move |_| pages.open(Page::Fuel)
+                                >
+                                    <SkyNoteFlower />
+                                    <span class="line-clamp-3 min-w-0 grow wrap-anywhere text-body font-medium text-pretty">
+                                        {t!(i18n, fuel.quote, text)}
+                                    </span>
+                                </button>
+                            }
+                        })
+                    }}
                 </div>
             </Scene>
             <p role="status" class="sr-only">
@@ -434,10 +460,24 @@ pub fn Home(
             </p>
             <Panel picture keeps_height=is_loading message=said.into_any()>
                 <Show when=move || has_screen.get()>
-                    <Foot backend note way_to_meals is_changing_meals pages />
+                    <Foot backend way_to_meals is_changing_meals pages />
                 </Show>
             </Panel>
         </main>
+        <MealsSheet view=active_meals backend is_changing=is_changing_meals pages />
+    }
+}
+
+/// The tiny coral flower beside the Note of the Day in the sky.
+#[component]
+fn SkyNoteFlower() -> impl IntoView {
+    view! {
+        <svg class="mt-0.75 size-4 shrink-0" viewBox="-17 -20 34 36" aria-hidden="true">
+            <g class="fill-action">
+                <Petals />
+            </g>
+            <circle class="fill-mavie-body" r="6" />
+        </svg>
     }
 }
 
@@ -476,10 +516,6 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
         Topic::CannotNow(_) => {
             let lead = t_string!(i18n, launch.what_instead);
             return says(t_string!(i18n, launch.no_problem), lead);
-        }
-        Topic::Meals(view) => {
-            let (title, lead) = meals::words(i18n, view);
-            return (title.to_owned(), lead.map(str::to_owned));
         }
     };
     let (title, lead) = match situation {
@@ -608,14 +644,78 @@ fn company_words(i18n: I18nContext<Locale>, company: Company) -> &'static str {
     }
 }
 
+/// The compact control beside the panel's title: a close button on detours and a Tiny Version,
+/// or the discreet undo pill after a check-in.
+fn header_action(
+    i18n: I18nContext<Locale>,
+    today: &Today,
+    backend: Backend,
+    detour: RwSignal<Option<Detour>>,
+) -> Option<AnyView> {
+    let busy = backend.busy;
+    let habit = today.habit;
+    let can_change_slot = !today.slots_to_change_to.is_empty();
+    match today.topic {
+        Topic::ChangeSlot(_) => {
+            let label = if today.different_days.is_empty() {
+                t_string!(i18n, question.keep)
+            } else {
+                t_string!(i18n, question.back)
+            };
+            Some(view! { <HeaderDismiss label on_tap=move |_| detour.set(None) /> }.into_any())
+        }
+        Topic::Different(_) => {
+            // Whoever has a plan came from changing its slot.
+            let back = can_change_slot.then_some(Detour::ChangeSlot);
+            Some(
+                view! {
+                    <HeaderDismiss
+                        label=t_string!(i18n, question.back)
+                        on_tap=move |_| detour.set(back)
+                    />
+                }
+                .into_any(),
+            )
+        }
+        Topic::CannotNow(_) => Some(
+            view! {
+                <HeaderDismiss
+                    label=t_string!(i18n, launch.back)
+                    on_tap=move |_| detour.set(None)
+                />
+            }
+            .into_any(),
+        ),
+        Topic::Now(Situation::Tiny) => Some(
+            view! {
+                <HeaderDismiss
+                    label=t_string!(i18n, launch.back)
+                    disabled=busy
+                    on_tap=move |_| backend.act(Action::TakeBackShrink)
+                />
+            }
+            .into_any(),
+        ),
+        Topic::Now(Situation::Started) => Some(
+            view! {
+                <UndoPill
+                    label=t_string!(i18n, check_in.undo)
+                    disabled=busy
+                    on_tap=move |_| backend.act(Action::UndoCheckIn(habit))
+                />
+            }
+            .into_any(),
+        ),
+        Topic::Now(_) => None,
+    }
+}
+
 /// What the owner can do about it, also when something is wrong.
 fn actions(
     i18n: I18nContext<Locale>,
     today: Today,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
-    is_changing_meals: RwSignal<bool>,
-    pages: Pages,
 ) -> AnyView {
     let Today {
         habit,
@@ -652,9 +752,6 @@ fn actions(
     let cannot_now = move || {
         let on_tap = move |_| detour.set(Some(Detour::CannotNow));
         view! { <QuietAction label=t_string!(i18n, launch.cannot_now) disabled=busy on_tap /> }
-    };
-    let go_back = move |label| {
-        view! { <QuietAction label on_tap=move |_| detour.set(None) /> }
     };
     let different = move || {
         let on_tap = move |_| detour.set(Some(Detour::Different));
@@ -695,11 +792,8 @@ fn actions(
             };
             short(label, None, action)
         };
-        // Whoever has a plan came from changing its slot.
-        let back = can_change_slot.then_some(Detour::ChangeSlot);
         view! {
             <ShortChoices>{days.into_iter().map(answer).collect_view()}</ShortChoices>
-            <QuietAction label=t_string!(i18n, question.back) on_tap=move |_| detour.set(back) />
         }
     };
     let ways_out = move || {
@@ -722,33 +816,21 @@ fn actions(
             <ShortChoices>
                 {later} {smaller} {not_today}
             </ShortChoices>
-            {go_back(t_string!(i18n, launch.back))}
         }
     };
     let situation = match topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
-            // Only one of them. Where the first is offered, the current slot leads back.
-            let quiet = if different_days.is_empty() {
-                go_back(t_string!(i18n, question.keep)).into_any()
-            } else {
-                different().into_any()
-            };
+            let quiet = (!different_days.is_empty()).then(different);
             return view! { {choices(slots_to_change_to, slot)} {quiet} }.into_any();
         }
         Topic::Different(_) => return differ(different_days).into_any(),
         Topic::CannotNow(_) => return ways_out().into_any(),
-        Topic::Meals(view) => {
-            let is_changing = is_changing_meals;
-            return view! { <MealAnswers view backend is_changing pages /> }.into_any();
-        }
     };
     match situation {
         Situation::Question => view! { {choices(slots, None)} {different()} }.into_any(),
         Situation::Comeback => view! { {begin()} {different()} }.into_any(),
-        Situation::Started => {
-            quiet(t_string!(i18n, check_in.undo), Action::UndoCheckIn(habit)).into_any()
-        }
+        Situation::Started => ().into_any(),
         Situation::Planned(_) => {
             let set_off = set_off(t_string!(i18n, launch.set_off_early));
             view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
@@ -761,10 +843,7 @@ fn actions(
             let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
             view! { {arrive} {cannot_now()} }.into_any()
         }
-        Situation::Tiny => {
-            let back = quiet(t_string!(i18n, launch.back), Action::TakeBackShrink);
-            view! { {begin()} {back} }.into_any()
-        }
+        Situation::Tiny => begin().into_any(),
         Situation::Later => {
             let set_off = set_off(t_string!(i18n, launch.can_go));
             if can_change_slot {

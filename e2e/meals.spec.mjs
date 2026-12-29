@@ -1,17 +1,17 @@
-// The evening's question about meals, on the home. Its push is in pushes.spec.mjs.
-import { FRIDAY, TEXT_SIZES, expect, test } from "./mavie.mjs";
+// The evening's question about meals, as a half-sheet modal over the home. Its push is in pushes.spec.mjs.
+import { FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
 const QUESTION = "Você comeu de um jeito que te fez bem hoje?";
-const WAY_IN = "Como foi a comida hoje?";
-const WAY_TO_CHANGE = "Mudar a resposta da comida";
+const WAY_IN = "Comida hoje? Toca para contar";
+const WAY_TO_CHANGE = "Comida Mudar resposta";
 const CHOICES = ["Sim", "Mais ou menos", "Não"];
 const onTheWay = { set_off: { day: FRIDAY, at: "2026-12-25T23:50:00Z" } };
 const started = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
-test("the home leads to the question from any evening situation, and back to where it was", async ({ mavie }) => {
+test("the home opens the meals half-sheet from any evening situation, and returns to where it was", async ({ mavie }) => {
   let page;
   for (const [name, state, title] of [
-    ["at night", {}, "Boa noite!"],
+    ["at night", { fuel: notes(1) }, "Boa noite!"],
     ["on the way", onTheWay, "Me avisa quando chegar."],
     ["after a start", started, "Você começou!"],
   ]) {
@@ -19,15 +19,19 @@ test("the home leads to the question from any evening situation, and back to whe
     if (!page) page = await mavie.open();
     else await page.reload();
     await mavie.says(title);
+    if (name === "at night") await expect(mavie.skyNote).toBeVisible();
     await mavie.tap(WAY_IN);
     await mavie.says(QUESTION);
-    await mavie.offers([...CHOICES, "Voltar"]);
-    await expect(mavie.button(WAY_IN)).toBeHidden();
+    await mavie.offers(CHOICES);
+    await expect(mavie.button("Fechar")).toBeVisible();
     await mavie.tap("Mais ou menos");
     await mavie.says("Boa! Conta para hoje.");
-    await mavie.tap("Voltar");
+    await expect(mavie.main.getByRole("status")).toHaveText("Boa! Conta para hoje. Aproveita a noite.");
+    await mavie.offers(["Mudar a resposta", "Pronto"]);
+    await mavie.tap("Pronto");
     await mavie.says(title);
     await expect(mavie.button(WAY_TO_CHANGE)).toBeVisible();
+    if (name === "at night") await expect(mavie.skyNote).toBeVisible();
     // It is no check-in for Movement.
     expect((await mavie.screen()).checked_in, name).toBe(name === "after a start");
   }
@@ -54,41 +58,56 @@ test("it is offered from 20:00 until the day ends, also in an app that stays ope
   await expect(page).toHaveURL(`${mavie.url}/`);
 });
 
-test("an answer can be changed, and one that isn't saved is told", async ({ mavie }) => {
+test("an answer can be changed, Escape closes the sheet, and an unsaved answer is told", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 22:30`);
   const page = await mavie.open("/meals");
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Não");
   await mavie.says("Não consegui salvar.");
   await page.unroute("**/api/actions");
-  await mavie.offers([...CHOICES, "Voltar"]);
+  await mavie.offers(CHOICES);
   await mavie.tap("Não");
   await mavie.says("Valeu por me contar.");
   await expect(mavie.main.getByText("Amanhã tem café da manhã de novo.", { exact: true })).toBeVisible();
 
-  // From the home it leads to the choices at once.
-  await mavie.tap("Voltar");
+  // Escape closes the half-sheet back to the home, where tapping Comida opens the choices at once.
+  await page.keyboard.press("Escape");
+  await mavie.says("Boa noite!");
+  await mavie.button(WAY_TO_CHANGE).focus();
+  await page.keyboard.press("Enter");
+  await mavie.says(QUESTION);
+  await page.keyboard.press("Escape");
+  await mavie.says("Boa noite!");
+  await expect(mavie.button(WAY_TO_CHANGE)).toBeFocused();
   await mavie.tap(WAY_TO_CHANGE);
   await mavie.says(QUESTION);
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Sim");
   await mavie.says("Não consegui salvar.");
-  await mavie.offers([...CHOICES, "Deixar como está"]);
+  await mavie.offers(CHOICES);
   await page.unroute("**/api/actions");
   await mavie.tap("Sim");
   await mavie.says("Boa! Conta para hoje.");
-  // Whoever keeps the answer has nothing left that wasn't saved.
-  for (const way of ["Deixar como está", "Sim"]) {
-    await mavie.tap("Mudar a resposta");
-    await page.route("**/api/actions", (route) => route.abort());
-    await mavie.tap("Não");
-    await mavie.says("Não consegui salvar.");
-    await page.unroute("**/api/actions");
-    await mavie.tap(way);
-    await mavie.says("Boa! Conta para hoje.");
-  }
+
+  // Whoever picks the existing answer keeps it with nothing left unsaved.
+  await mavie.tap("Mudar a resposta");
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("Não");
+  await mavie.says("Não consegui salvar.");
+  await page.unroute("**/api/actions");
+  await mavie.tap("Sim");
+  await mavie.says("Boa! Conta para hoje.");
+
+  // Closing clears a failed change as well.
+  await mavie.tap("Mudar a resposta");
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("Não");
+  await mavie.says("Não consegui salvar.");
+  await page.unroute("**/api/actions");
+  await mavie.tap("Fechar");
+  await mavie.says("Boa noite!");
   expect((await mavie.screen()).meal_answer).toBe("yes");
-  await page.reload();
+  await page.goto(mavie.url + "/meals");
   await mavie.says("Boa! Conta para hoje.");
   await expect(mavie.main.getByText("Dorme bem.", { exact: true })).toBeVisible();
 });
@@ -98,12 +117,13 @@ test("the question fits the smallest iPhone, also with large text", async ({ mav
   await mavie.open("/meals");
   const fits = async (names) => {
     await mavie.offers(names);
+    await expect(mavie.button("Fechar")).toBeVisible();
     for (const size of TEXT_SIZES) {
       await mavie.useSmallestPhone(size);
       await mavie.fits();
     }
   };
-  await fits([...CHOICES, "Voltar"]);
+  await fits(CHOICES);
   await mavie.tap("Sim");
-  await fits(["Mudar a resposta", "Voltar"]);
+  await fits(["Mudar a resposta", "Pronto"]);
 });

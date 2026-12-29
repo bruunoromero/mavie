@@ -34,10 +34,13 @@ For any change to what the owner sees, check the Controls section of `DESIGN.md`
 
 - Is the control the one `DESIGN.md` names for its kind of value? Is a field that depends on a switch gone while the switch is off? Are group explanations in a `SettingsFooter` below the card, not inside `SettingsGroup`?
 - Does a label repeat across its section (heading and rows), or does VoiceOver read it twice?
-- Do a control's track, thumb, chevron, focus outline, or `on-sky` icon on `chrome` reach 3 to 1 in all four skies, sunset and night included?
+- Do a control's track, thumb, chevron, focus outline, or `on-sky` icon/text on translucent surfaces (`chrome`, `sky-note`) reach 3 to 1 (controls) and 4.5 to 1 (text) in all four skies — including over the sun, clouds, and night moon? Never nest `opacity-*` on a parent and child icon, or their product can drop below 60%.
 - Is every focus ring seen whole, and does focusing a keyboard-only header button leave neighbours unoverlapped and the header's height unchanged?
-- Does an action sheet start on its safe choice, keep Tab inside, close on Escape and return focus, hide its backdrop from VoiceOver, unmount its `backdrop-filter` layer while closed, and close (removing `inert`) when a tapped push replaces the page?
-- Are the words in a navigation bar short?
+- Does every modal sheet (`ActionSheet`, `MealsSheet`) use `<div role="dialog" aria-modal="true">` (never `<main role="dialog">`), put `touch-none` on its overlay so iOS backdrop drags don't scroll the page behind it, omit grabber pills unless pull-to-dismiss is actually wired, trap Tab only across `button:not([disabled])`, close on Escape and return focus once `inert` clears, guard closing while a save is in flight, hide its backdrop from VoiceOver, unmount its `backdrop-filter` layer while closed, and close (removing `inert`) when a tapped push replaces the page?
+- Are `role="alert"` and `role="status"` placed only on text containers (never wrapping interactive buttons like close or undo), and kept out of `visibility: hidden` (`invisible`) so VoiceOver can announce updates when text appears?
+- Are reactive `<Portal>` modals gated on a `Memo<bool>` (`is_open`) rather than the inner view enum, so state transitions inside the sheet don't remount the dialog and drop animations or live announcements?
+- Do ephemeral toasts wrap cleanly (`flex-wrap`) at large text sizes and clear pending async triggers when a menu opens or the page changes?
+- Are the words in a navigation bar short, and do Mavie's imperatives stay informal Brazilian Portuguese ("Toca", "Levanta", "Aproveita")?
 - Does a control dim at once when the text rules it out, only after a delay while it waits, and does its transition include `opacity`?
 - In settings, do quick taps queue through `Changes` instead of being dropped while the backend is busy? Does a tap that would repeat an external side effect meet a real `disabled`?
 - Are any new facts about WebKit in `docs/iphone.md`, with how sure each is?

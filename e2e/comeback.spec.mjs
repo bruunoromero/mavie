@@ -50,7 +50,8 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
   await mavie.says("Que bom te ver!");
   await mavie.tap("Hoje é diferente");
   // How to start is what it already offers.
-  await mavie.offers(["Hoje não", "Escritório", "Voltar"]);
+  await mavie.offers(["Hoje não", "Escritório"]);
+  await expect(mavie.button("Voltar")).toBeVisible();
   await mavie.tap("Voltar");
   await mavie.says("Que bom te ver!");
   await mavie.tap("Hoje é diferente");

@@ -3,7 +3,7 @@ use crate::{
     clock::{now, watch_clock},
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
-    fuel_list::FuelList,
+    fuel_list::{DeletedFuelList, FuelList},
     home::Home,
     i18n::*,
     no_screen::{NoScreen, waiting_pose},
@@ -229,6 +229,7 @@ fn Root() -> impl IntoView {
         _ if !has_screen.get() => no_screen_view().into_any(),
         Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
+        Page::DeletedFuel => view! { <DeletedFuelList backend /> }.into_any(),
         Page::Settings => view! {
             <Settings notifications push_trouble backend changes pages />
         }
@@ -250,6 +251,7 @@ fn Root() -> impl IntoView {
             Page::Home | Page::Meals => t_string!(i18n, app_name),
             Page::Settings => t_string!(i18n, settings.title),
             Page::Fuel => t_string!(i18n, fuel.title),
+            Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
             Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
             Page::WriteFuel => t_string!(i18n, fuel.edit_title),
             Page::Times => t_string!(i18n, times.title),

@@ -64,7 +64,8 @@ test("neither way is shown as taken if it isn't saved", async ({ mavie }) => {
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Voltar");
   await mavie.says("Não consegui salvar.");
-  await mavie.offers(["Comecei", "Voltar"]);
+  await mavie.offers(["Comecei"]);
+  await expect(mavie.button("Voltar")).toBeVisible();
   await page.unroute("**/api/actions");
   await mavie.tap("Voltar");
   await mavie.says("Está quase na hora!");

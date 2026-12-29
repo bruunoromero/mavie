@@ -80,7 +80,11 @@ pub enum FuelRefusal {
 }
 
 /// Decides whether a draft can be saved next to the notes that are there.
-pub(crate) fn refusal(draft: &FuelDraft, there: &[FuelEntry]) -> Option<FuelRefusal> {
+pub(crate) fn refusal(
+    draft: &FuelDraft,
+    notes: &[FuelNote],
+    deleted: &[Fuel],
+) -> Option<FuelRefusal> {
     let text = draft.text.trim();
     if text.is_empty() {
         return Some(FuelRefusal::Blank);
@@ -88,38 +92,23 @@ pub(crate) fn refusal(draft: &FuelDraft, there: &[FuelEntry]) -> Option<FuelRefu
     if text.len() > MAX_BYTES {
         return Some(FuelRefusal::TooLong);
     }
-    let mut notes = there.iter().filter_map(FuelEntry::note);
-    if let Some(note) = notes.clone().find(|note| note.id == draft.id) {
-        let is_fine = note.text == text || draft.original == note.text;
+    if let Some(entry) = notes.iter().find(|entry| entry.fuel.id == draft.id) {
+        let is_fine = entry.fuel.text == text || draft.original == entry.fuel.text;
         return (!is_fine).then_some(FuelRefusal::Changed);
     }
-    let was_deleted = !draft.is_new() || there.contains(&FuelEntry::Deleted(draft.id));
+    let was_deleted = !draft.is_new() || deleted.iter().any(|fuel| fuel.id == draft.id);
     if was_deleted {
         return Some(FuelRefusal::Deleted);
     }
-    notes.nth(MAX_NOTES - 1).map(|_| FuelRefusal::Full)
+    (notes.len() >= MAX_NOTES).then_some(FuelRefusal::Full)
 }
 
-/// One place in the list of notes.
+/// One live note in the owner's list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FuelEntry {
-    Note {
-        fuel: Fuel,
-        /// Whether the owner marked it as one that hits hardest.
-        strong: bool,
-    },
-    /// A note was deleted here and can still be brought back.
-    Deleted(FuelId),
-}
-
-impl FuelEntry {
-    pub(crate) fn note(&self) -> Option<&Fuel> {
-        match self {
-            Self::Note { fuel, .. } => Some(fuel),
-            Self::Deleted(_) => None,
-        }
-    }
+pub struct FuelNote {
+    pub fuel: Fuel,
+    /// Whether the owner marked it as one that hits hardest.
+    pub strong: bool,
 }
 
 /// Every note, oldest first.
@@ -141,7 +130,7 @@ struct StoredFuel {
 
 impl Notes {
     pub(crate) fn write(&mut self, draft: FuelDraft, now: &Zoned) {
-        if refusal(&draft, &self.entries(now)).is_some() {
+        if refusal(&draft, &self.notes(), &self.deleted(now)).is_some() {
             return;
         }
         let text = draft.text.trim().to_owned();
@@ -223,21 +212,31 @@ impl Notes {
         self.0.iter_mut().find(|stored| stored.id == id)
     }
 
-    /// What the owner sees, newest first.
-    pub(crate) fn entries(&self, now: &Zoned) -> Vec<FuelEntry> {
+    /// The owner's live notes, newest first.
+    pub(crate) fn notes(&self) -> Vec<FuelNote> {
         self.0
             .iter()
             .rev()
-            .filter(|stored| stored.is_there(now))
-            .map(|stored| match stored.deleted_on {
-                Some(_) => FuelEntry::Deleted(stored.id),
-                None => FuelEntry::Note {
-                    fuel: Fuel {
-                        id: stored.id,
-                        text: stored.text.clone(),
-                    },
-                    strong: stored.strong,
+            .filter(|stored| stored.deleted_on.is_none())
+            .map(|stored| FuelNote {
+                fuel: Fuel {
+                    id: stored.id,
+                    text: stored.text.clone(),
                 },
+                strong: stored.strong,
+            })
+            .collect()
+    }
+
+    /// Deleted notes that can still be brought back, newest first.
+    pub(crate) fn deleted(&self, now: &Zoned) -> Vec<Fuel> {
+        self.0
+            .iter()
+            .rev()
+            .filter(|stored| stored.deleted_on.is_some() && stored.is_there(now))
+            .map(|stored| Fuel {
+                id: stored.id,
+                text: stored.text.clone(),
             })
             .collect()
     }

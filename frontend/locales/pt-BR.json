@@ -170,10 +170,11 @@
     "thanks": "Valeu por me contar.",
     "thanks_lead": "Amanhã tem café da manhã de novo.",
     "change": "Mudar a resposta",
-    "keep": "Deixar como está",
-    "back": "Voltar",
-    "way_in": "Como foi a comida hoje?",
-    "way_to_change": "Mudar a resposta da comida"
+    "done": "Pronto",
+    "title": "Comida",
+    "ask_short": "Comida hoje?",
+    "tap_to_tell": "Toca para contar",
+    "change_short": "Mudar resposta"
   },
   "two_days": {
     "title": "Que tal dois dias por semana?",
@@ -347,6 +348,10 @@
     "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
     "deleted": "Nota apagada.",
     "restore": "Desfazer",
+    "archive_title": "Apagadas recentemente",
+    "archive_intro": "Notas apagadas ficam guardadas aqui por 2 dias antes de sumirem de vez.",
+    "archive_empty": "Nenhuma nota apagada por aqui.",
+    "restore_archive": "Restaurar",
     "too_late": {
       "title": "Não dá mais para trazer esta nota de volta.",
       "lead": "Ela já foi apagada de vez."

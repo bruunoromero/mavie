@@ -5,7 +5,7 @@ use crate::common;
 use common::{Mavie, mark};
 use mavie_rules::{
     Action::{self, DeleteFuel, RestoreFuel, WriteFuel},
-    Fuel, FuelDraft, FuelEntry, FuelId,
+    Fuel, FuelDraft, FuelId,
     FuelRefusal::{Blank, Changed, Deleted, Full, TooLong},
     Screen,
 };
@@ -38,23 +38,30 @@ fn edit(id: FuelId, from: &str, to: &str) -> Action {
 
 /// The text of the notes marked as strong, in the order of the list.
 fn strong(screen: &Screen) -> Vec<&str> {
-    let text = |entry| match entry {
-        &FuelEntry::Note {
-            ref fuel,
-            strong: true,
-        } => Some(fuel.text.as_str()),
-        _ => None,
-    };
-    screen.fuel.iter().filter_map(text).collect()
+    screen
+        .fuel
+        .iter()
+        .filter(|entry| entry.strong)
+        .map(|entry| entry.fuel.text.as_str())
+        .collect()
 }
 
-/// The notes as listed, with a deleted one in brackets.
+/// The live notes as listed.
 fn listed(screen: &Screen) -> Vec<&str> {
-    let text = |entry| match entry {
-        &FuelEntry::Deleted(_) => "[deleted]",
-        FuelEntry::Note { fuel, .. } => fuel.text.as_str(),
-    };
-    screen.fuel.iter().map(text).collect()
+    screen
+        .fuel
+        .iter()
+        .map(|entry| entry.fuel.text.as_str())
+        .collect()
+}
+
+/// The recently deleted notes in the archive, with their text.
+fn archived(screen: &Screen) -> Vec<&str> {
+    screen
+        .deleted_fuel
+        .iter()
+        .map(|fuel| fuel.text.as_str())
+        .collect()
 }
 
 #[test]
@@ -177,16 +184,14 @@ fn a_deleted_note_can_be_brought_back_to_its_place() {
     mavie.owner("2026-12-24 12:00", write(SECOND, "Brincar no chão"));
 
     mavie.owner("2026-12-25 11:00", DeleteFuel(FIRST));
-    assert_eq!(
-        listed(&mavie.screen("2026-12-25 11:00")),
-        ["Brincar no chão", "[deleted]"]
-    );
+    let deleted = mavie.screen("2026-12-25 11:00");
+    assert_eq!(listed(&deleted), ["Brincar no chão"]);
+    assert_eq!(archived(&deleted), ["Subir a serra"]);
 
     mavie.owner("2026-12-25 11:01", RestoreFuel(FIRST));
-    assert_eq!(
-        listed(&mavie.screen("2026-12-25 11:01")),
-        ["Brincar no chão", "Subir a serra"]
-    );
+    let restored = mavie.screen("2026-12-25 11:01");
+    assert_eq!(listed(&restored), ["Brincar no chão", "Subir a serra"]);
+    assert_eq!(archived(&restored), [""; 0]);
 }
 
 #[test]
@@ -196,7 +201,9 @@ fn deleting_or_bringing_back_twice_changes_nothing_more() {
 
     mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
     mavie.owner("2026-12-24 11:02", DeleteFuel(FIRST));
-    assert_eq!(listed(&mavie.screen("2026-12-24 11:02")), ["[deleted]"]);
+    let deleted = mavie.screen("2026-12-24 11:02");
+    assert_eq!(listed(&deleted), [""; 0]);
+    assert_eq!(archived(&deleted), ["Subir a serra"]);
 
     mavie.owner("2026-12-24 11:03", RestoreFuel(FIRST));
     mavie.owner("2026-12-24 11:04", RestoreFuel(FIRST));
@@ -213,13 +220,13 @@ fn every_deleted_note_can_be_brought_back_for_at_least_24_hours() {
     mavie.owner("2026-12-25 03:58", DeleteFuel(SECOND));
 
     let a_day_later = mavie.screen("2026-12-26 03:58");
-    assert_eq!(listed(&a_day_later), ["[deleted]", "[deleted]"]);
+    assert_eq!(listed(&a_day_later), [""; 0]);
+    assert_eq!(archived(&a_day_later), ["Brincar no chão", "Subir a serra"]);
     mavie.owner("2026-12-26 03:58", RestoreFuel(FIRST));
 
-    assert_eq!(
-        listed(&mavie.screen("2026-12-26 03:58")),
-        ["[deleted]", "Subir a serra"]
-    );
+    let restored = mavie.screen("2026-12-26 03:58");
+    assert_eq!(listed(&restored), ["Subir a serra"]);
+    assert_eq!(archived(&restored), ["Brincar no chão"]);
 }
 
 #[test]
@@ -241,13 +248,15 @@ fn bringing_back_a_note_that_is_gone_for_good_is_too_late() {
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     mavie.owner("2026-12-24 23:00", DeleteFuel(FIRST));
     let in_time = mavie.screen("2026-12-27 03:59");
-    assert_eq!(listed(&in_time), ["[deleted]"]);
+    assert_eq!(listed(&in_time), [""; 0]);
+    assert_eq!(archived(&in_time), ["Subir a serra"]);
     assert!(!in_time.is_too_late(&RestoreFuel(FIRST)));
 
     mavie.owner("2026-12-27 04:00", RestoreFuel(FIRST));
 
     let gone = mavie.screen("2026-12-27 04:00");
     assert_eq!(listed(&gone), [""; 0]);
+    assert_eq!(archived(&gone), [""; 0]);
     assert!(gone.is_too_late(&RestoreFuel(FIRST)));
     assert!(!gone.is_too_late(&DeleteFuel(FIRST)));
 }
@@ -277,12 +286,8 @@ fn deleted_notes_only_take_the_room_that_is_left() {
 
     let screen = mavie.screen("2026-12-25 11:00");
 
-    let notes = listed(&screen);
-    assert_eq!(notes.len(), 120);
-    assert_eq!(
-        notes.iter().filter(|text| **text == "[deleted]").count(),
-        20
-    );
+    assert_eq!(listed(&screen).len(), 100);
+    assert_eq!(archived(&screen).len(), 20);
 }
 
 #[test]
@@ -340,7 +345,8 @@ fn a_late_request_never_revives_a_deleted_note() {
     mavie.owner("2026-12-24 11:02", WriteFuel(edited.clone()));
 
     let screen = mavie.screen("2026-12-24 11:02");
-    assert_eq!(listed(&screen), ["[deleted]"]);
+    assert_eq!(listed(&screen), [""; 0]);
+    assert_eq!(archived(&screen), ["Subir a serra"]);
     assert_eq!(screen.fuel_refusal(&edited), Some(Deleted));
 
     let much_later = mavie.screen("2027-03-01 11:00");
@@ -433,9 +439,9 @@ fn the_first_note_is_asked_for_only_while_there_is_none() {
     mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
     assert!(!mavie.screen("2026-12-24 11:00").asks_for_first_fuel());
 
-    // Right after deleting, bringing it back is what counts.
+    // Deleted notes live in the archive, so the main list invites writing a new one.
     mavie.owner("2026-12-24 11:01", DeleteFuel(FIRST));
-    assert!(!mavie.screen("2026-12-24 11:01").asks_for_first_fuel());
+    assert!(mavie.screen("2026-12-24 11:01").asks_for_first_fuel());
     assert!(mavie.screen("2026-12-27 11:00").asks_for_first_fuel());
 }
 

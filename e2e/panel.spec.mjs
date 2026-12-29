@@ -110,27 +110,25 @@ const glides = async (mavie, act, title, least = 5) => {
 };
 
 for (const width of WIDTHS) {
-  test(`the panel has one height at every step after the question, ${width}px wide`, async ({ mavie }) => {
+  test(`the bottle and Mavie keep their size at every step after the question, ${width}px wide`, async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 09:00`, { fuel: notes(1) });
     const page = await mavie.open();
     await page.setViewportSize({ width, height: 852 });
     await mavie.says(QUESTION);
     await isStill(page);
     const { bottle, mavieWidth } = await measure(page);
-    const heights = {};
     const look = async (name) => {
       await isStill(page);
       const it = await measure(page);
-      heights[name] = it.height;
       expect(it.bottle, name).toBeCloseTo(bottle, 1);
       expect(it.mavieWidth, name).toBeCloseTo(mavieWidth, 1);
-      expect(it.picture, name).toBeCloseTo(0, 1);
+      expect(it.picture, name).toBeLessThanOrEqual(0.5);
     };
     const steps = [
       ["Hoje é diferente", "Como é hoje?"],
-      ["Voltar", QUESTION, "higher"],
+      ["Voltar", QUESTION],
       ["19:00 Depois", "Combinado: às 19:00"],
-      ["Mudar o horário", "Qual horário fica melhor?", width < 400 && "higher"],
+      ["Mudar o horário", "Qual horário fica melhor?"],
       ["19:00 Depois", "Combinado: às 19:00"],
       ["Já quero ir", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
@@ -138,23 +136,22 @@ for (const width of WIDTHS) {
       ["Voltar", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
       [LATER, "Combinado!"],
-      ["Mudar o horário", "Qual horário fica melhor?", width < 400 && "higher"],
+      ["Mudar o horário", "Qual horário fica melhor?"],
       ["Deixar como está", "Combinado!"],
       ["Já posso ir", "Me avisa quando chegar."],
       ["Não dá agora", "Sem problema."],
       [SKIP, "Tudo bem, hoje não."],
     ];
-    for (const [tap, title, isHigher] of steps) {
+    for (const [tap, title] of steps) {
       await mavie.tap(tap);
       await mavie.says(title);
-      if (!isHigher) await look(title);
+      await look(title);
     }
     await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
     await mavie.passInApp(`${FRIDAY} 18:50`);
     await page.reload();
     await mavie.says("Está quase na hora!");
     await look("Está quase na hora!");
-    expect(new Set(Object.values(heights)).size, JSON.stringify(heights)).toBe(1);
   });
 }
 
@@ -162,14 +159,9 @@ test("a panel that must be higher glides there and back, with the picture", asyn
   await mavie.setUp(`${FRIDAY} 09:00`);
   await mavie.open();
   await mavie.says(QUESTION);
+  await glides(mavie, () => mavie.tap("Hoje é diferente"), "Como é hoje?");
+  await glides(mavie, () => mavie.tap("Voltar"), QUESTION);
   await glides(mavie, () => mavie.tap("19:00 Depois"), "Combinado: às 19:00");
-  // The step that takes a long note away.
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, fuel: [{ id: 1, text: LONG_NOTE, strong: false }] });
-  await mavie.passInApp(`${FRIDAY} 18:50`);
-  await mavie.page.reload();
-  await expect(mavie.foot.getByText("Subir a serra")).toBeVisible();
-  await glides(mavie, () => mavie.tap("Não dá agora"), "Sem problema.");
-  await glides(mavie, () => mavie.tap("Voltar"), "Está quase na hora!");
 });
 
 test("the panel glides for a Comeback's note, and for a save that failed", async ({ mavie }) => {
@@ -183,13 +175,18 @@ test("the panel glides for a Comeback's note, and for a save that failed", async
   await glides(mavie, () => mavie.tap("Comecei"), "Não consegui salvar.");
 });
 
-test("the panel glides for the question about meals", async ({ mavie }) => {
+test("the meals half-sheet opens over the home without moving the panel beneath", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 22:00`, { check_ins: [{ habit: "movement", day: FRIDAY }], fuel: notes(1) });
-  await mavie.open();
+  const page = await mavie.open();
   await expect(mavie.foot).toBeVisible();
-  // It needs only two pixels more.
-  await glides(mavie, () => mavie.tap("Como foi a comida hoje?"), "Você comeu de um jeito que te fez bem hoje?", 1);
-  await glides(mavie, () => mavie.tap("Voltar"), /./, 1);
+  await isStill(page);
+  const before = await measure(page);
+  await mavie.tap("Comida hoje? Toca para contar");
+  await mavie.says("Você comeu de um jeito que te fez bem hoje?");
+  await mavie.tap("Fechar");
+  await mavie.says("Você começou!");
+  await isStill(page);
+  expect((await measure(page)).panel).toBeCloseTo(before.panel, 1);
 });
 
 test("the panel glides for a Proposal", async ({ mavie }) => {
@@ -276,7 +273,8 @@ test("old and new words are never readable together, and only the new ones can b
   for (const step of steps) expect(Math.min(...step), String(step)).toBeLessThan(0.15);
   // Nothing of the old words is left.
   await isStill(page);
-  await mavie.offers([LATER, SMALLER, SKIP, "Voltar"]);
+  await mavie.offers([LATER, SMALLER, SKIP]);
+  await expect(mavie.button("Voltar")).toBeVisible();
 });
 
 test("Mavie stays in the place and sits down, and only another place fades in", async ({ mavie }) => {

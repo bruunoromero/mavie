@@ -15,12 +15,12 @@ test("bottles are added and undone, and are gone the day after", async ({ mavie 
   await mavie.setUp(`${THURSDAY} 14:00`);
   await mavie.act({ write_fuel: { id: 1, text: NOTE, original: "" } });
   const page = await mavie.open();
-  const note = mavie.foot.getByText(NOTE);
-  await expect(note).toBeVisible();
+  const note = mavie.skyNote;
+  await expect(note).toContainText(NOTE);
 
   await mavie.bottle("0 de 2").tap();
   await expect(response(mavie)).toHaveText("Glub, glub. Boa!");
-  await expect(note).toBeHidden();
+  await expect(note).toBeVisible();
   await mavie.bottle("1 de 2").tap();
   await expect(response(mavie)).toHaveText("Meta de água feita!");
   await mavie.bottle("2 de 2").tap();

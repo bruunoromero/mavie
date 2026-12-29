@@ -11,6 +11,8 @@ pub enum Page {
     Settings,
     /// The owner's Fuel notes.
     Fuel,
+    /// Deleted Fuel notes that can still be restored.
+    DeletedFuel,
     /// Where the owner writes one of them.
     WriteFuel,
     /// Where the owner sets the times of all pushes, those of the Movement Slots first.
@@ -32,6 +34,7 @@ impl Page {
             Self::Home => "/",
             Self::Settings => "/settings",
             Self::Fuel => "/fuel",
+            Self::DeletedFuel => "/deleted_fuel",
             Self::WriteFuel => "/write_fuel",
             Self::Times => "/times",
             Self::Meals => "/meals",
@@ -43,6 +46,7 @@ impl Page {
         let pages = [
             Self::Settings,
             Self::Fuel,
+            Self::DeletedFuel,
             Self::WriteFuel,
             Self::Times,
             Self::Meals,

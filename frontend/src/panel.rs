@@ -24,8 +24,8 @@ const LEFT_AFTER: Duration = Duration::from_millis(150);
 /// What moved less than this, in pixels, hasn't moved.
 const MOVED: f64 = 0.5;
 
-/// Never lower than a step of the Launch Sequence, which is what `--spacing-panel` says and what
-/// the picture is drawn for ([`Scene`](crate::scene::Scene)).
+/// Never lower than a typical home, which is what `--spacing-panel` says and what the picture is
+/// drawn for ([`Scene`](crate::scene::Scene)).
 #[component]
 pub fn Panel(
     /// Glides along. Nothing in it may depend on how high the panel is.
@@ -71,7 +71,7 @@ pub fn Panel(
                 class="absolute inset-x-0 top-0 -bottom-[100dvh] rounded-t-sheet bg-sheet"
             ></div>
             // What is on its way may only go past the foot out of sight.
-            <div class="relative grow pb-3 [clip-path:inset(-200vh_-100vw_0)]">
+            <div class="relative grow pb-1.5 [clip-path:inset(-200vh_-100vw_0)]">
                 <div node_ref=all_words data-words class="relative">
                     <div node_ref=words.holder data-message class="animate-enter">
                         {message}

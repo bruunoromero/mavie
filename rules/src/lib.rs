@@ -57,7 +57,7 @@ pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
 pub use different_day::DifferentDay;
 use fuel::Notes;
-pub use fuel::{Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal};
+pub use fuel::{Fuel, FuelDraft, FuelId, FuelNote, FuelRefusal};
 pub use in_bloom::InBloom;
 use jiff::{
     Timestamp, Zoned,

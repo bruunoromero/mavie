@@ -142,16 +142,16 @@ fn what_has_another_name_keeps_what_it_says() {
     }
 }
 
-/// The text of a note stood right beside its mark.
+/// Live notes are now listed without deleted entries (which moved to `deleted_fuel`).
 fn notes_now(list: &Value) -> Value {
-    let entry = |entry: &Value| match entry.get("note") {
-        Some(it) => json!({ "note": {
+    let entry = |entry: &Value| {
+        let it = entry.get("note")?;
+        Some(json!({
             "fuel": { "id": it["id"], "text": it["text"] },
             "strong": it["strong"],
-        } }),
-        None => entry.clone(),
+        }))
     };
-    list.as_array().unwrap().iter().map(entry).collect()
+    list.as_array().unwrap().iter().filter_map(entry).collect()
 }
 
 #[test]

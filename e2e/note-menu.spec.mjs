@@ -107,7 +107,7 @@ test("scrolling, a tap and a second finger never open the menu", async ({ mavie,
 test("a note is copied as it was written, or Mavie says that it didn't work", async ({ mavie }) => {
   await mavie.allowClipboard();
   await openNotes(mavie);
-  const { text } = (await mavie.screen()).fuel[0].note.fuel;
+  const { text } = (await mavie.screen()).fuel[0].fuel;
   await button(mavie).tap();
   await item(mavie, "Copiar").tap();
   await expect(mavie.main.getByText("Pronto, copiei a nota.")).toBeVisible();

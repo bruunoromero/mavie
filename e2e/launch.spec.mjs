@@ -112,14 +112,16 @@ test("another slot can be picked after later, but not the one that waits", async
   const page = await mavie.open();
   await mavie.says("Está quase na hora!");
   await mavie.tap("Não dá agora");
-  await mavie.offers([LATER, SMALLER, SKIP, "Voltar"]);
+  await mavie.offers([LATER, SMALLER, SKIP]);
+  await expect(mavie.button("Voltar")).toBeVisible();
   await mavie.tap(LATER);
   await mavie.says("Combinado!");
   await mavie.offers(["Mudar o horário", "Já posso ir"]);
   await mavie.tap("Mudar o horário");
   await mavie.says("Qual horário fica melhor?");
-  const times = ["13:00 Almoço", "19:00 Depois", "Deixar como está"];
+  const times = ["13:00 Almoço", "19:00 Depois"];
   await mavie.offers(times);
+  await expect(mavie.button("Deixar como está")).toBeVisible();
   await mavie.tap("Deixar como está");
   await mavie.says("Combinado!");
   expect((await mavie.screen()).answer).toBeNull();

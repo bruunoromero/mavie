@@ -3,6 +3,7 @@
 
 use crate::{
     app::Backend,
+    components::QuietAction,
     fuel_drafts::Drafts,
     fuel_editor::{self, focus},
     i18n::*,
@@ -19,15 +20,22 @@ use leptos::{
     wasm_bindgen::JsCast,
     web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent, PointerEvent},
 };
-use mavie_rules::{Action, Fuel, FuelEntry, FuelId, Page, Screen};
+use mavie_rules::{Action, Fuel, FuelId, Page, Screen};
 use std::time::Duration;
 use wasm_bindgen_futures::JsFuture;
 
-/// How long the word about a copied note stays.
-const SAID_FOR: Duration = Duration::from_secs(4);
+/// How long a toast above the dock stays after copying or deleting a note.
+const SAID_FOR: Duration = Duration::from_secs(5);
 /// How a note looks once the finger on it is nearly a hold. With reduced motion only the menu
 /// tells.
 pub const LIFTED: &str = "motion-safe:scale-lifted";
+
+/// What the toast above the dock says for a moment after an action on a note.
+#[derive(Clone, Copy, PartialEq)]
+enum Toast {
+    Copied(bool),
+    Deleted(FuelId),
+}
 
 /// The menu of the list of notes. Only one is open at a time.
 #[derive(Clone, Copy)]
@@ -160,8 +168,8 @@ fn copy_of(card: &Element) -> Option<Element> {
     Some(copy)
 }
 
-/// The open menu, over the whole app, and a word when a note was copied. It goes into the
-/// [`Dock`](crate::components::Dock), whose top the word stands on.
+/// The open menu, over the whole app, and a toast when a note was copied or deleted. It goes into
+/// the [`Dock`](crate::components::Dock), whose top the toast stands on.
 #[component]
 pub fn NoteMenuView(
     menu: NoteMenu,
@@ -181,8 +189,8 @@ pub fn NoteMenuView(
         }
     });
 
-    // Whether the last copy worked, for as long as it is said.
-    let copied = RwSignal::new(None::<bool>);
+    let toast = RwSignal::new(None::<Toast>);
+    let pending_delete = StoredValue::new(None::<FuelId>);
     let silence = StoredValue::new(None::<TimeoutHandle>);
     let stop = move || {
         if let Some(silence) = silence.try_update_value(Option::take).flatten() {
@@ -190,19 +198,45 @@ pub fn NoteMenuView(
         }
     };
     on_cleanup(stop);
-    // The next menu is about something else.
-    Effect::new(move |_| {
-        if menu.open.get().is_some() {
-            stop();
-            copied.set(None);
-        }
-    });
-    let say = move |is_copied| {
+    let show_toast = move |next| {
         stop();
-        copied.set(Some(is_copied));
-        let end = move || copied.set(None);
+        toast.set(Some(next));
+        let end = move || toast.set(None);
         silence.set_value(set_timeout_with_handle(end, SAID_FOR).ok());
     };
+    // The next menu, or leaving the list, clears any toast or pending delete from before.
+    Effect::new(move |_| {
+        if menu.open.get().is_some() || pages.current() != Page::Fuel {
+            stop();
+            pending_delete.set_value(None);
+            toast.set(None);
+        }
+    });
+    // Show the undo toast once the backend confirms the note moved to deleted_fuel, and hide it
+    // if that note is restored.
+    Effect::new(move |_| {
+        backend.screen.with(|screen| {
+            let Some(screen) = screen else {
+                return;
+            };
+            if let Some(id) = pending_delete.get_value() {
+                if screen.deleted_fuel.iter().any(|fuel| fuel.id == id) {
+                    pending_delete.set_value(None);
+                    if menu.open.get_untracked().is_none() && pages.current() == Page::Fuel {
+                        show_toast(Toast::Deleted(id));
+                    }
+                } else if !backend.busy.get_untracked() {
+                    pending_delete.set_value(None);
+                }
+            }
+            if let Some(Toast::Deleted(id)) = toast.get_untracked()
+                && !screen.deleted_fuel.iter().any(|fuel| fuel.id == id)
+            {
+                stop();
+                toast.set(None);
+            }
+        });
+    });
 
     let copy = move |_| {
         let Some(fuel) = fuel.get_untracked() else {
@@ -217,8 +251,8 @@ pub fn NoteMenuView(
                 None => false,
             };
             // The page may have been closed meanwhile.
-            if !copied.is_disposed() {
-                say(is_copied);
+            if !toast.is_disposed() {
+                show_toast(Toast::Copied(is_copied));
             }
         });
     };
@@ -234,6 +268,7 @@ pub fn NoteMenuView(
         // The menu stays while something else is being saved, or the tap would get lost.
         if let Some(id) = id.filter(|_| !backend.busy.get_untracked()) {
             menu.close_to_note();
+            pending_delete.set_value(Some(id));
             backend.act(Action::DeleteFuel(id));
         }
     };
@@ -261,24 +296,42 @@ pub fn NoteMenuView(
     };
 
     view! {
-        <div
-            role="status"
-            class="pointer-events-none absolute inset-x-5 bottom-full mb-3 flex justify-center"
-        >
+        <div class="pointer-events-none absolute inset-x-5 bottom-full mb-3 flex justify-center">
             {move || {
-                copied
-                    .get()
-                    .map(|is_copied| {
-                        view! {
-                            <p class="rounded-card border border-line bg-sheet px-4 py-2.5 text-center font-medium text-balance shadow-lifted">
-                                {if is_copied {
-                                    t_string!(i18n, fuel.copied)
-                                } else {
-                                    t_string!(i18n, fuel.not_copied)
-                                }}
-                            </p>
-                        }
-                    })
+                toast.get().map(|current| match current {
+                    Toast::Copied(is_copied) => view! {
+                        <p
+                            role="status"
+                            class="rounded-card border border-line bg-sheet px-4 py-2.5 text-center font-medium text-balance shadow-lifted"
+                        >
+                            {if is_copied {
+                                t_string!(i18n, fuel.copied)
+                            } else {
+                                t_string!(i18n, fuel.not_copied)
+                            }}
+                        </p>
+                    }
+                    .into_any(),
+                    Toast::Deleted(id) => view! {
+                        <div class="pointer-events-auto flex w-full animate-rise flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-sheet py-1 pr-1.5 pl-4 shadow-lifted">
+                            <span role="status" class="min-w-0 font-medium">
+                                {t!(i18n, fuel.deleted)}
+                            </span>
+                            <span class="ml-auto text-tint">
+                                <QuietAction
+                                    label=t_string!(i18n, fuel.restore)
+                                    disabled=backend.busy
+                                    on_tap=move |_| {
+                                        stop();
+                                        toast.set(None);
+                                        backend.act(Action::RestoreFuel(id));
+                                    }
+                                />
+                            </span>
+                        </div>
+                    }
+                    .into_any(),
+                })
             }}
         </div>
         // Outside the page, which is out of reach meanwhile.
@@ -432,10 +485,11 @@ fn focus_item(items: &Element, next: impl Fn(u32, u32) -> u32) {
 }
 
 fn note(screen: &Screen, id: FuelId) -> Option<Fuel> {
-    screen.fuel.iter().find_map(|entry| match entry {
-        FuelEntry::Note { fuel, .. } if fuel.id == id => Some(fuel.clone()),
-        _ => None,
-    })
+    screen
+        .fuel
+        .iter()
+        .find(|entry| entry.fuel.id == id)
+        .map(|entry| entry.fuel.clone())
 }
 
 /// `None` where the browser doesn't offer it.

@@ -12,7 +12,7 @@ const SITUATIONS = [
   ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"], ["Tô indo", "Cheguei"]],
   ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
   ["on the way", `${FRIDAY} 14:00`, { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } }, "Me avisa quando chegar.", ["Cheguei", "Não dá agora"], ["Cheguei"]],
-  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Comecei", "Voltar"], ["Comecei"]],
+  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Comecei"], ["Comecei"]],
   ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Comecei", "Hoje é diferente"], ["Comecei"]],
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"], ["Comecei"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"], ["Já comecei"]],
@@ -66,7 +66,8 @@ test("a different day sends nothing by itself, and leads back or to an answer", 
   await page.route("**/api/actions", (route) => ((sent += 1), route.continue()));
   await mavie.tap("Hoje é diferente");
   await mavie.says("Como é hoje?");
-  await mavie.offers(["Hoje não", "Escritório", "Já comecei", "Voltar"]);
+  await mavie.offers(["Hoje não", "Escritório", "Já comecei"]);
+  await expect(mavie.button("Voltar")).toBeVisible();
   for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
     await mavie.fits();
