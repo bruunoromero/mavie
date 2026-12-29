@@ -11,6 +11,7 @@
     font-size: 100%;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
+    touch-action: pan-x pan-y;
   }
 
   /* Until the app runs, which is when the sky is known. It is #17453b, as in index.html
@@ -27,6 +28,7 @@
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+    touch-action: pan-x pan-y;
   }
 
   /* The owner's words can be selected, copied and pasted where they write them. */
@@ -42,12 +44,15 @@
     -webkit-user-drag: none;
   }
 
-  button,
-  a {
-    touch-action: manipulation;
+  :focus,
+  :focus-visible {
+    outline: none;
   }
 
-  :focus-visible {
+  /* Focus rings appear only while navigating with a keyboard. On iOS WebKit, programmatic focus
+     (e.g. a note menu opened by a long-press timer or a sheet opened from a textarea) can
+     otherwise trigger `:focus-visible` during touch use. */
+  html[data-keyboard] :focus-visible {
     outline: 3px solid currentColor;
     outline-offset: 3px;
   }

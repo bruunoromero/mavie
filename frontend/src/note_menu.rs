@@ -442,9 +442,9 @@ fn MenuItem(
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     let class = if is_destructive {
-        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t-4 border-line px-4 py-2 text-left font-medium text-destructive -outline-offset-3"
+        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t-4 border-line px-4 py-2 text-left font-medium text-destructive first:rounded-t-card last:rounded-b-card -outline-offset-3"
     } else {
-        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t border-line px-4 py-2 text-left font-medium first:border-t-0 -outline-offset-3"
+        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t border-line px-4 py-2 text-left font-medium first:rounded-t-card first:border-t-0 last:rounded-b-card -outline-offset-3"
     };
     let lines = match icon {
         MenuIcon::Copy => {

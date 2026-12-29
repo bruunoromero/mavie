@@ -33,6 +33,8 @@ test("holding a note opens the menu, and that finger does nothing else", async (
   await openNotes(mavie, MANY);
   const page = await mavie.main.boundingBox();
   const finger = await hold(mavie, written(mavie).nth(2));
+  await expect(item(mavie, "Copiar")).toBeFocused();
+  expect(await item(mavie, "Copiar").evaluate((it) => getComputedStyle(it).outlineStyle)).toBe("none");
   await mavie.page.evaluate(() => {
     window.moves = 0;
     document.querySelector("main:has(li)").addEventListener("touchmove", () => (window.moves += 1));
@@ -141,6 +143,9 @@ test("the menu brings up the keyboard, and goes on with an unfinished edit", asy
   expect(await mavie.page.evaluate(() => window.focusedByTap)).toBe("TEXTAREA");
   await mavie.page.keyboard.type("E mais.");
   await mavie.tap("Cancelar");
+  const keepEditing = mavie.page.getByRole("dialog").getByRole("button", { name: "Continuar editando", exact: true });
+  await expect(keepEditing).toBeFocused();
+  expect(await keepEditing.evaluate((it) => getComputedStyle(it).outlineStyle)).toBe("none");
   await mavie.page.getByRole("dialog").getByRole("button", { name: "Manter rascunho", exact: true }).tap();
   await button(mavie).tap();
   await item(mavie, "Continuar editando").tap();
@@ -153,6 +158,7 @@ test("the menu works with the keyboard alone, and the rest is out of reach", asy
   await button(mavie).focus();
   await keyboard.press("Enter");
   await expect(item(mavie, "Copiar")).toBeFocused();
+  expect(await item(mavie, "Copiar").evaluate((it) => getComputedStyle(it).outlineStyle)).toBe("solid");
   // Neither the page nor the home.
   await expect(mavie.main).toHaveCount(0);
   await keyboard.press("ArrowUp");

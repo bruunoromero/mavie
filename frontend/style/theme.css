@@ -200,7 +200,7 @@
   --color-towel-stripe: #ffd34d;
   --color-sunglasses: #22303a;
   --color-glint: #fff;
-  --color-action-soft: color-mix(in srgb, var(--color-action) 16%, transparent);
+  --color-tint-soft: color-mix(in srgb, var(--color-tint) 14%, transparent);
   --color-dim: rgb(0 0 0 / 0.4);
   /* What lies below a dimmed backdrop. */
   --color-sheet-dimmed: color-mix(in srgb, var(--color-sheet), #000 40%);
@@ -219,7 +219,7 @@
   --color-ink: #17453b;
   --color-card: #dff0e2;
   --color-line: #c5dfcb;
-  --color-tint: #b83a14;
+  --color-tint: #0b6491;
   --color-destructive: #b42318;
   --color-switch-off: #6e8b7a;
   --color-switch-on: #17453b;
@@ -255,7 +255,7 @@
     --color-ink: #17453b;
     --color-card: #fbe7c9;
     --color-line: #ead5b2;
-    --color-tint: #b43812;
+    --color-tint: #0b6491;
     --color-destructive: #b42318;
     --color-switch-off: #8c7456;
     --color-switch-on: #17453b;
@@ -285,7 +285,7 @@
     --color-ink: #3b2348;
     --color-card: #fcdccb;
     --color-line: #eec1ab;
-    --color-tint: #a83210;
+    --color-tint: #0a5e8a;
     --color-destructive: #a61c24;
     --color-switch-off: #936961;
     --color-switch-on: #3b2348;
@@ -316,7 +316,7 @@
     --color-ink: #e9f3e6;
     --color-card: #1d424b;
     --color-line: #2f5a63;
-    --color-tint: #ff9d78;
+    --color-tint: #6bc9ea;
     --color-destructive: #ff8a80;
     --color-switch-off: #628f99;
     --color-switch-on: #35a685;

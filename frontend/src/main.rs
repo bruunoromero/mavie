@@ -16,6 +16,7 @@ mod fuel_drafts;
 mod fuel_editor;
 mod fuel_list;
 mod home;
+mod input;
 mod mavie;
 mod meals;
 mod motion;

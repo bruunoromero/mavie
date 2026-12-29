@@ -127,13 +127,15 @@ impl Changes {
 }
 
 /// Borderless compact capsule for native iOS date and time pickers.
-pub const COMPACT_FIELD: &str = "min-h-11 min-w-0 rounded-card bg-sheet px-3 tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ink";
+pub const COMPACT_FIELD: &str =
+    "min-h-11 min-w-0 rounded-card bg-sheet px-3 tabular-nums outline-offset-0";
 
 /// Compact numeric text input inside a settings row.
-const NUMBER_FIELD: &str = "min-h-11 w-22 min-w-0 rounded-card bg-sheet px-3 text-right tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ink";
+const NUMBER_FIELD: &str =
+    "min-h-11 w-22 min-w-0 rounded-card bg-sheet px-3 text-right tabular-nums outline-offset-0";
 
 /// Borderless native `<select>` styled as an iOS Settings pop-up button with room for its chevron.
-pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-none focus-visible:outline-2 focus-visible:outline-ink";
+pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-offset-0";
 
 /// Trailing up/down chevron for iOS pop-up buttons (`<select>`).
 #[component]

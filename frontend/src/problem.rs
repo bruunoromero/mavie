@@ -56,7 +56,7 @@ pub fn ProblemCard(
         let (title, lead) = problem.words(i18n)?;
         let retry_view = matches!(problem, Problem::NoScreen(_)).then(|| {
             view! {
-                <div class="max-w-28 shrink-0">
+                <div class="max-w-28 shrink-0 text-tint">
                     <QuietAction
                         attr:aria-disabled=move || busy.get().to_string()
                         label=t_string!(i18n, retry)
