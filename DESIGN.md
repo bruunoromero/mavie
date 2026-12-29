@@ -27,6 +27,7 @@ Mavie speaks for the app: short, warm, "a gente".
 - A strong note wears the action colour too: it is the owner's own fire. That, and its flower, is all that sets it apart, because marking a note must move nothing under the finger.
 - Over the picture, text and icons are `on-sky`. On the action colour, they are `on-action`.
 - Text must be easy to read in all four skies: a contrast of at least 4.5 to 1.
+- What shows a control, such as a switch's track and thumb, a chevron, an outline or `chrome` over the sky, needs at least 3 to 1 against what is behind it, in all four skies. Sunset is the hardest. So switches use `switch-on`, `switch-off` and `switch-thumb`, and an icon is never fainter than 60% opacity.
 
 ## Type
 
@@ -74,6 +75,18 @@ They are components in `frontend/src/`. Use them rather than repeating their cla
 
 What stands at an edge lines up by what is seen, not by the room to tap: the drawing of an icon, a label without an outline or the circle of a weekday ends where the content does, and the room around it reaches further.
 
+## Controls
+
+They behave as the iPhone's own Settings do, so that the owner never has to learn them. The audit in #85 found each of these broken once.
+
+- **Which one.** Something on or off is a `SwitchRow`, never two buttons or a picker. One of a few is a `PickField`. A time is a `TimeField`. A number is a `NumberField`. A place of its own behind a row is a `SettingsNav`, with its chevron. A command in a settings card is a `SettingsAction` in `tint`, or in `destructive` when it deletes.
+- **What depends on a switch shows only while it is on.** "Dia da volta" is there while "Em férias" is on, and gone once it is off. A field that means nothing at the moment is never shown, disabled, or left blank to mean "off".
+- **Every label says what it is for, once.** Three rows called "Férias" in one card is a finding. A switch reads its label once in VoiceOver: the `role="switch"` button has the `aria-label`, and the visible text beside it is `aria-hidden`.
+- **A navigation bar has a word or two on each side**, such as "Cancelar" and "Salvar". What needs more words, such as saving anyway, is a `MainAction` in the page, below what explains it.
+- **An action sheet** opens with the focus on its cancel button, never on what deletes. Tab stays inside it, Escape and the cancel button close it and give the focus back where it was, and its backdrop is hidden from VoiceOver. Anything that takes the page away, such as a tapped push, closes it first.
+- **Dimming.** A control that can't be used yet because of what is written, such as an empty note, dims at once. Only one that waits for the backend dims after a delay of 300 ms, so that a quick answer doesn't flicker. A `transition` with a `delay` must name `opacity`, or the delay does nothing.
+- **Taps are never lost.** Each change goes through `Changes` (`want` or `want_action`), so that quick taps on a switch or a weekday wait their turn instead of being dropped while the backend is busy. Only a switch whose second tap would undo the first, such as "Em férias", ignores taps while it saves. A control whose second tap would repeat something done elsewhere uses a real `disabled`, not `aria-disabled`.
+
 ## Motion
 
 - `press` for the answer to a finger, `quick` for small changes, `slide` for what comes into place, with the `spring` curve.
@@ -103,6 +116,8 @@ They live in `page_gestures.rs`, with the distances and speeds. `page_layers.rs`
 ## Access
 
 - Everything to tap is a real `<button>` or link with a name, and at least 44px in each direction.
+- A focus ring is always seen whole. A row in a card with `overflow-hidden` draws it inside (`-outline-offset-3`), or the card cuts it off.
+- Focus moves nothing. A button that is only seen while the keyboard is on it, such as "Fechar" in a header, stays in the header's flow and is as high as what stands beside it (`min-h-11.5`, as an `IconButton`).
 - What a gesture does, a button does too: holding a note opens the same menu as its "⋯", and pulling a page down is its "Fechar".
 - Only what the owner writes can be selected (`frontend/style/main.css`): holding a finger on anything else does nothing, apart from a note, which opens its menu.
 - An answer goes away under the finger, so VoiceOver says what the home says in its place, by itself (`Spoken` in `home.rs`). What was there when the app opened isn't said, and what went wrong is said as an alert instead.

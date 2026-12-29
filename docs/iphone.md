@@ -45,6 +45,19 @@ Nobody outside Apple can read the app that hosts Home Screen web apps. Whatever 
 - **A field that is taken out of the page gets no `blur`**, unlike in Chromium (`Document::adjustFocusedNodeOnNodeRemoval`) [source, tried].
 - To blur and focus again, or to move a field in the document, drops the keyboard and ends dictation.
 - The cursor in something that moves was drawn in the wrong place in many versions ([bug 276618](https://bugs.webkit.org/show_bug.cgi?id=276618)) [reported].
+- The number pad of `inputmode="numeric"` has no return key [reported]. So a field for a number needs a button of its own to finish, "OK" in `NumberField`.
+- By the HTML standard, a `<label>` passes a tap on itself to the first field or button inside it. So that button stands outside the label, or a tap on the label's text presses it.
+- A tap on a button blurs the field first. If the blur takes the button away, the tap is lost [tried]. So "OK" prevents `mousedown`, and the field keeps its focus until the tap is done.
+
+## Controls
+
+Researched on 28 December 2026, while making the settings look like the iPhone's own (#85).
+
+- A `<select>` ignores `text-align` for the value it shows; `text-align-last` moves it [reported]. So `PickField` has `text-right`, and `.popup-select` in `frontend/style/main.css` adds `text-align-last`.
+- A tap on a `<select>` opens the iPhone's own wheel or menu, which no style reaches [reported]. Only the closed button is ours.
+- `overflow: hidden` cuts off an `outline` that lies outside the box, also a focus ring [tried].
+- A layer with `backdrop-filter` that covers the screen costs drawing at every frame, also at opacity 0 [guess]. So the backdrop of `ActionSheet` and the note menu is only in the page while they are open.
+- `inert` takes what is below a sheet away from Tab and VoiceOver by the HTML standard, but nothing hands the focus to the sheet or back. The sheet does that itself.
 
 ## Selecting and copying
 
