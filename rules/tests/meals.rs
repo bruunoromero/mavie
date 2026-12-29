@@ -51,21 +51,17 @@ fn yes_and_kind_of_both_count_and_no_is_thanked_for() {
 }
 
 #[test]
-fn the_open_question_takes_the_place_of_the_note_and_an_answer_gives_it_back() {
+fn the_way_to_the_question_opens_from_20_00_and_hides_which_answer_was_given() {
     let way = |mavie: &Mavie, at: &str| mavie.screen(at).way_to_meals(&mavie.now(at));
     let mut mavie = Mavie::new();
     assert_eq!(way(&mavie, "2026-12-25 19:59"), None);
-    let open = way(&mavie, "2026-12-25 20:00").unwrap();
-    assert_eq!(open, WayToMeals::Answer);
-    assert!(open.replaces_note());
+    assert_eq!(way(&mavie, "2026-12-25 20:00"), Some(WayToMeals::Answer));
 
     // The home never tells one answer from another.
     for answer in [Yes, KindOf, No] {
         mavie.owner("2026-12-25 20:30", ate("2026-12-25", answer));
         for at in ["2026-12-25 20:30", "2026-12-26 03:59"] {
-            let answered = way(&mavie, at).unwrap();
-            assert_eq!(answered, WayToMeals::Change);
-            assert!(!answered.replaces_note());
+            assert_eq!(way(&mavie, at), Some(WayToMeals::Change));
         }
     }
     assert_eq!(way(&mavie, "2026-12-26 04:00"), None);

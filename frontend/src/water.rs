@@ -47,15 +47,15 @@ pub fn BottleButton(backend: Backend, node_ref: NodeRef<html::Button>) -> impl I
         // The owner may tap for several. A button that is really disabled would lose the focus.
         <button
             node_ref=node_ref
-            class="pressable flex min-h-16 items-center gap-2.5 rounded-action bg-card py-1.5 pr-3.5 pl-2.5 text-left font-medium"
+            class="pressable flex min-h-14 min-w-0 flex-1 basis-36 items-center gap-2.5 rounded-action bg-card py-1.5 pr-3 pl-2.5 text-left font-medium"
             aria-disabled=move || busy.get().to_string()
             on:click=on_tap
         >
             <Bottle level />
-            <span>
-                <span class="block">{count_view}</span>
+            <span class="min-w-0">
+                <span class="block text-body leading-tight font-semibold">{count_view}</span>
                 " "
-                <span class="block">
+                <span class="mt-0.5 block text-small leading-tight opacity-80">
                     {t_string!(i18n, water.add)}
                     <span class="sr-only">" " {t_string!(i18n, water.of_water)}</span>
                 </span>
@@ -70,7 +70,7 @@ fn Bottle(#[prop(into)] level: Signal<f64>) -> impl IntoView {
     // Its surface goes from below the bottle to just under the neck.
     let lowered = move || format!("translateY({:.1}px)", 34. * (1. - level.get()));
     view! {
-        <svg class="h-13 w-7.5 shrink-0" viewBox="0 0 30 52" aria-hidden="true">
+        <svg class="h-11 w-6.5 shrink-0" viewBox="0 0 30 52" aria-hidden="true">
             <clipPath id="bottle">
                 <rect x="3" y="11" width="24" height="39" rx="8" />
             </clipPath>

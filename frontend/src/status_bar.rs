@@ -42,7 +42,13 @@ pub fn StatusBar(edge: TopEdge, sky: Memo<Sky>, is_covered: Memo<bool>) -> impl 
                 "bg-sheet"
             }
         } else if edge.place.get().is_outdoors() {
-            "bg-sky-top"
+            if edge.is_dimmed.get() {
+                "bg-sky-top-dimmed"
+            } else {
+                "bg-sky-top"
+            }
+        } else if edge.is_dimmed.get() {
+            "bg-wall-dimmed"
         } else {
             "bg-wall"
         }

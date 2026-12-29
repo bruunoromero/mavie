@@ -13,7 +13,7 @@ test.beforeEach(async ({ mavie }) => {
   await field(mavie).fill(LINE);
 });
 
-test("a note is saved, marked, edited, deleted and brought back", async ({ mavie }) => {
+test("a note is saved, marked, edited, deleted and brought back from toast or archive", async ({ mavie }) => {
   await mavie.tap("Salvar");
   await expect(written(mavie)).toHaveText([LINE]);
   await mavie.tap("Forte");
@@ -23,10 +23,25 @@ test("a note is saved, marked, edited, deleted and brought back", async ({ mavie
   await mavie.tap("Salvar");
   await expect(written(mavie)).toHaveText([`${LINE} Com vento. 💚`]);
   await expect(mavie.button("Forte")).toHaveAttribute("aria-pressed", "true");
+
+  // Deleting removes it immediately and offers an ephemeral undo toast above the dock.
+  await mavie.pickForNote("Apagar");
+  await expect(written(mavie)).toHaveCount(0);
+  await expect(mavie.main.getByText("Nota apagada.")).toBeVisible();
+  await mavie.tap("Desfazer");
+  await expect(written(mavie)).toHaveText([`${LINE} Com vento. 💚`]);
+
+  // After a reload, no tombstone remains inline: restoring lives in Apagadas recentemente.
   await mavie.pickForNote("Apagar");
   await expect(written(mavie)).toHaveCount(0);
   await mavie.page.reload();
-  await mavie.tap("Desfazer");
+  await expect(mavie.main.getByText("Nota apagada.")).toHaveCount(0);
+  await mavie.tap("Apagadas recentemente 1");
+  await mavie.says("Apagadas recentemente");
+  await expect(mavie.main.getByText(`${LINE} Com vento. 💚`)).toBeVisible();
+  await mavie.tap("Restaurar");
+  await expect(mavie.main.getByText("Nenhuma nota apagada por aqui.")).toBeVisible();
+  await mavie.tap("Voltar");
   await expect(written(mavie)).toHaveText([`${LINE} Com vento. 💚`]);
 });
 
@@ -54,13 +69,13 @@ test("a note changed elsewhere is not overwritten unasked", async ({ mavie }) =>
   await mavie.tap("Salvar");
   await mavie.pickForNote("Editar");
   const { fuel } = await mavie.screen();
-  const { id } = fuel[0].note.fuel;
+  const { id } = fuel[0].fuel;
   await mavie.act({ write_fuel: { id, text: "De outro aparelho.", original: LINE } });
   await field(mavie).fill("Daqui.");
   await mavie.tap("Salvar");
   await expect(mavie.main.getByText("Esta nota mudou enquanto você escrevia.")).toBeVisible();
   await expect(field(mavie)).toHaveValue("Daqui.");
-  expect((await mavie.screen()).fuel[0].note.fuel.text).toBe("De outro aparelho.");
+  expect((await mavie.screen()).fuel[0].fuel.text).toBe("De outro aparelho.");
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     await mavie.fits();

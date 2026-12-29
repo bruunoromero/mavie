@@ -1,4 +1,4 @@
-//! All the owner's notes.
+//! All the owner's live notes, plus the recently deleted archive inner page.
 
 use crate::{
     app::Backend,
@@ -16,7 +16,7 @@ use crate::{
     setting_fields::{Changes, PickField},
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Fuel, FuelEntry, Screen, Setting, Sky};
+use mavie_rules::{Action, Fuel, FuelNote, Page, Screen, Setting, Sky};
 
 #[component]
 pub fn FuelList(
@@ -31,27 +31,63 @@ pub fn FuelList(
     let asks_for_first = Memo::new(move |_| {
         screen.with(|screen| screen.as_ref().is_some_and(Screen::asks_for_first_fuel))
     });
-    let entries = move || {
-        let entries = screen.with(|screen| screen.as_ref().map(|screen| screen.fuel.clone()));
-        let entries = entries.unwrap_or_default().into_iter();
-        entries
-            .map(|entry| match entry {
-                FuelEntry::Note { fuel, strong } => {
-                    view! { <Note fuel strong backend menu /> }.into_any()
-                }
-                FuelEntry::Deleted(id) => view! {
-                    <li class="flex items-center justify-between rounded-card bg-card py-1 pr-1.5 pl-4">
-                        <span role="status">{t!(i18n, fuel.deleted)}</span>
-                        <QuietAction
-                            label=t_string!(i18n, fuel.restore)
-                            disabled=backend.busy
-                            on_tap=move |_| backend.act(Action::RestoreFuel(id))
-                        />
-                    </li>
-                }
-                .into_any(),
-            })
+    let deleted_count = Memo::new(move |_| {
+        screen.with(|screen| {
+            screen
+                .as_ref()
+                .map_or(0, |screen| screen.deleted_fuel.len())
+        })
+    });
+    let notes = move || {
+        let notes = screen.with(|screen| screen.as_ref().map(|screen| screen.fuel.clone()));
+        notes
+            .unwrap_or_default()
+            .into_iter()
+            .map(|FuelNote { fuel, strong }| view! { <Note fuel strong backend menu /> })
             .collect_view()
+    };
+    let archive_link = move || {
+        let count = deleted_count.get();
+        (count > 0).then(|| {
+            view! {
+                <div class="shrink-0 pb-4">
+                    <button
+                        class="pressable-row flex min-h-14 w-full items-center justify-between gap-3 rounded-card border border-line px-4 py-2 text-left font-medium -outline-offset-3"
+                        on:click=move |_| pages.open(Page::DeletedFuel)
+                    >
+                        <span class="flex min-w-0 items-center gap-2.5">
+                            <svg
+                                class="size-5 shrink-0 fill-none stroke-current opacity-75"
+                                viewBox="0 0 24 24"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <polyline points="21 8 21 21 3 21 3 8" />
+                                <rect x="1" y="3" width="22" height="5" />
+                                <line x1="10" y1="12" x2="14" y2="12" />
+                            </svg>
+                            <span class="wrap-anywhere">{t!(i18n, fuel.archive_title)}</span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-1.5">
+                            " "
+                            <span class="tabular-nums opacity-80">{count}</span>
+                            <svg
+                                class="size-4 shrink-0 fill-none stroke-current opacity-60"
+                                viewBox="0 0 24 24"
+                                stroke-width="2.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M9 6l6 6-6 6" />
+                            </svg>
+                        </span>
+                    </button>
+                </div>
+            }
+        })
     };
 
     view! {
@@ -65,14 +101,20 @@ pub fn FuelList(
                         on:touchmove=move |event| menu.hold.keep_still(&event)
                         on:touchend=move |event| menu.hold.end_touch(&event)
                     >
-                        {entries}
+                        {notes}
                     </ul>
                 }
             }
         >
             <Vignette sky pose=Pose::Waving />
-            <Message title=t_string!(i18n, fuel.first) lead=t_string!(i18n, fuel.first_lead).into_any() />
+            <div class="pb-4">
+                <Message
+                    title=t_string!(i18n, fuel.first)
+                    lead=t_string!(i18n, fuel.first_lead).into_any()
+                />
+            </div>
         </Show>
+        {archive_link}
         <Dock>
             <NoteMenuView menu backend drafts pages />
             <MainAction
@@ -80,6 +122,61 @@ pub fn FuelList(
                 on_tap=move |_| fuel_editor::write_new(drafts, pages)
             />
         </Dock>
+    }
+}
+
+/// Recently deleted notes that can still be restored, shown as an inner page from [`FuelList`].
+#[component]
+pub fn DeletedFuelList(backend: Backend) -> impl IntoView {
+    let i18n = use_i18n();
+    let screen = backend.screen;
+    let deleted = Memo::new(move |_| {
+        screen.with(|screen| {
+            screen
+                .as_ref()
+                .map(|screen| screen.deleted_fuel.clone())
+                .unwrap_or_default()
+        })
+    });
+    view! {
+        <div class="grid shrink-0 gap-3 pb-4">
+            <p class="text-small text-pretty opacity-80">{t!(i18n, fuel.archive_intro)}</p>
+            <Show
+                when=move || !deleted.with(Vec::is_empty)
+                fallback=move || {
+                    view! {
+                        <p class="rounded-card bg-card px-4 py-6 text-center opacity-80">
+                            {t!(i18n, fuel.archive_empty)}
+                        </p>
+                    }
+                }
+            >
+                <ul role="list" class="grid shrink-0 gap-3">
+                    {move || {
+                        deleted
+                            .get()
+                            .into_iter()
+                            .map(|Fuel { id, text }| {
+                                view! {
+                                    <li class="rounded-card bg-card px-4 pt-3.5 pb-1">
+                                        <p class="wrap-anywhere whitespace-pre-wrap opacity-90">
+                                            {text}
+                                        </p>
+                                        <div class="mt-1 -mr-2.5 flex justify-end text-tint">
+                                            <QuietAction
+                                                label=t_string!(i18n, fuel.restore_archive)
+                                                disabled=backend.busy
+                                                on_tap=move |_| backend.act(Action::RestoreFuel(id))
+                                            />
+                                        </div>
+                                    </li>
+                                }
+                            })
+                            .collect_view()
+                    }}
+                </ul>
+            </Show>
+        </div>
     }
 }
 

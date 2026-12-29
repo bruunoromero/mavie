@@ -21,6 +21,10 @@ pub fn Dock(children: Children) -> impl IntoView {
 #[component]
 pub fn Message(
     title: impl IntoView + 'static,
+    /// A compact header control beside the title, such as a close button on a detour or the
+    /// undo pill after a check-in.
+    #[prop(optional_no_strip, into)]
+    trailing: Option<AnyView>,
     /// The owner's words, if the screen is about them. They come before the lead.
     #[prop(optional_no_strip)]
     quote: Option<String>,
@@ -30,8 +34,32 @@ pub fn Message(
     is_alert: bool,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
-    view! {
-        <div class="grid gap-3">
+    let header = match trailing {
+        Some(trailing) => view! {
+            <div class="flex items-start justify-between gap-2.5">
+                <h1
+                    role=is_alert.then_some("alert")
+                    class="min-w-0 text-title text-balance wrap-anywhere hyphens-auto"
+                >
+                    {title}
+                </h1>
+                {trailing}
+            </div>
+            {quote
+                .map(|text| {
+                    view! {
+                        <div class="mb-2.5">
+                            <Quote text is_lead=true />
+                        </div>
+                    }
+                })}
+            {lead
+                .map(|lead| {
+                    view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
+                })}
+        }
+        .into_any(),
+        None => view! {
             <div role=is_alert.then_some("alert")>
                 <h1 class="text-title text-balance wrap-anywhere hyphens-auto">{title}</h1>
                 {quote
@@ -47,8 +75,73 @@ pub fn Message(
                         view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
                     })}
             </div>
+        }
+        .into_any(),
+    };
+    view! {
+        <div class="grid gap-3">
+            <div>{header}</div>
             {children.map(|children| children())}
         </div>
+    }
+}
+
+/// Circular close button in a panel or half-sheet header, replacing a floating bottom "Voltar".
+#[component]
+pub fn HeaderDismiss(
+    label: &'static str,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            data-dismiss=""
+            class="pressable -mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-card"
+            aria-label=label
+            disabled=disabled
+            on:click=on_tap
+        >
+            <svg
+                class="size-5 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+        </button>
+    }
+}
+
+/// Quiet pill beside the title after a check-in, keeping undo reachable without dominating the
+/// panel.
+#[component]
+pub fn UndoPill(
+    label: &'static str,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="pressable -mt-0.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-card px-3.5 text-small font-medium"
+            disabled=disabled
+            on:click=on_tap
+        >
+            <svg
+                class="size-4 shrink-0 fill-none stroke-current opacity-80"
+                viewBox="0 0 24 24"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M9 14L4 9l5-5" />
+                <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+            </svg>
+            <span>{label}</span>
+        </button>
     }
 }
 
@@ -299,7 +392,8 @@ pub fn SettingsAction(
     }
 }
 
-/// A row that pushes an inner page, with a trailing disclosure chevron.
+/// A row that pushes an inner page, with a subtitle value below its label and a trailing
+/// disclosure chevron.
 #[component]
 pub fn SettingsNav(
     label: impl IntoView + 'static,
@@ -308,26 +402,30 @@ pub fn SettingsNav(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium -outline-offset-3"
+            class="pressable-row flex min-h-15 w-full items-center justify-between gap-3 px-4 py-2.5 text-left -outline-offset-3"
             on:click=on_tap
         >
-            <span class="wrap-anywhere">{label}</span>
-            <span class="ml-auto flex min-w-0 items-center gap-1.5">
-                {children
-                    .map(|children| {
-                        view! { " " <span class="wrap-anywhere opacity-80">{children()}</span> }
-                    })}
-                <svg
-                    class="size-4 shrink-0 fill-none stroke-current opacity-60"
-                    viewBox="0 0 24 24"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                >
-                    <path d="M9 6l6 6-6 6" />
-                </svg>
+            <span class="min-w-0">
+                <span class="block font-medium wrap-anywhere">{label}</span>
+                {children.map(|children| {
+                    view! {
+                        " "
+                        <span class="mt-0.5 block text-small tabular-nums wrap-anywhere opacity-80">
+                            {children()}
+                        </span>
+                    }
+                })}
             </span>
+            <svg
+                class="size-4 shrink-0 fill-none stroke-current opacity-60"
+                viewBox="0 0 24 24"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M9 6l6 6-6 6" />
+            </svg>
         </button>
     }
 }

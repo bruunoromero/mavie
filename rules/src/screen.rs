@@ -1,7 +1,7 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelEntry, FuelId, FuelRefusal,
+    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelId, FuelNote, FuelRefusal,
     Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
     Settings, State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown,
     launch_sequence, nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation,
@@ -28,8 +28,10 @@ pub struct Screen {
     pub checked_in: bool,
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
-    /// The owner's notes to themselves, newest first.
-    pub fuel: Vec<FuelEntry>,
+    /// The owner's live notes to themselves, newest first.
+    pub fuel: Vec<FuelNote>,
+    /// Recently deleted notes that can still be restored, newest first.
+    pub deleted_fuel: Vec<Fuel>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
@@ -134,7 +136,7 @@ impl Screen {
 
     /// Why `draft` can't be saved as it is now, or `None` if it can.
     pub fn fuel_refusal(&self, draft: &FuelDraft) -> Option<FuelRefusal> {
-        fuel::refusal(draft, &self.fuel)
+        fuel::refusal(draft, &self.fuel, &self.deleted_fuel)
     }
 
     /// Turns `draft` into a change of what is there now, for when the owner knows that the
@@ -171,7 +173,7 @@ impl Screen {
     }
 
     pub(crate) fn notes(&self) -> impl Iterator<Item = &Fuel> {
-        self.fuel.iter().filter_map(FuelEntry::note)
+        self.fuel.iter().map(|entry| &entry.fuel)
     }
 
     /// Whether it is still about today. If not, it must not be shown any more.
@@ -185,10 +187,10 @@ impl Screen {
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
-            Action::MarkFuel { id, strong } => self.fuel.iter().any(|entry| match entry {
-                FuelEntry::Note { fuel, strong: is } => fuel.id == *id && is != strong,
-                FuelEntry::Deleted(_) => false,
-            }),
+            Action::MarkFuel { id, strong } => self
+                .fuel
+                .iter()
+                .any(|entry| entry.fuel.id == *id && entry.strong != *strong),
             Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
             Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
             Action::SetDay { day, kind } => self
@@ -228,7 +230,8 @@ impl Screen {
         let Action::RestoreFuel(id) = action else {
             return false;
         };
-        !self.fuel.contains(&FuelEntry::Deleted(*id)) && !self.notes().any(|note| note.id == *id)
+        !self.deleted_fuel.iter().any(|fuel| fuel.id == *id)
+            && !self.notes().any(|note| note.id == *id)
     }
 }
 
@@ -247,7 +250,8 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
-        fuel: state.fuel.entries(now),
+        fuel: state.fuel.notes(),
+        deleted_fuel: state.fuel.deleted(now),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,

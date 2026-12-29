@@ -1,9 +1,9 @@
-//! The foot of the home's panel, the same in every situation: the bottle, and beside it a place
-//! for a few words.
+//! The foot of the home's panel: a unified habit dock with the bottle on the left, and beside it
+//! either Mavie's reply to a bottle (with undo) or the way to the evening's Meal Question.
 
 use crate::{
     app::Backend,
-    components::{QuietAction, Quote},
+    components::QuietAction,
     i18n::*,
     meals::WayToMealsButton,
     pages::Pages,
@@ -16,8 +16,6 @@ use mavie_rules::{BOTTLE_UNDO_OFFERED_FOR, BottleResponse, WayToMeals};
 #[component]
 pub fn Foot(
     backend: Backend,
-    /// The note of the day, where the home shows one.
-    note: Memo<Option<String>>,
     way_to_meals: Memo<Option<WayToMeals>>,
     is_changing_meals: RwSignal<bool>,
     pages: Pages,
@@ -53,32 +51,34 @@ pub fn Foot(
             backend.act(undo);
         }
     };
-    // Room for whichever answer is the longest, and for the undo. So nothing above moves when
+    // Room for whichever bottle reply is longest, with its undo. So nothing above moves when
     // one comes or goes, whatever the size of the text.
     let room = BottleResponse::ALL.map(|response| {
-        view! { <p class="invisible pb-11" aria-hidden="true">{words(i18n, response)}</p> }
+        view! {
+            <div class="invisible px-2.5 py-1" aria-hidden="true">
+                <p class="text-small leading-snug font-medium text-pretty">
+                    {words(i18n, response)}
+                </p>
+                <span class="-my-2.5 block min-h-11"></span>
+            </div>
+        }
     });
     view! {
         <div
             data-foot
-            // The bottle stands on the lower edge, whatever is beside it, and also when that has to
-            // go above it because the text is too large.
-            class="flex animate-appear flex-wrap-reverse items-start gap-x-3.5 gap-y-2"
+            // The bottle stays on the left and keeps its place even while Mavie answers it.
+            // At very large text sizes, the right slot wraps cleanly above the bottle.
+            class="flex animate-appear flex-wrap-reverse items-stretch gap-2.5 border-t border-line pt-2"
         >
             <BottleButton backend node_ref=button />
-            <div class="grid min-w-0 grow basis-32 items-center *:col-start-1 *:row-start-1">
+            <div class="grid min-w-0 flex-1 basis-36 items-stretch *:col-start-1 *:row-start-1">
                 {room.collect_view()}
-                <div class:invisible=has_response>
-                    {move || {
-                        note.get()
-                            .map(|text| {
-                                view! {
-                                    <div class="animate-enter">
-                                        <Quote text />
-                                    </div>
-                                }
-                            })
-                    }}
+                <div
+                    class="flex items-stretch"
+                    class:invisible=has_response
+                    class:pointer-events-none=has_response
+                    inert=has_response
+                >
                     {move || {
                         way_to_meals
                             .get()
@@ -89,20 +89,26 @@ pub fn Foot(
                             })
                     }}
                 </div>
-                <div>
-                    <p role="status" class="font-medium text-pretty">
+                <div
+                    class="flex flex-col justify-center rounded-action px-2.5 py-1"
+                    class=("bg-card/65", has_response)
+                    class:pointer-events-none=move || !has_response.get()
+                >
+                    <p role="status" class="text-small leading-snug font-medium text-pretty">
                         {move || {
                             response
                                 .get()
                                 .map(|response| {
                                     view! {
-                                        <span class="block animate-rise">{words(i18n, response)}</span>
+                                        <span class="block animate-rise">
+                                            {words(i18n, response)}
+                                        </span>
                                     }
                                 })
                         }}
                     </p>
                     <Show when=move || has_response.get()>
-                        <div class="-ml-2.5">
+                        <div class="-my-2.5 -ml-2.5 text-tint">
                             <QuietAction
                                 attr:aria-label=t_string!(i18n, water.undo_bottle)
                                 attr:aria-disabled=move || backend.busy.get().to_string()

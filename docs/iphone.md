@@ -57,7 +57,9 @@ Researched on 28 December 2026.
 - A tap on a `<select>` opens the iPhone's own wheel or menu, which no style reaches [reported]. Only the closed button is ours.
 - `overflow: hidden` cuts off an `outline` that lies outside the box, including a focus ring (standard CSS) [tried].
 - A layer with `backdrop-filter` that covers the screen costs drawing at every frame, also at opacity 0 [guess]. So the backdrop of `ActionSheet` and the note menu is only in the page while they are open.
-- `inert` takes what is below an action sheet or menu away from Tab and VoiceOver by the HTML standard, but nothing hands the focus to it or back. `ActionSheet` focuses its cancel button on open and takes `inert` off before `on_cancel`; the caller returns focus on close (as `FuelEditor` does, and `NoteMenu::close_to_note` does for the note menu).
+- `inert` takes what is below an action sheet or menu away from Tab and VoiceOver by the HTML standard, but nothing hands the focus to it or back. Modal sheets focus an enabled control on open, cycle Tab only across `button:not([disabled])`, and restore focus after `inert` is removed (as `FuelEditor`, `NoteMenu::close_to_note`, and `MealsSheet` do).
+- `visibility: hidden` (`invisible`) removes an ARIA live region (`role="status"` / `role="alert"`) from the accessibility tree so VoiceOver misses updates when text appears [tried]. Keep live regions rendered without `invisible` and keep interactive buttons outside `role="status"` / `role="alert"`.
+- A modal backdrop without `touch-none` lets iOS Safari/PWA drag and rubber-band the page behind it [reported]. Put `touch-none` on the modal overlay (and `touch-pan-y` on a scrollable sheet card if needed).
 
 ## Selecting and copying
 

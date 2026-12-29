@@ -11,6 +11,7 @@ fn every_page_is_found_again_by_its_address() {
         Page::Home,
         Page::Settings,
         Page::Fuel,
+        Page::DeletedFuel,
         Page::WriteFuel,
         Page::Times,
         Page::Meals,
