@@ -287,25 +287,35 @@ test("only what the owner writes can be selected", async ({ mavie }) => {
   expect(zoomGuards.buttonTap).toEqual({ first: false, second: false });
   expect(zoomGuards.headingTap).toEqual({ first: false, second: true });
 
-  // Affirmative tint stays cool (blue-dominant) while destructive stays warm (red-dominant).
+  // Affirmative tint stays warm true orange (hue 24-35) while destructive stays cool crimson red
+  // (hue 340-356), with at least 35 degrees of hue separation in every sky.
   const palette = await page.evaluate(() => {
     const root = document.documentElement;
     const before = root.getAttribute("data-sky");
-    const parse = (prop) => {
+    const hueOf = (prop) => {
       const hex = getComputedStyle(root).getPropertyValue(prop).trim().slice(1);
-      return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b);
+      const delta = max - Math.min(r, g, b);
+      if (delta === 0) return 0;
+      const raw = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      return Math.round(((raw * 60) + 360) % 360);
     };
     const skies = ["morning", "afternoon", "sunset", "night"].map((sky) => {
       root.setAttribute("data-sky", sky);
-      const [tr, , tb] = parse("--color-tint");
-      const [dr, , db] = parse("--color-destructive");
-      return { sky, tintIsBlue: tb > tr, destructiveIsRed: dr > db };
+      const tintHue = hueOf("--color-tint");
+      const destructiveHue = hueOf("--color-destructive");
+      const gap = Math.min((tintHue - destructiveHue + 360) % 360, (destructiveHue - tintHue + 360) % 360);
+      return { sky, tintHue, destructiveHue, gap };
     });
     if (before) root.setAttribute("data-sky", before);
     return skies;
   });
-  for (const sky of palette) {
-    expect(sky.tintIsBlue, sky.sky).toBe(true);
-    expect(sky.destructiveIsRed, sky.sky).toBe(true);
+  for (const { sky, tintHue, destructiveHue, gap } of palette) {
+    expect(tintHue, `${sky} tint hue`).toBeGreaterThanOrEqual(24);
+    expect(tintHue, `${sky} tint hue`).toBeLessThanOrEqual(35);
+    expect(destructiveHue, `${sky} destructive hue`).toBeGreaterThanOrEqual(340);
+    expect(destructiveHue, `${sky} destructive hue`).toBeLessThanOrEqual(356);
+    expect(gap, `${sky} hue gap`).toBeGreaterThanOrEqual(35);
   }
 });
