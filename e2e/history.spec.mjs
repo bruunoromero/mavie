@@ -204,6 +204,23 @@ test("only what the owner writes can be selected", async ({ mavie }) => {
   await mavie.main.getByText(LINE).dblclick();
   expect(await selected()).toBe("");
   expect(await selectable()).toEqual([]);
+  const noteDoubleTap = await mavie.main.getByText(LINE).evaluate((target) => {
+    const fire = (type, list, ms) => {
+      list.item = (i) => list[i] ?? null;
+      const event = new TouchEvent(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "touches", { value: list });
+      Object.defineProperty(event, "timeStamp", { value: ms, configurable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const pt = { clientX: 120, clientY: 160 };
+    fire("touchstart", [pt], 100);
+    const first = fire("touchend", [], 140);
+    fire("touchstart", [pt], 260);
+    const second = fire("touchend", [], 300);
+    return { first, second };
+  });
+  expect(noteDoubleTap).toEqual({ first: false, second: true });
 
   await mavie.pickForNote("Editar");
   const field = page.locator("#fuel");
@@ -217,10 +234,78 @@ test("only what the owner writes can be selected", async ({ mavie }) => {
   await field.press("ControlOrMeta+v");
   await expect(field).toHaveValue(LINE + LINE);
 
-  // What only iPhones know.
+  // What only iPhones know: selection, viewport zoom lock, pinch/double-tap guards, and tint hue.
+  const viewport = await page.locator("meta[name=viewport]").getAttribute("content");
+  expect(viewport).toContain("maximum-scale=1");
+  expect(viewport).toContain("user-scalable=no");
   const style = await page.locator("link[rel=stylesheet]").getAttribute("href");
   const rules = await (await page.request.get(style)).text();
+  expect(rules).toMatch(/html\{[^}]*touch-action:pan-x pan-y/);
+  expect(rules).toMatch(/body\{[^}]*touch-action:pan-x pan-y/);
+  expect(rules).not.toContain("touch-action:manipulation");
   expect(rules).toMatch(/body\{[^}]*-webkit-touch-callout:none/);
   expect(rules).toMatch(/body\{[^}]*-webkit-user-select:none/);
   expect(rules).toMatch(/textarea\{[^}]*-webkit-user-select:text/);
+
+  // Pinch-zoom and double-tap on non-interactive text are prevented; buttons and text fields keep
+  // their rapid taps and double-tap word selection.
+  const zoomGuards = await page.evaluate(() => {
+    const fire = (target, event, ms) => {
+      if (ms !== undefined) Object.defineProperty(event, "timeStamp", { value: ms, configurable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const touch = (type, list, ms) => {
+      list.item = (i) => list[i] ?? null;
+      const event = new TouchEvent(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "touches", { value: list });
+      return [event, ms];
+    };
+    const doubleTap = (target, x, y) => {
+      const pt = { clientX: x, clientY: y };
+      fire(target, ...touch("touchstart", [pt], 1000));
+      const first = fire(target, ...touch("touchend", [], 1050));
+      fire(target, ...touch("touchstart", [pt], 1200));
+      const second = fire(target, ...touch("touchend", [], 1250));
+      return { first, second };
+    };
+    const gestureStart = fire(document, new Event("gesturestart", { bubbles: true, cancelable: true }));
+    const gestureChange = fire(document, new Event("gesturechange", { bubbles: true, cancelable: true }));
+    const twoFingers = [{ clientX: 50, clientY: 50 }, { clientX: 150, clientY: 150 }];
+    const pinchStart = fire(document.body, ...touch("touchstart", twoFingers, 500));
+    const pinchMove = fire(document.body, ...touch("touchmove", twoFingers, 520));
+    const fieldTap = doubleTap(document.querySelector("#fuel"), 80, 180);
+    const buttonTap = doubleTap(document.querySelector("header button"), 30, 60);
+    const headingTap = doubleTap(document.querySelector("h1"), 180, 60);
+    return { gestureStart, gestureChange, pinchStart, pinchMove, fieldTap, buttonTap, headingTap };
+  });
+  expect(zoomGuards.gestureStart).toBe(true);
+  expect(zoomGuards.gestureChange).toBe(true);
+  expect(zoomGuards.pinchStart).toBe(true);
+  expect(zoomGuards.pinchMove).toBe(true);
+  expect(zoomGuards.fieldTap).toEqual({ first: false, second: false });
+  expect(zoomGuards.buttonTap).toEqual({ first: false, second: false });
+  expect(zoomGuards.headingTap).toEqual({ first: false, second: true });
+
+  // Affirmative tint stays cool (blue-dominant) while destructive stays warm (red-dominant).
+  const palette = await page.evaluate(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute("data-sky");
+    const parse = (prop) => {
+      const hex = getComputedStyle(root).getPropertyValue(prop).trim().slice(1);
+      return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    };
+    const skies = ["morning", "afternoon", "sunset", "night"].map((sky) => {
+      root.setAttribute("data-sky", sky);
+      const [tr, , tb] = parse("--color-tint");
+      const [dr, , db] = parse("--color-destructive");
+      return { sky, tintIsBlue: tb > tr, destructiveIsRed: dr > db };
+    });
+    if (before) root.setAttribute("data-sky", before);
+    return skies;
+  });
+  for (const sky of palette) {
+    expect(sky.tintIsBlue, sky.sky).toBe(true);
+    expect(sky.destructiveIsRed, sky.sky).toBe(true);
+  }
 });

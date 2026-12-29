@@ -6,6 +6,7 @@ use crate::{
     fuel_list::{DeletedFuelList, FuelList},
     home::Home,
     i18n::*,
+    input::watch_input,
     no_screen::{NoScreen, waiting_pose},
     notifications::{Notifications, had_pushes},
     notifications_view::PushTroubleView,
@@ -43,6 +44,7 @@ pub fn App() -> impl IntoView {
 fn Root() -> impl IntoView {
     let i18n = use_i18n();
     document().set_title(t_string!(i18n, app_name));
+    watch_input();
 
     let backend = Backend::new();
     let time = watch_clock(backend.screen);

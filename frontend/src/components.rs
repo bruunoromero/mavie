@@ -187,7 +187,7 @@ pub fn BannerAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable min-h-11 min-w-0 rounded-card bg-card px-4 py-1.5 font-semibold wrap-anywhere hyphens-auto"
+            class="pressable min-h-11 min-w-0 rounded-card bg-card px-4 py-1.5 font-semibold text-tint wrap-anywhere hyphens-auto"
             disabled=disabled
             on:click=on_tap
         >
@@ -382,7 +382,7 @@ pub fn SettingsAction(
     view! {
         <button
             class=format!(
-                "pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium -outline-offset-3 {color}"
+                "pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium first:rounded-t-card last:rounded-b-card -outline-offset-3 {color}"
             )
             disabled=disabled
             on:click=on_tap
@@ -402,7 +402,7 @@ pub fn SettingsNav(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable-row flex min-h-15 w-full items-center justify-between gap-3 px-4 py-2.5 text-left -outline-offset-3"
+            class="pressable-row flex min-h-15 w-full items-center justify-between gap-3 px-4 py-2.5 text-left first:rounded-t-card last:rounded-b-card -outline-offset-3"
             on:click=on_tap
         >
             <span class="min-w-0">

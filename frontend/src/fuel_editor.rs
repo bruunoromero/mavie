@@ -172,7 +172,7 @@ pub fn FuelEditor(
             // refusal text and errors above the iPhone keyboard (~480px).
             <textarea
                 id="fuel"
-                class="h-56 shrink-0 resize-none rounded-card border-2 border-line p-3.5 text-lead outline-none placeholder:text-ink/75 focus:border-action"
+                class="h-56 shrink-0 resize-none rounded-card border-2 border-line p-3.5 text-lead outline-none placeholder:text-ink/75 focus:border-tint"
                 aria-labelledby=PAGE_TITLE_ID
                 node_ref=input
                 placeholder=t_string!(i18n, fuel.placeholder)

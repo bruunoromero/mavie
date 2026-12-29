@@ -147,7 +147,7 @@ fn Sheet(
                 <div class="mt-2 overflow-hidden rounded-card bg-sheet shadow-lifted">
                     <button
                         node_ref=cancel_button
-                        class="pressable-row min-h-14 w-full px-4 py-2 text-center text-lead font-semibold -outline-offset-3"
+                        class="pressable-row min-h-14 w-full rounded-card px-4 py-2 text-center text-lead font-semibold text-tint -outline-offset-3"
                         on:click=move |_| on_cancel.run(())
                     >
                         {cancel_label}
@@ -168,12 +168,12 @@ pub fn ActionSheetButton(
     let color = if is_destructive {
         "text-destructive"
     } else {
-        ""
+        "text-tint"
     };
     view! {
         <button
             class=format!(
-                "pressable-row min-h-14 w-full px-4 py-2 text-center text-lead font-medium -outline-offset-3 {color}"
+                "pressable-row min-h-14 w-full px-4 py-2 text-center text-lead font-medium last:rounded-b-card -outline-offset-3 {color}"
             )
             on:click=on_tap
         >

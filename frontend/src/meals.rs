@@ -343,7 +343,7 @@ pub fn WayToMealsButton(
             t_string!(i18n, meals.ask_short),
             t_string!(i18n, meals.tap_to_tell),
             "pressable flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-action border border-line bg-card px-3 py-1.5 text-left",
-            "grid size-8 shrink-0 place-items-center rounded-full bg-action-soft text-tint",
+            "grid size-8 shrink-0 place-items-center rounded-full bg-tint-soft text-tint",
         )
     } else {
         (
