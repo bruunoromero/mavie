@@ -121,7 +121,7 @@ test("the strip behind the clock goes on with every place and with a page", asyn
 });
 
 test("a tall panel moves the picture up, but nothing is cut off below the clock", async ({ mavie }) => {
-  const fuel = [{ id: 1, text: "Subir a serra com eles sem parar no caminho, até lá em cima. ".repeat(8), strong: true }];
+  const fuel = [{ id: 1, text: "Subir a serra com eles sem parar no caminho, até lá em cima. ".repeat(8) }];
   await mavie.setUp(`${FRIDAY} 14:00`, { remembers_since: "2026-12-18", fuel });
   const page = await mavie.open();
   await expect(mavie.main.getByText("Subir a serra")).toBeVisible();

@@ -123,18 +123,17 @@ test("what isn't a pull never closes the page", async ({ mavie }) => {
 
 test("a pull taps nothing, and a finger that is not quite still still taps", async ({ mavie }) => {
   await mavie.openNotes(notes(1));
-  const { x, y } = await mavie.button("Forte").boundingBox();
-  const mark = mavie.button("Forte");
-  let finger = await putFinger(mavie.page, x + 20, y + 20);
+  const [x, y] = await middleOf(mavie.button("Opções da nota"));
+  let finger = await putFinger(mavie.page, x, y);
   await finger.move(0, 60, 100);
   await finger.rest(200);
   await finger.lift();
   await mavie.pageRests();
-  await expect(mark).toHaveAttribute("aria-pressed", "false");
-  finger = await putFinger(mavie.page, x + 20, y + 20);
+  await expect(mavie.page.getByRole("menu")).toHaveCount(0);
+  finger = await putFinger(mavie.page, x, y);
   await finger.move(1, 4, 60);
   await finger.lift();
-  await expect(mark).toHaveAttribute("aria-pressed", "true");
+  await expect(mavie.page.getByRole("menu")).toBeVisible();
 });
 
 const middleOf = async (part) => {
@@ -181,10 +180,10 @@ test("where a pull can begin nothing scrolls from the first pixel on, but the pa
 
 test("a finger that drifts less than a pull still taps, once", async ({ mavie }) => {
   await mavie.openNotes(notes(1));
-  const mark = mavie.button("Forte");
+  const options = mavie.button("Opções da nota");
   await mavie.page.evaluate(() => {
     window.clicks = [];
-    addEventListener("click", ({ target }) => window.clicks.push(target.closest("button")?.textContent), true);
+    addEventListener("click", ({ target }) => window.clicks.push(target.closest("button")?.getAttribute("aria-label")), true);
   });
   const drift = async (part, moves, ms = 200) => {
     const finger = await makeUpTouch(mavie.page, ...(await middleOf(part)));
@@ -192,16 +191,18 @@ test("a finger that drifts less than a pull still taps, once", async ({ mavie })
     // Then the browser has its own click, unless the app took the touch.
     await finger.lift({ ms });
   };
-  await drift(mark, [[0, 2], [1, 8]]);
-  await expect(mark).toHaveAttribute("aria-pressed", "true");
+  await drift(options, [[0, 2], [1, 8]]);
+  await expect(mavie.page.getByRole("menu")).toBeVisible();
+  await mavie.page.keyboard.press("Escape");
+  await expect(mavie.page.getByRole("menu")).toHaveCount(0);
   // Not one that rested too long for a tap, was a pull, or taps nothing.
-  await drift(mark, [[0, 2]], 1_000);
-  await drift(mark, [[0, 2], [0, 40], [0, 0]]);
+  await drift(options, [[0, 2]], 1_000);
+  await drift(options, [[0, 2], [0, 40], [0, 0]]);
   await drift(mavie.main.locator("ul li > p"), [[0, 2]]);
   // The browser's.
-  await drift(mark, [[2, 0]]);
-  await drift(mark, []);
-  expect(await mavie.page.evaluate(() => window.clicks)).toEqual(["Forte"]);
+  await drift(options, [[2, 0]]);
+  await drift(options, []);
+  expect(await mavie.page.evaluate(() => window.clicks)).toEqual(["Opções da nota"]);
   // It is a tap in all else: iPhones bring up the keyboard for it.
   await mavie.pageRests();
   await drift(mavie.button("Escrever uma nota"), [[0, 3]]);

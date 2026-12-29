@@ -15,8 +15,6 @@ use std::collections::BTreeMap;
 /// The first day that has a note, for notes from before any day was remembered. Which day
 /// it is doesn't matter, but it must stay the same.
 const FIRST_DAY: Date = date(2026, 12, 1);
-/// How many times as likely a strong note is as another one.
-const STRONG_WEIGHT: usize = 3;
 
 /// What the last days showed until the last event.
 ///
@@ -60,14 +58,10 @@ fn day_before(day: Date) -> Date {
     day.saturating_sub(1.day())
 }
 
-/// Draws the note of a day, with a strong one more likely. It is only the same as the day
-/// `before` when there is no other.
+/// Draws the note of a day. It only repeats the note from the day before if there is no other.
 fn pick(day: Date, notes: &Notes, before: Option<FuelId>) -> Option<FuelId> {
-    let is_only = notes.live().all(|(id, _)| Some(id) == before);
-    let mut lots = notes
-        .live()
-        .filter(|(id, _)| is_only || Some(*id) != before)
-        .flat_map(|(id, strong)| std::iter::repeat_n(id, if strong { STRONG_WEIGHT } else { 1 }));
+    let is_only = notes.live().all(|id| Some(id) == before);
+    let mut lots = notes.live().filter(|id| is_only || Some(*id) != before);
     let count = lots.clone().count() as u64;
     let drawn = scramble(number(day)).checked_rem(count)?;
     lots.nth(drawn as usize)

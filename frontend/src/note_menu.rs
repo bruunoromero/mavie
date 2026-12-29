@@ -485,11 +485,7 @@ fn focus_item(items: &Element, next: impl Fn(u32, u32) -> u32) {
 }
 
 fn note(screen: &Screen, id: FuelId) -> Option<Fuel> {
-    screen
-        .fuel
-        .iter()
-        .find(|entry| entry.fuel.id == id)
-        .map(|entry| entry.fuel.clone())
+    screen.fuel.iter().find(|note| note.id == id).cloned()
 }
 
 /// `None` where the browser doesn't offer it.

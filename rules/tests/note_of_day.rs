@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::{Mavie, SAO_PAULO, mark, with_notes, write_fuel};
+use common::{Mavie, SAO_PAULO, with_notes, write_fuel};
 use jiff::{ToSpan, civil::date};
 use mavie_rules::{
     Action::{CheckIn, DeleteFuel, RestoreFuel, SetOff, WriteFuel},
@@ -29,9 +29,8 @@ fn id_of(screen: &Screen, text: &str) -> FuelId {
     screen
         .fuel
         .iter()
-        .find(|entry| entry.fuel.text == text)
+        .find(|entry| entry.text == text)
         .unwrap()
-        .fuel
         .id
 }
 
@@ -55,7 +54,7 @@ fn without_notes_the_space_is_empty() {
 
 #[test]
 fn the_only_note_is_there_every_day() {
-    let mavie = with_notes(&["Subir a serra"], &[]);
+    let mavie = with_notes(&["Subir a serra"]);
 
     for day in days(5) {
         assert_eq!(shown(&mavie, &day).as_deref(), Some("Subir a serra"));
@@ -64,7 +63,7 @@ fn the_only_note_is_there_every_day() {
 
 #[test]
 fn the_first_step_shows_it_and_the_second_does_not() {
-    let mut mavie = with_notes(&["Subir a serra"], &[]);
+    let mut mavie = with_notes(&["Subir a serra"]);
     let is_shown = |mavie: &Mavie, at: &str| {
         let screen = mavie.screen(at);
         screen.note_of_day(&mavie.now(at)).is_some()
@@ -80,7 +79,7 @@ fn the_first_step_shows_it_and_the_second_does_not() {
 
 #[test]
 fn a_day_keeps_its_note_until_it_ends_and_the_next_one_has_another() {
-    let mavie = with_notes(&FOUR, &[]);
+    let mavie = with_notes(&FOUR);
     let first = shown(&mavie, "2026-12-25 04:00");
 
     assert!(first.is_some());
@@ -91,7 +90,7 @@ fn a_day_keeps_its_note_until_it_ends_and_the_next_one_has_another() {
 
 #[test]
 fn every_day_differs_from_the_one_before_whether_or_not_anything_happens() {
-    let mut mavie = with_notes(&FOUR, &[]);
+    let mut mavie = with_notes(&FOUR);
     let quiet: Vec<_> = days(100).map(|day| shown(&mavie, &day)).collect();
     assert_changes_daily(&quiet);
 
@@ -107,7 +106,7 @@ fn every_day_differs_from_the_one_before_whether_or_not_anything_happens() {
 
 #[test]
 fn two_notes_take_turns() {
-    let mavie = with_notes(&FOUR[..2], &[1]);
+    let mavie = with_notes(&FOUR[..2]);
 
     let shown: Vec<_> = days(10).map(|day| shown(&mavie, &day)).collect();
 
@@ -115,32 +114,16 @@ fn two_notes_take_turns() {
 }
 
 #[test]
-fn strong_notes_come_up_more_often_and_the_others_still_come_up() {
-    let mavie = with_notes(&FOUR, &[3]);
-
-    let shown: Vec<_> = days(200).filter_map(|day| shown(&mavie, &day)).collect();
-    let count = |text| shown.iter().filter(|shown| *shown == text).count();
-
-    let [first, second, strong, fourth] = FOUR.map(count);
-    let most = first.max(second).max(fourth);
-    assert!(strong > most * 5 / 4, "{strong} times, others up to {most}");
-    assert!(first.min(second).min(fourth) >= 20);
-}
-
-#[test]
 fn nothing_the_owner_does_to_other_notes_changes_the_note_of_today() {
     // On many days, because one could be lucky.
     for day in days(30) {
-        let mut mavie = with_notes(&FOUR, &[]);
+        let mut mavie = with_notes(&FOUR);
         let before = shown(&mavie, &day);
         let today = id_of(&mavie.screen(&day), before.as_ref().unwrap());
         let other = FuelId(today.0 % 4 + 1);
 
         write(&mut mavie, &day, 5, "Dançar");
-        mavie.owner(&day, mark(FuelId(5), true));
         assert_eq!(shown(&mavie, &day), before);
-        mavie.owner(&day, mark(today, true));
-        mavie.owner(&day, mark(today, false));
         mavie.owner(&day, DeleteFuel(other));
         assert_eq!(shown(&mavie, &day), before);
         mavie.owner(&day, RestoreFuel(other));
@@ -150,13 +133,12 @@ fn nothing_the_owner_does_to_other_notes_changes_the_note_of_today() {
 
 #[test]
 fn every_day_differs_from_the_one_before_also_when_notes_come_and_go() {
-    let mut mavie = with_notes(&FOUR[..2], &[]);
+    let mut mavie = with_notes(&FOUR[..2]);
     let mut yesterday = shown(&mavie, "2026-12-24 12:00");
     for (id, day) in (3..).zip(days(60).skip(1)) {
         assert_ne!(shown(&mavie, &day), yesterday);
 
         write(&mut mavie, &day, id, &format!("Nota {id}"));
-        mavie.owner(&day, mark(FuelId(id - 1), true));
         // Some days that is the note of the day, and some days the one of yesterday.
         mavie.owner(&day, DeleteFuel(FuelId(id - 2)));
 
@@ -169,7 +151,7 @@ fn every_day_differs_from_the_one_before_also_when_notes_come_and_go() {
 
 #[test]
 fn an_edited_note_shows_its_new_text() {
-    let mut mavie = with_notes(&FOUR, &[]);
+    let mut mavie = with_notes(&FOUR);
     let day = "2026-12-27 12:00";
     let text = shown(&mavie, day).unwrap();
     let id = id_of(&mavie.screen(day), &text);
@@ -187,7 +169,7 @@ fn an_edited_note_shows_its_new_text() {
 #[test]
 fn a_deleted_note_is_replaced_by_one_that_stays_for_the_day() {
     for (yesterday, day) in days(30).zip(days(31).skip(1)) {
-        let mut mavie = with_notes(&FOUR, &[]);
+        let mut mavie = with_notes(&FOUR);
         let yesterday = shown(&mavie, &yesterday);
         let text = shown(&mavie, &day).unwrap();
         let id = id_of(&mavie.screen(&day), &text);
@@ -206,7 +188,7 @@ fn a_deleted_note_is_replaced_by_one_that_stays_for_the_day() {
 
 #[test]
 fn deleting_the_last_note_empties_the_space_until_there_is_one_again() {
-    let mut mavie = with_notes(&["Subir a serra"], &[]);
+    let mut mavie = with_notes(&["Subir a serra"]);
 
     mavie.owner("2026-12-24 12:00", DeleteFuel(FuelId(1)));
     assert_eq!(shown(&mavie, "2026-12-24 12:00"), None);
@@ -223,7 +205,7 @@ fn deleting_the_last_note_empties_the_space_until_there_is_one_again() {
 fn a_day_that_comes_again_on_a_trip_has_the_same_note() {
     // On many days, because one could be lucky.
     for day in 1..=28 {
-        let mut mavie = with_notes(&FOUR, &[]);
+        let mut mavie = with_notes(&FOUR);
         let (evening, night) = (
             format!("2027-01-{day:02} 21:00"),
             format!("2027-01-{day:02} 21:30"),

@@ -42,10 +42,6 @@ pub fn write_fuel(id: u64, text: &str) -> Action {
     Action::WriteFuel(draft)
 }
 
-pub fn mark(id: FuelId, strong: bool) -> Action {
-    Action::MarkFuel { id, strong }
-}
-
 /// Says how the owner ate on a day, such as `2026-12-24`.
 pub fn ate(day: &str, answer: MealAnswer) -> Action {
     let day = self::day(day);
@@ -122,15 +118,11 @@ pub fn sent_on(day: &str, steps: &[(&str, Action)]) -> Vec<(String, Push)> {
     sent
 }
 
-/// Mavie with these notes since the morning of 2026-12-24, of which the ids in `strong` are
-/// strong. The first note has the id 1.
-pub fn with_notes(texts: &[&str], strong: &[u64]) -> Mavie {
+/// Mavie with these notes since the morning of 2026-12-24. The first note has the id 1.
+pub fn with_notes(texts: &[&str]) -> Mavie {
     let mut mavie = Mavie::new();
     for (id, text) in (1..).zip(texts) {
         mavie.owner("2026-12-24 08:00", write_fuel(id, text));
-    }
-    for id in strong {
-        mavie.owner("2026-12-24 08:00", mark(FuelId(*id), true));
     }
     mavie
 }

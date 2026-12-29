@@ -340,21 +340,21 @@ test("water is nudged about only while the owner is behind, and leads to the bot
 
 test("a Comeback's push has the note of the home, and its nudges offer something small", async ({ mavie, pushService }) => {
   const fuel = [
-    { id: 1, text: "Dormir bem", strong: false },
-    { id: 2, text: "Subir a serra", strong: true },
+    { id: 1, text: "Dormir bem" },
+    { id: 2, text: "Subir a serra" },
   ];
   await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel });
   await openSubscribed(mavie, pushService);
   for (const time of ["10:30", "18:45", "18:55"]) await mavie.setUp(`${FRIDAY} ${time}`);
   const small = { title: "Vamos de pouquinho?", body: "Um episódio ou 10 minutos. Vale igual." };
   expect(pushService.texts.map(shownByPhone)).toMatchObject([
-    { title: "Vamos de pouquinho?", body: "“Subir a serra”" },
+    { title: "Vamos de pouquinho?", body: "“Dormir bem”" },
     small,
     { title: "Bora só dez minutos?", body: "“Dormir bem”" },
   ]);
   await tapOnPhone(mavie, pushService.texts[0]);
   await mavie.says("Que bom te ver!");
-  await expect(mavie.main.getByText("“Subir a serra”")).toBeVisible();
+  await expect(mavie.main.getByText("“Dormir bem”")).toBeVisible();
 
   // Without a note it has words of its own.
   await mavie.act({ delete_fuel: 1 });
@@ -367,7 +367,7 @@ test("a Comeback's push has the note of the home, and its nudges offer something
 });
 
 test("after two weeks one message a week comes, until the app is opened", async ({ mavie, pushService }) => {
-  const fuel = [1, 2].map((id) => ({ id, text: `Serra ${id}`, strong: true }));
+  const fuel = [1, 2].map((id) => ({ id, text: `Serra ${id}` }));
   await mavie.setUp(`${FRIDAY} 09:00`, { fuel });
   await openSubscribed(mavie, pushService);
   await expect.poll(async () => (await mavie.state()).last_used).toBe(FRIDAY);

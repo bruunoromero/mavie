@@ -20,7 +20,9 @@ npx wrangler dev --port 8790 --inspector-port 0 --persist-to .wrangler/e2e
 
 `npm run check` fills the folders that the server reads with a release build, in which no browser check can sign in, and puts the server's own build back at the end. So never run the two at once.
 
-WebKit needs `npx playwright install --with-deps webkit` once. It is the engine of iPhones without what iOS adds, so it knows their fields, focus, history and service worker, but not their gestures, keyboard or pushes: `pushes.spec.mjs` runs only in Chromium. What it can't do in a check is skipped there with `test.skip(browserName === "webkit", "why")`. What else is known about iPhones is in `docs/iphone.md`.
+For native WebKit, run `npm run setup:webkit` once. It runs Playwright's `install --with-deps webkit`, which needs administrator privileges for the system packages on Linux. On the Debian 13 Cloud image without those privileges, run `npm run setup:webkit:local`. It uses a small Debian container to download the shared libraries missing from that image and puts them alongside WebKit in `.tools/webkit-browsers`. After either setup, `npm run e2e:webkit` runs the browser and Wrangler on the host. Pass Playwright filters after `--`, for example `npm run e2e:webkit -- fuel.spec`.
+
+WebKit is the engine of iPhones without what iOS adds, so it knows their fields, focus, history and service worker, but not their gestures, keyboard or pushes: `pushes.spec.mjs` runs only in Chromium. What it can't do in a check is skipped there with `test.skip(browserName === "webkit", "why")`. What else is known about iPhones is in `docs/iphone.md`.
 
 When others work on the same computer, take another port, for the server and as `E2E_PORT`. Otherwise you would check their build.
 

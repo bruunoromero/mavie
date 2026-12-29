@@ -3,12 +3,12 @@
 
 use crate::common;
 
-use common::{Mavie, answer, is_about_another_habit, mark, set_day, with_notes, write_fuel};
+use common::{Mavie, answer, is_about_another_habit, set_day, with_notes, write_fuel};
 use mavie_rules::{
     Action::{CheckIn, DeleteFuel, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
-    Event::AlarmFired,
+    Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
     Message, Page,
@@ -136,19 +136,13 @@ fn note(mavie: &Mavie, local_time: &str) -> Option<String> {
 }
 
 #[test]
-fn it_leads_with_a_strong_note_or_any_if_none_is_strong() {
-    let three = ["Serra", "Praia", "Rir alto"];
-    for (strong, expected) in [(&[2][..], "Praia"), (&[3], "Rir alto"), (&[], "Serra")] {
-        let mavie = with_notes(&three, strong);
-        let led = note(&mavie, "2026-12-29 09:00");
-        assert_eq!(led.as_deref(), Some(expected), "{strong:?} are strong");
-    }
+fn it_can_offer_a_comeback_without_a_note() {
     assert_eq!(note(&new(), "2026-12-29 09:00"), None);
 }
 
 #[test]
 fn the_note_of_the_day_is_not_beside_it_and_its_own_note_is_nowhere_else() {
-    let mut mavie = with_notes(&["Serra"], &[]);
+    let mut mavie = with_notes(&["Serra"]);
     let of_day = |mavie: &Mavie, at: &str| {
         let screen = mavie.screen(at);
         screen.note_of_day(&mavie.now(at)).map(str::to_owned)
@@ -164,12 +158,13 @@ fn the_note_of_the_day_is_not_beside_it_and_its_own_note_is_nowhere_else() {
 }
 
 #[test]
-fn each_time_it_is_another_strong_note_and_the_same_all_day() {
-    let mut mavie = with_notes(&["Serra", "Praia", "Rir alto"], &[1, 3]);
+fn each_time_it_is_another_note_and_the_same_all_day() {
+    let mut mavie = with_notes(&["Serra", "Praia", "Rir alto"]);
     for (day, expected) in [
         ("2026-12-29", "Serra"),
-        ("2027-01-01", "Rir alto"),
-        ("2027-01-02", "Serra"),
+        ("2027-01-01", "Praia"),
+        ("2027-01-02", "Rir alto"),
+        ("2027-01-03", "Serra"),
     ] {
         for at in ["05:00", "09:00", "10:30", "19:15"] {
             let at = format!("{day} {at}");
@@ -181,16 +176,15 @@ fn each_time_it_is_another_strong_note_and_the_same_all_day() {
 
 #[test]
 fn todays_note_stays_whatever_the_owner_does_with_others() {
-    let mut mavie = with_notes(&["Serra", "Praia"], &[]);
+    let mut mavie = with_notes(&["Serra", "Praia"]);
 
-    mavie.owner("2026-12-29 09:00", mark(FuelId(2), true));
+    mavie.event("2026-12-29 09:00", AppOpened);
     assert_eq!(note(&mavie, "2026-12-29 09:01").as_deref(), Some("Serra"));
 
     // If it is deleted, another one takes its place, and stays too.
     mavie.owner("2026-12-29 09:02", DeleteFuel(FuelId(1)));
     assert_eq!(note(&mavie, "2026-12-29 09:02").as_deref(), Some("Praia"));
     mavie.owner("2026-12-29 09:03", write_fuel(3, "Rir alto"));
-    mavie.owner("2026-12-29 09:03", mark(FuelId(3), true));
     assert_eq!(note(&mavie, "2026-12-29 09:04").as_deref(), Some("Praia"));
 
     // The first note ever comes at once.
@@ -224,14 +218,14 @@ fn expected(pushes: &[(&str, Message, Option<&str>)]) -> Vec<(String, Message, O
 
 #[test]
 fn its_push_replaces_the_question_with_the_note_of_the_home_and_nudges_offer_little() {
-    let mut mavie = with_notes(&["Serra", "Praia"], &[2]);
+    let mut mavie = with_notes(&["Serra", "Praia"]);
     let led = note(&mavie, "2026-12-29 09:00");
-    assert_eq!(led.as_deref(), Some("Praia"));
+    assert_eq!(led.as_deref(), Some("Serra"));
 
     assert_eq!(
         pushes_of(&mut mavie, "2026-12-29"),
         expected(&[
-            ("10:30", Message::Comeback, Some("Praia")),
+            ("10:30", Message::Comeback, Some("Serra")),
             ("18:45", Message::NudgeComeback, None),
             // The notes in nudges take turns of their own.
             ("18:55", Message::NudgeComeback, Some("Serra")),
@@ -251,7 +245,7 @@ fn without_notes_the_push_comes_too() {
 #[test]
 fn a_long_note_is_shortened_only_in_the_push() {
     let long = "Subir a serra com eles ".repeat(20);
-    let mut mavie = with_notes(&[&long], &[]);
+    let mut mavie = with_notes(&[&long]);
 
     let sent = pushes_of(&mut mavie, "2026-12-29");
 

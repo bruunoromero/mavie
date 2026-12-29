@@ -15,7 +15,7 @@ use mavie_rules::{
 /// Mavie with these notes since the morning of 2026-12-24, and lunch picked on the 25th. The
 /// first note has the id 1.
 fn lunch_with_notes(texts: &[&str]) -> Mavie {
-    let mut mavie = with_notes(texts, &[]);
+    let mut mavie = with_notes(texts);
     mavie.owner("2026-12-25 09:00", pick(Lunch));
     mavie
 }

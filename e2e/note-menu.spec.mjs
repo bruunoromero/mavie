@@ -12,7 +12,7 @@ const MANY = Array.from({ length: 12 }, (_, i) => `Nota ${i}\n\nCom mais linhas.
 const scrolled = (mavie) => written(mavie).first().evaluate((it) => it.closest("main > div").scrollTop);
 
 const openNotes = async (mavie, texts = [NOTE]) => {
-  await mavie.openNotes(texts.map((text, id) => ({ id, text, strong: false })));
+  await mavie.openNotes(texts.map((text, id) => ({ id, text })));
   await expect(written(mavie)).toHaveCount(texts.length);
 };
 
@@ -107,7 +107,7 @@ test("scrolling, a tap and a second finger never open the menu", async ({ mavie,
 test("a note is copied as it was written, or Mavie says that it didn't work", async ({ mavie }) => {
   await mavie.allowClipboard();
   await openNotes(mavie);
-  const { text } = (await mavie.screen()).fuel[0].fuel;
+  const { text } = (await mavie.screen()).fuel[0];
   await button(mavie).tap();
   await item(mavie, "Copiar").tap();
   await expect(mavie.main.getByText("Pronto, copiei a nota.")).toBeVisible();

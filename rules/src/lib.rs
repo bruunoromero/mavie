@@ -57,7 +57,7 @@ pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
 pub use different_day::DifferentDay;
 use fuel::Notes;
-pub use fuel::{Fuel, FuelDraft, FuelId, FuelNote, FuelRefusal};
+pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
 use jiff::{
     Timestamp, Zoned,
@@ -147,12 +147,6 @@ pub enum Action {
     /// Adds a note, or changes the one with the same id if it still has the text that the
     /// draft started from. If not, it changes nothing.
     WriteFuel(FuelDraft),
-    /// Says whether a note is strong, one of those that hit hardest. It names the wanted
-    /// state instead of switching it, so that a repeated request changes nothing.
-    MarkFuel {
-        id: FuelId,
-        strong: bool,
-    },
     /// It can be brought back for at least 24 hours.
     DeleteFuel(FuelId),
     RestoreFuel(FuelId),
@@ -323,7 +317,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::GoOnVacation { back }) => vacation::go(&mut state, back, now),
         Event::Owner(Action::EndVacation) => vacation::end(&mut state, now),
         Event::Owner(Action::WriteFuel(draft)) => state.fuel.write(draft, now),
-        Event::Owner(Action::MarkFuel { id, strong }) => state.fuel.mark(id, strong),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
         Event::Owner(

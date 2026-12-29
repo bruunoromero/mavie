@@ -16,7 +16,7 @@ export const THURSDAY = "2026-12-24";
 export const LINE = "Subir a serra sem parar.";
 /** As the backend keeps them. */
 export const notes = (count) =>
-  Array.from({ length: count }, (_, id) => ({ id: id + 1, text: `${LINE} ${id + 1}`, strong: false }));
+  Array.from({ length: count }, (_, id) => ({ id: id + 1, text: `${LINE} ${id + 1}` }));
 
 /** Friday goes by the slot after work, at 19:00. */
 export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };

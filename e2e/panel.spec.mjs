@@ -165,7 +165,7 @@ test("a panel that must be higher glides there and back, with the picture", asyn
 });
 
 test("the panel glides for a Comeback's note, and for a save that failed", async ({ mavie }) => {
-  const fuel = [{ id: 2, text: LONG_NOTE, strong: true }];
+  const fuel = [{ id: 2, text: LONG_NOTE }];
   await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel });
   const page = await mavie.open();
   await mavie.says("Que bom te ver!");
@@ -327,7 +327,7 @@ test("with reduced motion everything is in its new place at once", async ({ mavi
 });
 
 test("all of it can be read and reached while the page scrolls, with normal and large text", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel: [{ id: 2, text: LONG_NOTE, strong: true }] });
+  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel: [{ id: 2, text: LONG_NOTE }] });
   const page = await mavie.open();
   for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);

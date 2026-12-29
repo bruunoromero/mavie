@@ -18,7 +18,7 @@ pub(crate) struct NudgeNotes(Turns);
 impl NudgeNotes {
     /// The words of the next one, if there is any.
     pub(crate) fn take_next(&mut self, notes: &Notes) -> Option<String> {
-        let next = self.0.next(notes.live().map(|(id, _)| id))?;
+        let next = self.0.next(notes.live())?;
         self.0.take(next, notes);
         notes.text(next).map(shorten)
     }
