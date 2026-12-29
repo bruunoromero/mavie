@@ -37,7 +37,7 @@ build_backend() {
 
 # Wrangler itself sets WRANGLER_COMMAND, to "dev" only for `wrangler dev`. That is the
 # only debug build, and the local login exists only in debug builds. The app is built for
-# speed there; CI checks the release app from `build-frontend` via MAVIE_PREBUILT.
+# speed there; CI checks the release app from `build` via MAVIE_PREBUILT.
 if [ "${MAVIE_ONLY:-}" = frontend ]; then
   if [ "${WRANGLER_COMMAND:-}" = dev ]; then
     build_frontend --release false --cargo-profile app-dev

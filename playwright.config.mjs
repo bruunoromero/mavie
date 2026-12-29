@@ -6,8 +6,9 @@ const port = process.env.E2E_PORT ?? "8790";
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  // Playwright takes half of the cores, which leaves some idle. CI has two, and nothing else to do.
-  workers: process.env.CI ? "100%" : "75%",
+  // Playwright takes half of the cores, which leaves some idle. CI has two vCPUs, and tests wait
+  // on Wrangler I/O and animations, so 3 workers keeps them busy without starving WebKit.
+  workers: process.env.CI ? 3 : "75%",
   forbidOnly: !!process.env.CI,
   timeout: 30_000 * (process.env.E2E_SLOWER ?? 1),
   // So many mean that the server can't be used, and each of the rest would take its whole time.
