@@ -97,11 +97,11 @@ What Mavie asks once a day, on every kind of day but those of a **Vacation**, at
 _Avoid_: Meal log, diet, food tracking
 
 **Fuel**:
-One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters. The owner marks the ones that hit hardest as **strong**; the app never decides that itself.
+One note from the owner to themselves about why they are doing this: a scene of their future self, or an honest line on why their health matters.
 _Avoid_: Motivation, quote, content, inspiration
 
 **Note of the Day**:
-The one **Fuel** note the home shows today. It is another one tomorrow, and strong ones come up more often.
+The one **Fuel** note the home shows today. It is another one tomorrow when there is more than one note.
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
@@ -117,7 +117,7 @@ Something to enjoy along the way, such as music, an episode, a podcast or an aud
 _Avoid_: Theme, motivation, reward, challenge
 
 **Comeback**:
-What Mavie does about a **Lapse**: strong **Fuel**, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
+What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
 _Avoid_: Restart, reset, penalty
 
 **Absence**:
@@ -129,7 +129,7 @@ The days from when the owner says that they are away until the day they said the
 _Avoid_: Holiday, break, pause, away mode
 
 **Weekly Message**:
-The one push a week in an **Absence**: Mavie is still there, with strong **Fuel** if there is any. It asks for nothing.
+The one push a week in an **Absence**: Mavie is still there, with a **Fuel** note if there is any. It asks for nothing.
 _Avoid_: Reminder, win-back, newsletter
 
 **Silent Hours**:

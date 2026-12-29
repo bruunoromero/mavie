@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::{Mavie, mark};
+use common::Mavie;
 use mavie_rules::{
     Action::{self, DeleteFuel, RestoreFuel, WriteFuel},
     Fuel, FuelDraft, FuelId,
@@ -36,22 +36,12 @@ fn edit(id: FuelId, from: &str, to: &str) -> Action {
     WriteFuel(change(id, from, to))
 }
 
-/// The text of the notes marked as strong, in the order of the list.
-fn strong(screen: &Screen) -> Vec<&str> {
-    screen
-        .fuel
-        .iter()
-        .filter(|entry| entry.strong)
-        .map(|entry| entry.fuel.text.as_str())
-        .collect()
-}
-
 /// The live notes as listed.
 fn listed(screen: &Screen) -> Vec<&str> {
     screen
         .fuel
         .iter()
-        .map(|entry| entry.fuel.text.as_str())
+        .map(|entry| entry.text.as_str())
         .collect()
 }
 
@@ -446,76 +436,14 @@ fn the_first_note_is_asked_for_only_while_there_is_none() {
 }
 
 #[test]
-fn a_note_marked_as_strong_stays_strong_in_its_place_until_unmarked() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
-    mavie.owner("2026-12-24 12:00", write(SECOND, "Brincar no chão"));
-    assert_eq!(strong(&mavie.screen("2026-12-24 12:00")), [""; 0]);
+fn previously_marked_notes_can_still_be_edited_and_restored() {
+    let mut mavie = Mavie::stored(r#"{"fuel":[{"id":1,"text":"Subir a serra","strong":true}]}"#);
+    let at = "2026-12-24 11:00";
+    assert_eq!(listed(&mavie.screen(at)), ["Subir a serra"]);
 
-    mavie.owner("2026-12-24 12:01", mark(FIRST, true));
-    let marked = mavie.screen("2027-03-01 11:00");
-    assert_eq!(strong(&marked), ["Subir a serra"]);
-    assert_eq!(listed(&marked), ["Brincar no chão", "Subir a serra"]);
-
-    mavie.owner("2027-03-01 11:00", mark(FIRST, false));
-    let unmarked = mavie.screen("2027-03-01 11:00");
-    assert_eq!(strong(&unmarked), [""; 0]);
-    assert_eq!(listed(&unmarked), ["Brincar no chão", "Subir a serra"]);
-}
-
-#[test]
-fn a_fresh_screen_tells_whether_a_lost_mark_was_saved() {
-    let mut mavie = Mavie::new();
-    let tapped = mavie.now("2026-12-25 03:59");
-    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
-    // Notes belong to no day, so the next day's screen tells as well.
-    let before = mavie.screen("2026-12-25 04:00");
-    assert!(before.lacks(&mark(FIRST, true), &tapped));
-    assert!(!before.lacks(&mark(FIRST, false), &tapped));
-
-    mavie.owner("2026-12-25 04:01", mark(FIRST, true));
-
-    let after = mavie.screen("2026-12-25 04:01");
-    assert!(!after.lacks(&mark(FIRST, true), &tapped));
-    assert!(after.lacks(&mark(FIRST, false), &tapped));
-}
-
-#[test]
-fn a_strong_note_stays_strong_when_edited_or_brought_back() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
-    mavie.owner("2026-12-24 11:01", mark(FIRST, true));
-
-    mavie.owner(
-        "2026-12-24 11:02",
-        edit(FIRST, "Subir a serra", "Subir a serra sem parar"),
-    );
-    assert_eq!(
-        strong(&mavie.screen("2026-12-24 11:02")),
-        ["Subir a serra sem parar"]
-    );
-
-    mavie.owner("2026-12-24 11:03", DeleteFuel(FIRST));
-    mavie.owner("2026-12-24 11:04", RestoreFuel(FIRST));
-    assert_eq!(
-        strong(&mavie.screen("2026-12-24 11:04")),
-        ["Subir a serra sem parar"]
-    );
-}
-
-#[test]
-fn marking_twice_or_marking_a_note_that_is_gone_changes_nothing_more() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 11:00", write(FIRST, "Subir a serra"));
-
-    mavie.owner("2026-12-24 11:01", mark(FIRST, true));
-    mavie.owner("2026-12-24 11:01", mark(FIRST, true));
-    mavie.owner("2026-12-24 11:01", mark(SECOND, true));
-    let marked = mavie.screen("2026-12-24 11:01");
-    assert_eq!(strong(&marked), ["Subir a serra"]);
-    assert_eq!(listed(&marked), ["Subir a serra"]);
-
-    mavie.owner("2026-12-24 11:02", mark(FIRST, false));
-    mavie.owner("2026-12-24 11:02", mark(FIRST, false));
-    assert_eq!(strong(&mavie.screen("2026-12-24 11:02")), [""; 0]);
+    mavie.owner(at, edit(FIRST, "Subir a serra", "Subir a serra sem parar"));
+    mavie.owner(at, DeleteFuel(FIRST));
+    assert_eq!(archived(&mavie.screen(at)), ["Subir a serra sem parar"]);
+    mavie.owner(at, RestoreFuel(FIRST));
+    assert_eq!(listed(&mavie.screen(at)), ["Subir a serra sem parar"]);
 }

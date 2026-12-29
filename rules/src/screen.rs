@@ -1,11 +1,10 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelId, FuelNote, FuelRefusal,
-    Habit, MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble,
-    Settings, State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown,
-    launch_sequence, nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation,
-    water,
+    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelId, FuelRefusal, Habit,
+    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings,
+    State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown, launch_sequence,
+    nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -29,7 +28,7 @@ pub struct Screen {
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
     /// The owner's live notes to themselves, newest first.
-    pub fuel: Vec<FuelNote>,
+    pub fuel: Vec<Fuel>,
     /// Recently deleted notes that can still be restored, newest first.
     pub deleted_fuel: Vec<Fuel>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
@@ -173,7 +172,7 @@ impl Screen {
     }
 
     pub(crate) fn notes(&self) -> impl Iterator<Item = &Fuel> {
-        self.fuel.iter().map(|entry| &entry.fuel)
+        self.fuel.iter()
     }
 
     /// Whether it is still about today. If not, it must not be shown any more.
@@ -187,10 +186,6 @@ impl Screen {
     pub fn lacks(&self, action: &Action, at: &Zoned) -> bool {
         match action {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
-            Action::MarkFuel { id, strong } => self
-                .fuel
-                .iter()
-                .any(|entry| entry.fuel.id == *id && entry.strong != *strong),
             Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
             Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
             Action::SetDay { day, kind } => self

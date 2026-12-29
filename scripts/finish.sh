@@ -45,9 +45,9 @@ if [[ " ${failed[*]} " == *" built"* ]]; then
 else
   run chromium npx playwright test --project=chromium
   if grep -rqsF mavie-debug-setup backend/build --include='*.wasm'; then
-    run webkit env MAVIE_PREBUILT=true npx playwright test --project=webkit
+    run webkit env MAVIE_PREBUILT=true npm run e2e:webkit
   else
-    run webkit npx playwright test --project=webkit
+    run webkit npm run e2e:webkit
   fi
 fi
 

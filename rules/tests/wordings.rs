@@ -57,7 +57,7 @@ fn each_message_says_all_it_can_before_it_repeats_itself() {
 
 #[test]
 fn the_words_that_messages_share_with_a_note_take_turns_of_their_own() {
-    let mut mavie = with_notes(&["Subir a serra"], &[]);
+    let mut mavie = with_notes(&["Subir a serra"]);
 
     let mut sent = sent(&mut mavie, &DAYS[..3]);
 
@@ -84,7 +84,7 @@ fn the_words_that_messages_share_with_a_note_take_turns_of_their_own() {
 
 #[test]
 fn a_message_with_a_title_of_its_own_above_a_note_has_one_turn_with_and_without() {
-    let mut mavie = with_notes(&["Subir a serra"], &[]);
+    let mut mavie = with_notes(&["Subir a serra"]);
     // Nobody checks in, so every day from the 29th on is in a Lapse.
     let picked = mavie.owner("2026-12-25 09:00", pick(Lunch));
 
@@ -249,7 +249,7 @@ fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
 /// What goes out by itself in weeks at these places, with a note or without any, each life by
 /// itself: in time, in a Lapse, with something smaller after Later, and until an Absence.
 fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
-    let mut mavie = with_notes(notes, &[]);
+    let mut mavie = with_notes(notes);
     mavie.choose_places("2026-12-24 09:00", choice);
     let mut lapsed = mavie.clone();
     let mut smaller = mavie.clone();

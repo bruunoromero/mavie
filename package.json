@@ -7,6 +7,8 @@
   "scripts": {
     "prepare": "[ -n \"${CI:-}\" ] || git config core.hooksPath scripts/hooks",
     "setup": "scripts/setup.sh",
+    "setup:webkit": "playwright install --with-deps webkit",
+    "setup:webkit:local": "bash scripts/setup-webkit-local.sh",
     "dev": "wrangler dev",
     "build": "scripts/build.sh",
     "check": "scripts/check.sh",
@@ -15,7 +17,7 @@
     "ci": "scripts/watch-ci.sh",
     "simulate": "scripts/simulate.sh",
     "e2e": "playwright test --project=chromium",
-    "e2e:webkit": "playwright test --project=webkit"
+    "e2e:webkit": "bash scripts/test-webkit.sh"
   },
   "devDependencies": {
     "@fontsource-variable/fredoka": "5.3.1",

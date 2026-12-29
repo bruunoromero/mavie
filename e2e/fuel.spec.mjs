@@ -13,16 +13,14 @@ test.beforeEach(async ({ mavie }) => {
   await field(mavie).fill(LINE);
 });
 
-test("a note is saved, marked, edited, deleted and brought back from toast or archive", async ({ mavie }) => {
+test("a note is saved, edited, deleted and brought back from toast or archive", async ({ mavie }) => {
   await mavie.tap("Salvar");
   await expect(written(mavie)).toHaveText([LINE]);
-  await mavie.tap("Forte");
-  await expect(mavie.button("Forte")).toHaveAttribute("aria-pressed", "true");
+  await expect(mavie.button("Forte")).toHaveCount(0);
   await mavie.pickForNote("Editar");
   await field(mavie).fill(`${LINE} Com vento. 💚`);
   await mavie.tap("Salvar");
   await expect(written(mavie)).toHaveText([`${LINE} Com vento. 💚`]);
-  await expect(mavie.button("Forte")).toHaveAttribute("aria-pressed", "true");
 
   // Deleting removes it immediately and offers an ephemeral undo toast above the dock.
   await mavie.pickForNote("Apagar");
@@ -69,13 +67,13 @@ test("a note changed elsewhere is not overwritten unasked", async ({ mavie }) =>
   await mavie.tap("Salvar");
   await mavie.pickForNote("Editar");
   const { fuel } = await mavie.screen();
-  const { id } = fuel[0].fuel;
+  const { id } = fuel[0];
   await mavie.act({ write_fuel: { id, text: "De outro aparelho.", original: LINE } });
   await field(mavie).fill("Daqui.");
   await mavie.tap("Salvar");
   await expect(mavie.main.getByText("Esta nota mudou enquanto você escrevia.")).toBeVisible();
   await expect(field(mavie)).toHaveValue("Daqui.");
-  expect((await mavie.screen()).fuel[0].fuel.text).toBe("De outro aparelho.");
+  expect((await mavie.screen()).fuel[0].text).toBe("De outro aparelho.");
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     await mavie.fits();

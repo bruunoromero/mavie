@@ -25,15 +25,11 @@ pub(crate) struct ComebackNotes {
 }
 
 impl ComebackNotes {
-    /// A strong note, or any if none is strong, and another one than the last time if there is
-    /// one.
+    /// The note kept for today, or the next live note in the rotation.
     fn on(&self, day: Date, notes: &Notes) -> Option<FuelId> {
         let kept = self.last.filter(|(of, id)| *of == day && notes.has(*id));
-        let strong = notes.live().filter(|(_, strong)| *strong);
-        let any = notes.live();
         kept.map(|(_, id)| id)
-            .or_else(|| self.turns.next(strong.map(|(id, _)| id)))
-            .or_else(|| self.turns.next(any.map(|(id, _)| id)))
+            .or_else(|| self.turns.next(notes.live()))
     }
 }
 

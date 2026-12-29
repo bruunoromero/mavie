@@ -90,7 +90,7 @@ CI runs this on every push, and deploys nothing that fails it: formatting, linti
 npm run e2e
 ```
 
-This opens the app in Chromium and goes through what matters most, with a time and data of its own for each check. CI runs both, and deploys nothing that fails one. The first time, it needs `npx playwright install chromium`. `npm run e2e:webkit` does the same in WebKit, the engine of iPhones, after `npx playwright install --with-deps webkit`. Neither can tell all that a real iPhone does. [`docs/agents/browser-checks.md`](docs/agents/browser-checks.md) says how to write one.
+This opens the app in Chromium and goes through what matters most, with a time and data of its own for each check. The first time, it needs `npx playwright install chromium`. CI runs the browser checks in WebKit, the engine of iPhones. To run them locally, use `npm run e2e:webkit` after `npm run setup:webkit`. On Debian 13 Cloud workspaces without administrator access, use `npm run setup:webkit:local` instead. [`docs/agents/browser-checks.md`](docs/agents/browser-checks.md) has setup and test-writing details.
 
 `npm run finish` runs all of the above, for a change that is done.
 

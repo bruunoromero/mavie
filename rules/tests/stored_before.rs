@@ -102,7 +102,13 @@ fn everything_the_owner_still_has_stays_as_it_was() {
             if CHANGED.contains(&name.as_str()) || name == "last_used" {
                 continue;
             }
-            assert_eq!(now[name], *before, "{name} of {}", owner.name);
+            let mut expected = before.clone();
+            if name == "fuel" {
+                for note in expected.as_array_mut().unwrap() {
+                    note.as_object_mut().unwrap().remove("strong");
+                }
+            }
+            assert_eq!(now[name], expected, "{name} of {}", owner.name);
         }
     }
 }
@@ -147,8 +153,7 @@ fn notes_now(list: &Value) -> Value {
     let entry = |entry: &Value| {
         let it = entry.get("note")?;
         Some(json!({
-            "fuel": { "id": it["id"], "text": it["text"] },
-            "strong": it["strong"],
+            "id": it["id"], "text": it["text"],
         }))
     };
     list.as_array().unwrap().iter().filter_map(entry).collect()

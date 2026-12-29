@@ -199,8 +199,8 @@ fn opening_the_app_again_the_same_day_changes_nothing_stored() {
 }
 
 #[test]
-fn it_carries_another_strong_note_each_week_the_one_that_the_home_shows() {
-    let mut mavie = with_notes(&["Serra", "Praia", "Rir alto", "Dormir bem"], &[1, 2, 3]);
+fn it_carries_another_note_each_week_the_one_that_the_home_shows() {
+    let mut mavie = with_notes(&["Serra", "Praia", "Rir alto", "Dormir bem"]);
     let open = mavie.event("2026-12-24 09:00", AppOpened);
     let mut wake = open.next_wake;
     let mut carried = Vec::new();
@@ -222,7 +222,7 @@ fn it_carries_another_strong_note_each_week_the_one_that_the_home_shows() {
         // On a day on which nothing goes out, no note has its turn.
         mavie.event(&next_day(at), PhoneSaved(PHONE));
     }
-    assert_eq!(carried, ["Rir alto", "Serra", "Praia"]);
+    assert_eq!(carried, ["Praia", "Rir alto", "Dormir bem"]);
 
     // Whoever opens it later that day finds the same.
     let note = home_note(&mavie, "2027-01-22 12:00");

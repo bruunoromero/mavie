@@ -5,7 +5,6 @@ use crate::{
     components::{
         Dock, Icon, IconButton, MainAction, Message, QuietAction, SettingsGroup, SettingsSection,
     },
-    flowers::Petals,
     fuel_drafts::Drafts,
     fuel_editor,
     i18n::*,
@@ -16,7 +15,7 @@ use crate::{
     setting_fields::{Changes, PickField},
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Fuel, FuelNote, Page, Screen, Setting, Sky};
+use mavie_rules::{Action, Fuel, Page, Screen, Setting, Sky};
 
 #[component]
 pub fn FuelList(
@@ -43,7 +42,7 @@ pub fn FuelList(
         notes
             .unwrap_or_default()
             .into_iter()
-            .map(|FuelNote { fuel, strong }| view! { <Note fuel strong backend menu /> })
+            .map(|fuel| view! { <Note fuel menu /> })
             .collect_view()
     };
     let archive_link = move || {
@@ -180,20 +179,12 @@ pub fn DeletedFuelList(backend: Backend) -> impl IntoView {
     }
 }
 
-/// A strong note stands out by its colour and its flower alone: a larger text would move the
-/// buttons under the finger that marks it.
 #[component]
-fn Note(fuel: Fuel, strong: bool, backend: Backend, menu: NoteMenu) -> impl IntoView {
+fn Note(fuel: Fuel, menu: NoteMenu) -> impl IntoView {
     let i18n = use_i18n();
-    let busy = backend.busy;
     let Fuel { id, text } = fuel;
-    // Tells the buttons of one note from those of the next.
+    // Connects each menu button to its note.
     let text_id = format!("fuel-{}", id.0);
-    let colors = if strong {
-        "bg-action text-on-action"
-    } else {
-        "bg-card"
-    };
 
     view! {
         <li
@@ -206,7 +197,7 @@ fn Note(fuel: Fuel, strong: bool, backend: Backend, menu: NoteMenu) -> impl Into
                 // Its picture lies above the rest then.
                 let unseen = if menu.is_open(id) { "opacity-0" } else { "" };
                 format!(
-                    "rounded-card px-4 pt-3.5 pb-1 transition-[color,background-color,scale] {colors} {slowly} {lifted} {unseen}",
+                    "rounded-card px-4 pt-3.5 pb-1 bg-card transition-[scale] {slowly} {lifted} {unseen}",
                 )
             }
             on:pointerdown=move |event| menu.press(&event, id)
@@ -216,18 +207,7 @@ fn Note(fuel: Fuel, strong: bool, backend: Backend, menu: NoteMenu) -> impl Into
             <p id=text_id.clone() class="wrap-anywhere whitespace-pre-wrap">
                 {text}
             </p>
-            <div class="mt-1 -mr-3.5 -ml-2.5 flex flex-wrap items-center justify-between">
-                // The name stays the same: `aria-pressed` tells whether it is on. It isn't
-                // really disabled while busy, or it would lose the focus with every change.
-                <QuietAction
-                    attr:aria-pressed=strong.to_string()
-                    attr:aria-describedby=text_id.clone()
-                    attr:aria-disabled=move || busy.get().to_string()
-                    label=t_string!(i18n, fuel.strong)
-                    on_tap=move |_| backend.act(Action::MarkFuel { id, strong: !strong })
-                >
-                    <StrongMark strong />
-                </QuietAction>
+            <div class="mt-1 -mr-3.5 flex justify-end">
                 <IconButton
                     attr:id=note_menu::button_id(id)
                     attr:aria-describedby=text_id
@@ -239,24 +219,6 @@ fn Note(fuel: Fuel, strong: bool, backend: Backend, menu: NoteMenu) -> impl Into
                 />
             </div>
         </li>
-    }
-}
-
-/// A flower in bloom, or only its outline.
-#[component]
-fn StrongMark(strong: bool) -> impl IntoView {
-    let (petals, middle) = if strong {
-        ("fill-mavie-body", "fill-action-edge")
-    } else {
-        ("fill-none stroke-current stroke-2", "fill-current")
-    };
-    view! {
-        <svg class="size-6" viewBox="-17 -20 34 36" aria-hidden="true">
-            <g class=petals>
-                <Petals />
-            </g>
-            <circle class=middle r="6" />
-        </svg>
     }
 }
 

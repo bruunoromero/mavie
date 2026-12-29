@@ -183,7 +183,7 @@ test.describe("signing in", () => {
 
 // Chromium selects nothing here for a finger that is held, so a mouse has to try.
 test("only what the owner writes can be selected", async ({ mavie }) => {
-  const fuel = [{ id: 1, text: LINE, strong: false }];
+  const fuel = [{ id: 1, text: LINE }];
   await mavie.setUp(`${FRIDAY} 15:00`, { fuel });
   const page = await mavie.open();
   const selected = () => page.evaluate(() => getSelection().toString().trim());

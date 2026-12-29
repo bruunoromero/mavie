@@ -1,14 +1,14 @@
 // The Comeback: after three Home Days without a check-in, a note of the owner and one tiny suggestion.
 import { FRIDAY, TEXT_SIZES, expect, movingAt, test } from "./mavie.mjs";
 
-const note = (id, text, strong) => ({ id, text, strong });
+const note = (id, text) => ({ id, text });
 /** Friday is the fifth Home Day in a row without a check-in. */
 const lapse = {
   remembers_since: "2026-12-18",
-  fuel: [note(1, "Dormir bem", false), note(2, "Subir a serra com eles", true)],
+  fuel: [note(1, "Subir a serra com eles"), note(2, "Dormir bem")],
 };
 
-test("it leads with a strong note, suggests something tiny, and ends with a check-in", async ({ mavie }) => {
+test("it leads with a Fuel note, suggests something tiny, and ends with a check-in", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`, lapse);
   const page = await mavie.open();
   await mavie.says("Que bom te ver!");
@@ -90,7 +90,7 @@ const PHONES = [[375, 748], [440, 880]];
 test("a long note leaves everything in its place across phone sizes", async ({ mavie }) => {
   const text = "Subir a serra com eles sem parar no caminho, e chegar lá em cima com fôlego para rir de tudo. ".repeat(5);
   // These come with the longest words of Mavie.
-  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home"), fuel: [note(1, text, true)] });
+  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home"), fuel: [note(1, text)] });
   const page = await mavie.open();
   await mavie.says("Que bom te ver!");
   await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
