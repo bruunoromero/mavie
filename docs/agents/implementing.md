@@ -26,6 +26,7 @@ In a worktree of your own:
 - Test first, through the public functions of `rules/`. That is the seam the owner agreed to; everything else is checked in the browser.
 - Where the ticket is silent, choose what fits `DESIGN.md` and the glossary, and say so in your report. If a decision you were given turns out wrong or impossible, report that instead of working around it.
 - The look to match is the prototype on the branch `prototype/companion`, which is never merged. Take values, shapes, motion and tone from it, not code. `DESIGN.md` and the ticket win where they differ.
+- A control is chosen and behaves as the Controls section of `DESIGN.md` says, the way the iPhone's own Settings do. When a change touches what the owner sees, answer the questions of "Does it look and behave like an iPhone?" in `CODING_STANDARDS.md` yourself before your report.
 
 ## Check
 

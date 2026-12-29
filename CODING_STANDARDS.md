@@ -28,6 +28,20 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 - For each new condition in `handle` that ignores an action, ask which screen could still offer it, and what the app says after that tap. "Combinado!" once followed an offer that had just been dropped.
 - Helpers that tests repeat go to `rules/tests/common/` or `e2e/mavie.mjs`.
 
+## Does it look and behave like an iPhone?
+
+For any change to what the owner sees, check the Controls section of `DESIGN.md` on purpose:
+
+- Is the control the one `DESIGN.md` names for its kind of value? Is a field that depends on a switch gone while the switch is off? Are group explanations in a `SettingsFooter` below the card, not inside `SettingsGroup`?
+- Does a label repeat across its section (heading and rows), or does VoiceOver read it twice?
+- Do a control's track, thumb, chevron, focus outline, or `on-sky` icon on `chrome` reach 3 to 1 in all four skies, sunset and night included?
+- Is every focus ring seen whole, and does focusing a keyboard-only header button leave neighbours unoverlapped and the header's height unchanged?
+- Does an action sheet start on its safe choice, keep Tab inside, close on Escape and return focus, hide its backdrop from VoiceOver, unmount its `backdrop-filter` layer while closed, and close (removing `inert`) when a tapped push replaces the page?
+- Are the words in a navigation bar short?
+- Does a control dim at once when the text rules it out, only after a delay while it waits, and does its transition include `opacity`?
+- In settings, do quick taps queue through `Changes` instead of being dropped while the backend is busy? Does a tap that would repeat an external side effect meet a real `disabled`?
+- Are any new facts about WebKit in `docs/iphone.md`, with how sure each is?
+
 ## Does it keep checks fast?
 
 - A new check in `e2e/` guards something only a browser can break, not a rule permutation already covered by `rules/tests/`.
