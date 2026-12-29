@@ -2,7 +2,7 @@
 
 use crate::{
     api::{ApiError, LOGIN_URL},
-    components::{MainAction, MainLink, Message, QuietAction},
+    components::{MainAction, MainLink, Message, QuietAction, Spinner},
     i18n::*,
     motion::Pose,
     problem::Problem,
@@ -31,7 +31,13 @@ pub fn NoScreen(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Some((title, lead)) = problem.and_then(|problem| problem.words(i18n)) else {
-        return view! { <Message title=t_string!(i18n, loading) /> }.into_any();
+        let title = view! {
+            <span class="inline-flex items-center gap-3">
+                <Spinner />
+                {t_string!(i18n, loading)}
+            </span>
+        };
+        return view! { <Message title /> }.into_any();
     };
     let label = t_string!(i18n, retry);
     let on_tap = move |_| retry.run(());

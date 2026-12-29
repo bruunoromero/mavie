@@ -1,12 +1,15 @@
 //! Where the owner writes a note.
 
 use crate::{
+    action_sheet::{ActionSheet, ActionSheetButton},
     app::Backend,
-    components::{MainAction, QuietAction},
+    components::{Icon, IconButton, MainAction, QuietAction},
     fuel_drafts::Drafts,
     i18n::*,
-    page_frame::PAGE_TITLE_ID,
+    page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
+    page_gestures::PageGestures,
     pages::Pages,
+    problem::ProblemCard,
 };
 use leptos::{
     html,
@@ -35,9 +38,24 @@ pub fn edit(fuel: &Fuel, drafts: Drafts, pages: Pages) {
 /// The text is not tied to anything the backend says, so the editor stays, with its cursor,
 /// while the screen is loaded again.
 #[component]
-pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoView {
+pub fn FuelEditor(
+    title: Signal<&'static str>,
+    is_covered: Memo<bool>,
+    has_screen: Memo<bool>,
+    retry: Callback<()>,
+    #[prop(into)] trouble: ViewFn,
+    drafts: Drafts,
+    backend: Backend,
+    pages: Pages,
+) -> impl IntoView {
     let i18n = use_i18n();
-    let Backend { screen, busy, .. } = backend;
+    let gestures = expect_context::<PageGestures>();
+    let Backend {
+        screen,
+        problem,
+        busy,
+        ..
+    } = backend;
     if untrack(|| drafts.open()).is_none() {
         drafts.write_new();
     }
@@ -48,6 +66,13 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
     Effect::new(move |_| {
         if let Some(input) = input.get() {
             take_keyboard(&input);
+        }
+    });
+
+    let confirm_discard = RwSignal::new(false);
+    Effect::new(move |_| {
+        if is_covered.get() {
+            confirm_discard.set(false);
         }
     });
 
@@ -62,10 +87,7 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
             Some(FuelRefusal::Changed | FuelRefusal::Deleted)
         )
     });
-    let cannot_save = move || {
-        let is_refused = refusal.get().is_some() && !is_overtaken.get();
-        busy.get() || is_refused || screen.with(Option::is_none)
-    };
+    let cannot_save = move || busy.get() || refusal.get().is_some() || screen.with(Option::is_none);
     let show_all = move || pages.replace(Page::Fuel);
     let save = move |_| {
         if is_overtaken.get_untracked() {
@@ -79,60 +101,134 @@ pub fn FuelEditor(drafts: Drafts, backend: Backend, pages: Pages) -> impl IntoVi
     };
     let cancel = move |_| {
         let is_changed = untrack(|| drafts.open()).is_some_and(|draft| draft.is_changed());
-        let question = t_string!(i18n, fuel.discard);
-        if !is_changed || window().confirm_with_message(question).unwrap_or(false) {
+        if is_changed {
+            confirm_discard.set(true);
+        } else {
             drafts.discard();
             show_all();
         }
     };
+    let discard = move |_| {
+        confirm_discard.set(false);
+        drafts.discard();
+        show_all();
+    };
+    let keep_draft = move |_| {
+        confirm_discard.set(false);
+        show_all();
+    };
+    let keep_editing = Callback::new(move |()| {
+        confirm_discard.set(false);
+        if let Some(input) = input.get_untracked() {
+            focus(&input);
+        }
+    });
 
-    let save_label = move || {
-        if is_overtaken.get() {
-            t_string!(i18n, fuel.save_anyway)
+    let save_class = move || {
+        if busy.get() {
+            "pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint disabled:opacity-40"
         } else {
-            t_string!(i18n, fuel.save)
+            "min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint transition duration-press active:opacity-60 disabled:opacity-40"
         }
     };
-    let leads_to_list = move || is_overtaken.get() || refusal.get() == Some(FuelRefusal::Full);
 
-    // Small enough to leave the buttons above the keyboard, also with something to say.
     view! {
-        // The text is only set once: setting it again would disturb dictation.
-        <textarea
-            id="fuel"
-            class="h-40 shrink-0 resize-none rounded-card border-2 border-line p-3.5 text-lead outline-none placeholder:text-ink/75 focus:border-action"
-            aria-labelledby=PAGE_TITLE_ID
-            node_ref=input
-            placeholder=t_string!(i18n, fuel.placeholder)
-            prop:value=text
-            on:input=move |event| drafts.type_text(event_target_value(&event))
-        ></textarea>
-        <p role="status" class="text-small text-pretty not-empty:pt-2">
-            {move || match refusal.get()? {
-                FuelRefusal::Blank => None,
-                FuelRefusal::TooLong => Some(t_string!(i18n, fuel.too_long)),
-                FuelRefusal::Full => Some(t_string!(i18n, fuel.full)),
-                FuelRefusal::Changed => Some(t_string!(i18n, fuel.changed)),
-                FuelRefusal::Deleted => Some(t_string!(i18n, fuel.gone)),
-            }}
-        </p>
-        <div class="-ml-2.5 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3">
-            <QuietAction label=t_string!(i18n, fuel.cancel) disabled=busy on_tap=cancel />
-            <div class="min-w-[min(--spacing(36),100%)]">
-                <MainAction
-                    label=Signal::derive(save_label)
-                    disabled=Signal::derive(cannot_save)
-                    on_tap=save
-                />
-            </div>
-        </div>
-        // The text stays, and so does the way back to it: writing or editing goes on with it.
-        <Show when=leads_to_list>
-            <QuietAction
-                label=t_string!(i18n, fuel.title)
-                on_tap=move |_| show_all()
+        <PageHeader class="flex items-center gap-1 px-3 pt-1 pb-1.5">
+            <button
+                class="pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-left font-medium"
+                disabled=busy
+                on:click=cancel
+            >
+                {t_string!(i18n, fuel.cancel)}
+            </button>
+            <h1
+                id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
+                class="min-w-0 flex-1 text-center text-lead font-semibold wrap-anywhere hyphens-auto"
+            >
+                {title}
+            </h1>
+            // Prevent mousedown from stealing focus from `#fuel` when a save fails.
+            <button
+                class=save_class
+                disabled=Signal::derive(cannot_save)
+                on:mousedown=move |event| event.prevent_default()
+                on:click=save
+            >
+                {t_string!(i18n, fuel.save)}
+            </button>
+            // What pulling the page down does, for VoiceOver and the keyboard.
+            <IconButton
+                attr:data-unseen="true"
+                class="shrink-0 not-focus-visible:sr-only"
+                icon=Icon::Close
+                label=t_string!(i18n, close)
+                on_tap=move |_| gestures.close_all()
             />
-        </Show>
+        </PageHeader>
+        <ProblemCard problem busy retry />
+        <PageBody is_covered has_screen to_top=None>
+            {move || trouble.run()}
+            // Tall enough to breathe now that Cancel/Save live in the header, while keeping
+            // refusal text and errors above the iPhone keyboard (~480px).
+            <textarea
+                id="fuel"
+                class="h-56 shrink-0 resize-none rounded-card border-2 border-line p-3.5 text-lead outline-none placeholder:text-ink/75 focus:border-action"
+                aria-labelledby=PAGE_TITLE_ID
+                node_ref=input
+                placeholder=t_string!(i18n, fuel.placeholder)
+                prop:value=text
+                on:input=move |event| drafts.type_text(event_target_value(&event))
+            ></textarea>
+            <p role="status" class="shrink-0 text-small text-pretty not-empty:pt-2">
+                {move || match refusal.get()? {
+                    FuelRefusal::Blank => None,
+                    FuelRefusal::TooLong => Some(t_string!(i18n, fuel.too_long)),
+                    FuelRefusal::Full => Some(t_string!(i18n, fuel.full)),
+                    FuelRefusal::Changed => Some(t_string!(i18n, fuel.changed)),
+                    FuelRefusal::Deleted => Some(t_string!(i18n, fuel.gone)),
+                }}
+            </p>
+            // The text stays, and so does the way back to it: writing or editing goes on with it.
+            <Show when=move || is_overtaken.get()>
+                <div class="mt-3 shrink-0 grid gap-2">
+                    <MainAction
+                        label=t_string!(i18n, fuel.save_anyway)
+                        disabled=busy
+                        on_tap=save
+                    />
+                    <div class="-ml-2.5 self-start">
+                        <QuietAction
+                            label=t_string!(i18n, fuel.title)
+                            on_tap=move |_| show_all()
+                        />
+                    </div>
+                </div>
+            </Show>
+            <Show when=move || refusal.get() == Some(FuelRefusal::Full)>
+                <div class="mt-2 -ml-2.5 shrink-0 self-start">
+                    <QuietAction
+                        label=t_string!(i18n, fuel.title)
+                        on_tap=move |_| show_all()
+                    />
+                </div>
+            </Show>
+        </PageBody>
+        <ActionSheet
+            open=confirm_discard
+            title=t_string!(i18n, fuel.discard)
+            cancel_label=t_string!(i18n, fuel.keep_editing)
+            on_cancel=keep_editing
+        >
+            <ActionSheetButton
+                label=t_string!(i18n, fuel.discard_action)
+                is_destructive=true
+                on_tap=discard
+            />
+            <ActionSheetButton
+                label=t_string!(i18n, fuel.keep_draft)
+                on_tap=keep_draft
+            />
+        </ActionSheet>
     }
 }
 

@@ -192,8 +192,10 @@ test("a day is flipped in the settings", async ({ mavie }) => {
   await mavie.setUp(`${THURSDAY} 12:00`);
   await mavie.open();
   await mavie.tap("Ajustes");
-  await mavie.main.getByRole("button", { name: "Sexta, 25/12 Em casa" }).tap();
-  await expect(mavie.main.getByRole("button", { name: "Sexta, 25/12 No escritório" })).toBeVisible();
+  const friday = mavie.main.getByLabel("Sexta, 25/12", { exact: true });
+  await expect(friday).toHaveValue("home");
+  await friday.selectOption({ label: "No escritório" });
+  await expect(friday).toHaveValue("office");
   await mavie.tap("Fechar");
   await mavie.says("Hoje é dia de escritório.");
   await mavie.passUntil(`${FRIDAY} 12:00`);

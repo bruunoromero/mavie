@@ -71,6 +71,11 @@
   --shadow-page: 0 0 0 1.5px var(--color-line), 0 0 30px rgb(0 0 0 / 0.22);
   /* What lies above the rest for a moment. */
   --shadow-lifted: 0 8px 28px rgb(0 0 0 / 0.25);
+  /* The thumb of an iOS switch. */
+  --shadow-thumb: 0 1px 3px rgb(0 0 0 / 0.25);
+
+  --blur-chrome: 8px;
+  --blur-dim: 6px;
 
   /* A note while it is held, and then above its menu. */
   --scale-lifted: 102%;
@@ -90,6 +95,7 @@
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
   --animate-lift: lift var(--transition-duration-slide) var(--ease-spring);
   --animate-slide-up: slide-up var(--transition-duration-slide) var(--ease-spring);
+  --animate-spin: spin 0.9s linear infinite;
 
   /* What flies in a celebration, to where `--fly-x`, `--fly-y` and `--fly-turn` say. All of
      it, with the longest delay, fits in `LASTS` in frontend/src/celebrations.rs. */
@@ -97,6 +103,12 @@
   --animate-glow: glow 1.2s ease-in-out both;
   --animate-flap: flap 220ms alternate infinite;
   --shadow-firefly: 0 0 12px 4px color-mix(in srgb, var(--color-firefly) 53%, transparent);
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 
   @keyframes fly {
     to {
@@ -204,6 +216,13 @@
   --color-ink: #17453b;
   --color-card: #dff0e2;
   --color-line: #c5dfcb;
+  --color-tint: #b83a14;
+  --color-destructive: #b42318;
+  --color-switch-off: #6e8b7a;
+  --color-switch-on: #17453b;
+  --color-switch-thumb: #fff;
+  --color-row-press: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --color-chrome: rgb(255 250 240 / 0.45);
   --color-wall: #cfe6d6;
   --color-floor: #c39468;
   --color-wood: #86583c;
@@ -231,6 +250,11 @@
     --color-ink: #17453b;
     --color-card: #fbe7c9;
     --color-line: #ead5b2;
+    --color-tint: #b43812;
+    --color-destructive: #b42318;
+    --color-switch-off: #8c7456;
+    --color-switch-on: #17453b;
+    --color-chrome: rgb(255 248 234 / 0.45);
     --color-wall: #f7dcb4;
     --color-floor: #c98f62;
     --color-wood: #8f5a3a;
@@ -254,6 +278,11 @@
     --color-ink: #3b2348;
     --color-card: #fcdccb;
     --color-line: #eec1ab;
+    --color-tint: #a83210;
+    --color-destructive: #a61c24;
+    --color-switch-off: #936961;
+    --color-switch-on: #3b2348;
+    --color-chrome: rgb(59 35 72 / 0.52);
     --color-wall: #94587e;
     --color-floor: #5a3658;
     --color-wood: #3b2348;
@@ -278,6 +307,12 @@
     --color-ink: #e9f3e6;
     --color-card: #1d424b;
     --color-line: #2f5a63;
+    --color-tint: #ff9d78;
+    --color-destructive: #ff8a80;
+    --color-switch-off: #628f99;
+    --color-switch-on: #35a685;
+    --color-row-press: color-mix(in srgb, var(--color-ink) 12%, transparent);
+    --color-chrome: rgb(233 243 230 / 0.14);
     --color-wall: #1f424d;
     --color-floor: #16303a;
     --color-wood: #0b1c23;

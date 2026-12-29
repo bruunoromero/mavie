@@ -6,7 +6,6 @@ const QUESTION = "Quando a gente se mexe hoje?";
 const WELCOME = "Que bom que você voltou!";
 const AWAY = { vacations: [{ from: FRIDAY, back: "2026-12-29" }] };
 const CANNOT_BE = "Esse dia não dá. Pode ser de amanhã até daqui a um ano.";
-const START = "Começar as férias";
 
 const field = (mavie) => mavie.main.getByLabel("Dia da volta", { exact: true });
 const backOn = async (mavie) => (await mavie.screen()).back_on;
@@ -18,9 +17,11 @@ test("it is turned on in the settings and ended on the home", async ({ mavie }) 
   await mavie.open();
   await mavie.says(QUESTION);
   await mavie.tap("Ajustes");
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "false");
+  await expect(field(mavie)).toHaveCount(0);
+  await mavie.switch("Em férias").tap();
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "true");
   await expect(field(mavie)).toHaveValue("2027-01-01");
-  await mavie.tap(START);
-  await expect(mavie.button("Já voltei")).toBeVisible();
   expect(await backOn(mavie)).toBe("2027-01-01");
 
   await mavie.tap("Fechar");
@@ -41,6 +42,7 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   await mavie.says(TITLE);
   await meetsAgain(mavie, "29 de dezembro");
   await mavie.tap("Ajustes");
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "true");
   await expect(field(mavie)).toHaveValue("2026-12-29");
   // Closing the page leaves the field too, and saves it.
   await field(mavie).fill("2027-01-05");
@@ -49,8 +51,9 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   expect(await backOn(mavie)).toBe("2027-01-05");
 
   await mavie.tap("Ajustes");
-  await mavie.tap("Já voltei");
-  await expect(mavie.button(START)).toBeVisible();
+  await mavie.switch("Em férias").tap();
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "false");
+  await expect(field(mavie)).toHaveCount(0);
   await mavie.tap("Fechar");
   await mavie.says(WELCOME);
 });
@@ -59,22 +62,23 @@ test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 14:00`);
   await mavie.open();
   await mavie.tap("Ajustes");
+  await mavie.switch("Em férias").tap();
+  await expect(field(mavie)).toHaveValue("2027-01-01");
   for (const day of [FRIDAY, "2027-12-26", ""]) {
     await field(mavie).fill(day);
-    // The tap leaves the field first, or an iPhone lets it stay there.
-    await mavie.tap(START);
+    await field(mavie).blur();
     await expect(mavie.objection).toContainText(CANNOT_BE);
     await expect(field(mavie)).toHaveValue(day);
-    expect(await backOn(mavie)).toBeNull();
+    expect(await backOn(mavie)).toBe("2027-01-01");
   }
   await mavie.tap("Deixar como está");
   await expect(mavie.objection).toHaveCount(0);
   await expect(field(mavie)).toHaveValue("2027-01-01");
 
   await field(mavie).fill("2027-12-25");
-  await mavie.button(START).evaluate((it) => it.click());
-  await expect(mavie.button("Já voltei")).toBeVisible();
-  expect(await backOn(mavie)).toBe("2027-12-25");
+  await field(mavie).blur();
+  await expect.poll(() => backOn(mavie)).toBe("2027-12-25");
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-disabled", "false");
   await field(mavie).fill(FRIDAY);
   await field(mavie).blur();
   await expect(mavie.objection).toContainText(CANNOT_BE);
@@ -82,15 +86,14 @@ test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {
 });
 
 test("a new build waits until the day back is saved", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 14:00`);
+  await mavie.setUp("2026-12-26 14:00", AWAY);
   const update = await openBeforeUpdate(mavie);
   await mavie.tap("Ajustes");
   await field(mavie).fill("2027-01-10");
-  await field(mavie).blur();
   await update();
   await mavie.page.clock.fastForward(1_000);
   expect(await mavie.page.evaluate(() => window.isOld === true)).toBe(true);
-  await mavie.tap(START);
+  await field(mavie).blur();
   await isUpdated(mavie);
   expect(await backOn(mavie)).toBe("2027-01-10");
 });

@@ -25,8 +25,7 @@ pub struct Changes {
     latest: StoredValue<Option<Setting>>,
     /// Whether a field holds something that they typed and didn't leave yet.
     is_typed: RwSignal<bool>,
-    /// Whether the field for the day back from a Vacation holds another one than what is saved. A
-    /// day that they only chose stays there until they start.
+    /// Whether the field for the day back from a Vacation holds an uncommitted or invalid date.
     is_day_open: RwSignal<bool>,
 }
 
@@ -127,7 +126,31 @@ impl Changes {
     }
 }
 
-pub const FIELD: &str = "min-h-11 min-w-0 rounded-card border-2 border-line bg-sheet px-3 text-right tabular-nums outline-none focus:border-ink";
+/// Borderless compact capsule for native iOS date and time pickers.
+pub const COMPACT_FIELD: &str = "min-h-11 min-w-0 rounded-card bg-sheet px-3 tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ink";
+
+/// Compact numeric text input inside a settings row.
+const NUMBER_FIELD: &str = "min-h-11 w-22 min-w-0 rounded-card bg-sheet px-3 text-right tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ink";
+
+/// Borderless native `<select>` styled as an iOS Settings pop-up button with room for its chevron.
+pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-none focus-visible:outline-2 focus-visible:outline-ink";
+
+/// Trailing up/down chevron for iOS pop-up buttons (`<select>`).
+#[component]
+pub fn PopUpChevron() -> impl IntoView {
+    view! {
+        <svg
+            class="pointer-events-none absolute top-1/2 right-0.5 size-4 -translate-y-1/2 fill-none stroke-current opacity-60"
+            viewBox="0 0 24 24"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
+        </svg>
+    }
+}
 
 /// A name and its field, which carries that name too: a `select` would add all its choices to it.
 /// Below them is what Mavie says if it can't be. `reset` puts back what is saved.
@@ -138,6 +161,7 @@ fn Field(
     about: Setting,
     changes: Changes,
     reset: impl Fn() + Copy + Send + 'static,
+    #[prop(default = None)] trailing: Option<AnyView>,
     children: Children,
 ) -> impl IntoView {
     let i18n = use_i18n();
@@ -195,7 +219,7 @@ fn Field(
         )
     };
     view! {
-        <FieldRow label place explanation>
+        <FieldRow label place explanation trailing>
             {children()}
         </FieldRow>
     }
@@ -204,18 +228,22 @@ fn Field(
 /// A name and its field, and below them what Mavie says about it, if anything.
 #[component]
 pub fn FieldRow(
-    label: &'static str,
+    label: impl IntoView + 'static,
     /// Where the focus goes when an answer to that goes away under the finger.
     place: NodeRef<html::Div>,
     explanation: impl Fn() -> Option<AnyView> + Send + 'static,
+    #[prop(default = None)] trailing: Option<AnyView>,
     children: Children,
 ) -> impl IntoView {
     view! {
-        <div node_ref=place tabindex="-1" class="py-1.5 outline-none">
-            <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span class="font-medium wrap-anywhere">{label}</span>
-                {children()}
-            </label>
+        <div node_ref=place tabindex="-1" class="px-4 py-1.5 outline-none">
+            <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <label class="flex min-h-11 min-w-0 grow flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span class="font-medium wrap-anywhere">{label}</span>
+                    {children()}
+                </label>
+                {trailing}
+            </div>
             <div role="alert">{explanation}</div>
         </div>
     }
@@ -275,7 +303,9 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
     /// Any value.
     example: T,
 ) -> impl IntoView {
+    let i18n = use_i18n();
     let field = NodeRef::<html::Input>::new();
+    let is_editing = RwSignal::new(false);
     let shown = move || saved.get().map(show).unwrap_or_default();
     let reset = move || {
         if let Some(field) = field.get_untracked() {
@@ -283,6 +313,7 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
         }
     };
     let save = move |event| {
+        is_editing.set(false);
         changes.is_typed.set(false);
         // Pages leave their field before they go (`leave_field`). Should one ever not, Chromium
         // still tells the field, but only once the rest is gone.
@@ -300,18 +331,44 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
             _ = field.blur();
         }
     };
+    let confirm = move |_| {
+        if let Some(field) = field.get_untracked() {
+            _ = field.blur();
+        }
+    };
+    let is_numeric = unit.is_some();
+    // Placed outside `<label>` so the label stays tied only to `<input>` and tapping OK blurs it.
+    let trailing = is_numeric.then(|| {
+        view! {
+            <Show when=move || is_editing.get()>
+                <button
+                    type="button"
+                    class="pressable min-h-11 min-w-11 rounded-card bg-sheet px-2.5 text-small font-semibold text-tint"
+                    on:mousedown=move |event| event.prevent_default()
+                    on:click=confirm
+                >
+                    {t_string!(i18n, targets.confirm)}
+                </button>
+            </Show>
+        }
+        .into_any()
+    });
     view! {
-        <Field label about=setting(example) changes reset>
+        <Field label about=setting(example) changes reset trailing>
             <span class="flex items-center gap-2">
                 <input
                     node_ref=field
-                    class=if unit.is_some() { format!("{FIELD} w-22") } else { FIELD.to_owned() }
+                    class=if is_numeric { NUMBER_FIELD } else { COMPACT_FIELD }
                     type=kind
                     aria-label=label
                     inputmode=unit.map(|_| "numeric")
                     autocomplete="off"
                     prop:value=shown
-                    on:input=move |_| changes.is_typed.set(true)
+                    on:focus=move |_| is_editing.set(true)
+                    on:input=move |_| {
+                        is_editing.set(true);
+                        changes.is_typed.set(true);
+                    }
                     on:blur=save
                     on:keydown=on_key
                 />
@@ -346,7 +403,7 @@ pub fn NumberField(
     view! { <Typed label kind="text" unit changes saved show parse setting example=0 /> }
 }
 
-/// One of a few values, each with its words.
+/// One of a few values, each with its words, styled as an iOS pop-up button.
 #[component]
 pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     label: &'static str,
@@ -386,15 +443,59 @@ pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     });
     view! {
         <Field label about changes reset>
-            <select
-                node_ref=field
-                class=format!("{FIELD} appearance-none")
-                aria-label=label
-                on:change=pick
-            >
-                {choices.collect_view()}
-            </select>
+            <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
+                <select
+                    node_ref=field
+                    class=POPUP_SELECT
+                    aria-label=label
+                    on:change=pick
+                >
+                    {choices.collect_view()}
+                </select>
+                <PopUpChevron />
+            </span>
         </Field>
+    }
+}
+
+/// A settings row with a native-proportioned iOS switch control. Only the switch itself toggles.
+#[component]
+pub fn SwitchRow(
+    label: &'static str,
+    #[prop(into)] is_on: Signal<bool>,
+    #[prop(into)] disabled: Signal<bool>,
+    on_toggle: impl FnMut(leptos::ev::MouseEvent) + 'static,
+) -> impl IntoView {
+    let track = move || {
+        if is_on.get() {
+            "relative block h-7.75 w-12.75 rounded-full bg-switch-on transition-colors duration-quick"
+        } else {
+            "relative block h-7.75 w-12.75 rounded-full bg-switch-off transition-colors duration-quick"
+        }
+    };
+    let thumb = move || {
+        if is_on.get() {
+            "absolute top-0.5 left-0.5 block size-6.75 translate-x-5 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
+        } else {
+            "absolute top-0.5 left-0.5 block size-6.75 translate-x-0 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
+        }
+    };
+    view! {
+        <div class="flex min-h-14 items-center justify-between gap-x-3 px-4 py-1.5">
+            <span class="font-medium wrap-anywhere" aria-hidden="true">{label}</span>
+            <button
+                class="pressable grid min-h-11 min-w-13 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
+                role="switch"
+                aria-label=label
+                aria-checked=move || is_on.get().to_string()
+                aria-disabled=move || disabled.get().to_string()
+                on:click=on_toggle
+            >
+                <span class=track>
+                    <span class=thumb />
+                </span>
+            </button>
+        </div>
     }
 }
 
@@ -420,38 +521,13 @@ pub fn SwitchField(
     let conflict = changes.conflict_about(setting(false));
     let explanation = move || {
         let (wanted, Conflict { clash, .. }) = conflict.get()?;
-        Some(view! { <p class="pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
-    };
-    let track = move || {
-        if is_on.get() {
-            "flex h-7 w-12 shrink-0 items-center justify-end rounded-full border-2 border-ink bg-ink px-1"
-        } else {
-            "flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-ink px-1"
-        }
-    };
-    let knob = move || {
-        if is_on.get() {
-            "size-4 rounded-full bg-card"
-        } else {
-            "size-4 rounded-full bg-ink"
-        }
+        Some(view! { <p class="px-4 pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
     };
     // Each tap would take the focus from a button that is really disabled.
-    let is_waiting = move || changes.backend.busy.get().to_string();
+    let disabled = Signal::derive(move || changes.backend.busy.get());
     view! {
         <div>
-            <button
-                class="pressable flex min-h-14 w-full items-center justify-between gap-x-3 py-2 text-left font-medium"
-                role="switch"
-                aria-checked=move || is_on.get().to_string()
-                aria-disabled=is_waiting
-                on:click=switch
-            >
-                <span class="wrap-anywhere">{label}</span>
-                <span class=track>
-                    <span class=knob />
-                </span>
-            </button>
+            <SwitchRow label is_on disabled on_toggle=switch />
             <div role="alert">{explanation}</div>
         </div>
     }

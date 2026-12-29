@@ -37,7 +37,8 @@ test("no page adds a step, and each leads back to where it was opened from", asy
   await page.locator("#fuel").fill(LINE);
   await reload();
   await isAt("/write_fuel", "Uma nota para você");
-  await mavie.tap("Voltar");
+  await mavie.tap("Cancelar");
+  await page.getByRole("dialog").getByRole("button", { name: "Manter rascunho", exact: true }).tap();
   await isAt("/fuel", "Suas notas");
   await mavie.tap("Escrever uma nota");
   await mavie.tap("Salvar");

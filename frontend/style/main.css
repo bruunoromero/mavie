@@ -59,6 +59,34 @@
   @apply transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
 }
 
+/* Full-bleed row press feedback for inset-grouped list rows and menus. */
+@utility pressable-row {
+  @apply transition-[color,background-color,opacity] duration-press active:bg-row-press disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
+}
+
+/* Leading-inset dividers between rows of an inset-grouped list, flush to the trailing edge. */
+@layer components {
+  .grouped-list > * + * {
+    position: relative;
+  }
+
+  .grouped-list > * + *::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 1rem;
+    height: 1px;
+    background: var(--color-line);
+    pointer-events: none;
+  }
+
+  /* WebKit needs `text-align-last: right` so shorter selected options sit flush to the chevron. */
+  .popup-select {
+    text-align-last: right;
+  }
+}
+
 /* For everything, so that no component has to think of it. */
 @media (prefers-reduced-motion: reduce) {
   *,

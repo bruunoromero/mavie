@@ -1,5 +1,5 @@
 // The owner's own words must never get lost.
-import { FRIDAY, LINE, expect, test } from "./mavie.mjs";
+import { FRIDAY, LINE, TEXT_SIZES, expect, test } from "./mavie.mjs";
 
 const written = (mavie) => mavie.main.locator("ul li > p");
 const field = (mavie) => mavie.page.locator("#fuel");
@@ -61,6 +61,10 @@ test("a note changed elsewhere is not overwritten unasked", async ({ mavie }) =>
   await expect(mavie.main.getByText("Esta nota mudou enquanto você escrevia.")).toBeVisible();
   await expect(field(mavie)).toHaveValue("Daqui.");
   expect((await mavie.screen()).fuel[0].note.fuel.text).toBe("De outro aparelho.");
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    await mavie.fits();
+  }
   await mavie.tap("Salvar mesmo assim");
   await expect(written(mavie)).toHaveText(["Daqui."]);
 });
@@ -83,4 +87,63 @@ test("a new day or a failed save leaves the cursor in the note", async ({ mavie 
   await expect(field(mavie)).toBeFocused();
   await expect(field(mavie)).toHaveValue(`${LINE} Quero subir.`);
   expect(await mavie.page.evaluate(() => window.left)).toBe(0);
+});
+
+test("cancelling an edited note offers discarding, keeping the draft, or staying", async ({ mavie }) => {
+  const sheet = mavie.page.getByRole("dialog");
+  const choice = (name) => sheet.getByRole("button", { name, exact: true });
+  const choose = (name) => choice(name).tap();
+
+  await mavie.tap("Cancelar");
+  await expect(sheet).toBeVisible();
+  // Focus lands on the safe cancel choice, and Tab cycles within the sheet.
+  await expect(choice("Continuar editando")).toBeFocused();
+  await mavie.page.keyboard.press("Tab");
+  await expect(choice("Descartar")).toBeFocused();
+  await mavie.page.keyboard.press("Tab");
+  await expect(choice("Manter rascunho")).toBeFocused();
+  await mavie.page.keyboard.press("Tab");
+  await expect(choice("Continuar editando")).toBeFocused();
+  await mavie.page.keyboard.press("Shift+Tab");
+  await expect(choice("Manter rascunho")).toBeFocused();
+  await mavie.page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(field(mavie)).toBeFocused();
+
+  await mavie.tap("Cancelar");
+  await choose("Continuar editando");
+  await expect(sheet).toHaveCount(0);
+  await expect(field(mavie)).toBeFocused();
+  await expect(field(mavie)).toHaveValue(LINE);
+
+  await mavie.tap("Cancelar");
+  await choose("Manter rascunho");
+  await expect(sheet).toHaveCount(0);
+  await mavie.tap("Escrever uma nota");
+  await expect(field(mavie)).toHaveValue(LINE);
+
+  await mavie.tap("Cancelar");
+  await expect(sheet).toBeVisible();
+  await mavie.tapPush("settings");
+  await expect(sheet).toHaveCount(0);
+  await expect(mavie.frame).not.toHaveAttribute("inert", "");
+  await mavie.says("Ajustes");
+
+  await mavie.tap("Fechar");
+  await mavie.tap("Suas notas");
+  await mavie.tap("Escrever uma nota");
+  await expect(field(mavie)).toHaveValue(LINE);
+  await mavie.tap("Cancelar");
+  await choose("Descartar");
+  await expect(sheet).toHaveCount(0);
+  await mavie.tap("Escrever uma nota");
+  await expect(field(mavie)).toHaveValue("");
+});
+
+test("the note editor fits the smallest iPhone with normal and large text", async ({ mavie }) => {
+  await mavie.pageRests();
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    await mavie.fits();
+  }
 });

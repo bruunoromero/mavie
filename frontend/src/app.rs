@@ -56,6 +56,7 @@ fn Root() -> impl IntoView {
     } = backend;
     let notifications = Notifications::new();
     let pages = Pages::new();
+    provide_context(pages);
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
@@ -238,27 +239,6 @@ fn Root() -> impl IntoView {
         let trouble = shown_trouble.get().is_some();
         trouble.then(|| view! { <div class="mb-3 shrink-0">{trouble_view}</div> })
     };
-    let page_view = move |page, is_covered| {
-        // The editor is apart from what the backend says.
-        let content = if page == Page::WriteFuel {
-            view! { <FuelEditor drafts backend pages /> }.into_any()
-        } else {
-            (move || page_content(page)).into_any()
-        };
-        // Without a screen, only the editor has something else to show.
-        let has_content = move || page == Page::WriteFuel || has_screen.get();
-        let problem = Signal::derive(move || problem.get().filter(|_| has_content()));
-        // A new note is at the top of the list.
-        let to_top = (page == Page::Fuel).then_some(drafts.added);
-        view! {
-            <ProblemCard problem busy retry />
-            <PageBody is_covered has_screen to_top>
-                {page_trouble_view}
-                {content}
-            </PageBody>
-        }
-        .into_any()
-    };
     // It outlives the draft, for as long as the editor is seen to go.
     let is_new_note = Memo::new(move |was_new: Option<&bool>| match drafts.open() {
         Some(draft) => draft.is_new(),
@@ -274,6 +254,35 @@ fn Root() -> impl IntoView {
             Page::WriteFuel => t_string!(i18n, fuel.edit_title),
             Page::Times => t_string!(i18n, times.title),
         })
+    };
+    let page_view = move |page, is_covered| {
+        // The editor owns its header and stays mounted apart from what the backend says.
+        if page == Page::WriteFuel {
+            return view! {
+                <FuelEditor
+                    title=page_title(page)
+                    is_covered
+                    has_screen
+                    retry
+                    trouble=page_trouble_view
+                    drafts
+                    backend
+                    pages
+                />
+            }
+            .into_any();
+        }
+        let problem = Signal::derive(move || problem.get().filter(|_| has_screen.get()));
+        // A new note is at the top of the list.
+        let to_top = (page == Page::Fuel).then_some(drafts.added);
+        view! {
+            <ProblemCard problem busy retry />
+            <PageBody is_covered has_screen to_top>
+                {page_trouble_view}
+                {move || page_content(page)}
+            </PageBody>
+        }
+        .into_any()
     };
 
     view! {

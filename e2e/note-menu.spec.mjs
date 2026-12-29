@@ -140,7 +140,8 @@ test("the menu brings up the keyboard, and goes on with an unfinished edit", asy
   await expect(field).toBeFocused();
   expect(await mavie.page.evaluate(() => window.focusedByTap)).toBe("TEXTAREA");
   await mavie.page.keyboard.type("E mais.");
-  await mavie.tap("Voltar");
+  await mavie.tap("Cancelar");
+  await mavie.page.getByRole("dialog").getByRole("button", { name: "Manter rascunho", exact: true }).tap();
   await button(mavie).tap();
   await item(mavie, "Continuar editando").tap();
   await expect(field).toHaveValue(/E mais\.$/);

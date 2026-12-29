@@ -402,14 +402,16 @@ pub fn Home(
         >
             <Scene sky pose place flowers celebration=celebrations.playing is_covered picture>
                 <Show when=move || has_icons.get()>
-                    // The last drawing ends where the content of the panel does.
-                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-1.75 flex gap-1 text-on-sky">
+                    // Keeps clear of Mavie's waving arm on 375px phones while padding the chrome.
+                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1.5 text-on-sky">
                         <IconButton
+                            class="bg-chrome backdrop-blur-chrome"
                             icon=Icon::Notes
                             label=t_string!(i18n, fuel.title)
                             on_tap=move |_| pages.open(Page::Fuel)
                         />
                         <IconButton
+                            class="bg-chrome backdrop-blur-chrome"
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
                             on_tap=move |_| pages.open(Page::Settings)
