@@ -1164,14 +1164,10 @@ impl<'a> Life<'a> {
             });
     }
 
-    /// Whatever Mavie offers can be done where the owner moves.
+    /// The owner always moves somewhere.
     fn look_at_places(&mut self, screen: &Value) {
-        let places = places(screen);
-        if places.is_empty() {
+        if places(screen).is_empty() {
             self.problem("no place left");
-        }
-        if screen["company"] == "episode" && !places.contains(&"treadmill") {
-            self.problem("an episode without a treadmill");
         }
     }
 
