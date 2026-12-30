@@ -168,6 +168,8 @@ enum Doing {
     SetBack,
     /// Says that the next set of a Workout is done, if one runs that has any left.
     Track,
+    /// Takes back the last thing that made the day count.
+    Undo,
 }
 
 struct Step {
@@ -259,6 +261,7 @@ impl Owner {
                     }
                     // Long after it began, or for the second time.
                     5..=7 => end_workout(&mut dice, id, day),
+                    8 => Doing::Undo,
                     _ => Doing::Opened,
                 }
             } else if stays && dice.percent(15) {
@@ -379,6 +382,11 @@ fn with_set(screen: &Value) -> Option<Value> {
     let mut sets = sets.flat_map(|it| it["sets"].as_array_mut().unwrap());
     *sets.find(|it| it.is_null())? = json!({ "count": 7 });
     Some(workout)
+}
+
+/// The last thing that made the day of `screen` count.
+fn last_counted(screen: &Value) -> Option<&Value> {
+    screen.get("counted")?.as_array()?.last()
 }
 
 /// Finishes or discards it.
@@ -647,6 +655,11 @@ impl Doing {
                 event(json!({ "set": { "movement_target": days } }))
             }
             Self::AnswerTwoDays(_) => Event::AppOpened,
+            Self::Undo => match last_counted(screen) {
+                Some(it) if it == "check_in" => event(json!({ "undo_check_in": "movement" })),
+                Some(it) => event(json!({ "undo_workout": it["workout"]["id"] })),
+                None => Event::AppOpened,
+            },
             Self::Track => with_set(screen).map_or(Event::AppOpened, |workout| {
                 event(json!({ "save_workout": workout }))
             }),
@@ -939,8 +952,33 @@ struct Life<'a> {
 
 struct Training {
     id: u64,
+    day: Date,
+    has_sets: bool,
     ends: Timestamp,
     day_ends: Timestamp,
+}
+
+impl Training {
+    /// The one that ran when another version took over.
+    fn stored(state: &str) -> Option<Self> {
+        let state: Value = serde_json::from_str(state).unwrap();
+        let mut all = state.get("workouts")?.as_array()?.iter();
+        let it = all.find(|it| it["finished"].is_null())?;
+        let time = |name: &str| it[name].as_str().map(|it| it.parse::<Timestamp>().unwrap());
+        let day_ends = time("day_ends")?;
+        let last = time("tracked").or(time("started"))?;
+        let has_sets = it.get("exercises").is_some_and(|exercises| {
+            let mut exercises = exercises.as_array().unwrap().iter();
+            exercises.any(|it| it["sets"].as_array().unwrap().iter().any(Value::is_object))
+        });
+        Some(Self {
+            id: it["id"].as_u64()?,
+            day: it["day"].as_str()?.parse().ok()?,
+            has_sets,
+            ends: day_ends.min(last + SignedDuration::from_hours(3)),
+            day_ends,
+        })
+    }
 }
 
 impl<'a> Life<'a> {
@@ -958,6 +996,7 @@ impl<'a> Life<'a> {
         let state = from.as_ref().map_or_else(State::default, |from| {
             serde_json::from_str(&from.state).expect("a new version reads what an old one stored")
         });
+        let workout = from.as_ref().and_then(|from| Training::stored(&from.state));
         let review = from.is_none().then(|| Review::new(day_of(start)));
         let mut life = Self {
             owner,
@@ -969,7 +1008,7 @@ impl<'a> Life<'a> {
             came: BTreeMap::new(),
             set: BTreeMap::new(),
             vacations: BTreeMap::new(),
-            workout: None,
+            workout,
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
@@ -1036,8 +1075,33 @@ impl<'a> Life<'a> {
         }
     }
 
+    /// A Workout that the owner forgot counts from its end, whether or not the alarm came.
+    fn forget_workout(&mut self) {
+        let now = self.now.timestamp();
+        let Some(over) = self.workout.take_if(|it| it.ends <= now) else {
+            return;
+        };
+        let shown = screen_json(&self.state, &self.now);
+        let is_today = over.day == day_of(&self.now);
+        if over.has_sets {
+            self.totals.count("forgotten Workouts that count");
+            if let Some(review) = &mut self.review {
+                review.moved.insert(over.day);
+            }
+            if is_today && shown["checked_in"] != true {
+                self.problem("a forgotten Workout with sets that doesn't count");
+            }
+        } else if shown["counted"]
+            .to_string()
+            .contains(&format!("\"id\":{},", over.id))
+        {
+            self.problem("a forgotten Workout without sets that counts");
+        }
+    }
+
     fn alarm(&mut self) {
         self.note("alarm");
+        self.forget_workout();
         let pushes = self.handle(Event::AlarmFired);
         let shown = screen(&self.state, &self.now);
         let after = serde_json::to_value(&shown).unwrap();
@@ -1068,6 +1132,7 @@ impl<'a> Life<'a> {
             }
         }
         self.now = step.at.clone();
+        self.forget_workout();
         let today = day_of(&self.now);
         self.eventful.insert(today);
         if step.doing.is_use() {
@@ -1098,6 +1163,7 @@ impl<'a> Life<'a> {
             let ends = self.now.timestamp() + SignedDuration::from_hours(3);
             let workout = self.workout.as_mut().unwrap();
             workout.ends = ends.min(workout.day_ends);
+            workout.has_sets = true;
             self.totals.count("sets tracked");
         }
         let pushes = self.handle(event);
@@ -1105,6 +1171,15 @@ impl<'a> Life<'a> {
         let after = serde_json::to_value(&shown).unwrap();
         self.look_at_places(&after);
         self.look_at_review(&shown, &after, step.doing.is_use());
+        if matches!(step.doing, Doing::Undo) && last_counted(&before).is_some() {
+            let counted = |screen: &Value| screen["counted"].as_array().unwrap().clone();
+            let (mut left, now) = (counted(&before), counted(&after));
+            left.pop();
+            if left != now || after["checked_in"] == left.is_empty() {
+                self.problem("undoing that takes back something else");
+            }
+            self.totals.count("undone");
+        }
         if let Some(before) = before_setting {
             self.check_setting(&before, &after);
         }
@@ -1344,6 +1419,8 @@ impl<'a> Life<'a> {
             let forgotten = self.now.timestamp() + SignedDuration::from_hours(3);
             self.workout = Some(Training {
                 id,
+                day: day_of(&self.now),
+                has_sets: false,
                 ends: forgotten.min(day_ends),
                 day_ends,
             });

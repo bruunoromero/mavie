@@ -1,12 +1,12 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit,
-    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
-    RoutineChange, RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, day_of, days,
-    days_moved, fuel, later, later::LaterShown, nudges, own_exercises, proposal, routine,
-    sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water, workout,
-    workout::RunningWorkout,
+    Action, Answer, Celebration, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
+    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
+    RoutineChange, RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, counted,
+    counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
+    own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot,
+    vacation, water, workout, workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,8 @@ pub struct Screen {
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
+    /// What makes today count. When it can be taken back is up to [`Screen::undo`].
+    pub(crate) counted: Vec<Counted>,
     /// When to show it is up to [`Screen::workout`].
     pub(crate) workout: Option<RunningWorkout>,
     /// Whether pushes no longer reach the phone that last asked for them.
@@ -123,11 +125,17 @@ impl Screen {
     }
 
     /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was
-    /// saved. Only a check-in is celebrated, only on its day and never long after it.
+    /// saved. Only what made its day count is celebrated, only on that day and never long after it.
     pub fn celebration(&self, action: &Action, at: &Zoned, now: &Zoned) -> Option<Celebration> {
         let is_celebrated = match action {
-            Action::CheckIn(habit) => *habit == self.habit && self.is_for(at),
-            Action::FinishWorkout { day, .. } => *day == self.day && self.is_for(at),
+            Action::CheckIn(habit) => {
+                *habit == self.habit
+                    && self.is_for(at)
+                    && self.counted.first() == Some(&Counted::CheckIn)
+            }
+            Action::FinishWorkout { id, day } => {
+                *day == self.day && self.is_for(at) && self.began_with_workout(*id)
+            }
             _ => false,
         };
         let is_in_time = now.duration_since(at) <= CELEBRATED_WITHIN;
@@ -135,9 +143,14 @@ impl Screen {
             .filter(|_| is_celebrated && is_in_time)
     }
 
-    /// How today's check-in was celebrated, for as long as there is one.
+    /// How it was celebrated that today counts, for as long as it does. A Workout that ended by
+    /// itself wasn't.
     pub fn todays_celebration(&self) -> Option<Celebration> {
-        self.last_celebration.filter(|_| self.checked_in)
+        let was_celebrated = match self.counted.first()? {
+            Counted::CheckIn => true,
+            Counted::Workout { was_forgotten, .. } => !was_forgotten,
+        };
+        self.last_celebration.filter(|_| was_celebrated)
     }
 
     /// Why `draft` can't be saved as it is now, or `None` if it can.
@@ -246,10 +259,13 @@ impl Screen {
                 .as_ref()
                 .is_some_and(|it| it.id == saved.id && it.exercises == saved.exercises),
             _ if !self.is_for(at) => false,
-            // Another one that runs, or a check-in, says why this one doesn't.
-            Action::StartWorkout { .. } => self.workout.is_none() && !self.checked_in,
+            // Another one that runs says why this one doesn't.
+            Action::StartWorkout { id, .. } => self.workout.is_none() && !self.counts_workout(*id),
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
-            Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
+            Action::UndoCheckIn(habit) => {
+                *habit == self.habit && self.counted.contains(&Counted::CheckIn)
+            }
+            Action::UndoWorkout(id) => self.counts_workout(*id),
             Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
             // These hide a Later, so nothing proves that it is missing.
@@ -297,12 +313,18 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
+    // Its alarm can be late.
+    let mut state = state.clone();
+    workout::end_forgotten(&mut state, now);
+    let state = &state;
     let habit = Habit::Movement;
+    let counted = counted::on(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
         habit,
-        checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
+        checked_in: !counted.is_empty(),
+        counted,
         workout: workout::shown(state),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.notes(),

@@ -9,8 +9,10 @@ use crate::{
         ActionPair, Choice, HeaderDismiss, Icon, IconButton, MainAction, Message, QuietAction,
         ShortChoices, UndoPill,
     },
+    confirmation::{Confirmation, ConfirmationButton},
     flowers::{FlowersInWords, Petals, opened_in_words},
     foot::Foot,
+    fuel_editor::focus,
     i18n::*,
     meals::{self, MealsSheet},
     motion::Pose,
@@ -32,12 +34,12 @@ use jiff::{
     Zoned,
     civil::{Date, Time},
 };
-use leptos::prelude::*;
+use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, Mood, MovementPlace,
     MovementSlot, Page, PushTrouble, RunningWorkout, Screen, Situation, Sky, SlotTimes, Suggestion,
-    day_of,
+    Undo, day_of,
 };
 
 /// What the panel is about.
@@ -46,7 +48,7 @@ enum Subject {
     Welcome,
     /// Still loading, if there is no problem.
     NoScreen(Option<Problem>),
-    Today(Today),
+    Today(Box<Today>),
 }
 
 /// What the owner asked the panel for, in place of what the situation says. Any other
@@ -123,6 +125,8 @@ struct Today {
     workout_routine: Option<String>,
     /// How the check-in was celebrated, if there is one.
     celebration: Option<Celebration>,
+    /// What can be taken back, if anything made the day count.
+    undo: Option<Undo>,
     /// The flower that it opened.
     opened: Option<InBloom>,
     problem: Option<Problem>,
@@ -165,12 +169,15 @@ pub fn Home(
         meals.get()
     });
     let is_meals_open = Memo::new(move |_| active_meals.get().is_some());
-    let wants_start = RwSignal::new(false);
+    // Whether today counted when the owner asked for the sheet. It closes once that changes.
+    let wants_start = RwSignal::new(None::<bool>);
     let is_starting = Memo::new(move |_| {
         time.track();
-        let can_start = |screen: &Screen| screen.can_start_workout(&now());
+        let can_start = |screen: &Screen| {
+            wants_start.get() == Some(screen.checked_in) && screen.can_start_workout(&now())
+        };
         let can_start = screen.with(|screen| screen.as_ref().is_some_and(can_start));
-        wants_start.get() && can_start && !is_covered.get() && !is_meals_open.get()
+        can_start && !is_covered.get() && !is_meals_open.get()
     });
     let is_elsewhere =
         Memo::new(move |_| is_covered.get() || is_meals_open.get() || is_starting.get());
@@ -232,7 +239,7 @@ pub fn Home(
                     _ => Topic::Now(situation),
                 };
                 let is_asked = situation == Situation::Question;
-                Subject::Today(Today {
+                Subject::Today(Box::new(Today {
                     habit: screen.habit,
                     day: screen.day,
                     topic,
@@ -256,9 +263,10 @@ pub fn Home(
                         .and_then(RunningWorkout::routine_name)
                         .map(str::to_owned),
                     celebration: screen.todays_celebration(),
+                    undo: screen.undo(),
                     opened: screen.opened_today(),
                     problem,
-                })
+                }))
             }
             None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::Welcome,
             None => Subject::NoScreen(problem),
@@ -375,6 +383,18 @@ pub fn Home(
             ..before.cloned().unwrap_or_default()
         },
     });
+    let undoing = Undoing {
+        asks: RwSignal::new(false),
+        button: NodeRef::new(),
+    };
+    let undo = Memo::new(move |_| screen.with(|screen| screen.as_ref()?.undo()));
+    // The question was about something else then, or can't be seen.
+    Effect::new(move |_| {
+        undo.track();
+        is_elsewhere.track();
+        topic.track();
+        undoing.asks.set(false);
+    });
     let message = move || match subject.get() {
         Subject::Welcome => view! { <Welcome /> }.into_any(),
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
@@ -390,8 +410,8 @@ pub fn Home(
             let has_quote = !is_alert && today.topic == Topic::Now(Situation::Comeback);
             let quote = today.comeback_note.clone().filter(|_| has_quote);
             let lead = lead.map(IntoAny::into_any);
-            let trailing = header_action(i18n, &today, backend, detour);
-            let actions = actions(i18n, today, backend, detour, wants_start, pages);
+            let trailing = header_action(i18n, &today, backend, detour, undoing);
+            let actions = actions(i18n, *today, backend, detour, wants_start, pages);
             view! {
                 <Message title trailing quote lead is_alert>
                     {actions}
@@ -413,6 +433,7 @@ pub fn Home(
 
     view! {
         <main
+            id="home"
             class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip"
             inert=is_elsewhere
             on:pointerdown:capture=move |_| celebrations.touched()
@@ -476,6 +497,47 @@ pub fn Home(
         </main>
         <MealsSheet view=active_meals backend is_changing=is_changing_meals pages />
         <StartSheet is_open=is_starting is_wanted=wants_start backend pages />
+        <UndoQuestion undoing undo backend />
+    }
+}
+
+/// Taking back what made today count. It asks first if sets go with it.
+#[derive(Clone, Copy)]
+struct Undoing {
+    asks: RwSignal<bool>,
+    button: NodeRef<html::Button>,
+}
+
+#[component]
+fn UndoQuestion(undoing: Undoing, undo: Memo<Option<Undo>>, backend: Backend) -> impl IntoView {
+    let i18n = use_i18n();
+    let Undoing { asks, button } = undoing;
+    let keep = move |()| {
+        asks.set(false);
+        if let Some(button) = button.get_untracked() {
+            focus(&button);
+        }
+    };
+    let take_back = move |_| {
+        asks.set(false);
+        if let Some(undo) = undo.get_untracked() {
+            backend.act(undo.action);
+        }
+    };
+    view! {
+        <Confirmation
+            open=asks
+            source=button
+            title=t_string!(i18n, check_in.undo_question)
+            go_on_label=t_string!(i18n, check_in.keep)
+            on_go_on=keep
+        >
+            <ConfirmationButton
+                label=t_string!(i18n, check_in.undo_workout)
+                is_destructive=true
+                on_tap=take_back
+            />
+        </Confirmation>
     }
 }
 
@@ -640,9 +702,9 @@ fn header_action(
     today: &Today,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
+    undoing: Undoing,
 ) -> Option<AnyView> {
     let busy = backend.busy;
-    let habit = today.habit;
     let can_change_slot = !today.slots_to_change_to.is_empty();
     match today.topic {
         Topic::ChangeSlot(_) => {
@@ -675,16 +737,28 @@ fn header_action(
             }
             .into_any(),
         ),
-        Topic::Now(Situation::Moved) => Some(
-            view! {
-                <UndoPill
-                    label=t_string!(i18n, check_in.undo)
-                    disabled=busy
-                    on_tap=move |_| backend.act(Action::UndoCheckIn(habit))
-                />
-            }
-            .into_any(),
-        ),
+        Topic::Now(Situation::Moved) => {
+            let Undo {
+                action,
+                deletes_sets,
+                leaves_another,
+            } = today.undo.clone()?;
+            // Nothing else tells that undoing did something if the day still counts.
+            let label = if leaves_another {
+                t_string!(i18n, check_in.undo_last)
+            } else {
+                t_string!(i18n, check_in.undo)
+            };
+            let on_tap = move |_| {
+                if deletes_sets {
+                    undoing.asks.set(true);
+                } else {
+                    backend.act(action.clone());
+                }
+            };
+            let node_ref = undoing.button;
+            Some(view! { <UndoPill label disabled=busy node_ref on_tap /> }.into_any())
+        }
         Topic::Now(_) => None,
     }
 }
@@ -695,7 +769,7 @@ fn actions(
     today: Today,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
-    wants_start: RwSignal<bool>,
+    wants_start: RwSignal<Option<bool>>,
     pages: Pages,
 ) -> AnyView {
     let Today {
@@ -708,10 +782,12 @@ fn actions(
         slots_to_change_to,
         can_be_different,
         slot_times,
+        undo,
         ..
     } = today;
     let busy = backend.busy;
-    let start = move |_| wants_start.set(true);
+    let counts = undo.is_some();
+    let start = move |_| wants_start.set(Some(counts));
     let begin = move || {
         view! { <MainAction label=t_string!(i18n, workout.start) disabled=busy on_tap=start /> }
     };
@@ -805,7 +881,7 @@ fn actions(
             view! { <MainAction label=t_string!(i18n, workout.go_on) disabled=busy on_tap /> }
                 .into_any()
         }
-        Situation::Moved => ().into_any(),
+        Situation::Moved => start_early().into_any(),
         Situation::Planned(_) => {
             view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
         }

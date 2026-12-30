@@ -11,6 +11,7 @@ mod celebration;
 mod chance;
 mod clock;
 mod comeback;
+mod counted;
 mod days;
 mod different_day;
 mod exercise;
@@ -55,6 +56,7 @@ pub use clock::Silence;
 pub use clock::day_of;
 use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
+pub use counted::Undo;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
 pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
@@ -62,7 +64,7 @@ use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
 use jiff::{
-    Timestamp, Zoned,
+    Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime},
 };
 use later::Later;
@@ -119,8 +121,11 @@ pub enum Habit {
 pub enum Action {
     /// Says that the owner moved without the app.
     CheckIn(Habit),
-    /// Takes back today's check-in, and with it the Workouts of the day.
+    /// Takes back what [`Action::CheckIn`] said today. A Workout still makes the day count.
     UndoCheckIn(Habit),
+    /// Takes back one that made its day count, with all that was tracked in it. The app sends what
+    /// [`Screen::undo`] says.
+    UndoWorkout(WorkoutId),
     /// Starts a Workout, which counts only once it is finished. It changes nothing while another
     /// one runs.
     StartWorkout {
@@ -227,6 +232,7 @@ pub struct State {
     remembers_since: Option<Date>,
     /// The last day on which the owner used the app in any way, or that of the first event.
     last_used: Option<Date>,
+    /// Only those that the owner made without the app. Finished Workouts count by themselves.
     check_ins: Vec<CheckIn>,
     workouts: Workouts,
     settings: Settings,
@@ -283,15 +289,6 @@ struct CheckIn {
     day: Date,
 }
 
-impl CheckIn {
-    fn today(habit: Habit, now: &Zoned) -> Self {
-        Self {
-            habit,
-            day: day_of(now),
-        }
-    }
-}
-
 /// What the caller must do after an event: store the state, send the pushes and
 /// replace any pending alarm with the next wake time.
 #[derive(Clone, Debug)]
@@ -313,29 +310,27 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     if is_use {
         absence::note_use(&mut state, now);
     }
-    workout::remove_forgotten(&mut state, now);
+    workout::end_forgotten(&mut state, now);
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
     comeback::remember(&mut state, now);
     let welcoming = vacation::situation_to_welcome(&state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
-            check_in(&mut state, CheckIn::today(habit, now), now);
+            check_in(&mut state, habit, day_of(now), now);
         }
         Event::Owner(Action::UndoCheckIn(habit)) => {
-            let undone = CheckIn::today(habit, now);
+            let day = day_of(now);
+            let undone = CheckIn { habit, day };
             state.check_ins.retain(|check_in| *check_in != undone);
-            state.workouts.remove_finished(undone.day);
         }
+        Event::Owner(Action::UndoWorkout(id)) => state.workouts.undo(id),
         Event::Owner(Action::StartWorkout { id, routine }) => {
             workout::start(&mut state, id, routine, now);
         }
         Event::Owner(Action::SaveWorkout(workout)) => workout::save(&mut state, workout, now),
         Event::Owner(Action::FinishWorkout { id, day }) => {
-            if let Some(day) = workout::finish(&mut state, id, day, now) {
-                let habit = Habit::Movement;
-                check_in(&mut state, CheckIn { habit, day }, now);
-            }
+            workout::finish(&mut state, id, day, now);
         }
         Event::Owner(Action::DiscardWorkout(id)) => workout::discard(&mut state, id),
         Event::Owner(Action::SetDay { day, kind }) => {
@@ -415,20 +410,24 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     }
 }
 
-/// Making the same one again changes nothing.
-fn check_in(state: &mut State, check_in: CheckIn, now: &Zoned) {
+/// Changes nothing about a day that counts already.
+fn check_in(state: &mut State, habit: Habit, day: Date, now: &Zoned) {
     later::end(state, now);
-    if !state.check_ins.contains(&check_in) {
-        state.check_ins.push(check_in);
-        let celebration = Celebration::draw(now, state.last_celebration);
-        state.last_celebration = Some(celebration);
+    if !has_moved(state, day) {
+        state.check_ins.push(CheckIn { habit, day });
+        celebrate(state, now);
     }
+}
+
+/// For the first thing that the owner did to make a day count.
+fn celebrate(state: &mut State, now: &Zoned) {
+    let celebration = Celebration::draw(now, state.last_celebration);
+    state.last_celebration = Some(celebration);
 }
 
 /// Whether that day has a check-in for Movement.
 fn has_moved(state: &State, day: Date) -> bool {
-    let habit = Habit::Movement;
-    state.check_ins.contains(&CheckIn { habit, day })
+    !counted::on(state, day).is_empty()
 }
 
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
@@ -460,9 +459,7 @@ fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
 
 /// In the week of `day`, from Monday to Sunday, by the days the check-ins count for.
 fn days_moved(state: &State, day: Date) -> usize {
-    let week = |day: Date| (day.iso_week_date().year(), day.iso_week_date().week());
-    let of_day = week(day);
-    // `handle` keeps no more than one check-in for a habit and day.
-    let moved = |made: &&CheckIn| made.habit == Habit::Movement && week(made.day) == of_day;
-    state.check_ins.iter().filter(moved).count()
+    let monday = day.saturating_sub(i64::from(day.weekday().to_monday_zero_offset()).days());
+    let week = (0..7_i64).map(|after| monday.saturating_add(after.days()));
+    week.filter(|day| has_moved(state, *day)).count()
 }

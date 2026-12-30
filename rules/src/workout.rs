@@ -1,11 +1,13 @@
-//! A Workout: one time that the owner moves. It counts only once they finish it, and one that is
-//! forgotten disappears.
+//! A Workout: one time that the owner moves. It counts once they finish it. One that is forgotten
+//! ends by itself, and counts only if something was tracked.
 
 use crate::{
-    Amount, AmountPart, Exercise,
+    Amount, AmountPart, Exercise, Habit,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, RoutineExercise, RoutineId, Screen, State, Step, TenMinutes, Weight, clock, day_of,
-    later, skip, weight,
+    Routine, RoutineExercise, RoutineId, Screen, State, Step, TenMinutes, Weight, celebrate,
+    check_in, clock,
+    counted::Counted,
+    day_of, has_moved, later, skip, weight,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -148,6 +150,9 @@ struct Workout {
     /// When that day ends, fixed for the same reason.
     day_ends: Timestamp,
     finished: Option<Timestamp>,
+    /// Whether it ended by itself.
+    #[serde(default)]
+    was_forgotten: bool,
     /// When something was last tracked that was new.
     #[serde(default)]
     tracked: Option<Timestamp>,
@@ -161,14 +166,22 @@ struct Workout {
 }
 
 impl Workout {
-    /// When it disappears, unless the owner finished it.
+    /// When it ends by itself, unless the owner finished it.
     fn ends_at(&self) -> Timestamp {
         let last = self.tracked.unwrap_or(self.started);
         self.day_ends.min(last + FORGOTTEN_AFTER)
     }
+
+    fn has_sets(&self) -> bool {
+        has_sets(&self.exercises)
+    }
 }
 
-/// Those that the owner finished, which are kept for good, and at most one that runs.
+fn has_sets(exercises: &[WorkoutExercise]) -> bool {
+    exercises.iter().any(|it| it.count_done() > 0)
+}
+
+/// Those that are over, which are kept for good, and at most one that runs.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Workouts(Vec<Workout>);
 
@@ -185,7 +198,7 @@ impl Workouts {
         self.0.iter().any(|it| it.id == id)
     }
 
-    /// When the running one disappears, unless the owner finishes it.
+    /// When the running one ends by itself, unless the owner finishes it.
     pub(crate) fn next_wake(&self) -> Option<Timestamp> {
         self.running().map(Workout::ends_at)
     }
@@ -205,12 +218,31 @@ impl Workouts {
 
     /// Whether none runs at `at`, a time from now on, so that Mavie may call the owner to move.
     pub(crate) fn leave_free(&self, at: Timestamp) -> bool {
-        self.running().is_none_or(|it| it.ends_at() <= at)
+        self.running().is_none_or(|it| {
+            // With a set, its day counts by then.
+            let until = if it.has_sets() {
+                it.day_ends
+            } else {
+                it.ends_at()
+            };
+            until <= at
+        })
     }
 
-    /// Removes the finished ones of `day`, whose check-in is taken back.
-    pub(crate) fn remove_finished(&mut self, day: Date) {
-        self.0.retain(|it| it.day != day || it.finished.is_none());
+    /// Those that make `day` count, the oldest first.
+    pub(crate) fn counted_on(&self, day: Date) -> impl Iterator<Item = Counted> {
+        let finished = self.0.iter();
+        let finished = finished.filter(move |it| it.day == day && it.finished.is_some());
+        finished.map(|it| Counted::Workout {
+            id: it.id,
+            has_sets: it.has_sets(),
+            was_forgotten: it.was_forgotten,
+        })
+    }
+
+    /// Leaves nothing of it. One that runs stays.
+    pub(crate) fn undo(&mut self, id: WorkoutId) {
+        self.0.retain(|it| it.id != id || it.finished.is_none());
     }
 }
 
@@ -238,6 +270,7 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
         started: now.timestamp(),
         day_ends: clock::end_of_day(now),
         finished: None,
+        was_forgotten: false,
         tracked: None,
         routine,
         exercises,
@@ -257,15 +290,25 @@ pub(crate) fn save(state: &mut State, saved: RunningWorkout, now: &Zoned) {
     }
 }
 
-/// Finishes the one that runs, if it is this one, and tells which day has a check-in now. One
-/// that is gone counts too, for `day`: the owner says that they moved, and only their request was
-/// late. `None` if it is finished already.
-pub(crate) fn finish(state: &mut State, id: WorkoutId, day: Date, now: &Zoned) -> Option<Date> {
-    if let Some(running) = state.workouts.running_mut().filter(|it| it.id == id) {
-        running.finished = Some(now.timestamp());
-        return Some(running.day);
+/// Finishes the one that runs, if it is this one. One that is gone is a check-in for `day`: the
+/// owner says that they moved, and only their request was late. It changes nothing about one that
+/// is over.
+pub(crate) fn finish(state: &mut State, id: WorkoutId, day: Date, now: &Zoned) {
+    if !state.workouts.has(id) {
+        check_in(state, Habit::Movement, day, now);
+        return;
     }
-    (!state.workouts.has(id)).then_some(day)
+    let running = state.workouts.running().filter(|it| it.id == id);
+    let Some(day) = running.map(|it| it.day) else {
+        return;
+    };
+    if !has_moved(state, day) {
+        celebrate(state, now);
+    }
+    if let Some(running) = state.workouts.running_mut() {
+        running.finished = Some(now.timestamp());
+    }
+    later::end(state, now);
 }
 
 /// Leaves nothing of it. One that is finished stays.
@@ -274,10 +317,17 @@ pub(crate) fn discard(state: &mut State, id: WorkoutId) {
     state.workouts.0.retain(|it| !is_it(it));
 }
 
-/// Call it before anything else that happens `now`, because an alarm can be late.
-pub(crate) fn remove_forgotten(state: &mut State, now: &Zoned) {
+/// Ends the running one if its time has come: with a set it counts for its day, and without one it
+/// leaves nothing. Call it before anything else that happens or is shown `now`, because an alarm
+/// can be late.
+pub(crate) fn end_forgotten(state: &mut State, now: &Zoned) {
     let is_over = |it: &Workout| it.finished.is_none() && it.ends_at() <= now.timestamp();
-    state.workouts.0.retain(|it| !is_over(it));
+    state.workouts.0.retain(|it| !is_over(it) || it.has_sets());
+    if let Some(over) = state.workouts.running_mut().filter(|it| is_over(it)) {
+        over.finished = Some(over.ends_at());
+        over.was_forgotten = true;
+        later::end(state, now);
+    }
 }
 
 /// The running one, as the app sees it.
@@ -294,6 +344,10 @@ pub struct RunningWorkout {
 }
 
 impl RunningWorkout {
+    pub(crate) fn has_sets(&self) -> bool {
+        has_sets(&self.exercises)
+    }
+
     /// What the Routine was called that it started from.
     pub fn routine_name(&self) -> Option<&str> {
         self.routine.as_ref().map(|it| it.name.as_str())
@@ -422,9 +476,9 @@ impl Screen {
         others
     }
 
-    /// Whether the app offers to start one: none runs, and today has no check-in yet.
+    /// Whether the app offers to start one, also when today counts already.
     pub fn can_start_workout(&self, now: &Zoned) -> bool {
-        self.workout(now).is_none() && !self.checked_in
+        self.workout(now).is_none()
     }
 
     /// Where the picture shows the one that runs: the first of these that the owner ticked.

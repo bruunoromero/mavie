@@ -129,7 +129,8 @@ test("one that was saved while its answer got lost is found and celebrated", asy
   await mavie.tap("Terminar");
   await expect(page.locator("[data-celebration]")).toHaveCount(1);
   await expect(mavie.button("Desfazer")).toBeVisible();
-  expect(await mavie.state()).toMatchObject({ check_ins: [{ day: FRIDAY }], workouts: [{ day: FRIDAY }] });
+  expect(await mavie.state()).toMatchObject({ check_ins: [], workouts: [{ day: FRIDAY }] });
+  expect((await mavie.screen()).checked_in).toBe(true);
 });
 
 test("a forgotten one goes from the open page, and its address leads home", async ({ mavie }) => {
@@ -143,6 +144,80 @@ test("a forgotten one goes from the open page, and its address leads home", asyn
   expect((await mavie.screen()).checked_in).toBe(false);
   await page.goto(new URL("/workout", mavie.url).href);
   await mavie.isHome();
+});
+
+const legPress = (...sets) => ({ exercise: "leg_press", amount: repetitions(sets.length, 10), sets });
+const forgotten = { id: 1, day: FRIDAY, started: "2026-12-25T12:00:00Z", day_ends: "2026-12-26T07:00:00Z", finished: "2026-12-25T15:00:00Z", was_forgotten: true, exercises: [legPress({ count: 10 }, null)] };
+
+test("a forgotten one with a set counts by itself, also with the backend out of reach", async ({ mavie }) => {
+  const [workout] = RUNNING.workouts;
+  await mavie.setUp(`${FRIDAY} 14:00`, { workouts: [{ ...workout, exercises: forgotten.exercises }] });
+  const page = await mavie.open("/workout");
+  await mavie.says("Leg press");
+  await mavie.pageRests();
+  await page.evaluate(() => {
+    window.celebrations = 0;
+    new MutationObserver(() => (window.celebrations += document.querySelectorAll("[data-celebration]").length)).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.route("**/api/**", (route) => route.abort());
+  await mavie.passInApp(`${FRIDAY} 17:00`);
+  await mavie.isHome();
+  await mavie.says("Você se mexeu!");
+  const flower = mavie.main.getByRole("img", { name: "Uma flor aberta nesta semana", exact: true });
+  await expect(flower).toBeVisible();
+  expect(await page.evaluate(() => window.celebrations)).toBe(0);
+
+  await page.unroute("**/api/**");
+  await mavie.setUp(`${FRIDAY} 17:00`);
+  await page.reload();
+  await mavie.says("Você se mexeu!");
+  await expect(flower).toBeVisible();
+});
+
+test("a second one is welcome without a celebration, and undoing takes back one at a time", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 14:00`, { workouts: [forgotten] });
+  const page = await mavie.open();
+  await mavie.says("Você se mexeu!");
+  await mavie.tap("Começar agora");
+  await mavie.says("Treino de hoje");
+  // The day counts already.
+  await mavie.offers(["Começar"]);
+  await mavie.tap("Começar");
+  await mavie.says("Vai no seu ritmo");
+  await mavie.pageRests();
+  await mavie.tap("Terminar");
+  await mavie.isHome();
+  await mavie.says("Você se mexeu!");
+  await expect(page.locator("[data-celebration]")).toHaveCount(0);
+  await expect(mavie.main.getByRole("img", { name: "Uma flor aberta nesta semana", exact: true })).toBeVisible();
+
+  // Nothing was tracked in this one.
+  await mavie.tap("Desfazer o último");
+  await expect(mavie.button("Desfazer")).toBeEnabled();
+  expect((await mavie.screen()).checked_in).toBe(true);
+
+  const question = page.getByRole("dialog");
+  const lose = "**/api/actions";
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    await mavie.tap("Desfazer");
+    await expect(question).toContainText("O que você marcou nele vai embora.");
+    await expect(question.getByRole("button", { name: "Deixar como está" })).toBeFocused();
+    await expect(question.getByRole("button", { name: "Desfazer treino" })).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expect(mavie.button("Desfazer")).toBeFocused();
+  }
+  expect((await mavie.screen()).checked_in).toBe(true);
+  await page.route(lose, (route) => route.abort());
+  await mavie.tap("Desfazer");
+  await question.getByRole("button", { name: "Desfazer treino" }).tap();
+  await mavie.says("Não consegui salvar.");
+  await page.unroute(lose);
+  await mavie.tap("Desfazer");
+  await question.getByRole("button", { name: "Desfazer treino" }).tap();
+  await mavie.says("Quando a gente se mexe hoje?");
+  expect((await mavie.state()).workouts).toEqual([]);
 });
 
 test("the sheet and the page fit the smallest iPhone with normal and large text", async ({ mavie }) => {
@@ -202,9 +277,9 @@ test("a whole one goes by its Ficha, set by set, also over the home and a reload
   await mavie.tap("Terminar treino");
   await expect(page.locator("[data-celebration]")).toHaveCount(1);
   await mavie.isHome();
-  const { workouts, check_ins, workout_plan } = await mavie.state();
+  expect(await mavie.screen()).toMatchObject({ checked_in: true, days_moved: 1 });
+  const { workouts, workout_plan } = await mavie.state();
   expect(workouts[0].exercises.map((it) => it.sets.map(({ count }) => count))).toEqual([[3, 1], [10]]);
-  expect(check_ins).toMatchObject([{ day: FRIDAY }]);
   expect(workout_plan).toEqual(PLAN);
 });
 
@@ -256,7 +331,7 @@ test("a typed weight is what counts, holds for the sets that follow and is there
 
   await mavie.setUp(`${FRIDAY} 18:55`, { ...AFTER_WORK, workout_plan: PLAN, workouts });
   await page.goto(mavie.url);
-  await mavie.tap("Começar");
+  await mavie.tap("Começar agora");
   await mavie.tap("Ficha A");
   await expect(mavie.main.getByText("Última vez: 14,5 kg × 10", { exact: true })).toBeVisible();
   await expect(field).toHaveValue("14,5");

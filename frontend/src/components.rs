@@ -36,10 +36,11 @@ pub fn Message(
 ) -> impl IntoView {
     let header = match trailing {
         Some(trailing) => view! {
-            <div class="flex items-start justify-between gap-2.5">
+            // A long word in the control goes below a large title instead of crushing it.
+            <div class="flex flex-wrap items-start gap-2.5">
                 <h1
                     role=is_alert.then_some("alert")
-                    class="min-w-0 text-title text-balance wrap-anywhere hyphens-auto"
+                    class="min-w-0 grow basis-20 text-title text-balance wrap-anywhere hyphens-auto"
                 >
                     {title}
                 </h1>
@@ -121,10 +122,12 @@ pub fn HeaderDismiss(
 pub fn UndoPill(
     label: &'static str,
     #[prop(optional, into)] disabled: Signal<bool>,
+    node_ref: NodeRef<html::Button>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     view! {
         <button
+            node_ref=node_ref
             class="pressable -mt-0.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-card px-3.5 text-small font-medium"
             disabled=disabled
             on:click=on_tap

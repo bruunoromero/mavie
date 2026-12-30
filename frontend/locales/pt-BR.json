@@ -59,7 +59,11 @@
         "seventh": "sétima"
       }
     },
-    "undo": "Desfazer"
+    "undo": "Desfazer",
+    "undo_last": "Desfazer o último",
+    "undo_question": "Desfazer este treino? O que você marcou nele vai embora.",
+    "undo_workout": "Desfazer treino",
+    "keep": "Deixar como está"
   },
   "week": {
     "room_for_one": "Lugar para uma flor nesta semana",

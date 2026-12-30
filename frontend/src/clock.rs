@@ -44,6 +44,11 @@ fn look(
     screen: RwSignal<Option<Screen>>,
 ) {
     let now = now();
+    // The backend needn't be in reach for that. Once it is shown, this looks again.
+    let over = screen.with_untracked(|screen| screen.as_ref()?.after_forgotten(&now));
+    if over.is_some() {
+        screen.set(over);
+    }
     let next = screen.with_untracked(|screen| match screen {
         Some(screen) => screen.next_moment(&now),
         None => next_moment(&now),

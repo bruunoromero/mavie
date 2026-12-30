@@ -7,7 +7,7 @@ use common::{
     moving_at, pick, set_day, start,
 };
 use mavie_rules::{
-    Action::{self, CheckIn, DiscardWorkout, Later, UndoCheckIn},
+    Action::{self, CheckIn, DiscardWorkout, Later, UndoWorkout},
     Answer::Skip,
     DayKind::Office,
     Event::AlarmFired,
@@ -139,7 +139,7 @@ fn starting_takes_back_a_skip_and_ends_a_later() {
 }
 
 #[test]
-fn it_can_start_where_none_runs_and_the_day_does_not_count_yet() {
+fn it_can_start_where_none_runs_also_on_a_day_that_counts() {
     let mut mavie = Mavie::new();
     let can_start = |mavie: &Mavie, at: &str| mavie.screen(at).can_start_workout(&mavie.now(at));
     assert!(can_start(&mavie, "2026-12-25 11:00"));
@@ -149,8 +149,7 @@ fn it_can_start_where_none_runs_and_the_day_does_not_count_yet() {
     assert!(can_start(&mavie, "2026-12-25 14:00"));
 
     mavie.owner("2026-12-25 11:30", finish(1, "2026-12-25"));
-    assert!(!can_start(&mavie, "2026-12-25 11:31"));
-    assert!(can_start(&mavie, "2026-12-26 11:00"));
+    assert!(can_start(&mavie, "2026-12-25 11:31"));
 }
 
 // Nudges
@@ -389,10 +388,10 @@ fn finishing_is_celebrated_only_if_it_is_saved_in_time() {
 // Undoing and repeating
 
 #[test]
-fn undoing_the_check_in_takes_back_the_workout() {
+fn undoing_leads_back_to_where_the_day_was() {
     let mut mavie = at_lunch();
     mavie.owner("2026-12-25 12:58", finish(1, "2026-12-25"));
-    mavie.owner("2026-12-25 12:59", UndoCheckIn(Movement));
+    mavie.owner("2026-12-25 12:59", UndoWorkout(WorkoutId(1)));
 
     assert!(!mavie.screen("2026-12-25 12:59").checked_in);
     assert_eq!(mavie.situation("2026-12-25 12:59"), GetUp(Lunch));

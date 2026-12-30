@@ -36,28 +36,28 @@ const BAR_BUTTON: &str = "pressable glass min-h-11.5 rounded-full px-3.5 font-me
 /// "Treino de hoje": what the owner can start, with what Mavie suggests first. It also leads to the
 /// check-in for whoever moved without the app.
 ///
-/// `is_wanted` is what the owner asked for, and `is_open` whether it can be, which also closes it
-/// at once when it can't any more: only an uncovered home celebrates.
+/// `is_wanted` is `None` unless the owner asked for it, and `is_open` whether it can be, which also
+/// closes it at once when it can't any more: only an uncovered home celebrates.
 #[component]
 pub fn StartSheet(
     is_open: Memo<bool>,
-    is_wanted: RwSignal<bool>,
+    is_wanted: RwSignal<Option<bool>>,
     backend: Backend,
     pages: Pages,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let Backend { screen, busy, .. } = backend;
     let dialog = NodeRef::<html::Div>::new();
-    let on_close = Callback::new(move |()| is_wanted.set(false));
+    let on_close = Callback::new(move |()| is_wanted.set(None));
     // Closed for any reason, it never comes back by itself.
     Effect::new(move |_| {
         if !is_open.get() {
-            is_wanted.set(false);
+            is_wanted.set(None);
         }
     });
     Effect::new(move |_| {
         pages.tapped.track();
-        is_wanted.set(false);
+        is_wanted.set(None);
     });
 
     // Once a screen shows the one that was started here, its page opens.
@@ -84,17 +84,18 @@ pub fn StartSheet(
     };
     let moved_already = move |_| backend.act(Action::CheckIn(Habit::Movement));
     // They stay while the sheet leaves.
-    let offered = Memo::new(move |before: Option<&(Suggestion, Vec<Routine>)>| {
+    let offered = Memo::new(move |before: Option<&(Suggestion, Vec<Routine>, bool)>| {
         let shown = screen.with(|screen| {
-            let screen = screen.as_ref()?;
+            let screen = screen.as_ref().filter(|_| is_open.get())?;
             let others = screen.other_routines().into_iter().cloned().collect();
-            Some((screen.suggestion(), others))
+            Some((screen.suggestion(), others, !screen.checked_in))
         });
         let kept = shown.or_else(|| before.cloned());
-        kept.unwrap_or((Suggestion::Anything, Vec::new()))
+        kept.unwrap_or((Suggestion::Anything, Vec::new(), true))
     });
     let content = move || {
-        let (suggestion, others) = offered.get();
+        // On a day that counts already, a check-in would change nothing.
+        let (suggestion, others, can_check_in) = offered.get();
         let is_routine = matches!(suggestion, Suggestion::Routine(_));
         let first = match suggestion {
             Suggestion::Routine(routine) => {
@@ -132,13 +133,25 @@ pub fn StartSheet(
                                     />
                                 }
                             })}
-                        <SettingsAction label=moved_label disabled=busy on_tap=moved_already />
+                        {can_check_in
+                            .then(|| {
+                                view! {
+                                    <SettingsAction
+                                        label=moved_label
+                                        disabled=busy
+                                        on_tap=moved_already
+                                    />
+                                }
+                            })}
                     </SettingsGroup>
                 </SettingsSection>
             }
             .into_any()
         } else {
-            view! { <QuietAction label=moved_label disabled=busy on_tap=moved_already /> }
+            can_check_in
+                .then(|| {
+                    view! { <QuietAction label=moved_label disabled=busy on_tap=moved_already /> }
+                })
                 .into_any()
         };
         view! { <div class="grid grid-cols-1 gap-3">{first} {others}</div> }

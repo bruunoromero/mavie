@@ -5,7 +5,7 @@ use crate::common;
 
 use common::{Mavie, finish, go_until, moving_at, set_day, start_with};
 use mavie_rules::{
-    Action::{CheckIn, DeleteRoutine, Set, UndoCheckIn, WriteRoutine},
+    Action::{CheckIn, DeleteRoutine, Set, UndoCheckIn, UndoWorkout, WriteRoutine},
     Amount::{Minutes, Repetitions},
     DayKind::Home as HomeDay,
     Event::AppOpened,
@@ -15,7 +15,7 @@ use mavie_rules::{
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     Routine, RoutineChange, RoutineExercise, RoutineId, Setting, Situation,
     Suggestion::{self, Anything},
-    TenMinutes,
+    TenMinutes, WorkoutId,
 };
 
 // The 24th is a Thursday, and nobody checks in from Friday the 25th on. So there is a Comeback on
@@ -215,7 +215,7 @@ fn it_stays_all_day_whatever_changes_in_the_plan() {
     assert_eq!(first(&mavie, at), "2");
     mavie.owner(at, start_with(1, &plan[2]));
     mavie.owner(at, finish(1, "2027-01-01"));
-    mavie.owner(at, UndoCheckIn(Movement));
+    mavie.owner(at, UndoWorkout(WorkoutId(1)));
     assert_eq!(first(&mavie, at), "2");
 
     // Only once it is gone itself another one comes, and that one stays then.

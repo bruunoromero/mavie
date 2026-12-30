@@ -18,7 +18,7 @@ const SITUATIONS = [
   ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Começar agora"], ["Começar agora", "Já me mexi"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Começar"], ["Começar", "Já me mexi"]],
   ["Workout", `${FRIDAY} 14:00`, running, "Treino rolando", ["Continuar"]],
-  ["moved", `${FRIDAY} 14:00`, moved, "Você se mexeu!", ["Desfazer"]],
+  ["moved", `${FRIDAY} 14:00`, moved, "Você se mexeu!", ["Desfazer", "Começar agora"]],
 ];
 
 const half = Math.ceil(SITUATIONS.length / 2);

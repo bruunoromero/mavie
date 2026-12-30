@@ -11,15 +11,16 @@ use leptos::{
     web_sys::{DomRect, Element, MouseEvent},
 };
 
-/// What a confirmation can be about: a page or a sheet.
-const BEHIND: &str = "#pages, [data-sheet]";
+/// What a confirmation can be about: a page, a sheet or the home.
+const BEHIND: &str = "#pages, [data-sheet], #home";
 const TITLE_ID: &str = "confirmation-title";
 
 /// How a confirmation and the menu of a note look. Where one comes from is up to it.
 pub const MENU: &str = "menu-glass pointer-events-auto w-67.5 max-w-full shrink-0 animate-pop touch-pan-y overflow-y-auto rounded-menu p-2";
 
-/// Comes out of the button `source` in a page or a sheet: what would be lost, the answers, and last
-/// the one that changes nothing. That gets the focus. A tap elsewhere and Escape do the same as it.
+/// Comes out of the button `source` in a page, a sheet or the home: what would be lost, the
+/// answers, and last the one that changes nothing. That gets the focus. A tap elsewhere and Escape
+/// do the same as it.
 #[component]
 pub fn Confirmation(
     open: RwSignal<bool>,
