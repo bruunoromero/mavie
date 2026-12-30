@@ -4,7 +4,8 @@
 use crate::{
     Amount, AmountPart, Exercise,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, RoutineExercise, RoutineId, Screen, State, Step, clock, day_of, later, skip,
+    Routine, RoutineExercise, RoutineId, Screen, State, Step, Weight, clock, day_of, later, skip,
+    weight,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,9 @@ pub struct WorkoutExercise {
     pub amount: Amount,
     /// All of its sets, in order, with what was tracked of those that are done.
     pub sets: Vec<Option<TrackedSet>>,
+    /// The last set of this exercise that was tracked before this Workout, from whatever Routine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_time: Option<TrackedSet>,
 }
 
 /// What the owner did in one set.
@@ -41,23 +45,25 @@ pub struct WorkoutExercise {
 pub struct TrackedSet {
     /// How many repetitions, seconds or minutes.
     pub count: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<Weight>,
 }
 
-impl From<RoutineExercise> for WorkoutExercise {
-    fn from(RoutineExercise { exercise, amount }: RoutineExercise) -> Self {
+impl WorkoutExercise {
+    fn new(it: RoutineExercise, before: &Workouts) -> Self {
+        let RoutineExercise { exercise, amount } = it;
         let sets = match amount {
             Amount::Repetitions { sets, .. } | Amount::Seconds { sets, .. } => sets,
             Amount::Minutes(_) => 1,
         };
         Self {
-            exercise,
             amount,
             sets: vec![None; sets.into()],
+            last_time: before.last_set(&exercise),
+            exercise,
         }
     }
-}
 
-impl WorkoutExercise {
     /// What its sets are counted in.
     pub fn part(&self) -> AmountPart {
         match self.amount {
@@ -76,7 +82,8 @@ impl WorkoutExercise {
         self.sets.iter().position(Option::is_none)
     }
 
-    /// What is filled in for that one.
+    /// What is filled in for that one: what the owner did last time, or else what the Routine has.
+    /// Once a set is done, its weight holds for those to come, also if it has none.
     pub fn next_set(&self) -> Option<TrackedSet> {
         self.next_at()?;
         let count = match self.amount {
@@ -84,13 +91,34 @@ impl WorkoutExercise {
             Amount::Seconds { seconds, .. } => seconds,
             Amount::Minutes(minutes) => minutes,
         };
-        Some(TrackedSet { count })
+        let done = self.sets.iter().flatten().last();
+        Some(TrackedSet {
+            count: self.last_time.map_or(count, |it| it.count),
+            weight: done.or(self.last_time.as_ref()).and_then(|it| it.weight),
+        })
     }
 
     /// `set` with one step less or more, or `None` where it goes no further.
     pub fn step(&self, set: TrackedSet, step: Step) -> Option<TrackedSet> {
         let count = self.part().next(set.count, step)?;
-        Some(TrackedSet { count })
+        Some(TrackedSet { count, ..set })
+    }
+
+    /// The same with its weight.
+    pub fn step_weight(&self, set: TrackedSet, step: Step) -> Option<TrackedSet> {
+        let weight = weight::next(set.weight, step)?;
+        Some(TrackedSet { weight, ..set })
+    }
+
+    /// Whether a set can have a weight. Those of seconds and minutes never do.
+    pub fn can_have_weight(&self) -> bool {
+        self.part() == AmountPart::Repetitions
+    }
+
+    /// Whether the owner is asked for one. With body weight that begins once they added one.
+    pub fn shows_weight(&self) -> bool {
+        let has_one = self.next_set().is_some_and(|it| it.weight.is_some());
+        self.can_have_weight() && (has_one || !self.exercise.is_bodyweight())
     }
 }
 
@@ -148,6 +176,13 @@ impl Workouts {
         newest_first.filter_map(|it| it.routine.as_ref().map(|routine| routine.id))
     }
 
+    /// The newest of this exercise that was tracked.
+    fn last_set(&self, exercise: &Exercise) -> Option<TrackedSet> {
+        let newest_first = self.0.iter().rev().flat_map(|it| it.exercises.iter().rev());
+        let mut same = newest_first.filter(|it| it.exercise == *exercise);
+        same.find_map(|it| it.sets.iter().flatten().last().copied())
+    }
+
     /// Whether none runs at `at`, a time from now on, so that Mavie may call the owner to move.
     pub(crate) fn leave_free(&self, at: Timestamp) -> bool {
         self.running().is_none_or(|it| it.ends_at() <= at)
@@ -172,7 +207,9 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
             name,
             exercises,
         } = it;
-        (Some(WorkoutRoutine { id, name }), exercises)
+        let exercises = exercises.into_iter();
+        let exercises = exercises.map(|it| WorkoutExercise::new(it, &state.workouts));
+        (Some(WorkoutRoutine { id, name }), exercises.collect())
     });
     state.workouts.0.push(Workout {
         id,
@@ -182,7 +219,7 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
         finished: None,
         tracked: None,
         routine,
-        exercises: exercises.into_iter().map(Into::into).collect(),
+        exercises,
     });
 }
 
