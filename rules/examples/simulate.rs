@@ -281,7 +281,7 @@ impl Owner {
                 });
             }
             // One with a Routine is even.
-            if starts && last_workout.0 % 2 == 0 {
+            if starts && last_workout.0.is_multiple_of(2) {
                 for _ in 0..dice.below(6) {
                     now = &now + dice.minutes(60);
                     steps.push(Step {
@@ -366,7 +366,7 @@ fn start_workout(id: usize) -> Value {
         { "exercise": { "own": "Remada" }, "amount": { "minutes": 10 } },
     ]);
     let routine = json!({ "id": id % 6, "name": "Ficha", "exercises": exercises });
-    let routine = (id % 2 == 0).then_some(routine);
+    let routine = id.is_multiple_of(2).then_some(routine);
     json!({ "start_workout": { "id": id, "routine": routine } })
 }
 

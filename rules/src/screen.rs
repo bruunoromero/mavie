@@ -1,11 +1,11 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
-    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine, RoutineDraft,
-    RoutineId, Settings, State, WorkoutId, comeback, day_of, days, days_moved, fuel, later,
-    later::LaterShown, nudges, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version,
-    unanswered_slot, vacation, water, workout, workout::RunningWorkout,
+    Action, Answer, Celebration, CheckIn, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit,
+    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
+    RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, day_of, days, days_moved, fuel,
+    later, later::LaterShown, nudges, own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp,
+    tiny_version, unanswered_slot, vacation, water, workout, workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -38,6 +38,8 @@ pub struct Screen {
     pub routines: Vec<Routine>,
     /// The one of `routines` whose turn it is.
     pub(crate) next_routine: Option<RoutineId>,
+    /// Those that the owner added to the list, the newest first.
+    pub own_exercises: Vec<Exercise>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
@@ -189,6 +191,13 @@ impl Screen {
         self.routines.contains(routine)
     }
 
+    /// The one of the owner's own that has this name, but for accents, capitals and spaces.
+    pub fn own_exercise(&self, name: &str) -> Option<&Exercise> {
+        let is_it =
+            |it: &&Exercise| matches!(it, Exercise::Own(own) if own_exercises::is_same(own, name));
+        self.own_exercises.iter().find(is_it)
+    }
+
     /// Whether it is still about today. If not, it must not be shown any more.
     pub fn is_for(&self, now: &Zoned) -> bool {
         self.day == day_of(now)
@@ -210,6 +219,7 @@ impl Screen {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
             Action::WriteRoutine(routine) => !self.has_routine(routine),
+            Action::CreateExercise(name) => self.own_exercise(name).is_none(),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
@@ -280,6 +290,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         deleted_fuel: state.fuel.deleted(now),
         routines: state.workout_plan.routines(),
         next_routine: state.workout_plan.next(state.workouts.routines_started()),
+        own_exercises: state.own_exercises.all(),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
