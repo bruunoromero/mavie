@@ -250,7 +250,7 @@ impl Screen {
             Action::EndVacation => self.is_on_vacation(),
             // The day of its start can be over.
             Action::FinishWorkout { id, day } => {
-                self.shows_workout(*id) || (*day == self.day && !self.checked_in)
+                self.shows_workout(*id) || (*day == self.day && !self.counts_workout(*id))
             }
             Action::DiscardWorkout(id) => self.shows_workout(*id),
             // Nothing tells what is in one that is over, or whether it ended on another day.

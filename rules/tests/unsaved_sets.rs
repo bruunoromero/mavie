@@ -406,3 +406,31 @@ fn a_fresh_screen_tells_whether_late_sets_were_saved() {
     mavie.owner(START, CheckIn(Movement));
     assert!(lacks(&mavie, START));
 }
+
+#[test]
+fn finishing_one_that_is_gone_and_its_late_sets_are_one_thing_to_undo() {
+    let (mut mavie, mut phone) = training();
+    does(&mut phone, &mavie, "2026-12-25 14:10", 10);
+    // Another device finishes it after 17:00, where the backend knows of no set.
+    let finish = finish(1, "2026-12-25");
+    let now = mavie.now("2026-12-25 17:20");
+    mavie.owner("2026-12-25 17:20", finish.clone());
+    let screen = mavie.screen_at(&now);
+    assert!(screen.celebration(&finish, &now, &now).is_some());
+    mavie.owner("2026-12-25 17:30", SaveWorkout(phone));
+
+    let undo = mavie.screen("2026-12-25 17:30").undo().unwrap();
+    assert!(undo.deletes_sets && !undo.leaves_another);
+    assert_eq!(mavie.situation("2026-12-25 17:30"), Moved);
+    let mut undone = mavie.clone();
+    undone.owner("2026-12-25 17:31", undo.action);
+    assert!(!undone.screen("2026-12-25 17:31").checked_in);
+    // The set is the last time of the next one.
+    mavie.owner("2026-12-25 18:00", start_with(2, &routine(1)));
+    let next = running(
+        &mavie.screen("2026-12-25 18:00"),
+        &mavie,
+        "2026-12-25 18:00",
+    );
+    assert_eq!(next.unwrap().exercises[0].last_time, Some(set(10)));
+}

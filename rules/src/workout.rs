@@ -2,9 +2,9 @@
 //! ends by itself, and counts only if something was tracked.
 
 use crate::{
-    Amount, AmountPart, Exercise, Habit,
+    Amount, AmountPart, Exercise,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, RoutineExercise, RoutineId, Screen, State, Step, Weight, celebrate, check_in, clock,
+    Routine, RoutineExercise, RoutineId, Screen, State, Step, Weight, celebrate, clock,
     counted::Counted,
     day_of, has_moved, later, skip, weight,
 };
@@ -196,12 +196,19 @@ impl Workouts {
         self.0.iter().find(|it| it.finished.is_none())
     }
 
-    fn running_mut(&mut self) -> Option<&mut Workout> {
-        self.0.iter_mut().find(|it| it.finished.is_none())
-    }
-
     fn has(&self, id: WorkoutId) -> bool {
         self.0.iter().any(|stored| stored.it.id == id)
+    }
+
+    /// Puts it where it began, because the turn goes by the order.
+    fn insert(&mut self, it: RunningWorkout, finished: Option<Timestamp>) {
+        let place = self.0.partition_point(|all| all.it.started <= it.started);
+        let workout = Workout {
+            it,
+            finished,
+            was_forgotten: false,
+        };
+        self.0.insert(place, workout);
     }
 
     /// When the running one ends by itself, unless the owner finishes it.
@@ -297,45 +304,48 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
         let exercises = exercises.map(|it| WorkoutExercise::new(it, &state.workouts));
         (Some(WorkoutRoutine { id, name }), exercises.collect())
     });
-    state.workouts.0.push(Workout {
-        it: RunningWorkout {
-            id,
-            day: day_of(now),
-            started: now.timestamp(),
-            day_ends: clock::end_of_day(now),
-            routine,
-            exercises,
-            at: 0,
-        },
-        finished: None,
-        was_forgotten: false,
-    });
+    let workout = RunningWorkout {
+        id,
+        day: day_of(now),
+        started: now.timestamp(),
+        day_ends: clock::end_of_day(now),
+        routine,
+        exercises,
+        at: 0,
+    };
+    state.workouts.insert(workout, None);
 }
 
 /// Takes what was tracked so far, which can come long after. One that is finished stays so. One
 /// that ended by itself goes on if these sets say that it hadn't, and counts for its day if not.
 pub(crate) fn save(state: &mut State, saved: RunningWorkout, now: &Zoned) {
     let id = saved.id;
-    if let Some(stored) = state.workouts.0.iter_mut().find(|it| it.it.id == id) {
-        if !stored.it.take_later(&saved) || !stored.was_forgotten {
+    let all = &mut state.workouts.0;
+    let place = all.iter().position(|it| it.it.id == id);
+    // It was gone when the owner finished it, so nobody knew what was in it.
+    let is_bare = |it: &Workout| it.it.exercises.is_empty() && !saved.exercises.is_empty();
+    match place {
+        Some(place) if !is_bare(&all[place]) => {
+            let stored = &mut all[place];
+            if !stored.it.take_later(&saved) || !stored.was_forgotten {
+                return;
+            }
+            stored.finished = None;
+            stored.was_forgotten = false;
+        }
+        Some(place) => {
+            let finished = all.remove(place).finished;
+            state.workouts.insert(saved, finished);
             return;
         }
-        stored.finished = None;
-        stored.was_forgotten = false;
-    } else {
         // It ended without a set, as far as the backend knew.
-        let deleted = state.deleted_workouts.at(id);
-        if saved.last_change() <= deleted.map_or(0, Timestamp::as_millisecond) {
-            return;
+        None => {
+            let deleted = state.deleted_workouts.at(id);
+            if saved.last_change() <= deleted.map_or(0, Timestamp::as_millisecond) {
+                return;
+            }
+            state.workouts.insert(saved, None);
         }
-        let all = &mut state.workouts.0;
-        let place = all.partition_point(|it| it.it.started <= saved.started);
-        let stored = Workout {
-            it: saved,
-            finished: None,
-            was_forgotten: false,
-        };
-        all.insert(place, stored);
     }
     let is_other = |it: &Workout| it.it.id != id && it.finished.is_none();
     let is_replaced = state.workouts.0.iter().any(is_other);
@@ -343,25 +353,36 @@ pub(crate) fn save(state: &mut State, saved: RunningWorkout, now: &Zoned) {
     end_forgotten(state, now);
 }
 
-/// Finishes the one that runs, if it is this one. One that is gone is a check-in for `day`: the
-/// owner says that they moved, and only their request was late. It changes nothing about one that
-/// is over.
+/// Finishes the one that runs, if it is this one. One that is gone counts for `day` all the same:
+/// the owner says that they moved, and only their request was late. It changes nothing about one
+/// that is over.
 pub(crate) fn finish(state: &mut State, id: WorkoutId, day: Date, now: &Zoned) {
-    if !state.workouts.has(id) {
-        check_in(state, Habit::Movement, day, now);
-        return;
-    }
+    let at = now.timestamp();
     let running = state.workouts.running().filter(|it| it.it.id == id);
-    let Some(day) = running.map(|it| it.it.day) else {
-        return;
+    let day = match running {
+        Some(running) => running.it.day,
+        None if state.workouts.has(id) => return,
+        None => day,
     };
     if !has_moved(state, day) {
         celebrate(state, now);
     }
-    if let Some(running) = state.workouts.running_mut() {
-        running.finished = Some(now.timestamp());
-    }
     later::end(state, now);
+    match state.workouts.0.iter_mut().find(|it| it.it.id == id) {
+        Some(running) => running.finished = Some(at),
+        None => {
+            let gone = RunningWorkout {
+                id,
+                day,
+                started: at,
+                day_ends: at,
+                routine: None,
+                at: 0,
+                exercises: Vec::new(),
+            };
+            state.workouts.insert(gone, Some(at));
+        }
+    }
 }
 
 /// Leaves nothing of it. One that is finished stays.

@@ -61,8 +61,7 @@ impl Screen {
 
     /// Whether finishing that Workout made today count, and not something before it.
     pub(crate) fn began_with_workout(&self, id: WorkoutId) -> bool {
-        // One that was gone when the owner finished it became a check-in.
-        self.workout_at(id).is_none_or(|at| at == 0)
+        self.workout_at(id) == Some(0)
     }
 
     fn workout_at(&self, id: WorkoutId) -> Option<usize> {

@@ -99,8 +99,8 @@ fn a_set_that_was_taken_back_makes_nothing_count() {
     let mut mavie = Mavie::new();
     train(&mut mavie, 1, "2026-12-25 14:00");
     let now = mavie.now("2026-12-25 14:30");
-    let mut workout = mavie.screen_at(&now).workout(&now).unwrap().clone();
-    workout.exercises[0].sets[0] = None;
+    let workout = mavie.screen_at(&now).workout(&now).unwrap().clone();
+    let workout = workout.with_set_at(0, None, &now);
     mavie.owner("2026-12-25 14:30", SaveWorkout(workout));
     let kept = mavie.screen("2026-12-25 14:30");
 

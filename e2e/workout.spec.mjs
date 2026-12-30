@@ -488,9 +488,13 @@ test.describe("closed without a signal", () => {
 
   test("it opens again as it was, and is saved once there is a signal", async ({ mavie }) => {
     await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
-    const page = await mavie.open();
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload();
+    await mavie.open();
+    await mavie.page.evaluate(() => navigator.serviceWorker.ready);
+    // Through the service worker, as from the Home Screen.
+    const openAgain = async () => {
+      await mavie.page.close();
+      await mavie.open("/workout");
+    };
     await mavie.tap("Começar");
     await mavie.tap("Começar Ficha A");
     await mavie.says("Desenvolvimento na máquina");
@@ -498,7 +502,7 @@ test.describe("closed without a signal", () => {
     await mavie.setOffline(true);
     await mavie.doSet("Série 1 feita");
     await mavie.main.getByRole("textbox", { name: "Peso em kg" }).fill("20");
-    await page.reload();
+    await openAgain();
     await mavie.says("Desenvolvimento na máquina");
     await mavie.pageRests();
     await expect(mavie.button("Série 1, 10 repetições: corrigir")).toBeVisible();
@@ -506,13 +510,13 @@ test.describe("closed without a signal", () => {
     await expect(mavie.main.getByRole("textbox", { name: "Peso em kg" })).toHaveValue("20");
     await mavie.doSet("Série 2 feita");
     await mavie.says("Prancha");
-    await page.reload();
+    await openAgain();
     await mavie.says("Prancha");
     expect(tracked(await mavie.state())).toEqual([null, null]);
 
     await mavie.setOffline(false);
     await expect.poll(async () => tracked(await mavie.state())).toEqual([{ count: 10 }, { count: 10, weight: 20000 }]);
-    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((it) => it.startsWith("unsaved_")))).toEqual([]);
+    await expect.poll(() => mavie.page.evaluate(() => Object.keys(localStorage).filter((it) => it.startsWith("unsaved_")))).toEqual([]);
   });
 });
 
