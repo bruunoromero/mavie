@@ -6,6 +6,7 @@ use crate::{
     confirmation::{Confirmation, ConfirmationButton},
     fuel_drafts::Drafts,
     i18n::*,
+    input::TEXT_FIELDS,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
     page_gestures::PageGestures,
     pages::Pages,
@@ -268,4 +269,13 @@ pub fn focus(field: &HtmlElement) {
     let options = FocusOptions::new();
     options.set_prevent_scroll(true);
     _ = field.focus_with_options(&options);
+}
+
+/// For a frame after a tap, which may come late: by then the owner may be in a field already, and
+/// what they type would go nowhere.
+pub fn focus_unless_typing(button: &HtmlElement) {
+    let active = document().active_element();
+    if !active.is_some_and(|it| it.matches(TEXT_FIELDS).unwrap_or(false)) {
+        focus(button);
+    }
 }

@@ -257,15 +257,7 @@ test("the name of a new exercise is not lost, whatever goes wrong", async ({ mav
 });
 
 test("the search stays above the keyboard, and the bar where it is", async ({ mavie }) => {
-  // An iPhone lays its keyboard over the app, and only says how much of it is still seen.
-  await mavie.context.addInitScript(() => {
-    const seen = Object.assign(new EventTarget(), { offsetTop: 0, height: innerHeight, width: innerWidth });
-    Object.defineProperty(window, "visualViewport", { configurable: true, value: seen });
-    window.showKeyboard = (height, offsetTop = 0) => {
-      Object.assign(seen, { offsetTop, height: document.documentElement.clientHeight - height });
-      seen.dispatchEvent(new Event("resize"));
-    };
-  });
+  await mavie.fakeKeyboard();
   const page = await openPlan(mavie);
   await mavie.useSmallestPhone("100%");
   await mavie.tap("Montar uma ficha");
@@ -510,6 +502,34 @@ test("a name is saved once its field is left, never blank, and never lost", asyn
   await expect(mavie.objection).toHaveCount(0);
   await mavie.says("Pernas fortes");
   expect(await plan(mavie)).toEqual([["Pernas fortes", 1]]);
+});
+
+test("the name keeps the finger's focus when the frame after a tap comes late", async ({ mavie }) => {
+  const page = await openRoutine(mavie, "leg_press", "lunge");
+  const field = mavie.main.getByRole("textbox", { name: "Nome" });
+  const typesBeforeFrame = async (tapped, name) => {
+    await page.evaluate(() => {
+      const { requestAnimationFrame } = window;
+      const late = [];
+      window.requestAnimationFrame = (it) => late.push(it);
+      window.letFramesCome = () => {
+        window.requestAnimationFrame = requestAnimationFrame;
+        for (const it of late) it(performance.now());
+        return late.length;
+      };
+    });
+    await mavie.tap(tapped);
+    await field.tap();
+    await field.selectText();
+    expect(await page.evaluate(() => window.letFramesCome())).toBeGreaterThan(0);
+    // Real keys, because `fill` still reaches a field that lost the focus in Chromium.
+    await page.keyboard.type(name);
+    await expect(field).toHaveValue(name);
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await plan(mavie))[0][0]).toBe(name);
+  };
+  await typesBeforeFrame("Editar", "Pernas fortes");
+  await typesBeforeFrame("Tirar Avanço", "Dia de perna");
 });
 
 test("a Routine goes only after a question, also with its last exercise", async ({ mavie }) => {
