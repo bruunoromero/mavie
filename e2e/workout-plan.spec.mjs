@@ -242,7 +242,7 @@ test("the search stays above the keyboard, and nothing moves under a finger", as
   const page = await openPlan(mavie);
   await mavie.useSmallestPhone("100%");
   await mavie.tap("Montar uma ficha");
-  await mavie.pageRests();
+  await sheet(mavie).evaluate((it) => Promise.all(it.getAnimations().map((rise) => rise.finished)));
   const field = async () => {
     const { y, height } = await search(mavie).boundingBox();
     return { top: y, bottom: y + height };
@@ -302,8 +302,8 @@ test("the plan and the sheet fit the smallest iPhone with normal and large text"
   await mavie.tap("Adicionar exercícios");
   await isPicking(mavie, "2 exercícios");
   await fits();
-  await search(mavie).fill("Agachamento búlgaro com halteres no banco");
-  await expect(mavie.button("Criar “Agachamento")).toBeVisible();
+  await search(mavie).fill("Agachamento búlgaro com halteres");
+  await expect(mavie.button("Criar “Agachamento búlgaro com halteres”")).toBeVisible();
   await fits();
   await mavie.tap("Limpar busca");
   // It stays as high however little is in it, with the bar in place.

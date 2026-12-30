@@ -9,4 +9,4 @@ What binds a change to `State`, or to anything in it. Installing the app again d
 - A name inside a map or a list, such as whose turn a wording is, makes the whole state unreadable once it is gone from its enum.
 - Remove that step and its test once the version with it was online for two weeks (`stored_names.rs` says why).
 - `npm run simulate -- 300 origin/main` lets made-up owners live with the version online, and go on with yours. It fails if a state doesn't load, and shows which pushes differ. CI runs it for every push.
-- Drafts of notes are stored on the phone, and must still load too (`docs/fuel.md`). What is being picked for a Routine is stored there too, but one that a new version can't read is only dropped.
+- Drafts of notes are stored on the phone, and must still load too (`docs/fuel.md`). What is being picked for a Routine, and typed to find or name an exercise, is stored there too, but a pick that a new version can't read is only dropped.
