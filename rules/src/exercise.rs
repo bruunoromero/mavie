@@ -100,6 +100,16 @@ impl AmountPart {
             Self::Minutes => (1..=180, 1),
         }
     }
+
+    /// The number one step less or more than `now`, or `None` where it goes no further.
+    pub(crate) fn next(self, now: u16, step: Step) -> Option<u16> {
+        let (range, by) = self.limits();
+        let next = match step {
+            Step::Less => now.checked_sub(by)?,
+            Step::More => now + by,
+        };
+        range.contains(&next).then_some(next)
+    }
 }
 
 impl Amount {
@@ -121,14 +131,7 @@ impl Amount {
     /// The same with one step less or more of `part`, or `None` where it goes no further.
     pub fn step(mut self, part: AmountPart, step: Step) -> Option<Self> {
         let (_, now) = self.parts().into_iter().find(|it| it.0 == part)?;
-        let (range, by) = part.limits();
-        let next = match step {
-            Step::Less => now.checked_sub(by)?,
-            Step::More => now + by,
-        };
-        if !range.contains(&next) {
-            return None;
-        }
+        let next = part.next(now, step)?;
         match (&mut self, part) {
             (Self::Repetitions { sets, .. } | Self::Seconds { sets, .. }, AmountPart::Sets) => {
                 *sets = next.try_into().ok()?;

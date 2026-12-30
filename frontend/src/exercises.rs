@@ -41,6 +41,18 @@ pub fn amount_words(i18n: I18nContext<Locale>, amount: Amount) -> String {
     }
 }
 
+/// What so many of them are called below a large number.
+pub fn unit(i18n: I18nContext<Locale>, part: AmountPart, count: u16) -> &'static str {
+    match (part, count) {
+        (AmountPart::Sets, _) => t_string!(i18n, workout.sets),
+        (AmountPart::Repetitions, 1) => t_string!(i18n, workout.one_repetition),
+        (AmountPart::Repetitions, _) => t_string!(i18n, workout.repetitions),
+        (AmountPart::Seconds, _) => t_string!(i18n, workout.seconds),
+        (AmountPart::Minutes, 1) => t_string!(i18n, workout.one_minute),
+        (AmountPart::Minutes, _) => t_string!(i18n, workout.minutes),
+    }
+}
+
 pub fn exercise_name(i18n: I18nContext<Locale>, exercise: &Exercise) -> Oco<'static, str> {
     let words = match exercise {
         Exercise::Own(name) => return name.clone().into(),

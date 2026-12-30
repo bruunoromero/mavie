@@ -26,6 +26,7 @@ use crate::{
     updates::watch_for_updates,
     workout::WorkoutPage,
     workout_plan::WorkoutPlan,
+    workout_sets::ChangedSet,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
@@ -67,6 +68,7 @@ fn Root() -> impl IntoView {
     let changes = Changes::new(backend);
     let open_routine = OpenRoutine::new(backend, changes, pages);
     let picking = Picking::new(backend, i18n, open_routine);
+    let changed_set = ChangedSet::new();
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -220,7 +222,9 @@ fn Root() -> impl IntoView {
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in, of allowing notifications, of typing or of a setting.
-        let is_typing = is_writing.get() | changes.is_unfinished() | is_picking.get();
+        let is_changing_set = screen.with(|screen| changed_set.is_waiting(screen.as_ref()));
+        let is_typing =
+            is_writing.get() | changes.is_unfinished() | is_picking.get() | is_changing_set;
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             reload_by_itself(backend.opening.get_value() == Opening::Told);
         }
@@ -324,6 +328,7 @@ fn Root() -> impl IntoView {
                     retry
                     trouble=page_trouble_view
                     no_screen=no_screen_view
+                    changed_set
                     backend
                     pages
                 />

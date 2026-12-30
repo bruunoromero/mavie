@@ -92,7 +92,7 @@ impl Screen {
         });
         let moments = of_later.into_iter().flatten().chain(of_offer);
         let moments = moments.chain(of_slots).chain(self.up_until);
-        let moments = moments.chain(self.workout.map(|it| it.ends_at));
+        let moments = moments.chain(self.workout.as_ref().map(|it| it.ends_at));
         let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)

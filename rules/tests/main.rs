@@ -28,6 +28,7 @@ mod nudges;
 mod one_thing;
 mod own_exercises;
 mod question;
+mod routine_workouts;
 mod routines;
 mod settings;
 mod situation;

@@ -9,7 +9,8 @@ use jiff::{
 };
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
-    MovementSlot, Outcome, Push, Screen, Setting, Situation, State, WorkoutId, handle, screen,
+    MovementSlot, Outcome, Push, Routine, Screen, Setting, Situation, State, WorkoutId, handle,
+    screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -35,9 +36,17 @@ pub fn pick(slot: MovementSlot) -> Action {
     answer(Answer::Slot(slot))
 }
 
-/// Starts a Workout.
+/// Starts a Workout without a Routine.
 pub fn start(id: u64) -> Action {
-    Action::StartWorkout(WorkoutId(id))
+    let id = WorkoutId(id);
+    Action::StartWorkout { id, routine: None }
+}
+
+/// Starts one that follows this Routine.
+pub fn start_with(id: u64, routine: &Routine) -> Action {
+    let id = WorkoutId(id);
+    let routine = Some(routine.clone());
+    Action::StartWorkout { id, routine }
 }
 
 /// Finishes one that began on a day such as `2026-12-24`.
@@ -167,10 +176,15 @@ impl Mavie {
     /// Has `day` stored as one to pass over, which the owner can't say.
     pub fn pass_over(&mut self, day: &str) {
         let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
-        state["passed_over"]
-            .as_array_mut()
-            .unwrap()
-            .push(day.into());
+        let mut days = state["passed_over"].take();
+        days.as_array_mut().unwrap().push(day.into());
+        self.store("passed_over", days);
+    }
+
+    /// Has this stored as one part of the state, whatever was there.
+    pub fn store(&mut self, part: &str, value: serde_json::Value) {
+        let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
+        state[part] = value;
         self.stored = state.to_string();
         self.state = serde_json::from_str(&self.stored).unwrap();
     }

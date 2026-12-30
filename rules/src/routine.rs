@@ -221,6 +221,20 @@ impl WorkoutPlan {
     pub(crate) fn routines(&self) -> Vec<Routine> {
         self.0.clone()
     }
+
+    /// Those that take turns, in order.
+    fn in_turn(&self) -> impl Iterator<Item = &Routine> {
+        self.0.iter()
+    }
+
+    /// The one after the first of `started` that still takes turns. Those are of the Workouts, the
+    /// newest first.
+    pub(crate) fn next(&self, mut started: impl Iterator<Item = RoutineId>) -> Option<RoutineId> {
+        let ids: Vec<_> = self.in_turn().map(|it| it.id).collect();
+        let newest = started.find_map(|id| ids.iter().position(|it| *it == id));
+        let next = newest.map_or(0, |at| (at + 1) % ids.len());
+        ids.get(next).copied()
+    }
 }
 
 /// The name of a new Routine: the first of "A" to "Z", "AA", "AB" and so on that no other has.
