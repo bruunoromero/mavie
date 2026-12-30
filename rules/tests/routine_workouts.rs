@@ -2,15 +2,15 @@
 
 use crate::common;
 
-use common::{Mavie, discard, finish, start, start_with};
+use common::{Mavie, discard, finish, next_set, start, start_with, write};
 use jiff::Zoned;
 use mavie_rules::{
-    Action::{SaveWorkout, UndoWorkout, WriteRoutine},
+    Action::{SaveWorkout, UndoWorkout},
     Amount::{self, Minutes, Repetitions, Seconds},
     AmountPart,
     Event::AlarmFired,
     Exercise::{self, LegPress, Plank, PushUp, Treadmill},
-    NotAWeight, Outcome, Routine, RoutineChange, RoutineExercise, RoutineId, RunningWorkout,
+    NotAWeight, Outcome, Routine, RunningWorkout,
     Step::{Less, More},
     TrackedSet, Weight, WorkoutId,
 };
@@ -35,32 +35,14 @@ const TWICE_40_SECONDS: Amount = Seconds {
 
 /// A Routine of one exercise, called "1" for the id 1.
 fn routine(id: u64) -> Routine {
-    with(id, &[(LegPress, FOUR_BY_TWELVE)])
-}
-
-fn with(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
-    let exercises = exercises.iter().cloned();
-    let exercises = exercises.map(|(exercise, amount)| RoutineExercise { exercise, amount });
-    Routine {
-        id: RoutineId(id),
-        name: id.to_string(),
-        exercises: exercises.collect(),
-        is_tiny: false,
-    }
+    common::routine(id, &[(LegPress, FOUR_BY_TWELVE)])
 }
 
 /// Mavie with the Routines 1 to `count`.
 fn with_routines(count: u64) -> Mavie {
     let mut mavie = Mavie::new();
     for id in 1..=count {
-        let after = routine(id);
-        mavie.owner(
-            AT,
-            WriteRoutine(RoutineChange {
-                before: None,
-                after,
-            }),
-        );
+        mavie.owner(AT, write(routine(id)));
     }
     mavie
 }
@@ -86,7 +68,7 @@ fn running(mavie: &Mavie, at: &str) -> RunningWorkout {
 /// Marks the next set as done just as it is filled in, if there is one.
 fn do_set(mavie: &mut Mavie, at: &str) -> Outcome {
     let workout = running(mavie, at);
-    let set = workout.current().unwrap().next_set().unwrap();
+    let set = next_set(workout.current().unwrap()).unwrap();
     let now = mavie.now(at);
     mavie.owner(at, SaveWorkout(workout.with_set(set, &now)))
 }
@@ -116,7 +98,7 @@ fn track(mavie: &mut Mavie, at: &str, id: u64, routine: &Routine, sets: &[Tracke
 fn shown(mavie: &Mavie, at: &str) -> (Option<TrackedSet>, Option<TrackedSet>) {
     let workout = running(mavie, at);
     let current = workout.current().unwrap();
-    (current.last_time, current.next_set())
+    (current.last_time, next_set(current))
 }
 
 /// What was tracked of each exercise, in the units it is counted in.
@@ -245,11 +227,11 @@ fn each_set_is_filled_in_from_the_routine_and_leads_to_the_next() {
         (Treadmill, Minutes(10)),
     ];
     let mut mavie = Mavie::new();
-    mavie.owner(AT, start_with(1, &with(1, &exercises)));
+    mavie.owner(AT, start_with(1, &common::routine(1, &exercises)));
 
     let mut seen = Vec::new();
     while let workout = running(&mavie, AT)
-        && let Some((current, set)) = workout.current().and_then(|it| Some((it, it.next_set()?)))
+        && let Some((current, set)) = workout.current().and_then(|it| Some((it, next_set(it)?)))
     {
         let (done, all) = (current.count_done(), current.sets.len());
         seen.push((
@@ -282,7 +264,7 @@ fn a_number_changes_only_for_its_set_and_within_limits() {
     mavie.owner(AT, start_with(1, &routine(1)));
     let workout = running(&mavie, AT);
     let current = workout.current().unwrap();
-    let set = current.next_set().unwrap();
+    let set = next_set(current).unwrap();
     let changed = current
         .step(set, More)
         .and_then(|it| current.step(it, More));
@@ -291,15 +273,18 @@ fn a_number_changes_only_for_its_set_and_within_limits() {
     let workout = running(&mavie, AT);
     assert_eq!(tracked(&workout), [[Some(14), None, None, None]]);
     let current = workout.current().unwrap();
-    assert_eq!(current.next_set().unwrap().count, 12);
+    assert_eq!(next_set(current).unwrap().count, 12);
 
     // The least and the most, and how far one tap goes.
     let ends = |exercise, amount| {
         let mut mavie = Mavie::new();
-        mavie.owner(AT, start_with(1, &with(1, &[(exercise, amount)])));
+        mavie.owner(
+            AT,
+            start_with(1, &common::routine(1, &[(exercise, amount)])),
+        );
         let workout = running(&mavie, AT);
         let current = workout.current().unwrap();
-        let first = current.next_set().unwrap();
+        let first = next_set(current).unwrap();
         let end = |step| {
             let mut all = std::iter::successors(Some(first), |it| current.step(*it, step));
             (all.nth(1).unwrap().count, all.last().unwrap().count)
@@ -344,7 +329,7 @@ fn the_routine_and_the_workout_leave_each_other_alone() {
     let after = running(&mavie, AT);
     let renamed = Routine {
         name: "Outra".to_owned(),
-        ..with(1, &[(Plank, TWICE_40_SECONDS)])
+        ..common::routine(1, &[(Plank, TWICE_40_SECONDS)])
     };
     let changed = serde_json::to_value([renamed]).unwrap();
     for plan in [changed, serde_json::json!([])] {
@@ -386,7 +371,7 @@ fn three() -> Routine {
         (Plank, TWICE_40_SECONDS),
         (Treadmill, Minutes(10)),
     ];
-    with(1, &all)
+    common::routine(1, &all)
 }
 
 #[test]
@@ -424,7 +409,7 @@ fn one_that_is_done_leads_on_to_what_is_open() {
     let minutes = running(&mavie, AT).go_to(2).with_set(count(10), &at());
     // Looking at it once more leads where its last set did.
     let back = minutes.go_to(2);
-    assert_eq!(back.current().unwrap().next_set(), None);
+    assert_eq!(next_set(back.current().unwrap()), None);
     assert_eq!(back.next_open(), Some(0));
     // There is nothing to mark there.
     assert_eq!(back.with_set(count(9), &at()), back);
@@ -463,7 +448,7 @@ fn a_corrected_set_changes_only_itself() {
     let current = running(&mavie, AT).current().unwrap().clone();
     // It begins with what was tracked.
     assert_eq!(current.filled_in(0), Some(done[0]));
-    assert_eq!(current.filled_in(2), current.next_set());
+    assert_eq!(current.filled_in(2), next_set(&current));
 
     let fixed = with_weight("70", 10);
     let next = next_after(&mut mavie, |it| it.with_set_at(0, Some(fixed), &at()));
@@ -551,7 +536,7 @@ fn a_correction_that_arrives_twice_changes_nothing_more() {
 #[test]
 fn an_exercise_shows_its_last_set_from_whatever_routine_and_takes_the_weight() {
     let mut mavie = Mavie::new();
-    let first = with(1, &[(LegPress, FOUR_BY_TWELVE), (Plank, TWICE_40_SECONDS)]);
+    let first = common::routine(1, &[(LegPress, FOUR_BY_TWELVE), (Plank, TWICE_40_SECONDS)]);
     let sets = [with_weight("80", 12), with_weight("82,5", 10)];
     track(&mut mavie, "2026-12-20 11:00", 1, &first, &sets);
     // The first time.
@@ -566,7 +551,7 @@ fn an_exercise_shows_its_last_set_from_whatever_routine_and_takes_the_weight() {
         &mut mavie,
         "2026-12-21 11:00",
         2,
-        &with(2, &[(Plank, TWICE_40_SECONDS)]),
+        &common::routine(2, &[(Plank, TWICE_40_SECONDS)]),
         &[count(55)],
     );
     assert_eq!(shown(&mavie, "2026-12-21 11:00"), (None, Some(count(40))));
@@ -599,11 +584,11 @@ fn an_exercise_shows_its_last_set_from_whatever_routine_and_takes_the_weight() {
 fn a_changed_routine_says_how_many_whatever_was_done_last_time() {
     let first = |exercise, before, done, now| {
         let mut mavie = Mavie::new();
-        let before = with(1, &[(exercise, before)]);
+        let before = common::routine(1, &[(exercise, before)]);
         track(&mut mavie, "2026-12-20 11:00", 1, &before, &[done]);
         mavie.owner("2026-12-20 12:00", finish(1, "2026-12-20"));
         let exercise = before.exercises[0].exercise.clone();
-        mavie.owner(AT, start_with(2, &with(1, &[(exercise, now)])));
+        mavie.owner(AT, start_with(2, &common::routine(1, &[(exercise, now)])));
         shown(&mavie, AT)
     };
     let by = |repetitions| Repetitions {
@@ -725,7 +710,10 @@ fn with_body_weight_a_weight_shows_only_once_the_owner_added_one() {
     }
     let first = |exercise, amount| {
         let mut mavie = Mavie::new();
-        mavie.owner(AT, start_with(1, &with(1, &[(exercise, amount)])));
+        mavie.owner(
+            AT,
+            start_with(1, &common::routine(1, &[(exercise, amount)])),
+        );
         weight(&mavie, AT)
     };
     assert_eq!(first(LegPress, FOUR_BY_TWELVE), (true, true));
@@ -736,7 +724,7 @@ fn with_body_weight_a_weight_shows_only_once_the_owner_added_one() {
     assert_eq!(first(Treadmill, Minutes(10)), (false, false));
 
     let mut mavie = Mavie::new();
-    let push_ups = with(1, &[(PushUp, FOUR_BY_TWELVE)]);
+    let push_ups = common::routine(1, &[(PushUp, FOUR_BY_TWELVE)]);
     track(
         &mut mavie,
         "2026-12-20 11:00",

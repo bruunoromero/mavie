@@ -104,9 +104,7 @@ pub use water_nudges::WaterTime;
 pub use weight::{NotAWeight, Weight};
 use wordings::Wordings;
 use workout::Workouts;
-pub use workout::{
-    RunningWorkout, Suggestion, TrackedSet, WorkoutExercise, WorkoutId, WorkoutRoutine,
-};
+pub use workout::{RunningWorkout, Suggestion, TrackedSet, WorkoutExercise, WorkoutId};
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -329,7 +327,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let welcoming = vacation::situation_to_welcome(&state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
-            check_in(&mut state, habit, day_of(now), now);
+            check_in(&mut state, habit, now);
         }
         Event::Owner(Action::UndoCheckIn(habit)) => {
             let day = day_of(now);
@@ -426,7 +424,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
 }
 
 /// Changes nothing about a day that counts already.
-fn check_in(state: &mut State, habit: Habit, day: Date, now: &Zoned) {
+fn check_in(state: &mut State, habit: Habit, now: &Zoned) {
+    let day = day_of(now);
     later::end(state, now);
     if !has_moved(state, day) {
         state.check_ins.push(CheckIn { habit, day });

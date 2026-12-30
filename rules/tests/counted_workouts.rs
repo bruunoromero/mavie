@@ -4,16 +4,16 @@
 use crate::common;
 
 use common::{
-    Mavie, SAO_PAULO, TOKYO, discard, finish, go_until, is_about_another_habit, pick, start,
-    start_with,
+    Mavie, SAO_PAULO, TOKYO, discard, finish, go_until, is_about_another_habit, next_set, pick,
+    start, start_with, write,
 };
 use mavie_rules::{
-    Action::{CheckIn, SaveWorkout, UndoCheckIn, UndoWorkout, WriteRoutine},
+    Action::{CheckIn, SaveWorkout, UndoCheckIn, UndoWorkout},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::LegPress,
     Habit::Movement,
-    Message, Outcome, Routine, RoutineChange, RoutineExercise, RoutineId, Screen,
+    Message, Outcome, Routine, RoutineId, Screen,
     Situation::{self, Moved, Question, Vacation, Workout},
     WorkoutId,
 };
@@ -25,20 +25,14 @@ fn routine(id: u64) -> Routine {
         sets: 3,
         repetitions: 10,
     };
-    let exercise = LegPress;
-    Routine {
-        id: RoutineId(id),
-        name: id.to_string(),
-        exercises: vec![RoutineExercise { exercise, amount }],
-        is_tiny: false,
-    }
+    common::routine(id, &[(LegPress, amount)])
 }
 
 /// Marks the next set of the running one as done.
 fn track(mavie: &mut Mavie, at: &str) -> Outcome {
     let now = mavie.now(at);
     let workout = mavie.screen_at(&now).workout(&now).unwrap().clone();
-    let set = workout.current().unwrap().next_set().unwrap();
+    let set = next_set(workout.current().unwrap()).unwrap();
     mavie.owner(at, SaveWorkout(workout.with_set(set, &now)))
 }
 
@@ -113,11 +107,7 @@ fn a_set_that_was_taken_back_makes_nothing_count() {
 fn a_kept_screen_gives_the_turn_back_once_one_without_a_set_is_forgotten() {
     let mut mavie = Mavie::new();
     for id in 1..=3 {
-        let change = RoutineChange {
-            before: None,
-            after: routine(id),
-        };
-        mavie.owner("2026-12-25 09:00", WriteRoutine(change));
+        mavie.owner("2026-12-25 09:00", write(routine(id)));
     }
     // Not the one whose turn it was.
     mavie.owner("2026-12-25 14:00", start_with(1, &routine(2)));
@@ -329,11 +319,7 @@ fn undoing_takes_back_the_last_thing_that_made_the_day_count() {
 fn undoing_gives_the_turn_back() {
     let mut mavie = Mavie::new();
     for id in 1..=3 {
-        let change = RoutineChange {
-            before: None,
-            after: routine(id),
-        };
-        mavie.owner("2026-12-25 09:00", WriteRoutine(change));
+        mavie.owner("2026-12-25 09:00", write(routine(id)));
     }
     let next = |mavie: &Mavie| mavie.screen("2026-12-25 12:00").next_routine().unwrap().id;
     train(&mut mavie, 1, "2026-12-25 10:00");

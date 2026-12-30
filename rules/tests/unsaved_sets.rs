@@ -3,14 +3,14 @@
 
 use crate::common;
 
-use common::{Mavie, discard, finish, is_about_another_habit, start_with};
+use common::{Mavie, discard, finish, is_about_another_habit, start_with, write};
 use mavie_rules::{
-    Action::{self, AnswerPlanProposal, CheckIn, Later, SaveWorkout, UndoWorkout},
+    Action::{AnswerPlanProposal, CheckIn, Later, SaveWorkout, UndoWorkout},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::{LegPress, Plank},
     Habit::Movement,
-    Routine, RoutineExercise, RoutineId, RunningWorkout, Screen,
+    Routine, RoutineId, RunningWorkout, Screen,
     Situation::{self, Moved, Question, Workout},
     TrackedSet, WorkoutId,
 };
@@ -23,13 +23,7 @@ fn routine(id: u64) -> Routine {
         sets: 3,
         repetitions: 10,
     };
-    let exercises = [LegPress, Plank].map(|exercise| RoutineExercise { exercise, amount });
-    Routine {
-        id: RoutineId(id),
-        name: id.to_string(),
-        exercises: exercises.into(),
-        is_tiny: false,
-    }
+    common::routine(id, &[(LegPress, amount), (Plank, amount)])
 }
 
 /// Mavie with a Workout that began at 14:00, and that as a phone has it.
@@ -196,11 +190,7 @@ fn what_arrives_while_another_one_runs_leaves_that_alone() {
 fn a_late_one_takes_its_place_in_the_turn() {
     let mut mavie = Mavie::new();
     for id in 1..=3 {
-        let change = mavie_rules::RoutineChange {
-            before: None,
-            after: routine(id),
-        };
-        mavie.owner("2026-12-25 09:00", Action::WriteRoutine(change));
+        mavie.owner("2026-12-25 09:00", write(routine(id)));
     }
     mavie.owner(START, start_with(1, &routine(1)));
     let mut phone = running(&mavie.screen(START), &mavie, START).unwrap();

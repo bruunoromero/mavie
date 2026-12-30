@@ -8,9 +8,9 @@ use jiff::{
     civil::{Date, Time},
 };
 use mavie_rules::{
-    Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
-    MovementSlot, Outcome, Push, Routine, Screen, Setting, Situation, State, WorkoutId, handle,
-    screen,
+    Action, Amount, Answer, DayKind, Event, Exercise, FuelDraft, FuelId, MealAnswer, Message,
+    MovementPlace, MovementSlot, Outcome, Push, Routine, RoutineChange, RoutineExercise, RoutineId,
+    Screen, Setting, Situation, State, TrackedSet, WorkoutExercise, WorkoutId, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -47,6 +47,29 @@ pub fn start_with(id: u64, routine: &Routine) -> Action {
     let id = WorkoutId(id);
     let routine = Some(routine.clone());
     Action::StartWorkout { id, routine }
+}
+
+/// A Routine of these, called "1" for the id 1.
+pub fn routine(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
+    let exercises = exercises.iter().cloned();
+    let exercises = exercises.map(|(exercise, amount)| RoutineExercise { exercise, amount });
+    Routine {
+        id: RoutineId(id),
+        name: id.to_string(),
+        exercises: exercises.collect(),
+        is_tiny: false,
+    }
+}
+
+/// Adds it to the Workout Plan.
+pub fn write(after: Routine) -> Action {
+    let before = None;
+    Action::WriteRoutine(RoutineChange { before, after })
+}
+
+/// What is filled in for the set to be done next.
+pub fn next_set(exercise: &WorkoutExercise) -> Option<TrackedSet> {
+    exercise.filled_in(exercise.next_at()?)
 }
 
 /// Finishes one that began on a day such as `2026-12-24`.

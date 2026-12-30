@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::{Mavie, go_until, pick, set_day, start};
+use common::{Mavie, go_until, pick, set_day, start, write};
 use mavie_rules::{
     Action::{self, AnswerPlanProposal, CheckIn, DeleteRoutine, WriteRoutine},
     Answer::Skip,
@@ -39,11 +39,7 @@ fn make(mavie: &mut Mavie, at: &str, is_tiny: bool) -> Routine {
         is_tiny,
         ..draft.wanted()
     };
-    let change = RoutineChange {
-        before: None,
-        after: after.clone(),
-    };
-    mavie.owner(at, WriteRoutine(change));
+    mavie.owner(at, write(after.clone()));
     after
 }
 

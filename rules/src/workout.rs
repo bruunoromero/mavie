@@ -23,7 +23,7 @@ pub struct WorkoutId(pub u64);
 /// The Routine that one started from, for the turn and for its name. All else that counts is in
 /// the exercises, because the owner can change or delete the Routine.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WorkoutRoutine {
+struct WorkoutRoutine {
     id: RoutineId,
     name: String,
 }
@@ -129,13 +129,9 @@ impl WorkoutExercise {
         has_later
     }
 
-    /// What is filled in for that one. The Routine says how many, and never how much weight: that
-    /// is of the set that was done last, also if it has none, and before that of last time.
-    pub fn next_set(&self) -> Option<TrackedSet> {
-        self.filled_in(self.next_at()?)
-    }
-
-    /// The same for any set. One that is done has what was tracked.
+    /// What is filled in for a set, counted from 0. The Routine says how many, and never how much
+    /// weight: that is of the set that was done last, also if it has none, and before that of last
+    /// time. One that is done has what was tracked.
     pub fn filled_in(&self, set: usize) -> Option<TrackedSet> {
         if let Some(done) = self.sets.get(set)? {
             return Some(*done);

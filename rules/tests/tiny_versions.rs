@@ -3,9 +3,9 @@
 
 use crate::common;
 
-use common::{Mavie, finish, go_until, moving_at, set_day, start_with};
+use common::{Mavie, finish, go_until, moving_at, set_day, start_with, write};
 use mavie_rules::{
-    Action::{CheckIn, DeleteRoutine, Set, UndoCheckIn, UndoWorkout, WriteRoutine},
+    Action::{CheckIn, DeleteRoutine, Set, UndoCheckIn, UndoWorkout},
     Amount::{Minutes, Repetitions},
     DayKind::Home as HomeDay,
     Event::AppOpened,
@@ -13,7 +13,7 @@ use mavie_rules::{
     Habit::Movement,
     Message::{self, NudgeComeback},
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, RoutineChange, RoutineExercise, RoutineId, Setting, Situation,
+    Routine, Setting, Situation,
     Suggestion::{self, Anything},
     TenMinutes, WorkoutId,
 };
@@ -30,15 +30,13 @@ const COMEBACKS: [&str; 5] = [
 
 /// A Routine of ten minutes or ten repetitions of each, called "1" for the id 1.
 fn routine(id: u64, is_tiny: bool, exercises: &[Exercise]) -> Routine {
-    let exercises = exercises.iter().map(|exercise| RoutineExercise {
-        amount: exercise.amount(),
-        exercise: exercise.clone(),
-    });
+    let exercises: Vec<_> = exercises
+        .iter()
+        .map(|it| (it.clone(), it.amount()))
+        .collect();
     Routine {
-        id: RoutineId(id),
-        name: id.to_string(),
-        exercises: exercises.collect(),
         is_tiny,
+        ..common::routine(id, &exercises)
     }
 }
 
@@ -52,14 +50,6 @@ fn with(choice: &[MovementPlace], routines: &[Routine]) -> Mavie {
     mavie.choose_places("2026-12-24 09:00", choice);
     mavie.store("workout_plan", serde_json::to_value(routines).unwrap());
     mavie
-}
-
-fn add(mavie: &mut Mavie, at: &str, routine: &Routine) {
-    let change = RoutineChange {
-        before: None,
-        after: routine.clone(),
-    };
-    mavie.owner(at, WriteRoutine(change));
 }
 
 /// What stands first, and the names of all below it.
@@ -209,7 +199,7 @@ fn it_stays_all_day_whatever_changes_in_the_plan() {
     }
 
     let at = "2027-01-01 12:00";
-    add(&mut mavie, at, &tiny(4, &[Plank]));
+    mavie.owner(at, write(tiny(4, &[Plank])));
     assert_eq!(first(&mavie, at), "2");
     mavie.owner(at, DeleteRoutine(plan[0].clone()));
     assert_eq!(first(&mavie, at), "2");
