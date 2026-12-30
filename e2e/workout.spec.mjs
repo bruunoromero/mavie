@@ -181,7 +181,7 @@ test("a second one is welcome without a celebration, and undoing takes back one 
   await mavie.tap("Começar agora");
   await mavie.says("Treino de hoje");
   // The day counts already.
-  await mavie.offers(["Começar"]);
+  await mavie.offers(["Começar", "10 min de esteira"]);
   await mavie.tap("Começar");
   await mavie.says("Vai no seu ritmo");
   await mavie.pageRests();
