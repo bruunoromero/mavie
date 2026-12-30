@@ -78,7 +78,6 @@ impl Screen {
             | Situation::Night
             | Situation::Comeback
             | Situation::GetUp(_)
-            | Situation::Tiny
             | Situation::Later => false,
         };
         // A check-in hides a Vacation, and keeps Mavie up at night, as a late Later does.

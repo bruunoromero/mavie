@@ -102,7 +102,6 @@ pub(crate) fn start(state: &mut State, now: &Zoned) {
         first_nudge: (!is_early).then(|| nudges::next_number(state, slot, now)),
         ended: false,
     });
-    state.tiny = None;
 }
 
 /// Whether Mavie could call at the end of a Later that the owner asks for now.

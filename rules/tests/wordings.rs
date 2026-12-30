@@ -4,7 +4,7 @@ use crate::common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, Later, Shrink},
+    Action::{CheckIn, DeleteFuel, Later},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
@@ -98,7 +98,7 @@ fn a_message_with_a_title_of_its_own_above_a_note_has_one_turn_with_and_without(
     let with_note: Vec<_> = nudges.iter().map(|push| push.note.is_some()).collect();
     assert_eq!(with_note[..4], [false, true, false, true]);
     let said = wordings(&nudges, NudgeComeback);
-    assert_eq!(said, [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1]);
+    assert_eq!(said, [1, 3, 4, 5, 1, 3, 4, 5, 1, 3, 4, 5, 1, 3, 4, 5]);
 }
 
 #[test]
@@ -209,13 +209,11 @@ fn no_two_wordings_of_a_message_are_the_same() {
 }
 
 /// What names a place, or what is done there, and the places of which one must then be ticked.
-const NAMES_A_PLACE: [(&str, &[MovementPlace]); 12] = [
+const NAMES_A_PLACE: [(&str, &[MovementPlace]); 11] = [
     ("academia", &[Gym]),
     ("aparelho", &[Gym]),
     ("esteira", &[Treadmill]),
     ("episódio", &[Treadmill]),
-    // An episode or ten minutes somewhere else.
-    ("episódio ou 10 minutos", &[Home, Outside]),
     ("em casa", &[Home]),
     ("aqui mesmo", &[Home]),
     ("na rua", &[Outside]),
@@ -236,6 +234,13 @@ fn has_own(message: Message) -> bool {
 fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
     let name = serde_json::to_value(message).unwrap();
     let words = &locale()[name.as_str().unwrap()];
+    // Those of a Comeback only name what it suggests, which is the first tiny Routine if it fits.
+    let is_on_treadmill = has_own(message) && choice.contains(&Treadmill);
+    let choice = if is_on_treadmill {
+        &[Treadmill]
+    } else {
+        choice
+    };
     let fits = |number: &u8| {
         let words = words[&format!("wording_{number}")].to_string();
         let words = words.to_lowercase();
@@ -247,23 +252,16 @@ fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
 }
 
 /// What goes out by itself in weeks at these places, with a note or without any, each life by
-/// itself: in time, in a Lapse, with something smaller after Later, and until an Absence.
+/// itself: in time, in a Lapse, with a Later each day, and until an Absence.
 fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
     let mut mavie = with_notes(notes);
     mavie.choose_places("2026-12-24 09:00", choice);
     let mut lapsed = mavie.clone();
-    let mut smaller = mavie.clone();
+    let mut called = mavie.clone();
     let mut absent = mavie.clone();
 
     let mut in_time = sent(&mut mavie, &DAYS);
     in_time.extend(sent(&mut mavie, &["2027-01-05", "2027-01-08"]));
-    for day in ["2027-01-09", "2027-01-10"] {
-        mavie.owner(&format!("{day} 09:00"), pick(Lunch));
-        let shrunk = mavie.owner(&format!("{day} 12:44"), Shrink);
-        let of_day = mavie.alarms_until(&format!("{day} 13:30"), shrunk.next_wake);
-        in_time.extend(of_day.into_iter().map(|(_, push)| push));
-        mavie.owner(&format!("{day} 13:31"), CheckIn(Movement));
-    }
 
     // Without any use of the app, it would be an Absence.
     let mut in_lapse = Vec::new();
@@ -275,20 +273,19 @@ fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
 
     let mut after_later = Vec::new();
     for day in DAYS {
-        let mut wake = smaller.event(&format!("{day} 09:00"), AppOpened).next_wake;
+        let mut wake = called.event(&format!("{day} 09:00"), AppOpened).next_wake;
         for (at, action) in [
             // After the question, which so comes too.
             ("10:45", pick(Lunch)),
             ("12:44", Later),
-            ("13:15", Shrink),
             ("13:50", CheckIn(Movement)),
         ] {
             let at = format!("{day} {at}");
-            let before = smaller.alarms_until(&at, wake);
+            let before = called.alarms_until(&at, wake);
             after_later.extend(before.into_iter().map(|(_, push)| push));
-            wake = smaller.owner(&at, action).next_wake;
+            wake = called.owner(&at, action).next_wake;
         }
-        let rest = smaller.alarms_until(&format!("{day} 23:59"), wake);
+        let rest = called.alarms_until(&format!("{day} 23:59"), wake);
         after_later.extend(rest.into_iter().map(|(_, push)| push));
     }
 

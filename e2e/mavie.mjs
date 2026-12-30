@@ -24,12 +24,15 @@ export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };
 /** The ways out once it is time, where no phone gets pushes and where one does. */
 export const LATER = "Mais tarde sem pressa";
 export const LATER_CALLED = "Mais tarde em 30 min";
-export const SMALLER = "Algo menor vale igual";
 export const SKIP = "Hoje não tudo bem";
 
-/** What a Tiny Version is called, and what Mavie suggests for it until the owner says where they move. */
-export const ENOUGH = "10 minutos bastam.";
-export const EPISODE_OR_AT_HOME = "Na esteira com um episódio, ou em casa.";
+/** What a Comeback suggests until the owner changes their plan. */
+export const TINY = "Pouquinho já vale: 10 min de esteira.";
+
+/** A Workout without a Routine that began on Friday at this time, such as "18:30". */
+export const runningSince = (time) => ({
+  workouts: [{ id: 1, day: FRIDAY, started: new Date(`${FRIDAY}T${time}:00-03:00`), day_ends: "2026-12-26T07:00:00Z", finished: null }],
+});
 
 /** The owner moves at these Movement Places and no others, such as "gym". */
 export const movingAt = (...places) => ({
@@ -218,19 +221,10 @@ class Mavie {
     await this.says("Horários");
   }
 
-  /** From when it is time to something smaller, with this suggestion. */
-  async shrink(suggestion = EPISODE_OR_AT_HOME) {
-    await this.tap("Não dá agora");
-    await this.tap(SMALLER);
-    await this.suggests(suggestion);
-  }
-
-  /** The home is at a Tiny Version, with these words for where. */
+  /** The home is at a Comeback that suggests this, without a note. */
   async suggests(suggestion) {
-    await this.says(ENOUGH);
+    await this.says("Que bom te ver!");
     await expect(this.main.getByText(suggestion, { exact: true })).toBeVisible();
-    await this.offers(["Começar"]);
-    await expect(this.button("Voltar")).toBeVisible();
   }
 
   /** From a home that offers `start` to the check-in of whoever moved without the app. */

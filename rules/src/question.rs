@@ -36,13 +36,12 @@ pub enum Answer {
 #[serde(transparent)]
 pub(crate) struct Answers(BTreeMap<Date, Answer>);
 
-/// A skip or another slot ends a Tiny Version and a Later, but not the slot that the day already
+/// A skip or another slot ends a Later, but not the slot that the day already
 /// goes by.
 pub(crate) fn answer(state: &mut State, answer: Answer, now: &Zoned) {
     let today = day_of(now);
     let standing = || unanswered_slot(state, today).map(Answer::Slot);
     if state.answers.on(today).or_else(standing) != Some(answer) || answer == Answer::Skip {
-        state.tiny = None;
         state.later = None;
         state.set_aside.forget_laters();
     }

@@ -62,13 +62,11 @@ const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
 const PLACES: [&str; 4] = ["gym", "treadmill", "home", "outside"];
 /// What in the words of a push names a place or what is done there, and the places of which one
 /// must be ticked then.
-const NAMES_A_PLACE: [(&str, &[&str]); 12] = [
+const NAMES_A_PLACE: [(&str, &[&str]); 11] = [
     ("academia", &["gym"]),
     ("aparelho", &["gym"]),
     ("esteira", &["treadmill"]),
     ("episódio", &["treadmill"]),
-    // An episode or ten minutes somewhere else.
-    ("episódio ou 10 minutos", &["home", "outside"]),
     ("em casa", &["home"]),
     ("aqui mesmo", &["home"]),
     ("na rua", &["outside"]),
@@ -101,6 +99,15 @@ fn places(screen: &Value) -> Vec<&'static str> {
     let ticked = &screen["settings"]["movement_places"];
     let is_ticked = |place: &&str| ticked[*place] == true;
     PLACES.into_iter().filter(is_ticked).collect()
+}
+
+/// Those that a push may name. One of a Comeback only names what that suggests, which for these
+/// owners is the first tiny Routine wherever they have a treadmill.
+fn nameable(message: &str, screen: &Value) -> Vec<&'static str> {
+    if message.contains("comeback") && screen["tiny_routine"].is_number() {
+        return vec!["treadmill"];
+    }
+    places(screen)
 }
 
 fn has_any(places: &[&str], needed: &[&str]) -> bool {
@@ -182,8 +189,9 @@ struct Owner {
     /// Whether they ever say that they aren't feeling well, which only the version before
     /// Milestone 12 knows. It then sent nothing about water and meals either.
     was_unwell: bool,
-    /// Whether they ever say that they are on their way, which only the version before Milestone 13
-    /// knows. It then called later, in other words, and sent nothing about water.
+    /// Whether they ever say that they are on their way, or that it is to be something smaller,
+    /// which only the version before Milestone 13 knows. It then called later, in other words, and
+    /// after the first sent nothing about water.
     sets_off: bool,
     /// Whether they ever start a Workout, which an older version takes as a use of the app.
     trains: bool,
@@ -262,7 +270,9 @@ impl Owner {
                 match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
                     // Before Milestone 12, that left out the week too.
                     Doing::Action(it) if stays && it == UNWELL && dice.percent(80) => Doing::Opened,
-                    Doing::Action(it) if !sets_off && it == SET_OFF => Doing::Opened,
+                    Doing::Action(it) if !sets_off && (it == SET_OFF || it == SHRINK) => {
+                        Doing::Opened
+                    }
                     doing => doing,
                 }
             };
@@ -270,7 +280,6 @@ impl Owner {
             let goes_late = goes_away_after > 0
                 && matches!(&doing, Doing::Action(it) if it.get("go_on_vacation").is_some());
             let starts = matches!(&doing, Doing::Action(it) if it.get("start_workout").is_some());
-            let shrinks = matches!(&doing, Doing::Action(it) if *it == shrink());
             steps.push(Step {
                 at: now.clone(),
                 doing,
@@ -301,14 +310,6 @@ impl Owner {
                     doing: end_workout(&mut dice, id, day),
                 });
             }
-            // Only an owner whose life isn't compared, because an older version can lack it.
-            if shrinks && sets && dice.percent(50) {
-                now = &now + dice.minutes(20);
-                steps.push(Step {
-                    at: now.clone(),
-                    doing: Doing::Action(json!("take_back_shrink")),
-                });
-            }
             // A check-in hides the Vacation, and then only the rules keep a Proposal back.
             if goes_late {
                 now = &now + dice.minutes(5 * 60);
@@ -336,7 +337,7 @@ impl Owner {
             seed,
             alarms,
             was_unwell: ever(UNWELL),
-            sets_off: ever(SET_OFF),
+            sets_off: ever(SET_OFF) || ever(SHRINK),
             trains,
             steps,
             sets,
@@ -611,7 +612,7 @@ impl Doing {
             31..=34 => json!(UNWELL),
             35..=38 => json!("take_back_skip"),
             39..=43 | 59..=64 => json!(SET_OFF),
-            44..=46 => shrink(),
+            44..=46 => json!(SHRINK),
             47..=58 => later(),
             65..=68 => {
                 let text = format!("nota {number}");
@@ -1334,7 +1335,6 @@ impl<'a> Life<'a> {
             "workout",
             "answer",
             "back_on",
-            "is_tiny",
             "bottles",
             "meal_answer",
             "days_moved",
@@ -1482,7 +1482,7 @@ impl<'a> Life<'a> {
             self.totals.count(&kind);
             self.note(&format!("  sent {kind}"));
             let wording = u64::from(push.wording);
-            let places = places(&screen_json(&self.state, &self.now));
+            let places = nameable(&kind, &screen_json(&self.state, &self.now));
             let has_note = push.note.is_some();
             if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
                 self.problem(problem);
@@ -1682,6 +1682,8 @@ const UNWELL: &str = "rest";
 /// "Tô indo", of which the version before Milestone 13 stored that of the last day. Later ones take
 /// it as a use of the app.
 const SET_OFF: &str = "set_off";
+/// "Algo menor", of which the same is true.
+const SHRINK: &str = "shrink";
 
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
@@ -1692,12 +1694,10 @@ fn names_now(names: &str) -> String {
     names.replace("nudge_after_meeting", "nudge_after_later")
 }
 
-/// There was more than one Tiny Version.
 fn situation_now(situation: &str) -> String {
     let situation = situation.replace("InMeeting", "Later");
     // Before finishing a Workout was the check-in.
-    let situation = situation.replace("Started", "Moved");
-    situation.replace("Tiny(AtHome)", "Tiny")
+    situation.replace("Started", "Moved")
 }
 
 fn later() -> Value {
@@ -1707,16 +1707,6 @@ fn later() -> Value {
 
 fn later_on(screen: &Value) -> &Value {
     screen.get("later").unwrap_or(&screen["meeting"])
-}
-
-/// The owner chose which Tiny Version it is.
-fn shrink() -> Value {
-    let is_known = serde_json::from_value::<Action>(json!("shrink")).is_ok();
-    if is_known {
-        json!("shrink")
-    } else {
-        json!({ "shrink_to": "at_home" })
-    }
 }
 
 /// Whether two days a week wait for an answer on this screen.

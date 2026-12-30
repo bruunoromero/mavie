@@ -22,14 +22,18 @@ use crate::{
 };
 use jiff::Zoned;
 use leptos::{html, prelude::*};
-use mavie_rules::{Action, Habit, Page, Routine, RunningWorkout, WorkoutExercise, WorkoutId};
+use leptos_i18n::I18nContext;
+use mavie_rules::{
+    Action, Habit, Page, Routine, RunningWorkout, Suggestion, TenMinutes, WorkoutExercise,
+    WorkoutId,
+};
 
 const START_TITLE_ID: &str = "start-sheet-title";
 const WHOLE_TITLE_ID: &str = "whole-routine-title";
 
 const BAR_BUTTON: &str = "pressable glass min-h-11.5 rounded-full px-3.5 font-medium @max-[19rem]:px-2.5 @max-[19rem]:text-small";
 
-/// "Treino de hoje": what the owner can start, with the next Routine first. It also leads to the
+/// "Treino de hoje": what the owner can start, with what Mavie suggests first. It also leads to the
 /// check-in for whoever moved without the app.
 ///
 /// `is_wanted` is `None` unless the owner asked for it, and `is_open` whether it can be, which also
@@ -80,24 +84,25 @@ pub fn StartSheet(
     };
     let moved_already = move |_| backend.act(Action::CheckIn(Habit::Movement));
     // They stay while the sheet leaves.
-    let offered = Memo::new(
-        move |before: Option<&(Option<Routine>, Vec<Routine>, bool)>| {
-            let shown = screen.with(|screen| {
-                let screen = screen.as_ref().filter(|_| is_open.get())?;
-                let others = screen.other_routines().cloned().collect();
-                Some((screen.next_routine().cloned(), others, !screen.checked_in))
-            });
-            shown.or_else(|| before.cloned()).unwrap_or_default()
-        },
-    );
+    let offered = Memo::new(move |before: Option<&(Suggestion, Vec<Routine>, bool)>| {
+        let shown = screen.with(|screen| {
+            let screen = screen.as_ref().filter(|_| is_open.get())?;
+            let others = screen.other_routines().into_iter().cloned().collect();
+            Some((screen.suggestion(), others, !screen.checked_in))
+        });
+        let kept = shown.or_else(|| before.cloned());
+        kept.unwrap_or((Suggestion::Anything, Vec::new(), true))
+    });
     let content = move || {
         // On a day that counts already, a check-in would change nothing.
-        let (next, others, can_check_in) = offered.get();
-        let has_next = next.is_some();
-        let first = match next {
-            Some(next) => view! { <NextRoutine routine=next busy start /> }.into_any(),
-            None => view! {
-                <p class="text-lead text-pretty">{t_string!(i18n, workout.lead)}</p>
+        let (suggestion, others, can_check_in) = offered.get();
+        let is_routine = matches!(suggestion, Suggestion::Routine(_));
+        let first = match suggestion {
+            Suggestion::Routine(routine) => {
+                view! { <SuggestedRoutine routine busy start /> }.into_any()
+            }
+            other => view! {
+                <p class="text-lead text-pretty">{suggestion_words(i18n, &other)}</p>
                 <MainAction
                     label=t_string!(i18n, workout.start)
                     disabled=busy
@@ -107,7 +112,7 @@ pub fn StartSheet(
             .into_any(),
         };
         let moved_label = t_string!(i18n, check_in.moved_already);
-        let others = if has_next || !others.is_empty() {
+        let others = if is_routine || !others.is_empty() {
             let row = |routine: Routine| {
                 let label = routine.name.clone();
                 let on_tap = move |_| start(Some(routine.clone()));
@@ -118,7 +123,7 @@ pub fn StartSheet(
                 <SettingsSection title=t_string!(i18n, workout.or_else)>
                     <SettingsGroup>
                         {rows}
-                        {has_next
+                        {is_routine
                             .then(|| {
                                 view! {
                                     <SettingsNav
@@ -159,9 +164,30 @@ pub fn StartSheet(
     }
 }
 
-/// The one whose turn it is, with what is in it.
+/// What Mavie says about what they suggest.
+pub fn suggestion_words(i18n: I18nContext<Locale>, suggestion: &Suggestion) -> String {
+    let sentence = match suggestion {
+        Suggestion::Routine(routine) => {
+            return t_string!(i18n, tiny.routine, name = routine.name.as_str()).to_string();
+        }
+        Suggestion::Anything => return t_string!(i18n, workout.lead).to_owned(),
+        Suggestion::TenMinutes(sentence) => sentence,
+    };
+    let place = match sentence {
+        TenMinutes::EpisodeOrAtHome => t_string!(i18n, tiny.episode_or_at_home),
+        TenMinutes::EpisodeOrOutside => t_string!(i18n, tiny.episode_or_outside),
+        TenMinutes::TreadmillEpisode => t_string!(i18n, tiny.treadmill_episode),
+        TenMinutes::AtHomeOrOutside => t_string!(i18n, tiny.at_home_or_outside),
+        TenMinutes::AtHome => t_string!(i18n, tiny.at_home),
+        TenMinutes::Outdoors => t_string!(i18n, tiny.outdoors),
+        TenMinutes::AtGym => t_string!(i18n, tiny.at_gym),
+    };
+    format!("{} {place}", t_string!(i18n, tiny.enough))
+}
+
+/// The one that Mavie suggests, with what is in it.
 #[component]
-fn NextRoutine(
+fn SuggestedRoutine(
     routine: Routine,
     busy: RwSignal<bool>,
     start: impl Fn(Option<Routine>) + Copy + 'static,

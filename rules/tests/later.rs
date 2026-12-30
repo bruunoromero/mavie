@@ -4,18 +4,16 @@ use crate::common;
 
 use common::{Mavie, answer, clock, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
     Habit::Movement,
-    Message::{
-        self, NudgeAfter, NudgeAfterLater, NudgeBefore, NudgeFirst, NudgeLast, NudgeTinyVersion,
-    },
+    Message::{self, NudgeAfter, NudgeAfterLater, NudgeBefore, NudgeFirst, NudgeLast},
     Mood,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     PushTrouble, Setting,
-    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped, Tiny},
+    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped},
     SubscriptionFingerprint, next_moment,
 };
 use std::time::Duration;
@@ -169,54 +167,15 @@ fn the_home_waits_and_then_it_is_time() {
 fn a_later_that_ends_early_leaves_the_nudges_as_they_are() {
     let mut mavie = lunch_later("12:46");
 
-    mavie.owner(&on("12:52"), Shrink);
-    mavie.owner(&on("12:52"), Shrink);
+    end_by_mistake(&mut mavie, "12:52");
 
-    assert_eq!(mavie.situation(&on("12:52")), Tiny);
+    assert_eq!(mavie.situation(&on("12:52")), GetUp(Lunch));
     assert_eq!(times(&mavie, "12:52"), ["13:16", "13:26", "13:36"]);
 
     // The next Later is a new one.
     mavie.owner(&on("12:55"), Later);
     assert_eq!(mavie.situation(&on("12:55")), Situation::Later);
     assert_eq!(times(&mavie, "12:55"), ["13:25", "13:35", "13:45"]);
-}
-
-#[test]
-fn a_later_after_something_smaller_leads_back_to_the_slot() {
-    // Called at 12:45, and at 12:58 after something smaller.
-    let mut mavie = lunch_until("12:46");
-    mavie.owner(&on("12:48"), Shrink);
-    assert_eq!(mavie.event(&on("12:58"), AlarmFired).pushes.len(), 1);
-
-    let told = mavie.owner(&on("13:00"), Later);
-
-    assert_eq!(mavie.situation(&on("13:00")), Situation::Later);
-    assert_eq!(mavie.situation(&on("13:30")), GetUp(Lunch));
-    // Neither that nor a Later used one up.
-    assert_eq!(
-        mavie.nudges_of(DAY, told),
-        [
-            ("13:30".to_owned(), NudgeAfterLater),
-            ("13:40".to_owned(), NudgeLast)
-        ]
-    );
-}
-
-#[test]
-fn something_smaller_after_a_later_asks_about_starting() {
-    let mut mavie = lunch_later("12:46");
-    mavie.event(&on("13:16"), AlarmFired);
-
-    let shrunk = mavie.owner(&on("13:18"), Shrink);
-
-    assert_eq!(mavie.situation(&on("13:18")), Tiny);
-    assert_eq!(
-        mavie.nudges_of(DAY, shrunk),
-        [
-            ("13:28".to_owned(), NudgeTinyVersion),
-            ("13:38".to_owned(), NudgeTinyVersion)
-        ]
-    );
 }
 
 /// The owner picked after work, and then asked for Later hours before that, on a device that still
@@ -270,10 +229,9 @@ fn after_a_later_long_before_the_slot_it_is_time_for_half_an_hour() {
     let next = kept.next_moment(&mavie.now(&on("15:35")));
     assert_eq!(mavie.local(Some(next)), on("16:05"));
 
-    // Something smaller leaves the slot its nudges.
+    // Ending it leaves the slot its nudges.
     mavie.alarms_until(&on("16:03"), Some(mavie.now(&on("15:35")).timestamp()));
-    mavie.owner(&on("16:03"), Shrink);
-    assert_eq!(mavie.situation(&on("16:10")), Tiny);
+    end_by_mistake(&mut mavie, "16:03");
     assert_eq!(times(&mavie, "16:11"), ["18:45", "18:55", "19:05", "19:15"]);
 }
 
@@ -302,7 +260,7 @@ fn the_call_after_an_early_later_comes_once_and_only_while_it_helps() {
 fn a_later_right_before_the_slot_after_an_early_one_uses_nothing_up() {
     // The first is over by a tap, but its call is still to come.
     let mut mavie = early_later("18:12");
-    mavie.owner(&on("18:14"), Shrink);
+    end_by_mistake(&mut mavie, "18:14");
 
     mavie.owner(&on("18:16"), Later);
 
@@ -633,7 +591,7 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     mavie.owner(&on("12:46"), Later);
     assert!(!mavie.screen(&on("12:47")).lacks(&Later, &tapped));
 
-    mavie.owner(&on("12:47"), Shrink);
+    end_by_mistake(&mut mavie, "12:47");
     assert!(mavie.screen(&on("12:47")).lacks(&Later, &tapped));
 
     // One that ran out by the clock is not the next one.

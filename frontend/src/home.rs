@@ -28,7 +28,7 @@ use crate::{
     slots::{Slots, clock_time},
     status_bar::TopEdge,
     vacation::day_in_words,
-    workout::StartSheet,
+    workout::{StartSheet, suggestion_words},
 };
 use jiff::{
     Zoned,
@@ -38,8 +38,8 @@ use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, Mood, MovementPlace,
-    MovementSlot, Page, PushTrouble, RunningWorkout, Screen, Situation, Sky, SlotTimes,
-    TinyVersion, Undo, day_of,
+    MovementSlot, Page, PushTrouble, RunningWorkout, Screen, Situation, Sky, SlotTimes, Suggestion,
+    Undo, day_of,
 };
 
 /// What the panel is about.
@@ -117,8 +117,8 @@ struct Today {
     unanswered_slot: Option<MovementSlot>,
     /// The note that a Comeback leads with.
     comeback_note: Option<String>,
-    /// What Mavie suggests when it is to be something smaller.
-    tiny_version: TinyVersion,
+    /// What Mavie leads with.
+    suggestion: Suggestion,
     /// Where Mavie moves with the owner while a Workout runs.
     workout_place: MovementPlace,
     /// The Routine that it follows.
@@ -256,7 +256,7 @@ pub fn Home(
                     slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
-                    tiny_version: screen.tiny_version(),
+                    suggestion: screen.suggestion(),
                     workout_place: screen.workout_place(),
                     workout_routine: screen
                         .workout(&now)
@@ -302,7 +302,6 @@ pub fn Home(
                 shown.copied().filter(|_| is_today).unwrap_or_default()
             }
             Subject::Today(today) => match today.topic {
-                Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
                 Topic::Now(Situation::Workout) => Place::to_move(today.workout_place),
                 Topic::Now(Situation::Vacation(_)) => Place::Beach,
                 Topic::Now(_)
@@ -351,7 +350,7 @@ pub fn Home(
             Situation::Night => Pose::Sleeping,
             Situation::Moved => Pose::ArmsUp,
             Situation::Comeback | Situation::GetUp(_) => Pose::Waving,
-            Situation::Tiny | Situation::Workout => Pose::Standing,
+            Situation::Workout => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::Vacation(_)
             | Situation::OfficeDay
@@ -616,8 +615,7 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             return says(t_string!(i18n, question.planned, time = start(slot)), lead);
         }
         Situation::Comeback => {
-            let enough = t_string!(i18n, tiny.enough);
-            let mut lead = format!("{enough} {}", tiny_words(i18n, today.tiny_version));
+            let mut lead = suggestion_words(i18n, &today.suggestion);
             if today.comeback_note.is_some() {
                 lead = format!("{} {lead}", t_string!(i18n, comeback.written));
             }
@@ -631,10 +629,6 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             };
             (title, t_string!(i18n, time_to_move.get_up))
         }
-        Situation::Tiny => (
-            t_string!(i18n, tiny.enough),
-            tiny_words(i18n, today.tiny_version),
-        ),
         Situation::Later => {
             let title = t_string!(i18n, time_to_move.agreed);
             return match today.calls_again_at {
@@ -701,20 +695,8 @@ fn says(title: impl Into<String>, lead: impl Into<String>) -> (String, Option<St
     (title.into(), Some(lead.into()))
 }
 
-fn tiny_words(i18n: I18nContext<Locale>, tiny: TinyVersion) -> &'static str {
-    match tiny {
-        TinyVersion::EpisodeOrAtHome => t_string!(i18n, tiny.episode_or_at_home),
-        TinyVersion::EpisodeOrOutside => t_string!(i18n, tiny.episode_or_outside),
-        TinyVersion::TreadmillEpisode => t_string!(i18n, tiny.treadmill_episode),
-        TinyVersion::AtHomeOrOutside => t_string!(i18n, tiny.at_home_or_outside),
-        TinyVersion::AtHome => t_string!(i18n, tiny.at_home),
-        TinyVersion::Outdoors => t_string!(i18n, tiny.outdoors),
-        TinyVersion::AtGym => t_string!(i18n, tiny.at_gym),
-    }
-}
-
-/// The compact control beside the panel's title: a close button on detours and a Tiny Version,
-/// or the discreet undo pill after a check-in.
+/// The compact control beside the panel's title: a close button on detours, or the discreet undo
+/// pill after a check-in.
 fn header_action(
     i18n: I18nContext<Locale>,
     today: &Today,
@@ -751,16 +733,6 @@ fn header_action(
                 <HeaderDismiss
                     label=t_string!(i18n, time_to_move.back)
                     on_tap=move |_| detour.set(None)
-                />
-            }
-            .into_any(),
-        ),
-        Topic::Now(Situation::Tiny) => Some(
-            view! {
-                <HeaderDismiss
-                    label=t_string!(i18n, time_to_move.back)
-                    disabled=busy
-                    on_tap=move |_| backend.act(Action::TakeBackShrink)
                 />
             }
             .into_any(),
@@ -886,15 +858,9 @@ fn actions(
         let detail = t_string!(i18n, time_to_move.not_today_detail);
         let skip = Action::Answer(Answer::Skip);
         let not_today = short(t_string!(i18n, question.not_today), Some(detail), skip);
-        let detail = t_string!(i18n, time_to_move.smaller_detail);
-        let smaller = short(
-            t_string!(i18n, time_to_move.smaller),
-            Some(detail),
-            Action::Shrink,
-        );
         view! {
             <ShortChoices>
-                {later} {smaller} {not_today}
+                {later} {not_today}
             </ShortChoices>
         }
     };
@@ -920,7 +886,6 @@ fn actions(
             view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
         }
         Situation::GetUp(_) => view! { {begin()} {cannot_now()} }.into_any(),
-        Situation::Tiny => begin().into_any(),
         Situation::Later => {
             if can_change_slot {
                 view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()

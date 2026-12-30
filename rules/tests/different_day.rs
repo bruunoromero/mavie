@@ -4,7 +4,7 @@ use crate::common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Shrink},
+    Action::{self, CheckIn, Later},
     Answer::Skip,
     DayKind::Office,
     Habit::Movement,
@@ -75,7 +75,6 @@ fn nothing_else_offers_it() {
         vec![answer(Skip)],
         vec![CheckIn(Movement)],
         vec![set_day("2026-12-25", Office)],
-        vec![Shrink],
     ];
     for actions in days {
         assert!(!is_offered(&after(&actions, at), at), "after {actions:?}");

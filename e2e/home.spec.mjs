@@ -2,7 +2,6 @@
 import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
-const tiny = { ...slot("lunch"), tiny: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } };
 const running = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T16:00:00Z", day_ends: "2026-12-26T07:00:00Z" }] };
 const moved = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
@@ -12,7 +11,6 @@ const SITUATIONS = [
   ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Começar agora"], ["Começar agora", "Já me mexi"]],
   ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Começar", "Não dá agora"], ["Começar", "Já me mexi"]],
   ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Começar", "Não dá agora"]],
-  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Começar"], ["Começar", "Já me mexi"]],
   ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Começar", "Hoje é diferente"], ["Começar", "Já me mexi"]],
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Começar", "Vou ao escritório"], ["Começar", "Já me mexi"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Começar agora"], ["Começar agora", "Já me mexi"]],

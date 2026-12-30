@@ -56,7 +56,7 @@ pub fn Message(
                 })}
             {lead
                 .map(|lead| {
-                    view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
+                    view! { <p class="mt-1.25 text-lead text-pretty wrap-anywhere opacity-85">{lead}</p> }
                 })}
         }
         .into_any(),
@@ -73,7 +73,7 @@ pub fn Message(
                     })}
                 {lead
                     .map(|lead| {
-                        view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
+                        view! { <p class="mt-1.25 text-lead text-pretty wrap-anywhere opacity-85">{lead}</p> }
                     })}
             </div>
         }
@@ -236,8 +236,9 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap. A row
-/// of them takes as much room as a [`MainAction`], so that what is below stays in place.
+/// Two or three short [`Choice`]s, each as wide as the others. Once one is too long for that, they
+/// wrap. A row of them takes as much room as a [`MainAction`], so that what is below stays in
+/// place.
 #[component]
 pub fn ShortChoices(children: Children) -> impl IntoView {
     view! {

@@ -4,10 +4,10 @@ use crate::common;
 
 use common::{Mavie, pick, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{self, DeleteFuel, RestoreFuel, Set, Shrink},
+    Action::{self, DeleteFuel, RestoreFuel, Set},
     Event::AlarmFired,
     FuelId,
-    Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeTinyVersion},
+    Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast},
     MovementSlot::{AfterWork, Lunch},
     Setting,
 };
@@ -71,11 +71,6 @@ fn those_with_something_else_to_say_carry_none() {
     // One for another slot comes a quarter of an hour before it.
     mavie.owner("2026-12-26 12:56", pick(AfterWork));
     assert_eq!(nudge(&mut mavie, "2026-12-26 18:45"), (NudgeBefore, None));
-
-    mavie.owner("2026-12-26 18:46", Shrink);
-    for at in ["2026-12-26 18:56", "2026-12-26 19:06", "2026-12-26 19:16"] {
-        assert_eq!(nudge(&mut mavie, at), (NudgeTinyVersion, None), "at {at}");
-    }
 }
 
 #[test]

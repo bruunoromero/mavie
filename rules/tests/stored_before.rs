@@ -14,7 +14,7 @@ use common::{Mavie, SAO_PAULO};
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 use mavie_rules::{
     Action, Event,
-    Message::{NudgeAfter, NudgeBefore, NudgeLast, NudgeTinyVersion},
+    Message::{NudgeAfter, NudgeBefore, NudgeLast},
     MovementSlot::AfterWork,
     Situation::{self, GetUp},
 };
@@ -47,11 +47,10 @@ struct Owner {
 }
 
 impl Owner {
-    /// Whether they were on their way that day, which is gone. They are asked and called as whoever
-    /// hasn't set off.
+    /// Whether they were on their way that day, also with something smaller, which is gone. They
+    /// are asked and called as whoever hasn't set off.
     fn had_set_off(&self) -> bool {
-        let set_off = &self.stored["set_off"];
-        set_off["day"] == self.screen["day"] && set_off["tiny"].is_null()
+        self.stored["set_off"]["day"] == self.screen["day"]
     }
 
     fn mavie(&self) -> Mavie {
@@ -146,6 +145,7 @@ fn what_has_another_name_keeps_what_it_says() {
         let mut wordings = renamed(&before["wordings"]);
         let own = wordings["own"].as_object_mut().unwrap();
         own.remove("nudge_on_the_way");
+        own.remove("nudge_tiny_version");
         assert_eq!(now["wordings"], wordings, "{name}");
 
         let days = |it: &Value| it.as_array().unwrap().clone();
@@ -158,15 +158,6 @@ fn what_has_another_name_keeps_what_it_says() {
         passed_over.sort_by_key(Value::to_string);
         passed_over.dedup();
         assert_eq!(days(&now["passed_over"]), passed_over, "{name}");
-
-        // Setting off is gone, but not a Tiny Version, which was one way to do that.
-        let set_off = &before["set_off"];
-        let tiny = if set_off["tiny"].is_string() {
-            json!({ "day": set_off["day"], "at": set_off["at"] })
-        } else {
-            Value::Null
-        };
-        assert_eq!(now["tiny"], tiny, "{name}");
     }
 }
 
@@ -228,6 +219,12 @@ fn the_same_pushes_come_at_the_same_times_with_the_same_words_but_no_test_push()
                 let useful_for = push.useful_for.as_secs();
                 json!([at, push.message, push.wording, push.note, useful_for])
             }));
+        }
+        // Which words of a Comeback fit goes by what it suggests now.
+        for push in before.iter_mut().chain(&mut sent) {
+            if push[1].as_str().unwrap().contains("comeback") {
+                push[2].take();
+            }
         }
         let before = json!(before).to_string();
         let before = before.replace("nudge_after_meeting", "nudge_after_later");
@@ -327,17 +324,15 @@ fn whoever_had_set_off_is_at_the_first_step_and_is_called_as_there() {
 }
 
 #[test]
-fn whoever_had_chosen_something_smaller_is_still_there() {
+fn whoever_had_chosen_something_smaller_is_there_too() {
     let (_, mut mavie) = before_13("smaller_after_that");
-    assert_eq!(mavie.situation("2026-12-27 18:59"), Situation::Tiny);
-
-    let mut called = mavie.clone();
-    let opened = called.event("2026-12-27 18:59", Event::AppOpened);
-    let nudges = ["19:08", "19:18"].map(|at| (at.to_owned(), NudgeTinyVersion));
-    assert_eq!(called.nudges_of("2026-12-27", opened), nudges);
-
-    mavie.owner("2026-12-27 18:59", Action::TakeBackShrink);
     assert_eq!(mavie.situation("2026-12-27 18:59"), GetUp(AfterWork));
+
+    let opened = mavie.event("2026-12-27 18:59", Event::AppOpened);
+
+    let nudges = [("19:05", NudgeAfter), ("19:15", NudgeLast)];
+    let nudges = nudges.map(|(at, message)| (at.to_owned(), message));
+    assert_eq!(mavie.nudges_of("2026-12-27", opened), nudges);
 }
 
 #[test]
@@ -352,6 +347,7 @@ fn all_else_beside_the_way_there_stays_as_it_was() {
         // The turn of the pushes that are gone.
         let own = before["wordings"]["own"].as_object_mut().unwrap();
         assert!(own.remove("nudge_on_the_way").is_some());
+        assert!(own.remove("nudge_tiny_version").is_some());
         // Those still to come go by the slot again.
         before["nudges"]["planned"].take();
         now["nudges"]["planned"].take();

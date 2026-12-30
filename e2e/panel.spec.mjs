@@ -1,6 +1,6 @@
 // How the home moves: the panel keeps its height wherever it can, and glides where it can't, with
 // the picture. Everything is measured, also in the middle of a movement.
-import { AFTER_WORK, FRIDAY, LATER, SKIP, SMALLER, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { AFTER_WORK, FRIDAY, LATER, SKIP, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
 const QUESTION = "Bom dia! Quando a gente se mexe hoje?";
 const WIDTHS = [375, 440];
@@ -132,9 +132,6 @@ for (const width of WIDTHS) {
       ["19:00 Depois", "Combinado: às 19:00"],
     ];
     const stepsOnceItIsTime = [
-      ["Não dá agora", "Sem problema."],
-      [SMALLER, "10 minutos bastam."],
-      ["Voltar", "Está quase na hora!"],
       ["Não dá agora", "Sem problema."],
       [LATER, "Combinado!"],
       ["Mudar o horário", "Qual horário fica melhor?"],
@@ -279,7 +276,7 @@ test("old and new words are never readable together, and only the new ones can b
   for (const step of steps) expect(Math.min(...step), String(step)).toBeLessThan(0.15);
   // Nothing of the old words is left.
   await isStill(page);
-  await mavie.offers([LATER, SMALLER, SKIP]);
+  await mavie.offers([LATER, SKIP]);
   await expect(mavie.button("Voltar")).toBeVisible();
 });
 
@@ -302,7 +299,9 @@ test("Mavie stays in the place and sits down, and only another place fades in", 
   await mavie.tap("Voltar");
   await mavie.says("Está quase na hora!");
   expect(await isMarked()).toEqual([true]);
-  await mavie.shrink();
+  await mavie.startWorkout();
+  await mavie.tap("Voltar ao início");
+  await mavie.isHome();
   // The old place is gone once the new one is there.
   await expect(places).toHaveCount(1);
   expect(await isMarked()).toEqual([false]);
@@ -322,8 +321,9 @@ test("with reduced motion everything is in its new place at once", async ({ mavi
       if (moved.some((it) => it !== "none") || document.querySelector("[data-leaving]")) window.moves += 1;
     }).observe(document.querySelector("[data-panel]").parentElement);
   });
-  await mavie.shrink();
-  await expect(page.locator("main [data-place]")).toHaveCount(1);
+  await mavie.tap("Não dá agora");
+  await mavie.tap(SKIP);
+  await mavie.says("Tudo bem, hoje não.");
   expect(await page.evaluate(() => window.moves)).toBe(0);
 });
 

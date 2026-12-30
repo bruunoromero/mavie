@@ -25,15 +25,13 @@ pub enum Situation {
     /// Mavie asks when the owner will move. There is at least one slot left to pick.
     Question,
     /// The Comeback, all day until night, in place of the question and all that follows from it:
-    /// Mavie suggests a Tiny Version.
+    /// Mavie leads with a Tiny Version.
     Comeback,
     /// The owner picked this slot, and until it comes there is nothing to do.
     Planned(MovementSlot),
     /// It is time, for the slot that the owner picked or the one that stands without an answer. It
     /// begins with the slot's first Nudge, and also follows a Later.
     GetUp(MovementSlot),
-    /// It is to be something smaller, and the owner says when they start. Mavie stays up for that.
-    Tiny,
     /// Now isn't the moment, and Mavie waits for half an hour.
     Later,
     /// The owner said "not today".
@@ -61,7 +59,6 @@ impl Screen {
             Mood::Asleep | Mood::Ready if let Some(back) = self.back_on => {
                 Situation::Vacation(back)
             }
-            Mood::Asleep | Mood::Ready if self.is_at_tiny_version() => Situation::Tiny,
             Mood::Asleep => Situation::Night,
             Mood::Ready if self.is_office_day() => Situation::OfficeDay,
             Mood::Ready => self.home_day(now),
@@ -112,12 +109,14 @@ impl Screen {
         is_waiting && is_ahead && trouble.is_none()
     }
 
-    /// The words of the note to show on the home now, if there is one. With a Tiny Version there
-    /// is one thing to do, and nothing to read. A Comeback leads with a note of its own.
+    /// The words of the note to show on the home now, if there is one. A Comeback leads
+    /// with a note of its own.
     pub fn note_of_day(&self, now: &Zoned) -> Option<&str> {
         let situation = self.situation(now);
-        let has_none = matches!(situation, Situation::Tiny | Situation::Comeback);
-        self.words_of(self.note_of_day.filter(|_| !has_none))
+        self.words_of(
+            self.note_of_day
+                .filter(|_| situation != Situation::Comeback),
+        )
     }
 
     /// The words of the note that the Comeback leads with, if it stands now and there is one.
@@ -152,10 +151,6 @@ impl Screen {
     pub(crate) fn is_office_day(&self) -> bool {
         let mut days = self.days.iter();
         days.any(|it| it.day == self.day && it.kind == DayKind::Office)
-    }
-
-    fn is_at_tiny_version(&self) -> bool {
-        self.is_tiny && !self.is_office_day() && self.answer != Some(Answer::Skip)
     }
 
     /// The Later that says when it is time, or that this waits for.
