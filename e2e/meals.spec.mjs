@@ -122,7 +122,9 @@ test("the question fits the smallest iPhone, also with large text", async ({ mav
       await mavie.useSmallestPhone(size);
       await mavie.fits();
       // Clear of the edges, with the way out at the leading one.
-      const sheet = await mavie.page.getByRole("dialog").boundingBox();
+      const dialog = mavie.page.getByRole("dialog");
+      await dialog.evaluate((it) => Promise.all(it.getAnimations().map((animation) => animation.finished)));
+      const sheet = await dialog.boundingBox();
       expect(sheet.x, size).toBeGreaterThanOrEqual(8);
       expect(sheet.x + sheet.width, size).toBeLessThanOrEqual(375 - 8);
       expect(sheet.y + sheet.height, size).toBeLessThanOrEqual(667 - 8);
