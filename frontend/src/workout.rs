@@ -222,6 +222,15 @@ pub fn WorkoutPage(
         });
         position.unwrap_or_default()
     });
+    // With large text the owner may leave an exercise from below its name.
+    let to_top = Trigger::new();
+    Effect::new(move |was: Option<(usize, usize)>| {
+        let is = position.get();
+        if was.is_some_and(|was| was != is) {
+            to_top.notify();
+        }
+        is
+    });
     let act = move |action: fn(RunningWorkout) -> Action| {
         if let Some(running) = running.get_untracked() {
             backend.act(action(running));
@@ -347,7 +356,7 @@ pub fn WorkoutPage(
             </Show>
         </PageHeader>
         <ProblemCard problem=shown_problem busy retry />
-        <PageBody is_covered has_screen to_top=None>
+        <PageBody is_covered has_screen to_top=Some(to_top)>
             {move || trouble.run()}
             {content}
         </PageBody>

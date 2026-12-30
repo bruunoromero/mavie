@@ -499,7 +499,10 @@ test("a Ficha fits the smallest iPhone with normal and large text", async ({ mav
   await mavie.tap("Série 2 feita");
   await mavie.says("Prancha");
   await sweep("Série 1 feita");
-  await mavie.tap("2 de 2: ver a ficha toda");
+  // Its name comes into sight, however far down the way there was.
+  await mavie.tap("Exercício anterior: Desenvolvimento na máquina");
+  await expect(mavie.main.locator("h1")).toBeInViewport({ ratio: 0.99 });
+  await mavie.tap("1 de 2: ver a ficha toda");
   await mavie.says("Ficha A");
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
