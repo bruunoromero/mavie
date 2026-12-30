@@ -1,11 +1,12 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
-    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
+    Action, Answer, Celebration, CheckIn, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit,
+    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
     RoutineChange, RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, day_of, days,
-    days_moved, fuel, later, later::LaterShown, nudges, proposal, routine, sky::NIGHT_FROM,
-    timestamp, tiny_version, unanswered_slot, vacation, water, workout, workout::RunningWorkout,
+    days_moved, fuel, later, later::LaterShown, nudges, own_exercises, proposal, routine,
+    sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water, workout,
+    workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,8 @@ pub struct Screen {
     pub deleted_fuel: Vec<Fuel>,
     /// The Workout Plan, the oldest first.
     pub routines: Vec<Routine>,
+    /// Those that the owner added to the list, the newest first.
+    pub own_exercises: Vec<Exercise>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
@@ -193,6 +196,13 @@ impl Screen {
         draft.go_on(stored)
     }
 
+    /// The one of the owner's own that has this name, but for accents, capitals and spaces.
+    pub fn own_exercise(&self, name: &str) -> Option<&Exercise> {
+        let is_it =
+            |it: &&Exercise| matches!(it, Exercise::Own(own) if own_exercises::is_same(own, name));
+        self.own_exercises.iter().find(is_it)
+    }
+
     /// Whether it is still about today. If not, it must not be shown any more.
     pub fn is_for(&self, now: &Zoned) -> bool {
         self.day == day_of(now)
@@ -215,6 +225,7 @@ impl Screen {
             }
             Action::WriteRoutine(change) => self.routine(change.after.id) != Some(&change.after),
             Action::DeleteRoutine(routine) => self.routine(routine.id).is_some(),
+            Action::CreateExercise(name) => self.own_exercise(name).is_none(),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
@@ -293,6 +304,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         fuel: state.fuel.notes(),
         deleted_fuel: state.fuel.deleted(now),
         routines: state.workout_plan.routines(),
+        own_exercises: state.own_exercises.all(),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,

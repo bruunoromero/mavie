@@ -26,6 +26,7 @@ mod movement_place;
 mod note_of_day;
 mod nudge_notes;
 mod nudges;
+mod own_exercises;
 mod page;
 mod proposal;
 mod push;
@@ -73,6 +74,8 @@ pub use movement_place::{MovementPlace, MovementPlaces};
 use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
 use nudges::Nudges;
+use own_exercises::OwnExercises;
+pub use own_exercises::{ExerciseSearch, NewExercise};
 pub use page::{FROM_PUSH, Page};
 pub use proposal::Proposal;
 use proposal::Proposed;
@@ -180,6 +183,9 @@ pub enum Action {
     WriteRoutine(RoutineChange),
     /// Deletes a Routine for good, as long as it is still like this one.
     DeleteRoutine(Routine),
+    /// Adds an exercise of the owner's own to the list, under the name that they typed. It changes
+    /// nothing if one is called that already, but for accents, capitals and spaces.
+    CreateExercise(String),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -240,6 +246,7 @@ pub struct State {
     comeback_notes: ComebackNotes,
     fuel: Notes,
     workout_plan: WorkoutPlan,
+    own_exercises: OwnExercises,
     notes_of_days: NotesOfDays,
     bottles: Bottles,
     water_nudges: WaterNudges,
@@ -343,6 +350,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
         Event::Owner(Action::WriteRoutine(change)) => state.workout_plan.write(change),
         Event::Owner(Action::DeleteRoutine(routine)) => state.workout_plan.delete(&routine),
+        Event::Owner(Action::CreateExercise(name)) => state.own_exercises.create(&name),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {

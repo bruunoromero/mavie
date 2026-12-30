@@ -139,7 +139,11 @@ where
             <PageHeader class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-5">
                 <IconButton class="glass" icon label on_tap />
                 {title}
-                <div class="relative flex min-w-11.5 justify-end">
+                <div
+                    // A long title leaves an action its whole width.
+                    class="relative flex min-w-11.5 justify-end data-[has-action=true]:min-w-max"
+                    data-has-action=has_action.to_string()
+                >
                     // What pulling the page down does, for VoiceOver and the keyboard.
                     {layer
                         .is_inner
