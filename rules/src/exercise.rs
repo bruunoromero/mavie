@@ -9,26 +9,33 @@ macro_rules! exercises {
         /// What an exercise is for, by which the list can be narrowed.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum ExerciseGroup {
+            /// Those of the owner's own.
+            Own,
             $($group,)+
         }
 
         impl ExerciseGroup {
-            pub const ALL: &[Self] = &[$(Self::$group,)+];
+            pub const ALL: &[Self] = &[Self::Own, $(Self::$group,)+];
         }
 
-        /// One of the list. Its name is stored, and the app has the words for it.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+        /// One of the list. Its name is stored, and the app has the words for it. That name or, for
+        /// one of the owner's own, their words tell it from all others for good.
+        #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case")]
         pub enum Exercise {
             $($($exercise,)+)+
+            /// One that the owner named, just as they typed it.
+            Own(String),
         }
 
         impl Exercise {
+            /// Without those of the owner's own.
             pub const ALL: &[Self] = &[$($(Self::$exercise,)+)+];
 
-            pub fn group(self) -> ExerciseGroup {
+            pub fn group(&self) -> ExerciseGroup {
                 match self {
                     $($(Self::$exercise)|+ => ExerciseGroup::$group,)+
+                    Self::Own(_) => ExerciseGroup::Own,
                 }
             }
         }
@@ -68,7 +75,7 @@ pub enum Amount {
 
 impl Exercise {
     /// How it is counted, with the numbers that it arrives with in a Routine.
-    pub fn amount(self) -> Amount {
+    pub fn amount(&self) -> Amount {
         match self {
             Self::Plank | Self::SidePlank => Amount::Seconds {
                 sets: 3,
@@ -82,7 +89,7 @@ impl Exercise {
         }
     }
 
-    pub fn is_bodyweight(self) -> bool {
+    pub fn is_bodyweight(&self) -> bool {
         matches!(
             self,
             Self::BodyweightSquat
@@ -103,11 +110,15 @@ impl Exercise {
         )
     }
 
-    /// The treadmill is a place of its own, also where it stands in a gym.
-    pub fn is_possible_at(self, place: MovementPlace) -> bool {
+    /// The treadmill is a place of its own, also where it stands in a gym. Mavie doesn't know
+    /// where the owner does one of their own, so it fits every place.
+    pub fn is_possible_at(&self, place: MovementPlace) -> bool {
+        if matches!(self, Self::Own(_)) {
+            return true;
+        }
         match place {
             MovementPlace::Gym => !matches!(self, Self::Treadmill | Self::Walk),
-            MovementPlace::Treadmill => self == Self::Treadmill,
+            MovementPlace::Treadmill => *self == Self::Treadmill,
             MovementPlace::Home => {
                 self.is_bodyweight()
                     || matches!(

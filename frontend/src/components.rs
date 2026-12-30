@@ -353,7 +353,7 @@ pub fn SettingsGroup(children: Children) -> impl IntoView {
 
 /// What is set, and to what. Nothing to tap.
 #[component]
-pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
+pub fn SettingsRow(label: impl IntoView + 'static, children: Children) -> impl IntoView {
     view! {
         <p class="list-row flex flex-wrap items-center justify-between gap-x-3">
             <span class="wrap-anywhere">{label}</span>
