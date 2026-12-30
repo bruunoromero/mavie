@@ -15,7 +15,7 @@ use crate::{
     reorder::ExerciseOrder,
     routine_picker::Picking,
     setting_fields::{Changes, FieldRow, SwitchRow},
-    storage::storage,
+    storage::{read, write},
 };
 use leptos::{ev::MouseEvent, html, prelude::*};
 use leptos_i18n::I18nContext;
@@ -48,8 +48,7 @@ struct Kept {
 impl OpenRoutine {
     /// Call it once: it keeps what is typed for as long as the app lives.
     pub fn new(backend: Backend, changes: Changes, pages: Pages) -> Self {
-        let kept = storage().and_then(|storage| storage.get_item(KEPT_KEY).ok()?);
-        let kept: Option<Kept> = kept.and_then(|kept| serde_json::from_str(&kept).ok());
+        let kept: Option<Kept> = read(KEPT_KEY).and_then(|kept| serde_json::from_str(&kept).ok());
         let kept = kept.unwrap_or_default();
         let is_editing =
             kept.routine.is_some() && kept.routine == kept.typed.as_ref().map(|it| it.0);
@@ -60,8 +59,8 @@ impl OpenRoutine {
             pages,
         };
         Effect::new(move |_| {
-            if let (Some(storage), Ok(kept)) = (storage(), open.kept.with(serde_json::to_string)) {
-                _ = storage.set_item(KEPT_KEY, &kept);
+            if let Ok(kept) = open.kept.with(serde_json::to_string) {
+                write(KEPT_KEY, &kept);
             }
         });
         // A name is only given up once a screen shows it, or that its Routine is gone.

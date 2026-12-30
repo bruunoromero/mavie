@@ -13,7 +13,7 @@ use crate::{
     random_id::random_id,
     routine_page::OpenRoutine,
     sheet::Sheet,
-    storage::storage,
+    storage::{read, remove, write},
 };
 use leptos::{html, prelude::*, wasm_bindgen::JsCast};
 use leptos_i18n::I18nContext;
@@ -44,9 +44,9 @@ pub struct Picking {
 impl Picking {
     /// Call it once: it keeps what is picked for as long as the app lives.
     pub fn new(backend: Backend, i18n: I18nContext<Locale>, open_routine: OpenRoutine) -> Self {
-        let draft = kept(DRAFT_KEY).and_then(|kept| serde_json::from_str(&kept).ok());
+        let draft = read(DRAFT_KEY).and_then(|kept| serde_json::from_str(&kept).ok());
         let draft = RwSignal::new(draft);
-        let typed = RwSignal::new(kept(TYPED_KEY).unwrap_or_default());
+        let typed = RwSignal::new(read(TYPED_KEY).unwrap_or_default());
         let own = Memo::new(move |before: Option<&Vec<Exercise>>| {
             let own = backend
                 .screen
@@ -181,16 +181,10 @@ impl Picking {
     }
 }
 
-fn kept(key: &str) -> Option<String> {
-    storage()?.get_item(key).ok()?
-}
-
 fn keep(key: &str, value: Option<String>) {
-    if let Some(storage) = storage() {
-        _ = match value {
-            Some(value) => storage.set_item(key, &value),
-            None => storage.remove_item(key),
-        };
+    match value {
+        Some(value) => write(key, &value),
+        None => remove(key),
     }
 }
 
