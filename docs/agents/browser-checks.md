@@ -46,7 +46,7 @@ test("the last slot comes", async ({ mavie }) => {
 - On the home, old words stay for a moment while they fade (`data-leaving`). `mavie.says` waits until they are gone, so call it before you look for anything else there. To check something during a movement, stop its animations and set their time, as `e2e/panel.spec.mjs` does.
 - On the home, look for a text below the title with `{ exact: true }`: once an answer was tapped, title and text also stand together where only VoiceOver finds them.
 - The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
-- `mavie.offers` leaves out the answers to a Proposal (`mavie.proposal`), as it does the foot.
+- `mavie.offers` leaves out the answers to a Proposal (`mavie.proposal`), as it does the foot. The one to make a Workout Plan comes only if the state has `plan_proposal: "to_come"`, or it would stand on almost every home.
 - `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker. `shownByPhone` gives what an iPhone shows without one.
 - `putFinger` in `e2e/finger.mjs` is a finger that stays down, to scroll, hold or pull with. Chromium keeps its first 15 pixels or so to itself, unlike an iPhone. For those there is `makeUpTouch`, which tells only the app of a touch: nothing scrolls or taps by itself. In WebKit every finger is one of those.
 - An open page is in `mavie.frame`, and below an inner one lies the page it was opened from. `mavie.main` is only ever what is within reach. Wait for `mavie.pageRests()` before measuring where something is.

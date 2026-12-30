@@ -427,7 +427,7 @@ pub fn Home(
     let said = view! {
         {message}
         <Show when=move || has_screen.get()>
-            <ProposalCard proposal message=topic backend />
+            <ProposalCard proposal message=topic backend pages />
         </Show>
     };
 

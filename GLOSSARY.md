@@ -109,7 +109,7 @@ The one **Fuel** note the home shows today. It is another one tomorrow when ther
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
-Something small that Mavie suggests by themselves on a calm home. The only one is that of the **Target Review**. There is at most one a day, never by a push, and no answer is fine too.
+Something small that Mavie suggests by themselves on a calm home. There are two: that of the **Target Review**, and once ever that of making a **Workout Plan**, while there is no **Routine** but those marked as a **Tiny Version**. There is at most one a day, never by a push, and no answer is fine too.
 _Avoid_: Suggestion, tip, offer (as its name)
 
 **Target Review**:
