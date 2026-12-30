@@ -2,6 +2,7 @@
 
 use crate::MovementPlace;
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 
 /// Makes the list out of its groups, both in the order in which the owner sees them.
 macro_rules! exercises {
@@ -71,6 +72,44 @@ pub enum Amount {
     Repetitions { sets: u8, repetitions: u8 },
     Seconds { sets: u8, seconds: u16 },
     Minutes(u16),
+}
+
+/// One of the numbers in an [`Amount`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AmountPart {
+    Sets,
+    Repetitions,
+    Seconds,
+    Minutes,
+}
+
+/// What one tap does to a number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Less,
+    More,
+}
+
+impl AmountPart {
+    /// The least and the most, and how much one tap changes.
+    fn limits(self) -> (RangeInclusive<u16>, u16) {
+        match self {
+            Self::Sets => (1..=10, 1),
+            Self::Repetitions => (1..=50, 1),
+            Self::Seconds => (5..=300, 5),
+            Self::Minutes => (1..=180, 1),
+        }
+    }
+
+    /// The number one step less or more than `now`, or `None` where it goes no further.
+    pub(crate) fn next(self, now: u16, step: Step) -> Option<u16> {
+        let (range, by) = self.limits();
+        let next = match step {
+            Step::Less => now.checked_sub(by)?,
+            Step::More => now + by,
+        };
+        range.contains(&next).then_some(next)
+    }
 }
 
 impl Exercise {

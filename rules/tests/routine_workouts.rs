@@ -1,0 +1,371 @@
+//! A Workout that follows a Routine: whose turn it is, and what the owner tracks.
+
+use crate::common;
+
+use common::{Mavie, finish, start, start_with};
+use mavie_rules::{
+    Action::{DiscardWorkout, SaveWorkout, UndoCheckIn, WriteRoutine},
+    Amount::{self, Minutes, Repetitions, Seconds},
+    AmountPart,
+    Event::AlarmFired,
+    Exercise::{self, LegPress, Plank, Treadmill},
+    Habit::Movement,
+    Outcome, Routine, RoutineExercise, RoutineId, RunningWorkout,
+    Step::{Less, More},
+    TrackedSet, WorkoutId,
+};
+
+// The 25th is a Friday.
+const AT: &str = "2026-12-25 11:00";
+
+const FOUR_BY_TWELVE: Amount = Repetitions {
+    sets: 4,
+    repetitions: 12,
+};
+const TWICE_40_SECONDS: Amount = Seconds {
+    sets: 2,
+    seconds: 40,
+};
+
+/// A Routine of one exercise, called "1" for the id 1.
+fn routine(id: u64) -> Routine {
+    with(id, &[(LegPress, FOUR_BY_TWELVE)])
+}
+
+fn with(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
+    let exercises = exercises.iter().cloned();
+    let exercises = exercises.map(|(exercise, amount)| RoutineExercise { exercise, amount });
+    Routine {
+        id: RoutineId(id),
+        name: id.to_string(),
+        exercises: exercises.collect(),
+    }
+}
+
+/// Mavie with the Routines 1 to `count`.
+fn with_routines(count: u64) -> Mavie {
+    let mut mavie = Mavie::new();
+    for id in 1..=count {
+        mavie.owner(AT, WriteRoutine(routine(id)));
+    }
+    mavie
+}
+
+/// The name of the next one, if there is any.
+fn next(mavie: &Mavie) -> Option<String> {
+    let screen = mavie.screen("2026-12-25 23:00");
+    screen.next_routine().map(|it| it.name.clone())
+}
+
+/// Has the plan stored with only these, in this order.
+fn keep(mavie: &mut Mavie, ids: &[u64]) {
+    let routines: Vec<_> = ids.iter().map(|id| routine(*id)).collect();
+    mavie.store("workout_plan", serde_json::to_value(routines).unwrap());
+}
+
+/// The one that runs.
+fn running(mavie: &Mavie, at: &str) -> RunningWorkout {
+    let now = mavie.now(at);
+    mavie.screen_at(&now).workout(&now).unwrap().clone()
+}
+
+/// Marks the next set as done just as it is filled in, if there is one.
+fn do_set(mavie: &mut Mavie, at: &str) -> Outcome {
+    let workout = running(mavie, at);
+    let set = workout.current().unwrap().next_set().unwrap();
+    mavie.owner(at, SaveWorkout(workout.with_set(set)))
+}
+
+/// What was tracked of each exercise, in the units it is counted in.
+fn tracked(workout: &RunningWorkout) -> Vec<Vec<Option<u16>>> {
+    let of = |sets: &[Option<TrackedSet>]| sets.iter().map(|it| it.map(|it| it.count)).collect();
+    workout.exercises.iter().map(|it| of(&it.sets)).collect()
+}
+
+// Whose turn it is
+
+#[test]
+fn picking_a_routine_is_enough_for_the_one_after_it_to_be_next() {
+    let mut mavie = with_routines(3);
+    assert_eq!(next(&mavie).as_deref(), Some("1"));
+
+    let first = mavie.screen(AT).next_routine().unwrap().clone();
+    mavie.owner("2026-12-25 12:00", start_with(1, &first));
+    assert_eq!(next(&mavie).as_deref(), Some("2"));
+    mavie.owner("2026-12-25 12:01", finish(1, "2026-12-25"));
+    assert_eq!(next(&mavie).as_deref(), Some("2"));
+
+    // Any can be picked, and after the last comes the first.
+    mavie.owner("2026-12-25 13:00", start_with(2, &routine(3)));
+    mavie.owner("2026-12-25 13:01", finish(2, "2026-12-25"));
+    assert_eq!(next(&mavie).as_deref(), Some("1"));
+
+    // Without a Routine, nothing moves on.
+    mavie.owner("2026-12-25 14:00", start(3));
+    assert_eq!(next(&mavie).as_deref(), Some("1"));
+}
+
+#[test]
+fn one_that_leaves_nothing_behind_gives_the_turn_back() {
+    let mut mavie = with_routines(3);
+    mavie.owner("2026-12-25 12:00", start_with(1, &routine(1)));
+
+    let mut discarded = mavie.clone();
+    discarded.owner("2026-12-25 12:01", DiscardWorkout(WorkoutId(1)));
+    assert_eq!(next(&discarded).as_deref(), Some("1"));
+
+    let mut forgotten = mavie.clone();
+    forgotten.event("2026-12-25 15:00", AlarmFired);
+    assert_eq!(next(&forgotten).as_deref(), Some("1"));
+
+    mavie.owner("2026-12-25 12:01", finish(1, "2026-12-25"));
+    mavie.owner("2026-12-25 12:02", UndoCheckIn(Movement));
+    assert_eq!(next(&mavie).as_deref(), Some("1"));
+}
+
+#[test]
+fn whatever_happens_to_the_plan_the_turn_has_an_answer() {
+    assert_eq!(next(&Mavie::new()), None);
+    let mut mavie = with_routines(3);
+    for id in [1, 2] {
+        mavie.owner("2026-12-25 12:00", start_with(id, &routine(id)));
+        mavie.owner("2026-12-25 12:01", finish(id, "2026-12-25"));
+    }
+    // The newest Workout is of the second.
+    let kept = |ids: &[u64]| {
+        let mut mavie = mavie.clone();
+        keep(&mut mavie, ids);
+        next(&mavie)
+    };
+    assert_eq!(kept(&[1, 2, 3]).as_deref(), Some("3"));
+    assert_eq!(kept(&[3, 2, 1]).as_deref(), Some("1"));
+    assert_eq!(kept(&[1, 2]).as_deref(), Some("1"));
+    assert_eq!(kept(&[1, 2, 4]).as_deref(), Some("4"));
+    // Once that one is gone, the newest of another tells.
+    assert_eq!(kept(&[1, 3]).as_deref(), Some("3"));
+    assert_eq!(kept(&[3, 1]).as_deref(), Some("3"));
+    assert_eq!(kept(&[4, 3]).as_deref(), Some("4"));
+    assert_eq!(kept(&[2]).as_deref(), Some("2"));
+    assert_eq!(kept(&[]), None);
+}
+
+#[test]
+fn all_others_can_be_picked_too() {
+    let others = |mavie: &Mavie| -> Vec<String> {
+        let screen = mavie.screen(AT);
+        screen.other_routines().map(|it| it.name.clone()).collect()
+    };
+    let mut mavie = with_routines(3);
+    assert_eq!(others(&mavie), ["2", "3"]);
+    mavie.owner(AT, start_with(1, &routine(1)));
+    assert_eq!(others(&mavie), ["1", "3"]);
+    assert_eq!(others(&Mavie::new()), [""; 0]);
+}
+
+// What is tracked
+
+#[test]
+fn each_set_is_filled_in_from_the_routine_and_leads_to_the_next() {
+    let exercises = [
+        (
+            LegPress,
+            Repetitions {
+                sets: 2,
+                repetitions: 12,
+            },
+        ),
+        (Plank, TWICE_40_SECONDS),
+        (Treadmill, Minutes(10)),
+    ];
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &with(1, &exercises)));
+
+    let mut seen = Vec::new();
+    while let Some(current) = running(&mavie, AT).current() {
+        let set = current.next_set().unwrap();
+        let (done, all) = (current.count_done(), current.sets.len());
+        seen.push((
+            current.exercise.clone(),
+            current.part(),
+            set.count,
+            done,
+            all,
+        ));
+        do_set(&mut mavie, AT);
+    }
+    assert_eq!(
+        seen,
+        [
+            (LegPress, AmountPart::Repetitions, 12, 0, 2),
+            (LegPress, AmountPart::Repetitions, 12, 1, 2),
+            (Plank, AmountPart::Seconds, 40, 0, 2),
+            (Plank, AmountPart::Seconds, 40, 1, 2),
+            (Treadmill, AmountPart::Minutes, 10, 0, 1),
+        ]
+    );
+    let some = |count| vec![Some(count); 2];
+    let all = tracked(&running(&mavie, AT));
+    assert_eq!(all, [some(12), some(40), vec![Some(10)]]);
+}
+
+#[test]
+fn a_number_changes_only_for_its_set_and_within_limits() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &routine(1)));
+    let workout = running(&mavie, AT);
+    let current = workout.current().unwrap();
+    let set = current.next_set().unwrap();
+    let changed = current
+        .step(set, More)
+        .and_then(|it| current.step(it, More));
+    mavie.owner(AT, SaveWorkout(workout.with_set(changed.unwrap())));
+
+    let workout = running(&mavie, AT);
+    assert_eq!(tracked(&workout), [[Some(14), None, None, None]]);
+    let current = workout.current().unwrap();
+    assert_eq!(current.next_set().unwrap().count, 12);
+
+    // The least and the most, and how far one tap goes.
+    let ends = |exercise, amount| {
+        let mut mavie = Mavie::new();
+        mavie.owner(AT, start_with(1, &with(1, &[(exercise, amount)])));
+        let workout = running(&mavie, AT);
+        let current = workout.current().unwrap();
+        let first = current.next_set().unwrap();
+        let end = |step| {
+            let mut all = std::iter::successors(Some(first), |it| current.step(*it, step));
+            (all.nth(1).unwrap().count, all.last().unwrap().count)
+        };
+        (end(Less), end(More))
+    };
+    assert_eq!(ends(LegPress, FOUR_BY_TWELVE), ((11, 1), (13, 50)));
+    assert_eq!(ends(Plank, TWICE_40_SECONDS), ((35, 5), (45, 300)));
+    assert_eq!(ends(Treadmill, Minutes(10)), ((9, 1), (11, 180)));
+}
+
+#[test]
+fn a_set_that_was_not_saved_is_made_good_by_the_next() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &routine(1)));
+    let lost = running(&mavie, AT).with_set(TrackedSet { count: 12 });
+    let next = lost.with_set(TrackedSet { count: 9 });
+
+    mavie.owner(AT, SaveWorkout(next.clone()));
+    assert_eq!(
+        tracked(&running(&mavie, AT)),
+        [[Some(12), Some(9), None, None]]
+    );
+
+    // It can arrive twice.
+    let once = running(&mavie, "2026-12-25 11:05");
+    mavie.owner("2026-12-25 11:05", SaveWorkout(next));
+    assert_eq!(running(&mavie, "2026-12-25 11:05"), once);
+}
+
+#[test]
+fn the_routine_and_the_workout_leave_each_other_alone() {
+    let mut mavie = with_routines(2);
+    mavie.owner(AT, start_with(1, &routine(1)));
+    let before = running(&mavie, AT);
+    let plan = mavie.screen(AT).routines;
+
+    let workout = running(&mavie, AT);
+    mavie.owner(AT, SaveWorkout(workout.with_set(TrackedSet { count: 30 })));
+    assert_eq!(mavie.screen(AT).routines, plan);
+
+    let after = running(&mavie, AT);
+    let renamed = Routine {
+        name: "Outra".to_owned(),
+        ..with(1, &[(Plank, TWICE_40_SECONDS)])
+    };
+    let changed = serde_json::to_value([renamed]).unwrap();
+    for plan in [changed, serde_json::json!([])] {
+        mavie.store("workout_plan", plan);
+        assert_eq!(running(&mavie, AT), after);
+    }
+    assert_eq!(after.routine_name(), Some("1"));
+    assert_eq!(after.exercises[0].amount, before.exercises[0].amount);
+}
+
+#[test]
+fn it_starts_as_the_owner_saw_the_routine_even_if_that_is_gone() {
+    // Another device deleted it since.
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &routine(1)));
+    assert_eq!(tracked(&running(&mavie, AT)), [[None; 4]]);
+}
+
+#[test]
+fn without_a_routine_there_is_nothing_to_track() {
+    let mut mavie = with_routines(1);
+    mavie.owner(AT, start(1));
+    let workout = running(&mavie, AT);
+    assert_eq!(workout.current(), None);
+    assert_eq!(workout.exercises, []);
+    assert_eq!(workout.routine_name(), None);
+}
+
+// Forgotten
+
+#[test]
+fn a_forgotten_one_ends_three_hours_after_the_last_set() {
+    let runs = |mavie: &Mavie, at: &str| {
+        let now = mavie.now(at);
+        mavie.screen_at(&now).workout(&now).is_some()
+    };
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-25 14:00", start_with(1, &routine(1)));
+    let saved = do_set(&mut mavie, "2026-12-25 15:30");
+    let workout = running(&mavie, "2026-12-25 15:30");
+    assert!(runs(&mavie, "2026-12-25 18:29"));
+    assert!(!runs(&mavie, "2026-12-25 18:30"));
+    // Water calls before that.
+    assert_eq!(mavie.local(saved.next_wake), "2026-12-25 17:00");
+    let mut late = mavie.clone();
+    let woken = late.event("2026-12-25 17:00", AlarmFired);
+    assert_eq!(late.local(woken.next_wake), "2026-12-25 18:30");
+
+    // The same again is nothing new.
+    mavie.owner("2026-12-25 16:00", SaveWorkout(workout.clone()));
+    assert!(!runs(&mavie, "2026-12-25 18:30"));
+
+    // What comes once it is gone brings nothing back.
+    mavie.owner("2026-12-25 18:30", SaveWorkout(workout.clone()));
+    assert!(!runs(&mavie, "2026-12-25 18:30"));
+
+    // Its day ends it all the same.
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-26 01:30", start_with(1, &routine(1)));
+    do_set(&mut mavie, "2026-12-26 02:30");
+    assert!(runs(&mavie, "2026-12-26 03:59"));
+    assert!(!runs(&mavie, "2026-12-26 04:00"));
+}
+
+// Saved or not
+
+#[test]
+fn a_fresh_screen_tells_whether_a_set_was_saved() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &routine(1)));
+    let tapped = mavie.now(AT);
+    let save = SaveWorkout(running(&mavie, AT).with_set(TrackedSet { count: 12 }));
+    let lacks = |mavie: &Mavie| mavie.screen(AT).lacks(&save, &tapped);
+    assert!(lacks(&mavie));
+
+    let mut other = mavie.clone();
+    mavie.owner(AT, save.clone());
+    assert!(!lacks(&mavie));
+
+    // A day that is over by now changes nothing about that.
+    assert!(!mavie.screen("2026-12-25 12:00").lacks(&save, &tapped));
+
+    // It was discarded on another device, so the set is kept nowhere.
+    other.owner(AT, DiscardWorkout(WorkoutId(1)));
+    other.owner(AT, save.clone());
+    assert!(lacks(&other));
+    // Another one stays as it is.
+    other.owner(AT, start_with(2, &routine(1)));
+    other.owner(AT, save.clone());
+    assert_eq!(tracked(&running(&other, AT)), [[None; 4]]);
+    assert!(lacks(&other));
+}

@@ -55,7 +55,7 @@ use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
-pub use exercise::{Amount, Exercise, ExerciseGroup};
+pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
@@ -97,7 +97,7 @@ use water_nudges::WaterNudges;
 pub use water_nudges::WaterTime;
 use wordings::Wordings;
 use workout::Workouts;
-pub use workout::{RunningWorkout, WorkoutId};
+pub use workout::{RunningWorkout, TrackedSet, WorkoutExercise, WorkoutId, WorkoutRoutine};
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,7 +116,15 @@ pub enum Action {
     UndoCheckIn(Habit),
     /// Starts a Workout, which counts only once it is finished. It changes nothing while another
     /// one runs.
-    StartWorkout(WorkoutId),
+    StartWorkout {
+        id: WorkoutId,
+        /// The Routine that it follows, as the owner saw it. Another device may have changed or
+        /// deleted it since.
+        routine: Option<Routine>,
+    },
+    /// Says what was tracked so far in the one that runs. It names all of it, so that it can be
+    /// repeated, and what got lost is made good by the next.
+    SaveWorkout(RunningWorkout),
     /// The check-in for `day`, on which it started.
     FinishWorkout {
         id: WorkoutId,
@@ -311,7 +319,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             state.check_ins.retain(|check_in| *check_in != undone);
             state.workouts.remove_finished(undone.day);
         }
-        Event::Owner(Action::StartWorkout(id)) => workout::start(&mut state, id, now),
+        Event::Owner(Action::StartWorkout { id, routine }) => {
+            workout::start(&mut state, id, routine, now);
+        }
+        Event::Owner(Action::SaveWorkout(workout)) => workout::save(&mut state, workout, now),
         Event::Owner(Action::FinishWorkout { id, day }) => {
             if let Some(day) = workout::finish(&mut state, id, day, now) {
                 let habit = Habit::Movement;

@@ -36,6 +36,8 @@ pub struct Screen {
     pub deleted_fuel: Vec<Fuel>,
     /// The Workout Plan, the oldest first.
     pub routines: Vec<Routine>,
+    /// The one of `routines` whose turn it is.
+    pub(crate) next_routine: Option<RoutineId>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
@@ -220,9 +222,14 @@ impl Screen {
                 self.shows_workout(*id) || (*day == self.day && !self.checked_in)
             }
             Action::DiscardWorkout(id) => self.shows_workout(*id),
+            // Not even one that is over by now has it.
+            Action::SaveWorkout(saved) => !self
+                .workout
+                .as_ref()
+                .is_some_and(|it| it.id == saved.id && it.exercises == saved.exercises),
             _ if !self.is_for(at) => false,
             // Another one that runs, or a check-in, says why this one doesn't.
-            Action::StartWorkout(_) => self.workout.is_none() && !self.checked_in,
+            Action::StartWorkout { .. } => self.workout.is_none() && !self.checked_in,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
             Action::Answer(answer) => self.answer != Some(*answer),
@@ -239,7 +246,7 @@ impl Screen {
     }
 
     fn shows_workout(&self, id: WorkoutId) -> bool {
-        self.workout.is_some_and(|it| it.id == id)
+        self.workout.as_ref().is_some_and(|it| it.id == id)
     }
 
     /// Whether `action` came too late to do anything, and trying again won't help: the note
@@ -272,6 +279,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         fuel: state.fuel.notes(),
         deleted_fuel: state.fuel.deleted(now),
         routines: state.workout_plan.routines(),
+        next_routine: state.workout_plan.next(state.workouts.routines_started()),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
