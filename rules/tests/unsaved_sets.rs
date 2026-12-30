@@ -5,7 +5,7 @@ use crate::common;
 
 use common::{Mavie, finish, is_about_another_habit, start_with};
 use mavie_rules::{
-    Action::{self, CheckIn, DiscardWorkout, SaveWorkout, UndoWorkout},
+    Action::{self, AnswerPlanProposal, CheckIn, DiscardWorkout, SaveWorkout, UndoWorkout},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::{LegPress, Plank},
@@ -35,6 +35,8 @@ fn routine(id: u64) -> Routine {
 /// Mavie with a Workout that began at 14:00, and that as a phone has it.
 fn training() -> (Mavie, RunningWorkout) {
     let mut mavie = Mavie::new();
+    // Only the backend makes a Proposal, so none is to come.
+    mavie.owner(START, AnswerPlanProposal);
     mavie.owner(START, start_with(1, &routine(1)));
     let phone = running(&mavie.screen(START), &mavie, START).unwrap();
     (mavie, phone)
