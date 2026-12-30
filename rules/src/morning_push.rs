@@ -3,7 +3,7 @@
 
 use crate::{
     DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later, timestamp,
-    tiny_version::shrunk_at, unanswered_slot, vacation, wants_movement, wordings,
+    unanswered_slot, vacation, wants_movement, wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -109,12 +109,11 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 
-/// Whether there is something to ask about `day` that no push asked yet. Whoever chose a
-/// Tiny Version, or asked for Later, already said that they will move.
+/// Whether there is something to ask about `day` that no push asked yet. Whoever
+/// asked for Later already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
         && state.answers.on(day).is_none()
-        && shrunk_at(state, day).is_none()
         && later::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

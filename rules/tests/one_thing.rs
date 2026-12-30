@@ -6,7 +6,7 @@ use crate::common;
 use common::{Mavie, answer, move_slot, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -197,8 +197,6 @@ fn a_planned_slot_can_change_until_it_is_time() {
     assert_eq!(others(&mavie, "2026-12-25 11:00"), [Lunch, AfterWork]);
     // From here on, "later" comes first.
     assert_eq!(others(&mavie, "2026-12-25 12:45"), []);
-    mavie.owner("2026-12-25 12:46", Shrink);
-    assert_eq!(others(&mavie, "2026-12-25 12:46"), []);
 }
 
 #[test]
@@ -281,7 +279,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
             screen.slot_came(now),
         )
     };
-    let mornings: [&[Action]; 11] = [
+    let mornings: [&[Action]; 10] = [
         &[],
         &[pick(BeforeWork)],
         &[pick(Lunch)],
@@ -289,7 +287,6 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[answer(Skip)],
         &[set_day("2026-12-25", Office)],
         &[pick(Lunch), CheckIn(Movement)],
-        &[pick(Lunch), Shrink],
         &[move_slot(AfterWork, "22:10")],
         &[move_slot(AfterWork, "20:10"), Later],
         &[move_slot(BeforeWork, "11:20"), move_slot(Lunch, "14:05")],

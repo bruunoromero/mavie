@@ -92,8 +92,8 @@ pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
 pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
-use tiny_version::Shrunk;
-pub use tiny_version::TinyVersion;
+use tiny_version::LastTiny;
+pub use tiny_version::TenMinutes;
 use vacation::Vacations;
 pub use water::BottleResponse;
 use water::Bottles;
@@ -102,7 +102,9 @@ pub use water_nudges::WaterTime;
 pub use weight::{NotAWeight, Weight};
 use wordings::Wordings;
 use workout::Workouts;
-pub use workout::{RunningWorkout, TrackedSet, WorkoutExercise, WorkoutId, WorkoutRoutine};
+pub use workout::{
+    RunningWorkout, Suggestion, TrackedSet, WorkoutExercise, WorkoutId, WorkoutRoutine,
+};
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,11 +149,6 @@ pub enum Action {
     Answer(Answer),
     /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,
-    /// Says that it is to be something smaller today: a Tiny Version, which stands until the day
-    /// ends or the owner says something else.
-    Shrink,
-    /// Takes that back, which leads to the step where the owner was before.
-    TakeBackShrink,
     /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
     /// wait for half an hour, and then it is time.
     Later,
@@ -240,7 +237,7 @@ pub struct State {
     /// When the owner last took back "not today", by the phone's clock.
     skip_taken_back: Option<DateTime>,
     answers: Answers,
-    tiny: Option<Shrunk>,
+    last_tiny: Option<LastTiny>,
     later: Option<Later>,
     /// What a slot that the owner moved today left behind.
     set_aside: SetAside,
@@ -319,7 +316,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     workout::remove_forgotten(&mut state, now);
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
-    comeback::remember_note(&mut state, now);
+    comeback::remember(&mut state, now);
     let welcoming = vacation::situation_to_welcome(&state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
@@ -347,8 +344,6 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::Answer(answer)) => {
             question::answer(&mut state, answer, now);
         }
-        Event::Owner(Action::Shrink) => tiny_version::shrink(&mut state, now),
-        Event::Owner(Action::TakeBackShrink) => tiny_version::take_back_shrink(&mut state, now),
         Event::Owner(Action::Later) => later::start(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => skip::take_back(&mut state, now),
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
@@ -372,9 +367,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             // After those for Movement, which both stay away from.
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
+            let tiny = tiny_version::Named::on(&state, day_of(now));
             for push in &mut pushes {
                 let places = state.settings.movement_places;
-                state.wordings.take_next(push, places);
+                state.wordings.take_next(push, places, tiny);
             }
         }
         Event::PhoneSaved(subscription) => {

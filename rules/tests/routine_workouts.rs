@@ -189,17 +189,20 @@ fn whatever_happens_to_the_plan_the_turn_has_an_answer() {
 fn all_others_can_be_picked_too() {
     let others = |mavie: &Mavie| -> Vec<String> {
         let screen = mavie.screen(AT);
-        screen.other_routines().map(|it| it.name.clone()).collect()
+        let others = screen.other_routines().into_iter();
+        others.map(|it| it.name.clone()).collect()
     };
     let mut mavie = with_routines(3);
-    assert_eq!(others(&mavie), ["2", "3"]);
+    // The tiny ones come last.
+    const TINY: &str = "10 min de esteira";
+    assert_eq!(others(&mavie), ["2", "3", TINY]);
     mavie.owner(AT, start_with(1, &routine(1)));
-    assert_eq!(others(&mavie), ["1", "3"]);
-    assert_eq!(others(&Mavie::new()), [""; 0]);
+    assert_eq!(others(&mavie), ["1", "3", TINY]);
+    assert_eq!(others(&Mavie::new()), [TINY]);
 }
 
 #[test]
-fn tiny_ones_take_no_turn_and_the_app_does_not_offer_them_yet() {
+fn tiny_ones_take_no_turn() {
     let mut mavie = Mavie::new();
     assert_eq!(next(&mavie), None);
     let tiny = |id| Routine {
@@ -211,9 +214,6 @@ fn tiny_ones_take_no_turn_and_the_app_does_not_offer_them_yet() {
     mavie.owner("2026-12-25 12:00", start_with(1, &routine(1)));
     mavie.owner("2026-12-25 12:01", finish(1, "2026-12-25"));
     assert_eq!(next(&mavie).as_deref(), Some("3"));
-    let screen = mavie.screen(AT);
-    let others: Vec<_> = screen.other_routines().map(|it| it.id).collect();
-    assert_eq!(others, [RoutineId(1)]);
 
     // Nor does one move the turn on.
     mavie.owner("2026-12-25 13:00", start_with(2, &tiny(2)));

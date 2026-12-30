@@ -245,8 +245,8 @@ impl WorkoutPlan {
         self.0.retain(|it| it != routine);
     }
 
-    pub(crate) fn routines(&self) -> Vec<Routine> {
-        self.0.clone()
+    pub(crate) fn all(&self) -> &[Routine] {
+        &self.0
     }
 
     /// Those that take turns, in order.

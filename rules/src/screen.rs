@@ -66,12 +66,12 @@ pub struct Screen {
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
     pub(crate) last_nudge: Option<Timestamp>,
-    /// Whether it is to be something smaller today, also while something else matters more.
-    pub(crate) is_tiny: bool,
     /// The last Later, for as long as it matters when it is time.
     pub(crate) later: Option<LaterShown>,
     /// Whether today is a Home Day in a Lapse.
     pub(crate) comeback: bool,
+    /// The one of `routines` that a Comeback suggests, whether or not there is one today.
+    pub(crate) tiny_routine: Option<RoutineId>,
     /// The one of `fuel` that the Comeback leads with.
     pub(crate) note_of_comeback: Option<FuelId>,
     /// How many bottles of water the owner had today.
@@ -252,9 +252,6 @@ impl Screen {
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
             Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::Shrink => !self.is_tiny,
-            // It does nothing after a check-in, which the screen shows.
-            Action::TakeBackShrink => self.is_tiny && !self.checked_in,
             // These hide a Later, so nothing proves that it is missing.
             Action::Later if self.checked_in || self.is_on_vacation() || self.is_office_day() => {
                 false
@@ -310,7 +307,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.notes(),
         deleted_fuel: state.fuel.deleted(now),
-        routines: state.workout_plan.routines(),
+        routines: state.workout_plan.all().to_vec(),
         next_routine: state.workout_plan.next(state.workouts.routines_started()),
         own_exercises: state.own_exercises.all(),
         days_moved: days_moved(state, day_of(now)),
@@ -323,9 +320,9 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
-        is_tiny: tiny_version::shrunk_at(state, day_of(now)).is_some(),
         later: later::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
+        tiny_routine: tiny_version::suggested(state, day_of(now)).map(|it| it.id),
         note_of_comeback: comeback::note(state, day_of(now)),
         bottles: state.bottles.on(day_of(now)),
         meal_answer: state.meals.on(day_of(now)),

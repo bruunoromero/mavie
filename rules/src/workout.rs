@@ -4,8 +4,8 @@
 use crate::{
     Amount, AmountPart, Exercise,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, RoutineExercise, RoutineId, Screen, State, Step, Weight, clock, day_of, later, skip,
-    weight,
+    Routine, RoutineExercise, RoutineId, Screen, State, Step, TenMinutes, Weight, clock, day_of,
+    later, skip, weight,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -309,6 +309,17 @@ pub(crate) fn shown(state: &State) -> Option<RunningWorkout> {
     })
 }
 
+/// What stands first where the owner starts a Workout.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Suggestion {
+    /// The next one, or a tiny one in a Comeback.
+    Routine(Routine),
+    /// In a Comeback without a tiny Routine that fits: ten minutes, without a Routine.
+    TenMinutes(TenMinutes),
+    /// No Routine takes turns.
+    Anything,
+}
+
 impl Screen {
     /// The Workout that runs, if there is one.
     pub fn workout(&self, now: &Zoned) -> Option<&RunningWorkout> {
@@ -316,17 +327,35 @@ impl Screen {
         running.filter(|it| it.ends_at > now.timestamp())
     }
 
-    /// The Routine that Mavie suggests: the one after that of the newest Workout. `None` if none
+    /// The Routine whose turn it is: the one after that of the newest Workout. `None` if none
     /// takes turns.
     pub fn next_routine(&self) -> Option<&Routine> {
         let id = self.next_routine?;
         self.routines.iter().find(|it| it.id == id)
     }
 
-    /// All others but the tiny ones, in the order of the Workout Plan.
-    pub fn other_routines(&self) -> impl Iterator<Item = &Routine> {
-        let all = self.routines.iter();
-        all.filter(|it| !it.is_tiny && Some(it.id) != self.next_routine)
+    /// What Mavie leads with when the owner is about to start.
+    pub fn suggestion(&self) -> Suggestion {
+        let is_comeback = self.comeback && !self.checked_in;
+        if !is_comeback {
+            let next = self.next_routine().cloned();
+            return next.map_or(Suggestion::Anything, Suggestion::Routine);
+        }
+        let tiny = self.tiny_routine.and_then(|id| self.routine(id)).cloned();
+        let sentence = || Suggestion::TenMinutes(TenMinutes::at(self.settings.movement_places));
+        tiny.map_or_else(sentence, Suggestion::Routine)
+    }
+
+    /// All but the one that is suggested: the next one, the others in the order of the Workout
+    /// Plan, and then the tiny ones.
+    pub fn other_routines(&self) -> Vec<&Routine> {
+        let suggestion = self.suggestion();
+        let is_suggested =
+            |it: &Routine| matches!(&suggestion, Suggestion::Routine(first) if first.id == it.id);
+        let mut others: Vec<_> = self.routines.iter().collect();
+        others.retain(|it| !is_suggested(it));
+        others.sort_by_key(|it| (it.is_tiny, Some(it.id) != self.next_routine));
+        others
     }
 
     /// Whether the app offers to start one: none runs, and today has no check-in yet.

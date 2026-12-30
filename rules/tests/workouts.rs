@@ -7,7 +7,7 @@ use common::{
     moving_at, pick, set_day, start,
 };
 use mavie_rules::{
-    Action::{self, CheckIn, DiscardWorkout, Later, Shrink, UndoCheckIn},
+    Action::{self, CheckIn, DiscardWorkout, Later, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::AlarmFired,
@@ -61,7 +61,7 @@ fn moving_without_the_app_counts_at_once() {
 
 #[test]
 fn a_running_one_comes_before_every_other_situation_and_ends_none() {
-    let before: [(&str, Vec<Action>, &str, Situation); 7] = [
+    let before: [(&str, Vec<Action>, &str, Situation); 6] = [
         ("a question", vec![], "11:00", Question),
         (
             "an Office Day",
@@ -76,12 +76,6 @@ fn a_running_one_comes_before_every_other_situation_and_ends_none() {
             Vacation(day("2026-12-28")),
         ),
         ("the time to move", vec![pick(Lunch)], "13:00", GetUp(Lunch)),
-        (
-            "something smaller",
-            vec![pick(Lunch), Shrink],
-            "13:00",
-            Situation::Tiny,
-        ),
         ("the night", vec![], "22:30", Night),
         ("a check-in", vec![CheckIn(Movement)], "11:00", Moved),
     ];

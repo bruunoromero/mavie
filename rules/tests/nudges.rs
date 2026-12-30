@@ -6,12 +6,12 @@ use crate::common;
 use common::{Mavie, SAO_PAULO, answer, pick, set_day};
 use jiff::civil::time;
 use mavie_rules::{
-    Action::{self, CheckIn, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
     Habit::Movement,
-    Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeTinyVersion},
+    Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast},
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     Outcome, Page, PushTrouble, Screen, SubscriptionFingerprint,
 };
@@ -161,15 +161,6 @@ fn taking_a_response_back_brings_only_what_is_still_ahead() {
     mavie.owner("2026-12-25 12:50", CheckIn(Movement));
     let undone = times_after(&mut mavie, "13:00", UndoCheckIn(Movement));
     assert_eq!(undone, ["13:05", "13:15"]);
-
-    // After something smaller they are apart from when the owner chose it, not from when they
-    // undid the check-in.
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 12:50", pick(Lunch));
-    mavie.owner("2026-12-25 12:50", Shrink);
-    assert!(times_after(&mut mavie, "12:52", CheckIn(Movement)).is_empty());
-    let undone = times_after(&mut mavie, "13:05", UndoCheckIn(Movement));
-    assert_eq!(undone, ["13:10", "13:20"]);
 
     // The day goes by the Usual Slot again.
     let mut mavie = Mavie::new();
@@ -371,74 +362,6 @@ fn a_day_whose_question_was_asked_elsewhere_still_gets_them() {
     let back = mavie.event("2026-12-24 23:00", PhoneSaved(PHONE));
 
     assert_eq!(series(&mut mavie, back, "2026-12-25").len(), 4);
-}
-
-#[test]
-fn after_something_smaller_they_wait_ten_minutes() {
-    for (shrunk, times) in [
-        // Hours before the slot, they keep their times.
-        ("15:00", vec!["18:45", "18:55", "19:05", "19:15"]),
-        ("18:40", vec!["18:50", "19:00", "19:10", "19:20"]),
-        ("18:50", vec!["19:00", "19:10", "19:20"]),
-        ("19:02", vec!["19:12", "19:22"]),
-        ("19:15", vec![]),
-    ] {
-        let mut mavie = Mavie::new();
-        let picked = mavie.owner("2026-12-25 09:00", pick(AfterWork));
-        mavie.alarms_until(&format!("2026-12-25 {shrunk}"), picked.next_wake);
-
-        let left = mavie.owner(&format!("2026-12-25 {shrunk}"), Shrink);
-
-        let sent = series(&mut mavie, left, "2026-12-25");
-        let expected: Vec<_> = times
-            .into_iter()
-            .map(|at| (at.to_owned(), NudgeTinyVersion))
-            .collect();
-        assert_eq!(sent, expected, "chosen at {shrunk}");
-    }
-}
-
-#[test]
-fn one_that_was_due_when_the_owner_chose_something_smaller_is_dropped() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
-    mavie.owner("2026-12-25 12:46", Shrink);
-
-    assert!(alarm(&mut mavie, "12:47").is_empty());
-
-    // A repeated tap doesn't put the next one off.
-    let again = times_after(&mut mavie, "12:50", Shrink);
-    assert_eq!(again, ["12:56", "13:06", "13:16"]);
-}
-
-#[test]
-fn only_a_response_or_another_slot_ends_those_after_something_smaller() {
-    let shrunk = || {
-        let mut mavie = lunch_alarm("12:45").0;
-        mavie.owner("2026-12-25 12:50", Shrink);
-        mavie
-    };
-    for response in [CheckIn(Movement), answer(Skip)] {
-        assert!(times_after(&mut shrunk(), "12:52", response).is_empty());
-    }
-
-    let mut mavie = shrunk();
-    let changed = mavie.owner("2026-12-25 12:52", pick(AfterWork));
-    let sent = series(&mut mavie, changed, "2026-12-25");
-    assert_eq!(sent[0], ("18:45".to_owned(), NudgeBefore));
-
-    // Undoing the check-in leads back to it.
-    let mut mavie = shrunk();
-    mavie.owner("2026-12-25 12:58", CheckIn(Movement));
-    let undone = mavie.owner("2026-12-25 13:01", UndoCheckIn(Movement));
-    let sent = series(&mut mavie, undone, "2026-12-25");
-    assert_eq!(
-        sent,
-        [
-            ("13:10".to_owned(), NudgeTinyVersion),
-            ("13:20".to_owned(), NudgeTinyVersion)
-        ]
-    );
 }
 
 /// Whether the home may say that Mavie will call.

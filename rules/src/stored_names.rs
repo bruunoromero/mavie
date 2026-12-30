@@ -64,17 +64,11 @@ fn move_changed(state: &mut Map<String, Value>) {
             .into_iter()
             .for_each(|it| it.push(day.clone()));
     }
-    // Before Milestone 13 the owner could set off, and a Tiny Version was one way to do that.
-    // Before Milestone 11 there were several.
-    if let Some(set_off) = state.remove("set_off")
-        && (set_off["is_tiny"] == true || set_off["tiny"].is_string())
-    {
-        state.insert("tiny".to_owned(), set_off);
-    }
-    // Whose turn it was among the wordings of a push that is gone.
+    // Whose turn it was among the wordings of pushes that are gone.
     let own = state.get_mut("wordings").and_then(|it| it.get_mut("own"));
     if let Some(own) = own.and_then(Value::as_object_mut) {
         own.remove("nudge_on_the_way");
+        own.remove("nudge_tiny_version");
     }
     // Mavie proposed more than this.
     let is_gone = |proposed: &Value| proposed["proposal"] != "two_days";

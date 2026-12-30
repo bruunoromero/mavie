@@ -9,7 +9,7 @@ use mavie_rules::{MovementPlace, Sky};
 pub enum Place {
     #[default]
     Hill,
-    /// With shoes on, for a Tiny Version there or on the treadmill.
+    /// With shoes on, also for the treadmill.
     Gym,
     /// The same, in the open.
     Trail,

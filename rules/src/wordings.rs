@@ -2,8 +2,9 @@
 
 use crate::{
     Message,
-    MovementPlace::{Gym, Home, Outside, Treadmill},
+    MovementPlace::{Gym, Outside, Treadmill},
     MovementPlaces, Push,
+    tiny_version::Named,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -23,7 +24,7 @@ impl Message {
             | Self::WaterMidday
             | Self::WaterAfternoon
             | Self::WaterEvening => 3,
-            Self::Weekly | Self::NudgeTinyVersion | Self::Meals => 4,
+            Self::Weekly | Self::Meals => 4,
             Self::Question | Self::NudgeFirst | Self::Comeback => 5,
             Self::NudgeBefore | Self::NudgeComeback => 6,
             Self::NudgeLast => 7,
@@ -31,23 +32,19 @@ impl Message {
         }
     }
 
-    /// Whether that wording of its own names no place but those of the owner. It goes by all of
-    /// its words, also by those that a note stands in for. Every message has one that names none.
-    fn fits(self, wording: u8, places: MovementPlaces) -> bool {
+    /// Whether that wording of its own names no place but those of the owner, and in a Comeback
+    /// nothing that its suggestion isn't. It goes by all of its words, also by those that a note
+    /// stands in for. Every message has two that always fit.
+    fn fits(self, wording: u8, places: MovementPlaces, tiny: Named) -> bool {
         match (self, wording) {
             (Self::NudgeAfter, 4) => places.has(Gym),
-            (Self::Comeback, 2) | (Self::NudgeComeback | Self::NudgeLast, 3) => {
-                places.has(Treadmill)
-            }
-            (Self::Comeback, 3) | (Self::NudgeComeback, 2) => places.has(Home),
-            (Self::NudgeAfter, 8)
-            | (Self::Comeback, 5)
-            | (Self::NudgeComeback, 6)
-            | (Self::NudgeLast, 7) => places.has(Outside),
-            // An episode or ten minutes, so there must be both.
-            (Self::NudgeComeback, 1) => {
-                places.has(Treadmill) && (places.has(Home) || places.has(Outside))
-            }
+            (Self::NudgeLast, 3) => places.has(Treadmill),
+            (Self::NudgeAfter, 8) | (Self::NudgeLast, 7) => places.has(Outside),
+            (Self::Comeback, 2) | (Self::NudgeComeback, 3) => tiny.treadmill,
+            (Self::NudgeComeback, 1) => tiny.treadmill && tiny.ten_minutes,
+            (Self::Comeback, 3) | (Self::NudgeComeback, 2) => tiny.at_home && tiny.ten_minutes,
+            (Self::Comeback, 5) => tiny.walk_outside && tiny.ten_minutes,
+            (Self::NudgeComeback, 6) => tiny.walk_outside,
             _ => true,
         }
     }
@@ -71,7 +68,7 @@ pub(crate) struct Wordings {
 impl Wordings {
     /// Gives a push that goes out now the wording whose turn it is. They come in order, without
     /// those that don't fit the places, so none comes again before all others that fit did.
-    pub(crate) fn take_next(&mut self, push: &mut Push, places: MovementPlaces) {
+    pub(crate) fn take_next(&mut self, push: &mut Push, places: MovementPlaces, tiny: Named) {
         let message = push.message;
         let with_note = push.note.is_some();
         let count = message.wordings(with_note);
@@ -84,7 +81,7 @@ impl Wordings {
         // There can have been more of them when that was stored.
         let after_last = (*last).min(count) + 1..=count;
         let mut in_turn = after_last.chain(FIRST..=count);
-        let next = in_turn.find(|wording| is_shared || message.fits(*wording, places));
+        let next = in_turn.find(|wording| is_shared || message.fits(*wording, places, tiny));
         *last = next.unwrap_or(FIRST);
         push.wording = *last;
     }

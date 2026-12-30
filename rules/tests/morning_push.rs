@@ -5,7 +5,7 @@ use crate::common;
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -269,19 +269,16 @@ fn left_on_the_25th(mavie: &mut Mavie, actions: &[Action]) -> Vec<(String, Messa
 }
 
 #[test]
-fn whoever_chose_something_smaller_or_told_about_a_later_is_not_asked() {
+fn whoever_told_about_a_later_is_not_asked() {
     for actions in [
-        &[Shrink][..],
-        &[Later],
-        &[Later, Shrink],
-        &[Shrink, Later],
+        &[Later][..],
         // Back at it, as before.
         &[
-            Shrink,
+            Later,
             set_day("2026-12-25", Office),
             set_day("2026-12-25", Home),
         ],
-        &[Shrink, CheckIn(Movement), UndoCheckIn(Movement)],
+        &[Later, CheckIn(Movement), UndoCheckIn(Movement)],
     ] {
         for in_lapse in [false, true] {
             let mut mavie = Mavie::new();
@@ -302,11 +299,11 @@ fn whoever_chose_something_smaller_or_told_about_a_later_is_not_asked() {
 #[test]
 fn taking_that_back_brings_only_what_is_still_ahead() {
     let mut mavie = Mavie::new();
-    let actions = [Shrink, answer(Skip), TakeBackSkip];
+    let actions = [Later, answer(Skip), TakeBackSkip];
     let early = left_on_the_25th(&mut mavie.clone(), &actions);
     assert_eq!(early[0], ("10:30".to_owned(), Message::Question));
 
-    mavie.owner("2026-12-25 10:29", Shrink);
+    mavie.owner("2026-12-25 10:29", Later);
     mavie.owner("2026-12-25 10:31", answer(Skip));
     let late = mavie.owner("2026-12-25 10:32", TakeBackSkip);
 
@@ -316,13 +313,11 @@ fn taking_that_back_brings_only_what_is_still_ahead() {
 
 #[test]
 fn a_late_alarm_does_not_ask_whoever_went_meanwhile() {
-    for action in [Shrink, Later] {
-        let mut mavie = Mavie::new();
-        planned(&mut mavie, "2026-12-24 20:00");
-        mavie.owner("2026-12-25 10:31", action.clone());
+    let mut mavie = Mavie::new();
+    planned(&mut mavie, "2026-12-24 20:00");
+    mavie.owner("2026-12-25 10:31", Later);
 
-        let late = mavie.event("2026-12-25 10:32", AlarmFired);
+    let late = mavie.event("2026-12-25 10:32", AlarmFired);
 
-        assert!(late.pushes.is_empty(), "after {action:?}");
-    }
+    assert!(late.pushes.is_empty());
 }

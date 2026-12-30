@@ -153,8 +153,6 @@
     "later": "Mais tarde",
     "later_called_detail": "em 30 min",
     "later_detail": "sem pressa",
-    "smaller": "Algo menor",
-    "smaller_detail": "vale igual",
     "not_today_detail": "tudo bem",
     "back": "Voltar",
     "agreed": "Combinado!",
@@ -162,6 +160,7 @@
     "tell_me": "Quando der, me avisa aqui."
   },
   "tiny": {
+    "routine": "Pouquinho já vale: {{ name }}.",
     "enough": "10 minutos bastam.",
     "episode_or_at_home": "Na esteira com um episódio, ou em casa.",
     "episode_or_outside": "Na esteira com um episódio, ou na rua.",
@@ -640,28 +639,10 @@
         "body": "É só abrir a porta e andar."
       }
     },
-    "nudge_tiny_version": {
-      "wording_1": {
-        "title": "E aí, começou?",
-        "body": "Se ainda não, toca aqui e a gente vai."
-      },
-      "wording_2": {
-        "title": "Já deu o primeiro passo?",
-        "body": "Toca aqui e vem comigo."
-      },
-      "wording_3": {
-        "title": "Como está indo?",
-        "body": "Quando for a hora, é só começar."
-      },
-      "wording_4": {
-        "title": "Bora começar pequeno?",
-        "body": "Um toque e a gente começa."
-      }
-    },
     "comeback": {
       "wording_1": {
         "title": "Bora de pouquinho?",
-        "body": "Dez minutos já contam.",
+        "body": "Pouquinho já conta.",
         "title_with_note": "Vamos de pouquinho?"
       },
       "wording_2": {
@@ -730,7 +711,7 @@
       },
       "wording_5": {
         "title": "Que tal algo bem fácil?",
-        "body": "Dez minutinhos, e eu vou junto.",
+        "body": "No seu ritmo, e eu vou junto.",
         "title_with_note": "Que tal algo bem fácil?"
       },
       "wording_6": {

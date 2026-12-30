@@ -4,9 +4,7 @@
 use crate::{
     Answer, Message, MovementSlot, Page, Push, Settings, State, comeback, day_of,
     later::{Later, later_on, slot_on},
-    on_day, timestamp,
-    tiny_version::shrunk_at,
-    unanswered_slot, vacation, wants_movement, wordings,
+    on_day, timestamp, unanswered_slot, vacation, wants_movement, wordings,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
@@ -19,8 +17,7 @@ pub(crate) const SERIES: usize = 4;
 const WITH_NOTE: [usize; 2] = [1, 3];
 /// Each one is worth sending until the next one's time, but no longer than this.
 pub(crate) const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30);
-/// The least time from choosing a Tiny Version to the next nudge, and between those after it.
-/// Those after a Later are as far apart.
+/// The time from one nudge after a Later to the next.
 const APART: SignedDuration = SignedDuration::from_mins(10);
 /// How far to look for the next one. The question comes first on every Home Day, and every
 /// event plans anew, so this only matters if that day has none left.
@@ -141,8 +138,7 @@ impl Nudges {
     }
 }
 
-/// When each nudge goes out, in minutes from the start of the slot, as long as the owner
-/// chose no Tiny Version.
+/// When each nudge goes out, in minutes from the start of the slot.
 pub(crate) fn from_slot(settings: &Settings) -> [i64; SERIES] {
     [-i64::from(settings.first_nudge), -5, 5, 15]
 }
@@ -310,15 +306,6 @@ fn series(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
         Some(later) => after_later(state, day, later, zone),
         None => around_slot(state, day, slot, zone),
     };
-    if let Some(shrunk) = shrunk_at(state, day) {
-        // Those that were still to come leave time to begin, and then stay apart.
-        series.retain(|it| it.at > shrunk);
-        let mut before = shrunk;
-        for it in &mut series {
-            it.at = it.at.max(before + APART);
-            before = it.at;
-        }
-    }
     let silence = state.settings.silence;
     series.retain(|it| !silence.is_at(&it.at.to_zoned(zone.clone())));
     series
@@ -376,9 +363,6 @@ fn message(state: &State, nudge: Nudge) -> Message {
     let sent = &state.nudges.sent;
     let is_first_today = sent.iter().all(|sent| sent.day != nudge.day);
     let later = later_on(state, nudge.day, nudge.slot);
-    if shrunk_at(state, nudge.day).is_some() {
-        return Message::NudgeTinyVersion;
-    }
     if comeback::is_due(state, nudge.day) {
         return Message::NudgeComeback;
     }
