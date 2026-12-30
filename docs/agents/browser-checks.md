@@ -20,7 +20,7 @@ npx wrangler dev --port 8790 --inspector-port 0 --persist-to .wrangler/e2e
 
 `npm run check` fills the folders that the server reads with a release build, in which no browser check can sign in, and puts the server's own build back at the end. So never run the two at once.
 
-For native WebKit, run `npm run setup:webkit` once. It runs Playwright's `install --with-deps webkit`, which needs administrator privileges for the system packages on Linux. On the Debian 13 Cloud image without those privileges, run `npm run setup:webkit:local`. It uses a small Debian container to download the shared libraries missing from that image and puts them alongside WebKit in `.tools/webkit-browsers`. After either setup, `npm run e2e:webkit` runs the browser and Wrangler on the host. Pass Playwright filters after `--`, for example `npm run e2e:webkit -- fuel.spec`.
+`npm run setup:webkit` installs WebKit, in half a minute and in `.tools/webkit-browsers`, so a worktree that gets a copy of `.tools/` has it too. It needs administrator privileges for the system packages, except on Debian 13, where it needs Docker instead. Pass filters after `--`, for example `npm run e2e:webkit -- fuel.spec`.
 
 WebKit is the engine of iPhones without what iOS adds, so it knows their fields, focus, history and service worker, but not their gestures, keyboard or pushes: `pushes.spec.mjs` runs only in Chromium. What it can't do in a check is skipped there with `test.skip(browserName === "webkit", "why")`. What else is known about iPhones is in `docs/iphone.md`.
 
@@ -69,4 +69,6 @@ Every `test(...)` opens a fresh browser context, signs in and loads WebAssembly,
 
 ## Looking at a screen
 
-Use the same `mavie` in a check of your own and `mavie.page.screenshot(...)`, in a file you don't commit. The sky follows the time you set: 08:00, 14:00, 18:30 and 22:00 show all four.
+`npm run shots` puts each main screen on one sheet in `target/shots/`: all four skies, each at 375 px with text at 150% and at 440 px. Look only at the sheets of what you changed. A new screen gets its line in `e2e/shots.mjs`. Take them again after merging: a cut word was once found only at the very end, because everyone had looked before the last merge.
+
+For anything else, use the same `mavie` in a check of your own and `mavie.page.screenshot(...)`, in a file you don't commit. The sky follows the time you set: 08:00, 14:00, 18:30 and 22:00 show all four.

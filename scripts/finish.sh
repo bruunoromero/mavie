@@ -22,12 +22,17 @@ exec 9>"$(git rev-parse --git-common-dir)/finish.lock"
 flock --nonblock 9 || { echo "Waiting for another worktree to finish."; flock 9; }
 
 failed=()
+no_webkit=false
 run() {
   local name=$1 start=$SECONDS result=passed
   shift
   # Without the lock, or a server that a check leaves behind would keep it.
   "$@" >"$logs/$name.log" 2>&1 9>&- || { result=FAILED; failed+=("$name"); }
   echo "$name: $result in $((SECONDS - start)) s"
+}
+
+has_webkit() {
+  [ -d .tools/webkit-browsers ] || [ -x "$(node -p "require('playwright').webkit.executablePath()")" ]
 }
 
 serves_latest() {
@@ -44,7 +49,10 @@ if [[ " ${failed[*]} " == *" built"* ]]; then
   echo "chromium, webkit: not run, because the server doesn't serve what was saved last"
 else
   run chromium npx playwright test --project=chromium
-  if grep -rqsF mavie-debug-setup backend/build --include='*.wasm'; then
+  if ! has_webkit; then
+    no_webkit=true
+    echo "webkit: not run, because it isn't installed (npm run setup:webkit)"
+  elif grep -rqsF mavie-debug-setup backend/build --include='*.wasm'; then
     run webkit env MAVIE_PREBUILT=true npm run e2e:webkit
   else
     run webkit npm run e2e:webkit
@@ -59,4 +67,9 @@ for name in "${failed[@]}"; do
     *) tail -n 30 "$logs/$name.log" ;;
   esac
 done
-[ ${#failed[@]} -eq 0 ] && echo "All of it passed."
+[ ${#failed[@]} -eq 0 ] || exit 1
+if [ "$no_webkit" = true ]; then
+  echo "The rest passed, but nothing ran in WebKit."
+  exit 1
+fi
+echo "All of it passed."

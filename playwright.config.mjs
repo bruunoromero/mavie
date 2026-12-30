@@ -31,6 +31,8 @@ export default defineConfig({
     { name: "chromium", use: { channel: "chromium", isMobile: true } },
     // The engine of iPhones, but without what iOS adds: its gestures, its keyboard, its pushes.
     { name: "webkit", use: { browserName: "webkit" }, testIgnore: "pushes.spec.mjs" },
+    // Checks nothing: `npm run shots`.
+    { name: "shots", use: { channel: "chromium", isMobile: true }, testMatch: "shots.mjs" },
   ],
   webServer: {
     // Another folder than `npm run dev`, so that checks never touch what is saved there.

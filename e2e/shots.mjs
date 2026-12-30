@@ -1,0 +1,74 @@
+// Pictures to look at, not checks: `npm run shots`. Each screen becomes one sheet in `target/shots/`
+// with a column for each sky, at 375 px with text at 150% above and at 440 px below.
+import { FRIDAY, notes, runningSince, test } from "./mavie.mjs";
+
+const SKIES = ["08:00", "14:00", "18:30", "22:00"];
+const PHONES = [
+  { width: 375, height: 667, text: "150%" },
+  { width: 440, height: 956, text: "100%" },
+];
+
+const sets = (sets, repetitions) => ({ repetitions: { sets, repetitions } });
+const workout_plan = [
+  {
+    id: 1,
+    name: "Pernas e glúteos",
+    is_tiny: false,
+    exercises: [
+      { exercise: "machine_shoulder_press", amount: sets(3, 10) },
+      { exercise: "plank", amount: { seconds: { sets: 3, seconds: 30 } } },
+    ],
+  },
+  { id: 2, name: "Só um pouquinho", is_tiny: true, exercises: [{ exercise: "treadmill", amount: { minutes: 10 } }] },
+];
+const fuel = notes(3);
+
+const SCREENS = {
+  home: { state: { fuel } },
+  "home after moving": { state: { fuel, check_ins: [{ habit: "movement", day: FRIDAY }] } },
+  proposal: { state: { plan_proposal: "to_come" } },
+  meals: { path: "/meals" },
+  notes: { state: { fuel }, path: "/fuel" },
+  settings: { path: "/settings" },
+  times: { path: "/times" },
+  "workout plan": { state: { workout_plan }, path: "/workout_plan" },
+  routine: { state: { workout_plan }, path: "/workout_plan", tap: /^Pernas e glúteos/ },
+  "workout without a routine": { state: (time) => runningSince(time), path: "/workout" },
+  "workout start": {
+    state: { workout_plan, answers: { [FRIDAY]: { slot: "after_work" } } },
+    tap: /^Começar/,
+  },
+  "workout with a routine": {
+    state: { workout_plan, answers: { [FRIDAY]: { slot: "after_work" } } },
+    tap: [/^Começar/, "Começar Pernas e glúteos"],
+  },
+};
+
+for (const [name, { state = {}, path = "/", tap = [] }] of Object.entries(SCREENS))
+  test(name, async ({ mavie }) => {
+    test.setTimeout(90_000);
+    const pictures = [];
+    for (const time of SKIES) {
+      await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
+      const page = await mavie.open(path);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      for (const button of [tap].flat()) await mavie.main.getByRole("button", { name: button }).first().tap();
+      for (const { width, height, text } of PHONES) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+        // Nothing here tells that all has come to rest, on the home, a page or a sheet.
+        await page.waitForTimeout(600);
+        pictures.push((await page.screenshot({ type: "jpeg" })).toString("base64"));
+      }
+      await page.close();
+    }
+    const sheet = await mavie.context.newPage();
+    await sheet.setViewportSize({ width: 1400, height: 1360 });
+    const columns = SKIES.map((_, at) => pictures.slice(at * PHONES.length, (at + 1) * PHONES.length));
+    await sheet.setContent(
+      `<body style="margin:0;display:flex;gap:8px;background:#888">${columns
+        .map((all) => `<div style="flex:1">${all.map((it) => `<img style="width:100%" src="data:image/jpeg;base64,${it}">`).join("")}</div>`)
+        .join("")}`,
+    );
+    await sheet.screenshot({ path: `target/shots/${name.replaceAll(" ", "-")}.jpg`, type: "jpeg", fullPage: true });
+  });
