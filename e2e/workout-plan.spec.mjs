@@ -1,6 +1,6 @@
 // The Workout Plan: Routines are made by picking exercises in a sheet, and nothing picked is lost.
 import { putFinger } from "./finger.mjs";
-import { FRIDAY, TEXT_SIZES, expect, isUpdated, openBeforeUpdate, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, holdFrames, isUpdated, openBeforeUpdate, test } from "./mavie.mjs";
 
 const NOT_SAVED = "Não consegui salvar.";
 const DISCARD = "Descartar o que você escolheu?";
@@ -466,7 +466,7 @@ test("quick taps on plus and minus all count, and a finger that stays counts on"
   });
   await finger.lift();
   const at = await page.evaluate(() => window.atLift);
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   await expect(value("Repetições")).toHaveText(at);
   await expect.poll(amount).toEqual({ sets: 1, repetitions: Number(at) });
 });
@@ -508,20 +508,11 @@ test("the name keeps the finger's focus when the frame after a tap comes late", 
   const page = await openRoutine(mavie, "leg_press", "lunge");
   const field = mavie.main.getByRole("textbox", { name: "Nome" });
   const typesBeforeFrame = async (tapped, name) => {
-    await page.evaluate(() => {
-      const { requestAnimationFrame } = window;
-      const late = [];
-      window.requestAnimationFrame = (it) => late.push(it);
-      window.letFramesCome = () => {
-        window.requestAnimationFrame = requestAnimationFrame;
-        for (const it of late) it(performance.now());
-        return late.length;
-      };
-    });
+    const letFramesCome = await holdFrames(page);
     await mavie.tap(tapped);
     await field.tap();
     await field.selectText();
-    expect(await page.evaluate(() => window.letFramesCome())).toBeGreaterThan(0);
+    expect(await letFramesCome()).toBeGreaterThan(0);
     // Real keys, because `fill` still reaches a field that lost the focus in Chromium.
     await page.keyboard.type(name);
     await expect(field).toHaveValue(name);
@@ -530,6 +521,26 @@ test("the name keeps the finger's focus when the frame after a tap comes late", 
   };
   await typesBeforeFrame("Editar", "Pernas fortes");
   await typesBeforeFrame("Tirar Avanço", "Dia de perna");
+});
+
+test("the search keeps the finger's focus when a frame comes late", async ({ mavie }) => {
+  const page = await openPlan(mavie);
+  await mavie.pageRests();
+  let letFramesCome = await holdFrames(page);
+  await mavie.tap("Montar uma ficha");
+  await search(mavie).tap();
+  expect(await letFramesCome()).toBeGreaterThan(0);
+  await page.keyboard.type("Remo novo");
+  await expect(search(mavie)).toHaveValue("Remo novo");
+
+  // The same once an exercise of their own is there.
+  letFramesCome = await holdFrames(page);
+  await mavie.tap("Criar “Remo novo”");
+  await expect(search(mavie)).toHaveValue("");
+  await search(mavie).tap();
+  expect(await letFramesCome()).toBeGreaterThan(0);
+  await page.keyboard.type("Prancha");
+  await expect(search(mavie)).toHaveValue("Prancha");
 });
 
 test("a Routine goes only after a question, also with its last exercise", async ({ mavie }) => {

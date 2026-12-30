@@ -7,7 +7,7 @@ use crate::{
     components::{Icon, IconButton, SettingsAction, SettingsGroup, SettingsSection, TICK},
     confirmation::{Confirmation, ConfirmationButton},
     exercises::{exercise_name, group_name},
-    fuel_editor::focus,
+    fuel_editor::{focus, focus_unless_typing},
     i18n::*,
     problem::ProblemCard,
     random_id::random_id,
@@ -398,7 +398,7 @@ fn ExerciseList(picking: Picking, must_wait: Memo<bool>) -> impl IntoView {
                     .get_untracked()
                     .and_then(|it| it.query_selector("[data-exercise]").ok()?);
                 if let Some(first) = first {
-                    focus(first.unchecked_ref());
+                    focus_unless_typing(first.unchecked_ref());
                 }
             });
         }

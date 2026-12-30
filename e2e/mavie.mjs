@@ -90,6 +90,21 @@ export const show = (page, visible) =>
 /** "2026-12-25 09:00" on the phone, which is in São Paulo, or a time as the backend gives it. */
 const at = (time) => new Date(time.endsWith("Z") ? time : `${time.replace(" ", "T")}-03:00`);
 
+/** Holds back what waits for a frame, until the function given back is called. It tells how many. */
+export const holdFrames = async (page) => {
+  await page.evaluate(() => {
+    const { requestAnimationFrame } = window;
+    const late = [];
+    window.requestAnimationFrame = (it) => late.push(it);
+    window.letFramesCome = () => {
+      window.requestAnimationFrame = requestAnimationFrame;
+      for (const it of late) it(performance.now());
+      return late.length;
+    };
+  });
+  return () => page.evaluate(() => window.letFramesCome());
+};
+
 class Mavie {
   pageErrors = [];
 

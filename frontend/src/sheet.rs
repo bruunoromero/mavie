@@ -2,7 +2,7 @@
 
 use crate::{
     components::{Icon, IconButton},
-    fuel_editor::focus,
+    fuel_editor::{focus, focus_unless_typing},
     i18n::*,
     keyboard::covered_by_keyboard,
     status_bar::TopEdge,
@@ -199,11 +199,17 @@ pub fn Elsewhere(on_tap: Callback<()>) -> impl IntoView {
     }
 }
 
-/// Once what is about to change in `dialog` is there.
+/// Once what is about to change in `dialog` is there. A field in it that the owner is in by then
+/// keeps the focus, but not one behind it.
 pub fn focus_first(dialog: HtmlDivElement) {
     request_animation_frame(move || {
         if let Ok(Some(first)) = dialog.query_selector("button:not([disabled])") {
-            focus(first.unchecked_ref());
+            let first = first.unchecked_ref();
+            if dialog.contains(document().active_element().as_deref()) {
+                focus_unless_typing(first);
+            } else {
+                focus(first);
+            }
         }
     });
 }
