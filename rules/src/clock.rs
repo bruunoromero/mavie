@@ -64,6 +64,11 @@ impl Silence {
     }
 }
 
+/// When the day that the owner is living ends.
+pub(crate) fn end_of_day(now: &Zoned) -> Timestamp {
+    next_of(now, [DAY_ENDS_AT])
+}
+
 /// The day the owner is living, which ends at 04:00 local time instead of midnight.
 pub fn day_of(now: &Zoned) -> Date {
     day_at(now.datetime())

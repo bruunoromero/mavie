@@ -41,3 +41,4 @@ mod unanswered;
 mod vacation;
 mod water_nudges;
 mod wordings;
+mod workouts;

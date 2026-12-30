@@ -181,6 +181,8 @@ struct Owner {
     /// Whether they ever say that they are on their way, which only the version before Milestone 13
     /// knows. It then called later, in other words, and sent nothing about water.
     sets_off: bool,
+    /// Whether they ever start a Workout, which an older version takes as a use of the app.
+    trains: bool,
     /// The step before which a newer version takes over from the one it is compared with.
     updates_before: usize,
 }
@@ -197,6 +199,8 @@ impl Owner {
         // They have a phone, use the app all the same, and hardly ever say a word about Movement.
         let ignores = dice.percent(30);
         let sets_off = dice.percent(50);
+        // Drawn apart, so that whoever starts no Workout lives as they did before there were any.
+        let trains = Dice::new(!seed).percent(50);
         // Some stay for months, for what needs that. They do less, or few of their weeks would
         // count for the Target Review.
         let stays = dice.percent(20);
@@ -224,6 +228,8 @@ impl Owner {
             }));
         }
         let begins_after = steps.len();
+        // The last Workout they started, and its day.
+        let mut last_workout = (0, day_of(&now));
         while now.timestamp() < end {
             let doing = if ignores && steps.len() == begins_after {
                 Doing::Phone(0)
@@ -234,6 +240,17 @@ impl Owner {
                 Doing::Action(vacation(&mut dice, day_of(&now)))
             } else if ignores && dice.percent(95) {
                 Doing::draw_without_movement(&mut dice, day_of(&now))
+            } else if trains && dice.percent(15) {
+                let (id, day) = last_workout;
+                match dice.below(10) {
+                    0..=4 => {
+                        last_workout = (steps.len(), day_of(&now));
+                        Doing::Action(json!({ "start_workout": last_workout.0 }))
+                    }
+                    // Long after it began, or for the second time.
+                    5..=7 => end_workout(&mut dice, id, day),
+                    _ => Doing::Opened,
+                }
             } else if stays && dice.percent(15) {
                 Doing::AnswerTwoDays(2 + dice.below(2))
             } else {
@@ -247,6 +264,7 @@ impl Owner {
             let sets_time = doing.sets_time();
             let goes_late = goes_away_after > 0
                 && matches!(&doing, Doing::Action(it) if it.get("go_on_vacation").is_some());
+            let starts = matches!(&doing, Doing::Action(it) if it.get("start_workout").is_some());
             let shrinks = matches!(&doing, Doing::Action(it) if *it == shrink());
             steps.push(Step {
                 at: now.clone(),
@@ -258,6 +276,14 @@ impl Owner {
                 steps.push(Step {
                     at: now.clone(),
                     doing: Doing::SetBack,
+                });
+            }
+            if starts && dice.percent(50) {
+                now = &now + dice.minutes(200);
+                let (id, day) = last_workout;
+                steps.push(Step {
+                    at: now.clone(),
+                    doing: end_workout(&mut dice, id, day),
                 });
             }
             // Only an owner whose life isn't compared, because an older version can lack it.
@@ -296,6 +322,7 @@ impl Owner {
             alarms,
             was_unwell: ever(UNWELL),
             sets_off: ever(SET_OFF),
+            trains,
             steps,
             sets,
             goes_away,
@@ -317,6 +344,15 @@ impl Owner {
         };
         (wake + late, dice.percent(20))
     }
+}
+
+/// Finishes or discards it.
+fn end_workout(dice: &mut Dice, id: usize, day: Date) -> Doing {
+    Doing::Action(if dice.percent(70) {
+        json!({ "finish_workout": { "id": id, "day": day.to_string() } })
+    } else {
+        json!({ "discard_workout": id })
+    })
 }
 
 /// Goes on one, changes its day back or ends it, whether or not there is one. Some days can't be.
@@ -846,6 +882,8 @@ struct Life<'a> {
     set: BTreeMap<Date, Set>,
     /// The days back of all Vacations, by the day each began on.
     vacations: BTreeMap<Date, Date>,
+    /// The Workout that runs, as the owner knows it, and when it ends if they forget it.
+    workout: Option<(u64, Timestamp)>,
     /// Days that something other than an alarm happened on, or that travelling touched.
     eventful: BTreeSet<Date>,
     /// The bottles and the answer about meals, as the owner knows them.
@@ -887,6 +925,7 @@ impl<'a> Life<'a> {
             came: BTreeMap::new(),
             set: BTreeMap::new(),
             vacations: BTreeMap::new(),
+            workout: None,
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
@@ -1023,6 +1062,9 @@ impl<'a> Life<'a> {
         if is_covered != self.is_on_vacation() {
             self.problem("a Vacation that isn't as the owner said");
         }
+        if (format!("{:?}", shown.situation(&self.now)) == "Workout") != self.is_training() {
+            self.problem("a Workout that isn't as the owner said");
+        }
         if !pushes.is_empty() {
             self.problem("a push at once");
         }
@@ -1152,6 +1194,7 @@ impl<'a> Life<'a> {
         }
         let untouched = [
             "checked_in",
+            "workout",
             "answer",
             "back_on",
             "is_tiny",
@@ -1229,6 +1272,7 @@ impl<'a> Life<'a> {
                 self.vacations.insert(began, today);
             }
         }
+        self.learn_workout(action);
         let is_today = |it: &Value| it["day"] == today.to_string();
         if let Some(it) = action.get("add_bottle").filter(|it| is_today(it)) {
             self.bottles.insert(today, it["makes"].as_u64().unwrap());
@@ -1239,6 +1283,35 @@ impl<'a> Life<'a> {
         if action.get("answer_meals").is_some_and(is_today) {
             self.ate.insert(today);
         }
+    }
+
+    fn learn_workout(&mut self, action: &Value) {
+        if let Some(id) = action.get("start_workout").and_then(Value::as_u64)
+            && serde_json::from_value::<Action>(action.clone()).is_ok()
+            && !self.is_training()
+        {
+            let day_ends = day_of(&self.now) + 1.day();
+            let day_ends = at(day_ends, time(4, 0, 0, 0), self.now.time_zone()).timestamp();
+            let forgotten = self.now.timestamp() + SignedDuration::from_hours(3);
+            self.workout = Some((id, forgotten.min(day_ends)));
+            self.totals.count("Workouts");
+        }
+        let finished = &action["finish_workout"]["id"];
+        let ended = finished.as_u64().or(action["discard_workout"].as_u64());
+        if ended.is_some() && self.workout.map(|(id, _)| id) == ended {
+            self.workout = None;
+        }
+        if finished.is_u64()
+            && let Some(review) = &mut self.review
+        {
+            let day = action["finish_workout"]["day"].as_str().unwrap();
+            review.moved.insert(day.parse().unwrap());
+        }
+    }
+
+    fn is_training(&self) -> bool {
+        self.workout
+            .is_some_and(|(_, ends)| ends > self.now.timestamp())
     }
 
     /// The day on which the Vacation began that runs now.
@@ -1322,6 +1395,9 @@ impl<'a> Life<'a> {
         }
         if is_for_movement && (screen["checked_in"] == true || screen["answer"] == "skip") {
             self.problem("Movement after a check-in or a skip");
+        }
+        if is_for_movement && self.is_training() {
+            self.problem("a push about Movement during a Workout");
         }
         let later = later_on(screen);
         let back_at = later["back_at"].as_str();
@@ -1476,6 +1552,8 @@ fn names_now(names: &str) -> String {
 /// There was more than one Tiny Version.
 fn situation_now(situation: &str) -> String {
     let situation = situation.replace("InMeeting", "Later");
+    // Before finishing a Workout was the check-in.
+    let situation = situation.replace("Started", "Moved");
     situation.replace("Tiny(AtHome)", "Tiny")
 }
 
@@ -1509,6 +1587,7 @@ fn compare(owner: &Owner, old: &[(String, String)], new: &Record, totals: &mut T
     let (old, new) = (set(old), set(new));
     totals.count("owners compared");
     let who = match (owner.was_unwell, owner.sets_off) {
+        _ if owner.trains => ", of who did Workouts",
         (_, true) => ", of who had set off",
         (true, _) => ", of who was unwell",
         _ => "",

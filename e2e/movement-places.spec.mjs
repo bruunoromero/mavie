@@ -69,7 +69,7 @@ test("a walk outside goes from the suggestion to the check-in, with its own pict
   await expect(trail).toHaveCount(0);
   await mavie.shrink("Na rua, no seu passo.");
   await expect(trail).toHaveCount(1);
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
   // Back on the hill, with the flower.
   await expect(trail).toHaveCount(0);

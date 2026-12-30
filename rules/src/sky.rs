@@ -46,7 +46,7 @@ pub fn next_moment(now: &Zoned) -> Timestamp {
 pub enum Mood {
     /// The day is over.
     Asleep,
-    /// The owner started today, and that is worth being happy about until the day ends.
+    /// The owner moved today, and that is worth being happy about until the day ends.
     Happy,
     Ready,
 }

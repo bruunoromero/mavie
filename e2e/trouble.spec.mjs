@@ -3,25 +3,25 @@ import { FRIDAY, expect, test } from "./mavie.mjs";
 
 const OFFLINE = "Você está sem internet.";
 
-test("a start that isn't saved is not shown as one", async ({ mavie }) => {
+test("a check-in that isn't saved is not shown as one", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 21:00`);
   const page = await mavie.open();
   await page.route("**/api/actions", (route) => route.abort());
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await mavie.says("Não consegui salvar.");
   await page.unroute("**/api/actions");
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
 });
 
-test("a start whose answer gets lost is shown once it is known", async ({ mavie }) => {
+test("a check-in whose answer gets lost is shown once it is known", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 21:00`);
   const page = await mavie.open();
   await page.route("**/api/actions", async (route) => {
     await route.fetch();
     await route.abort();
   });
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect((await mavie.state()).check_ins).toHaveLength(1);
 });

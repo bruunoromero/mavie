@@ -16,7 +16,7 @@ test("it leads with a Fuel note, suggests something tiny, and ends with a check-
   await expect(mavie.main.getByText("Foi você quem escreveu isso. 10 minutos bastam. Na esteira com um episódio, ou em casa.", { exact: true })).toBeVisible();
   // Not beside it.
   await expect(mavie.main.getByText("Dormir bem", { exact: true })).toHaveCount(0);
-  const offered = ["Comecei", "Hoje é diferente"];
+  const offered = ["Começar", "Hoje é diferente"];
   await mavie.offers(offered);
   await mavie.tap("Hoje é diferente");
   await mavie.says("Como é hoje?");
@@ -26,12 +26,12 @@ test("it leads with a Fuel note, suggests something tiny, and ends with a check-
 
   // A check-in that isn't saved is not shown as made, and nothing is lost.
   await page.route("**/api/actions", (route) => route.abort());
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await mavie.says("Não consegui salvar.");
   await mavie.offers(offered);
   await page.unroute("**/api/actions");
 
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect(await mavie.screen()).toMatchObject({ checked_in: true, days_moved: 1 });
 
@@ -49,8 +49,7 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
   await mavie.passUntil(`${FRIDAY} 19:01`);
   await mavie.says("Que bom te ver!");
   await mavie.tap("Hoje é diferente");
-  // How to start is what it already offers.
-  await mavie.offers(["Hoje não", "Escritório"]);
+  await mavie.offers(["Hoje não", "Escritório", "Já me mexi", "Começar agora"]);
   await expect(mavie.button("Voltar")).toBeVisible();
   await mavie.tap("Voltar");
   await mavie.says("Que bom te ver!");
@@ -72,7 +71,7 @@ test("it is all within reach on the smallest iPhone with normal and large text",
   await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home", "outside") });
   await mavie.open();
   await mavie.says("Que bom te ver!");
-  await mavie.offers(["Comecei", "Hoje é diferente"]);
+  await mavie.offers(["Começar", "Hoje é diferente"]);
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     await mavie.fits();

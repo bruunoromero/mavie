@@ -225,9 +225,10 @@ fn is_home(page: Page) -> bool {
     matches!(page, Page::Home | Page::Meals)
 }
 
-/// Nothing goes back to the editor: a note is opened anew each time, from the list.
+/// Nothing goes back to the editor: a note is opened anew each time, from the list. Nothing is
+/// opened from a Workout either.
 fn can_lie_below(page: Page) -> bool {
-    !is_home(page) && page != Page::WriteFuel
+    !is_home(page) && !matches!(page, Page::WriteFuel | Page::Workout)
 }
 
 fn in_address() -> Page {

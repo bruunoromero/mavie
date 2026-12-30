@@ -31,15 +31,14 @@
   },
   "check_in": {
     "invite": "Bora se mexer hoje?",
-    "invite_lead": "Do jeito que der. Começar já vale.",
+    "invite_lead": "Do jeito que der. Pouquinho já vale.",
     "night": "Boa noite!",
     "night_lead": "Descansar também faz parte. Se rolar algo agora, vale igual.",
-    "make": "Comecei",
-    "make_early": "Já comecei",
-    "done": "Você começou!",
+    "moved_already": "Já me mexi",
+    "done": "Você se mexeu!",
     "celebrated": {
-      "leaves": "Olha você indo!",
-      "dance": "Você começou!",
+      "leaves": "Olha só você!",
+      "dance": "Você se mexeu!",
       "fireflies": "Que orgulho!",
       "birds": "Mandou bem!",
       "somersault": "A gente foi!"
@@ -78,6 +77,22 @@
       "six": "seis",
       "seven": "sete"
     }
+  },
+  "workout": {
+    "start": "Começar",
+    "start_early": "Começar agora",
+    "title": "Treino de hoje",
+    "lead": "Do jeito que der, no seu ritmo.",
+    "running": "Treino rolando",
+    "running_lead": "Quando acabar, é só terminar.",
+    "go_on": "Continuar",
+    "to_home": "Voltar ao início",
+    "at_your_pace": "Vai no seu ritmo",
+    "finish": "Terminar",
+    "discard": "Descartar treino",
+    "discard_question": "Descartar este treino?",
+    "discard_action": "Descartar",
+    "keep_going": "Continuar treinando"
   },
   "question": {
     "good_morning": "Bom dia! Quando a gente se mexe hoje?",
@@ -570,19 +585,19 @@
     "nudge_tiny_version": {
       "wording_1": {
         "title": "E aí, começou?",
-        "body": "Me avisa com um toque."
+        "body": "Se ainda não, toca aqui e a gente vai."
       },
       "wording_2": {
         "title": "Já deu o primeiro passo?",
-        "body": "Toca aqui e já conta."
+        "body": "Toca aqui e vem comigo."
       },
       "wording_3": {
         "title": "Como está indo?",
-        "body": "Me conta quando começar."
+        "body": "Quando for a hora, é só começar."
       },
       "wording_4": {
         "title": "Bora começar pequeno?",
-        "body": "Um toque e a gente comemora."
+        "body": "Um toque e a gente começa."
       }
     },
     "comeback": {
@@ -683,7 +698,7 @@
     "nudge_last": {
       "wording_1": {
         "title": "Ainda dá tempo.",
-        "body": "Do jeito que der. Começar já vale."
+        "body": "Do jeito que der. Pouquinho já vale."
       },
       "wording_2": {
         "title": "Que tal só dez minutos?",

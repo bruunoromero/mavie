@@ -14,4 +14,4 @@ What binds changes to the Workout Plan, its Routines and the list of exercises.
 - A Routine without exercises is never kept. The rules ignore one, instead of deleting what was there, and the sheet can't be confirmed without any.
 - The app has the word in the name of a new Routine, the rules choose its letter (`Screen::new_routine`), and what is stored is the whole name.
 - What is picked is kept in the phone's `localStorage` (`Picking` in `frontend/src/routine_picker.rs`) until a screen shows it saved, because a save that fails drops the screen, and signing in again leaves the page. The sheet is there exactly as long as that draft, but only over the plan. So it comes back with the page, and an app that starts at home opens it if something was picked. It hangs beside the pages and not in one, or a dropped screen would take it away.
-- Nothing starts from a Routine yet, and nothing on the page may promise it. The plan has no weekdays, and nothing may suggest any.
+- No Workout starts from a Routine yet, and nothing on the page may promise it. The plan has no weekdays, and nothing may suggest any.
