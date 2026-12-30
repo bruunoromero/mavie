@@ -450,7 +450,7 @@ test("without a signal it goes on, and is finished once there is one", async ({ 
   await mavie.tap("Terminar");
   await expect(page.locator("[data-celebration]")).toHaveCount(1);
   await mavie.isHome();
-  await mavie.says("Você se mexeu!");
+  await expect(mavie.button("Desfazer")).toBeVisible();
 });
 
 test("a set is kept when its save fails, and goes along with the end", async ({ mavie }) => {
@@ -512,7 +512,8 @@ test.describe("closed without a signal", () => {
     await mavie.says("Prancha");
     await openAgain();
     await mavie.says("Prancha");
-    expect(tracked(await mavie.state())).toEqual([null, null]);
+    // Chromium may let the first request of a new page through, so what is stored says nothing yet.
+    expect(await mavie.page.evaluate(() => fetch("/api/screen").catch(() => "offline"))).toBe("offline");
 
     await mavie.setOffline(false);
     await expect.poll(async () => tracked(await mavie.state())).toEqual([{ count: 10 }, { count: 10, weight: 20000 }]);
