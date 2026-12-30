@@ -29,7 +29,7 @@ All **Routines** of the owner. It has no weekdays, so nothing in it can be misse
 _Avoid_: Program, schedule
 
 **Routine**:
-One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise is either strength, with sets, repetitions and weight, or timed, with minutes only. It never holds a weight: that comes from the last **Workout**. Only the owner changes it, never what they did in a Workout. Mavie suggests the next one in turn, apart from those marked as a **Tiny Version**, and the owner can pick any. The app calls it "Ficha".
+One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise has sets of repetitions, with or without weight, sets of seconds, or minutes alone. It never holds a weight: that comes from the last **Workout**. Only the owner changes it, never what they did in a Workout. Mavie suggests the next one in turn, apart from those marked as a **Tiny Version**, and the owner can pick any. Picking one is enough to move the turn on. The app calls it "Ficha".
 _Avoid_: Template, workout (for the list), training day
 
 **Bottle**:
