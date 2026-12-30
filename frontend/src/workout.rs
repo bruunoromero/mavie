@@ -18,7 +18,7 @@ use crate::{
     problem::ProblemCard,
     random_id::random_id,
     sheet::Sheet,
-    workout_sets::{Tracking, WorkoutSets},
+    workout_sets::{Tracking, WorkoutSets, go},
 };
 use jiff::Zoned;
 use leptos::{html, prelude::*};
@@ -232,7 +232,7 @@ pub fn WorkoutPage(
     });
     let position = Memo::new(move |_| {
         let position = shown.with(|it| {
-            let workout = tracking.at_place(it.as_ref()?);
+            let workout = it.as_ref()?;
             Some((workout.current_at() + 1, workout.exercises.len()))
         });
         position.unwrap_or_default()
@@ -382,7 +382,7 @@ pub fn WorkoutPage(
             tracking
             is_open=is_whole_open
             is_wanted=wants_whole
-            busy
+            backend
             discard_button
             on_discard=move || confirm_discard.set(true)
             pages
@@ -410,13 +410,14 @@ fn WholeRoutine(
     tracking: Tracking,
     is_open: Memo<bool>,
     is_wanted: RwSignal<bool>,
-    busy: RwSignal<bool>,
+    backend: Backend,
     /// The one here, out of which the question comes.
     discard_button: NodeRef<html::Button>,
     on_discard: impl Fn() + Copy + Send + Sync + 'static,
     pages: Pages,
 ) -> impl IntoView {
     let i18n = use_i18n();
+    let busy = backend.busy;
     let dialog = NodeRef::<html::Div>::new();
     // Closed for any reason, it never comes back by itself.
     Effect::new(move |_| {
@@ -438,13 +439,13 @@ fn WholeRoutine(
         let exercises = workout.with(|it| it.as_ref().map(|it| it.exercises.clone()));
         let row = |(at, it): (usize, WorkoutExercise)| {
             let on_tap = move |_| {
-                if let Some(saved) = workout.get_untracked() {
-                    tracking.go(saved, at, None);
+                if let Some(workout) = workout.get_untracked() {
+                    go(backend, tracking, &workout, at, None);
                 }
                 is_wanted.set(false);
             };
             view! {
-                <SettingsNav attr:disabled=busy label=exercise_name(i18n, &it.exercise) on_tap>
+                <SettingsNav label=exercise_name(i18n, &it.exercise) on_tap>
                     {t_string!(i18n, workout.position, at = it.count_done(), count = it.sets.len())}
                 </SettingsNav>
             }
@@ -458,7 +459,8 @@ fn WholeRoutine(
             title_id=WHOLE_TITLE_ID
             title
             dialog
-            is_busy=busy
+            // Going to an exercise waits for nothing.
+            is_busy=RwSignal::new(false)
             on_close=Callback::new(move |()| is_wanted.set(false))
         >
             <div class="grid grid-cols-1 gap-7">

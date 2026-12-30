@@ -126,6 +126,10 @@
     "to_home": "Voltar ao início",
     "at_your_pace": "Vai no seu ritmo",
     "finish": "Terminar",
+    "cannot_finish": {
+      "title": "Sem sinal por aqui.",
+      "lead": "Seu treino segue aberto e está tudo guardado. Quando o sinal voltar, é só terminar."
+    },
     "discard": "Descartar treino",
     "discard_question": "Descartar este treino?",
     "discard_action": "Descartar",

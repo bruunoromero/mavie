@@ -10,6 +10,8 @@ pub enum Problem {
     NoScreen(ApiError),
     /// The screen shows that the last action was not saved.
     NotSaved,
+    /// There is no signal to finish the Workout with, so it goes on.
+    CannotFinish,
     /// The last action no longer makes sense, and trying again won't help.
     TooLate,
     /// Another device changed the same thing, so the last action changed nothing.
@@ -33,6 +35,10 @@ impl Problem {
             Self::NotSaved => (
                 t_string!(i18n, save_failed.title),
                 t_string!(i18n, save_failed.lead),
+            ),
+            Self::CannotFinish => (
+                t_string!(i18n, workout.cannot_finish.title),
+                t_string!(i18n, workout.cannot_finish.lead),
             ),
             Self::TooLate => (
                 t_string!(i18n, fuel.too_late.title),

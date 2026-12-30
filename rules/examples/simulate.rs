@@ -373,13 +373,19 @@ fn start_workout(id: usize) -> Value {
     json!({ "start_workout": { "id": id, "routine": routine } })
 }
 
-/// The Workout that `screen` shows, with its next set done, if one is left.
-fn with_set(screen: &Value) -> Option<Value> {
+/// The Workout that `screen` shows, with its next set done `now`, if one is left.
+fn with_set(screen: &Value, now: &Zoned) -> Option<Value> {
     let mut workout = screen.get("workout")?.clone();
-    let exercises = workout.get_mut("exercises")?.as_array_mut()?;
-    let sets = exercises.iter_mut();
-    let mut sets = sets.flat_map(|it| it["sets"].as_array_mut().unwrap());
-    *sets.find(|it| it.is_null())? = json!({ "count": 7 });
+    let mut exercises = workout.get_mut("exercises")?.as_array_mut()?.iter_mut();
+    let (exercise, set) = exercises.find_map(|it| {
+        let set = it["sets"].as_array()?.iter().position(Value::is_null)?;
+        Some((it, set))
+    })?;
+    exercise["sets"][set] = json!({ "count": 7 });
+    // An older version doesn't know when.
+    if let Some(changed) = exercise.get_mut("changed") {
+        changed[set] = now.timestamp().as_millisecond().into();
+    }
     Some(workout)
 }
 
@@ -643,7 +649,7 @@ impl Doing {
         }
     }
 
-    fn event(&self, screen: &Value) -> Event {
+    fn event(&self, screen: &Value, now: &Zoned) -> Event {
         // An older version knows some only as a use of the app.
         let event = |action| {
             serde_json::from_value::<Action>(action).map_or(Event::AppOpened, Event::Owner)
@@ -659,7 +665,7 @@ impl Doing {
                 Some(it) => event(json!({ "undo_workout": it["workout"]["id"] })),
                 None => Event::AppOpened,
             },
-            Self::Track => with_set(screen).map_or(Event::AppOpened, |workout| {
+            Self::Track => with_set(screen, now).map_or(Event::AppOpened, |workout| {
                 event(json!({ "save_workout": workout }))
             }),
             // `Life` knows what to set.
@@ -965,11 +971,15 @@ impl Training {
         let it = all.find(|it| it["finished"].is_null())?;
         let time = |name: &str| it[name].as_str().map(|it| it.parse::<Timestamp>().unwrap());
         let day_ends = time("day_ends")?;
-        let last = time("tracked").or(time("started"))?;
-        let has_sets = it.get("exercises").is_some_and(|exercises| {
-            let mut exercises = exercises.as_array().unwrap().iter();
-            exercises.any(|it| it["sets"].as_array().unwrap().iter().any(Value::is_object))
-        });
+        let exercises = it["exercises"].as_array().into_iter().flatten();
+        let of_sets = |name: &str| {
+            let all = exercises.clone().filter_map(|it| it[name].as_array());
+            all.flatten().cloned().collect::<Vec<_>>()
+        };
+        let has_sets = of_sets("sets").iter().any(Value::is_object);
+        let changed = of_sets("changed").iter().filter_map(Value::as_i64).max();
+        let changed = changed.map(|it| Timestamp::from_millisecond(it).unwrap());
+        let last = changed.max(time("started"))?;
         Some(Self {
             id: it["id"].as_u64()?,
             day: it["day"].as_str()?.parse().ok()?,
@@ -1149,8 +1159,8 @@ impl<'a> Life<'a> {
         let before = screen_json(&self.state, &self.now);
         let set_back = self.set_back.take();
         let event = match (&step.doing, &set_back) {
-            (Doing::SetBack, Some(set)) => Doing::Action(set.clone()).event(&before),
-            (doing, _) => doing.event(&before),
+            (Doing::SetBack, Some(set)) => Doing::Action(set.clone()).event(&before, &self.now),
+            (doing, _) => doing.event(&before, &self.now),
         };
         if let Doing::Action(action) = &step.doing {
             self.set_back = putting_back(action, &before);
@@ -1158,7 +1168,10 @@ impl<'a> Life<'a> {
         if matches!(&step.doing, Doing::Action(action) if sets_place(action)) {
             self.check_place(&event);
         }
-        if matches!(step.doing, Doing::Track) && self.is_training() && with_set(&before).is_some() {
+        if matches!(step.doing, Doing::Track)
+            && self.is_training()
+            && with_set(&before, &self.now).is_some()
+        {
             let ends = self.now.timestamp() + SignedDuration::from_hours(3);
             let workout = self.workout.as_mut().unwrap();
             workout.ends = ends.min(workout.day_ends);

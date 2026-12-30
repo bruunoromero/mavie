@@ -8,6 +8,37 @@ pub fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
 }
 
+/// Of everything that is kept there.
+pub fn keys() -> impl Iterator<Item = String> {
+    let storage = storage();
+    let count = storage.as_ref().and_then(|it| it.length().ok());
+    let key = move |at| storage.as_ref()?.key(at).ok()?;
+    (0..count.unwrap_or(0)).filter_map(key)
+}
+
+pub fn read(key: &str) -> Option<String> {
+    storage()?.get_item(key).ok()?
+}
+
+pub fn write(key: &str, value: &str) {
+    if let Some(storage) = storage() {
+        _ = storage.set_item(key, value);
+    }
+}
+
+pub fn remove(key: &str) {
+    if let Some(storage) = storage() {
+        _ = storage.remove_item(key);
+    }
+}
+
+/// Removes a value unless another window has written a different one.
+pub fn remove_same(key: &str, value: &str) {
+    if read(key).as_deref() == Some(value) {
+        remove(key);
+    }
+}
+
 /// What [`RELOADING`] then says if the backend doesn't know yet that the owner opened the app.
 const NOT_TOLD: &str = "not_told";
 

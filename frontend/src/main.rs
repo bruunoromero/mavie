@@ -52,6 +52,7 @@ mod slots;
 mod status_bar;
 mod storage;
 mod times;
+mod unsaved;
 mod updates;
 mod vacation;
 mod water;

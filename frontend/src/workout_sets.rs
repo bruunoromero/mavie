@@ -8,44 +8,48 @@ use crate::{
     fuel_editor::focus,
     i18n::*,
     page_frame::PAGE_TITLE_ID,
+    storage::{read, write},
 };
 use leptos::{html, prelude::*, wasm_bindgen::JsCast};
-use mavie_rules::{
-    Action, RunningWorkout, Screen, Step, TrackedSet, Weight, WorkoutExercise, WorkoutId,
-};
+use mavie_rules::{RunningWorkout, Screen, Step, TrackedSet, Weight, WorkoutExercise, WorkoutId};
 
-/// What the owner did in a Workout that isn't saved: the numbers they changed, and where they went.
-/// It outlives the page, so that a look at the home loses nothing.
+/// The numbers that the owner changed in a Workout for sets that aren't done. They are kept on the
+/// phone, so that neither a look at the home nor a closed app loses them.
 #[derive(Clone, Copy)]
 pub struct Tracking {
     /// Those of any set, because the owner may come back to one later.
     changed: RwSignal<Vec<(SetPlace, TrackedSet)>>,
     /// Where they asked for a weight with body weight: in which Workout, for which exercise.
     adds_weight: RwSignal<Vec<(WorkoutId, usize)>>,
-    went: RwSignal<Option<Went>>,
+    /// The set that is done and to be corrected.
+    correcting: RwSignal<Option<SetPlace>>,
 }
+
+const KEPT_KEY: &str = "workout_numbers";
 
 /// Which Workout, which of its exercises and which set of that.
 type SetPlace = (WorkoutId, usize, usize);
 
-/// It only holds for the Workout as it was `from` there. Once anything new is saved, that says
-/// where the owner is.
-#[derive(Clone, PartialEq)]
-struct Went {
-    from: RunningWorkout,
-    /// To which exercise.
-    at: usize,
-    /// Which of its sets that are done is to be corrected.
-    correcting: Option<usize>,
-}
+/// Two taps on the button for a set are one if they are this close.
+const SAME_TAP_MS: f64 = 400.;
 
 impl Tracking {
+    /// Call it once: it keeps them for as long as the app lives.
     pub fn new() -> Self {
-        Self {
-            changed: RwSignal::new(Vec::new()),
-            adds_weight: RwSignal::new(Vec::new()),
-            went: RwSignal::new(None),
-        }
+        let kept = read(KEPT_KEY).and_then(|kept| serde_json::from_str(&kept).ok());
+        let (changed, adds_weight) = kept.unwrap_or_default();
+        let tracking = Self {
+            changed: RwSignal::new(changed),
+            adds_weight: RwSignal::new(adds_weight),
+            correcting: RwSignal::new(None),
+        };
+        Effect::new(move |_| {
+            let kept = (tracking.changed.get(), tracking.adds_weight.get());
+            if let Ok(kept) = serde_json::to_string(&kept) {
+                write(KEPT_KEY, &kept);
+            }
+        });
+        tracking
     }
 
     /// Whether a reload would lose a number, because its set isn't saved with it.
@@ -70,7 +74,8 @@ impl Tracking {
 
     fn keep(self, place: SetPlace, set: Option<TrackedSet>) {
         self.changed.update(|all| {
-            all.retain(|(it, _)| *it != place);
+            // Those of a Workout from before are of no use any more.
+            all.retain(|(it, _)| *it != place && it.0 == place.0);
             all.extend(set.map(|set| (place, set)));
         });
     }
@@ -91,36 +96,30 @@ impl Tracking {
         }
     }
 
-    /// `saved` at the exercise that the owner went to.
-    pub fn at_place(self, saved: &RunningWorkout) -> RunningWorkout {
-        match self.went_in(saved) {
-            Some(went) => saved.go_to(went.at),
-            None => saved.clone(),
-        }
-    }
-
-    fn went_in(self, saved: &RunningWorkout) -> Option<Went> {
-        self.went.get().filter(|it| it.from == *saved)
-    }
-
-    /// To an exercise of `saved`, and maybe to one of its sets to correct that. What was typed to
-    /// correct another one goes with leaving it.
-    pub fn go(self, saved: RunningWorkout, at: usize, correcting: Option<usize>) {
-        if let Some(before) = self.went.get_untracked()
-            && let Some(set) = before.correcting
-        {
-            self.keep((before.from.id, before.at, set), None);
-        }
+    /// To a set of `workout` to correct it, or to none. What was typed to correct another one goes
+    /// with leaving it.
+    fn correct(self, place: Option<SetPlace>) {
         // Nor does a correction begin with what was typed before another device changed the set.
-        if let Some(set) = correcting {
-            self.keep((saved.id, at, set), None);
+        for left in [self.correcting.get_untracked(), place]
+            .into_iter()
+            .flatten()
+        {
+            self.keep(left, None);
         }
-        self.went.set(Some(Went {
-            from: saved,
-            at,
-            correcting,
-        }));
+        self.correcting.set(place);
     }
+}
+
+/// Goes to an exercise of `workout`, and maybe to one of its sets to correct that.
+pub fn go(
+    backend: Backend,
+    tracking: Tracking,
+    workout: &RunningWorkout,
+    at: usize,
+    correcting: Option<usize>,
+) {
+    tracking.correct(correcting.map(|set| (workout.id, at, set)));
+    backend.show_workout(&workout.go_to(at));
 }
 
 /// The exercise that the owner is at.
@@ -135,11 +134,17 @@ struct Shown {
 }
 
 impl Shown {
-    fn new(saved: &RunningWorkout, tracking: Tracking) -> Option<Self> {
-        let workout = tracking.at_place(saved);
+    fn new(workout: RunningWorkout, tracking: Tracking) -> Option<Self> {
         let at = workout.current_at();
         let exercise = workout.current()?.clone();
-        let correcting = tracking.went_in(saved).and_then(|it| it.correcting);
+        // Another device may have led elsewhere, or taken the set back.
+        let correcting = tracking
+            .correcting
+            .get()
+            .and_then(|(id, exercise_at, set)| {
+                let is_done = exercise.sets.get(set).is_some_and(Option::is_some);
+                (id == workout.id && exercise_at == at && is_done).then_some(set)
+            });
         let set = correcting.or_else(|| exercise.next_at()).and_then(|set| {
             let place = (workout.id, at, set);
             let numbers = tracking.of(place).or_else(|| exercise.filled_in(set))?;
@@ -157,7 +162,7 @@ impl Shown {
 
 #[component]
 pub fn WorkoutSets(
-    /// As it is saved. It stays while the page leaves.
+    /// It stays while the page leaves.
     workout: Memo<Option<RunningWorkout>>,
     tracking: Tracking,
     backend: Backend,
@@ -165,7 +170,7 @@ pub fn WorkoutSets(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let busy = backend.busy;
-    let shown = Memo::new(move |_| Shown::new(workout.get().as_ref()?, tracking));
+    let shown = Memo::new(move |_| Shown::new(workout.get()?, tracking));
     let name = move || shown.with(|it| Some(exercise_name(i18n, &it.as_ref()?.exercise.exercise)));
     let last_time = move || {
         shown.with(|it| {
@@ -200,7 +205,7 @@ pub fn WorkoutSets(
     let main_action = NodeRef::<html::Button>::new();
     let lost_focus = RwSignal::new(false);
     Effect::new(move |_| {
-        if lost_focus.get() && !busy.get() {
+        if lost_focus.get() {
             lost_focus.set(false);
             request_animation_frame(move || {
                 if let Some(button) = main_action.get_untracked() {
@@ -210,8 +215,8 @@ pub fn WorkoutSets(
         }
     });
     let go = move |at, correcting| {
-        if let Some(saved) = workout.get_untracked() {
-            tracking.go(saved, at, correcting);
+        if let Some(workout) = workout.get_untracked() {
+            go(backend, tracking, &workout, at, correcting);
         }
     };
     let leave_set = move |_| {
@@ -226,13 +231,21 @@ pub fn WorkoutSets(
         {
             // It may have been marked too early, so what the owner typed for it waits for it.
             let (_, _, set) = place;
+            tracking.correct(None);
             tracking.keep(place, shown.exercise.filled_in(set));
-            let workout = shown.workout.with_set_at(set, None);
-            backend.act(Action::SaveWorkout(workout));
+            backend.track(shown.workout.with_set_at(set, None, &now()));
             lost_focus.set(true);
         }
     };
 
+    // Only the end needs the backend.
+    let is_finishing = Signal::derive(move || {
+        let is_last = shown.with(|it| {
+            it.as_ref()
+                .is_some_and(|it| it.set.is_none() && it.workout.next_open().is_none())
+        });
+        is_last && busy.get()
+    });
     let label = Signal::derive(move || {
         let words = shown.with(|it| {
             let shown = it.as_ref()?;
@@ -252,7 +265,14 @@ pub fn WorkoutSets(
         });
         words.unwrap_or_else(|| t_string!(i18n, workout.finish_last).to_owned())
     });
+    let last_tap = StoredValue::new(0.);
     let go_on = move |_| {
+        // The second of two quick taps would mark the next set too, or even finish.
+        let tapped = js_sys::Date::now();
+        let last = last_tap.try_update_value(|last| std::mem::replace(last, tapped));
+        if last.is_some_and(|last| (tapped - last).abs() < SAME_TAP_MS) {
+            return;
+        }
         let Some(shown) = shown.get_untracked() else {
             return;
         };
@@ -264,12 +284,15 @@ pub fn WorkoutSets(
             {
                 go(shown.at, None);
             }
-            Some(((_, _, set), numbers)) => {
-                backend.act(Action::SaveWorkout(if shown.is_correcting {
-                    workout.with_set_at(set, Some(numbers))
+            Some((place, numbers)) => {
+                let (_, _, set) = place;
+                backend.track(if shown.is_correcting {
+                    workout.with_set_at(set, Some(numbers), &now())
                 } else {
-                    workout.with_set(numbers)
-                }));
+                    workout.with_set(numbers, &now())
+                });
+                tracking.correct(None);
+                tracking.keep(place, None);
             }
             None => match workout.next_open() {
                 Some(open) => go(open, None),
@@ -285,7 +308,7 @@ pub fn WorkoutSets(
                 </h1>
                 <p class="mt-1.25 text-lead text-pretty opacity-85">{last_time}</p>
             </div>
-            <Circles shown busy go />
+            <Circles shown go />
             <p role="status" class="sr-only">
                 {in_words}
             </p>
@@ -307,8 +330,8 @@ pub fn WorkoutSets(
                 fallback=move || {
                     view! {
                         <div class="grid grid-cols-2 items-center gap-3">
-                            <Neighbour is_back=true shown busy go lost_focus />
-                            <Neighbour is_back=false shown busy go lost_focus />
+                            <Neighbour is_back=true shown go lost_focus />
+                            <Neighbour is_back=false shown go lost_focus />
                         </div>
                     }
                 }
@@ -316,19 +339,17 @@ pub fn WorkoutSets(
                 <ActionPair>
                     <QuietAction
                         label=t_string!(i18n, workout.take_back)
-                        disabled=busy
                         on_tap=take_back
                     />
                     <QuietAction
                         label=t_string!(i18n, workout.leave_set)
-                        disabled=busy
                         on_tap=leave_set
                     />
                 </ActionPair>
             </Show>
         </div>
         <Dock>
-            <MainAction label disabled=busy on_tap={go_on} {..} node_ref=main_action />
+            <MainAction label disabled=is_finishing on_tap={go_on} {..} node_ref=main_action />
         </Dock>
     }
 }
@@ -337,7 +358,6 @@ pub fn WorkoutSets(
 #[component]
 fn Circles(
     shown: Memo<Option<Shown>>,
-    busy: RwSignal<bool>,
     go: impl Fn(usize, Option<usize>) + Copy + Send + 'static,
 ) -> impl IntoView {
     const CIRCLE: &str = "grid size-6.5 place-items-center rounded-full border-2 border-ink";
@@ -369,7 +389,6 @@ fn Circles(
                 class="group pressable grid size-11 place-items-center rounded-full"
                 aria-label=t_string!(i18n, workout.correct_set, set = set + 1, done)
                 aria-pressed=move || is_corrected.get().to_string()
-                disabled=busy
                 on:click=move |_| go(at, (!is_corrected.get_untracked()).then_some(set))
             >
                 <span class=format!(
@@ -410,7 +429,6 @@ fn Circles(
 fn Neighbour(
     is_back: bool,
     shown: Memo<Option<Shown>>,
-    busy: RwSignal<bool>,
     go: impl Fn(usize, Option<usize>) + Copy + Send + Sync + 'static,
     lost_focus: RwSignal<bool>,
 ) -> impl IntoView {
@@ -454,7 +472,6 @@ fn Neighbour(
                     "pressable flex min-h-11 min-w-0 items-center gap-1.5 rounded-half py-1 text-small font-medium {class}",
                 )
                 aria-label=label
-                disabled=busy
                 on:click=on_tap
             >
                 <svg

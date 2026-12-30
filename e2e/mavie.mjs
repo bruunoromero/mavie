@@ -249,6 +249,12 @@ class Mavie {
     await this.pageRests();
   }
 
+  /** Taps the button for a set. Two taps at once would count as one. */
+  async doSet(name) {
+    await this.page.clock.fastForward(500);
+    await this.tap(name);
+  }
+
   /** What the owner does from now on takes a moment to be saved. */
   savesSlowly = () =>
     this.page.route("**/api/actions", async (route) => {
