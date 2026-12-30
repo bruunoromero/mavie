@@ -244,7 +244,7 @@
     "intro": "Você escolhe os exercícios, e a ficha já sai pronta.",
     "make_first": "Montar uma ficha",
     "name": "Ficha {{ letters }}",
-    "new": "Nova ficha",
+    "make_another": "Nova ficha",
     "add": "Adicionar exercícios",
     "repetitions": "{{ sets }} × {{ repetitions }}",
     "seconds": "{{ sets }} × {{ seconds }} s",

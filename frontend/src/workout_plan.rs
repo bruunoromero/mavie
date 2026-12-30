@@ -48,7 +48,7 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking) -> impl IntoView {
                 <div class="mt-4">
                     <SettingsGroup>
                         <SettingsAction
-                            label=t_string!(i18n, workout_plan.new)
+                            label=t_string!(i18n, workout_plan.make_another)
                             is_tinted=true
                             on_tap=begin
                         />
