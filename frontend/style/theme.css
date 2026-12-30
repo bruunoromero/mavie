@@ -61,6 +61,9 @@
   /* The lower part of it, with all of Mavie. */
   --spacing-mavie: max(13rem, 0.53 * var(--spacing-picture));
 
+  /* The bar of a page: the pill to pull it by and one row of buttons, with the room around them. */
+  --spacing-bar: 4.4375rem;
+
   --radius-sheet: 30px;
   --radius-card: 18px;
   /* Half as high as a choice of two lines, and as a half of a pair, with the usual text. So they
@@ -72,10 +75,14 @@
   --shadow-page: 0 0 0 1.5px var(--color-line), 0 0 30px rgb(0 0 0 / 0.22);
   /* What lies above the rest for a moment. */
   --shadow-lifted: 0 8px 28px rgb(0 0 0 / 0.25);
+  /* The light on the edges of glass, and its shadow. */
+  --shadow-glass:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--color-ink) 24%, transparent),
+    inset 0 1px 1px var(--color-glass-light), 0 4px 16px rgb(0 0 0 / 0.14);
   /* The thumb of an iOS switch. */
   --shadow-thumb: 0 1px 3px rgb(0 0 0 / 0.25);
 
-  --blur-chrome: 8px;
+  --blur-sky-note: 8px;
   --blur-dim: 6px;
 
   /* A note while it is held, and then above its menu. */
@@ -201,6 +208,10 @@
   --color-sunglasses: #22303a;
   --color-glint: #fff;
   --color-tint-soft: color-mix(in srgb, var(--color-tint) 14%, transparent);
+  /* What floats above content, which stays easy to tell apart and to read on any of it. */
+  --color-glass: color-mix(in srgb, var(--color-sheet) 78%, transparent);
+  --color-glass-light: rgb(255 255 255 / 0.8);
+  --backdrop-glass: blur(14px) saturate(1.7);
   --color-dim: rgb(0 0 0 / 0.4);
   /* What lies below a dimmed backdrop. */
   --color-sheet-dimmed: color-mix(in srgb, var(--color-sheet), #000 40%);
@@ -225,7 +236,6 @@
   --color-switch-on: #17453b;
   --color-switch-thumb: #fff;
   --color-row-press: color-mix(in srgb, var(--color-ink) 9%, transparent);
-  --color-chrome: rgb(255 250 240 / 0.45);
   --color-sky-note: rgb(255 250 240 / 0.62);
   --color-sky-note-line: rgb(23 69 59 / 0.14);
   --color-wall: #cfe6d6;
@@ -259,7 +269,6 @@
     --color-destructive: #b81434;
     --color-switch-off: #8c7456;
     --color-switch-on: #17453b;
-    --color-chrome: rgb(255 248 234 / 0.45);
     --color-sky-note: rgb(255 248 234 / 0.65);
     --color-sky-note-line: rgb(23 69 59 / 0.14);
     --color-wall: #f7dcb4;
@@ -289,7 +298,6 @@
     --color-destructive: #b81434;
     --color-switch-off: #936961;
     --color-switch-on: #3b2348;
-    --color-chrome: rgb(59 35 72 / 0.52);
     --color-sky-note: rgb(59 35 72 / 0.68);
     --color-sky-note-line: rgb(255 255 255 / 0.18);
     --color-wall: #94587e;
@@ -305,6 +313,7 @@
 
   &[data-sky="night"] {
     color-scheme: dark;
+    --color-glass-light: rgb(255 255 255 / 0.2);
     --color-sky-top: #0c1f33;
     --color-sky-low: #1f4a57;
     --color-on-sky: #e9f3e6;
@@ -321,7 +330,6 @@
     --color-switch-off: #628f99;
     --color-switch-on: #35a685;
     --color-row-press: color-mix(in srgb, var(--color-ink) 12%, transparent);
-    --color-chrome: rgb(233 243 230 / 0.14);
     --color-sky-note: rgb(14 38 45 / 0.7);
     --color-sky-note-line: rgb(233 243 230 / 0.14);
     --color-wall: #1f424d;

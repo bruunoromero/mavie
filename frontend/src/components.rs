@@ -10,7 +10,7 @@ pub fn Dock(children: Children) -> impl IntoView {
     view! {
         <div
             data-dock
-            class="sticky bottom-0 -mx-5 mt-auto shrink-0 border-t border-line bg-sheet px-5 pt-2.5 pb-[max(--spacing(4),env(safe-area-inset-bottom))]"
+            class="sticky bottom-0 -mx-5 mt-auto shrink-0 px-5 pt-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:bottom-0 before:-z-10 before:bg-linear-to-t before:from-sheet before:from-70% before:to-transparent pb-[max(--spacing(4),env(safe-area-inset-bottom))]"
         >
             {children()}
         </div>
