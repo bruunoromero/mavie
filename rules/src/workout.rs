@@ -92,8 +92,8 @@ impl WorkoutExercise {
         last.or_else(|| self.sets.iter().flatten().last().copied())
     }
 
-    /// What is filled in for that one: what the owner did last time, or else what the Routine has.
-    /// The weight of the set that was done last holds for those to come, also if it has none.
+    /// What is filled in for that one. The Routine says how many, and never how much weight: that
+    /// is of the set that was done last, also if it has none, and before that of last time.
     pub fn next_set(&self) -> Option<TrackedSet> {
         self.filled_in(self.next_at()?)
     }
@@ -109,7 +109,7 @@ impl WorkoutExercise {
             Amount::Minutes(minutes) => minutes,
         };
         Some(TrackedSet {
-            count: self.last_time.map_or(count, |it| it.count),
+            count,
             weight: self.last_set().or(self.last_time).and_then(|it| it.weight),
         })
     }

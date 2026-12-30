@@ -514,7 +514,7 @@ fn a_correction_that_arrives_twice_changes_nothing_more() {
 // Last time
 
 #[test]
-fn an_exercise_is_filled_in_with_its_last_set_from_whatever_routine() {
+fn an_exercise_shows_its_last_set_from_whatever_routine_and_takes_the_weight() {
     let mut mavie = Mavie::new();
     let first = with(1, &[(LegPress, FOUR_BY_TWELVE), (Plank, TWICE_40_SECONDS)]);
     let sets = [with_weight("80", 12), with_weight("82,5", 10)];
@@ -550,10 +550,38 @@ fn an_exercise_is_filled_in_with_its_last_set_from_whatever_routine() {
 
     let last = Some(with_weight("82,5", 10));
     mavie.owner(AT, start_with(5, &routine(3)));
-    assert_eq!(shown(&mavie, AT), (last, last));
+    // How many is up to the Routine.
+    assert_eq!(shown(&mavie, AT), (last, Some(with_weight("82,5", 12))));
     // What is done now is no last time yet.
     mavie.owner(AT, SaveWorkout(running(&mavie, AT).with_set(count(7))));
     assert_eq!(shown(&mavie, AT).0, last);
+}
+
+#[test]
+fn a_changed_routine_says_how_many_whatever_was_done_last_time() {
+    let first = |exercise, before, done, now| {
+        let mut mavie = Mavie::new();
+        let before = with(1, &[(exercise, before)]);
+        track(&mut mavie, "2026-12-20 11:00", 1, &before, &[done]);
+        mavie.owner("2026-12-20 12:00", finish(1, "2026-12-20"));
+        let exercise = before.exercises[0].exercise.clone();
+        mavie.owner(AT, start_with(2, &with(1, &[(exercise, now)])));
+        shown(&mavie, AT)
+    };
+    let by = |repetitions| Repetitions {
+        sets: 3,
+        repetitions,
+    };
+    let twelve = Some(with_weight("40", 12));
+    for count in [10, 7] {
+        let done = with_weight("40", count);
+        assert_eq!(first(LegPress, by(10), done, by(12)), (Some(done), twelve));
+    }
+    let seconds = |seconds| Seconds { sets: 2, seconds };
+    let plank = first(Plank, seconds(30), count(25), seconds(45));
+    assert_eq!(plank, (Some(count(25)), Some(count(45))));
+    let treadmill = first(Treadmill, Minutes(10), count(8), Minutes(15));
+    assert_eq!(treadmill, (Some(count(8)), Some(count(15))));
 }
 
 // Weight
