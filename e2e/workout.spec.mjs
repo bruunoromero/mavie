@@ -749,10 +749,23 @@ test("a set that is done can be corrected and taken back", async ({ mavie }) => 
   await field.fill("20");
   await mavie.doSet("Série 1 feita");
   await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  // Another number for the next one leaves its weight following the one that is done.
+  const count = mavie.main.locator("output");
+  await mavie.tap("Menos repetições");
+  const first = (done) => mavie.button(`Série 1, ${done}: corrigir`);
+  await first("20 kg × 10").tap();
+  await field.fill("21");
+  await mavie.doSet("Salvar série 1");
+  await expect(first("21 kg × 10")).toBeVisible();
+  await expect(count).toHaveText("9 repetições");
+  await expect(field).toHaveValue("21");
+  await mavie.tap("Mais repetições");
+  await first("21 kg × 10").tap();
+  await field.fill("20");
+  await mavie.doSet("Salvar série 1");
   // What is typed for the next one waits meanwhile.
   await field.fill("25");
 
-  const first = (done) => mavie.button(`Série 1, ${done}: corrigir`);
   await first("20 kg × 10").tap();
   await expect(field).toHaveValue("20");
   await field.fill("22");

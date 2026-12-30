@@ -12,13 +12,17 @@ use crate::{
 };
 use leptos::{html, prelude::*, wasm_bindgen::JsCast};
 use mavie_rules::{RunningWorkout, Screen, Step, TrackedSet, Weight, WorkoutExercise, WorkoutId};
+use serde::{Deserialize, Serialize};
 
 /// The numbers that the owner changed in a Workout for sets that aren't done. They are kept on the
 /// phone, so that neither a look at the home nor a closed app loses them.
 #[derive(Clone, Copy)]
 pub struct Tracking {
-    /// Those of any set, because the owner may come back to one later.
-    changed: RwSignal<Vec<(SetPlace, TrackedSet)>>,
+    /// How many, for any set, because the owner may come back to one later.
+    counts: RwSignal<Vec<(SetPlace, u16)>>,
+    /// The weights, apart from those: whichever the owner left alone goes on following what is
+    /// filled in.
+    weights: RwSignal<Vec<(SetPlace, Option<Weight>)>>,
     /// Where they asked for a weight with body weight: in which Workout, for which exercise.
     adds_weight: RwSignal<Vec<(WorkoutId, usize)>>,
     /// The set that is done and to be corrected.
@@ -27,8 +31,13 @@ pub struct Tracking {
 
 const KEPT_KEY: &str = "workout_numbers";
 
-/// Which Workout, which of its exercises and which set of that.
-type SetPlace = (WorkoutId, usize, usize);
+/// One set, by which exercise of the Workout and which of its sets that is.
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+struct SetPlace {
+    workout: WorkoutId,
+    exercise: usize,
+    set: usize,
+}
 
 /// Two taps on the button for a set are one if they are this close.
 const SAME_TAP_MS: f64 = 400.;
@@ -37,14 +46,19 @@ impl Tracking {
     /// Call it once: it keeps them for as long as the app lives.
     pub fn new() -> Self {
         let kept = read(KEPT_KEY).and_then(|kept| serde_json::from_str(&kept).ok());
-        let (changed, adds_weight) = kept.unwrap_or_default();
+        let (counts, weights, adds_weight) = kept.unwrap_or_default();
         let tracking = Self {
-            changed: RwSignal::new(changed),
+            counts: RwSignal::new(counts),
+            weights: RwSignal::new(weights),
             adds_weight: RwSignal::new(adds_weight),
             correcting: RwSignal::new(None),
         };
         Effect::new(move |_| {
-            let kept = (tracking.changed.get(), tracking.adds_weight.get());
+            let kept = (
+                tracking.counts.get(),
+                tracking.weights.get(),
+                tracking.adds_weight.get(),
+            );
             if let Ok(kept) = serde_json::to_string(&kept) {
                 write(KEPT_KEY, &kept);
             }
@@ -56,28 +70,33 @@ impl Tracking {
     pub fn is_waiting(self, screen: Option<&Screen>) -> bool {
         let time = now();
         let workout = screen.and_then(|screen| screen.workout(&time));
-        let is_lacking = |(place, changed): &(SetPlace, TrackedSet)| {
-            let (id, at, set) = *place;
-            workout.filter(|it| it.id == id).is_some_and(|workout| {
-                let exercise = workout.exercises.get(at);
-                exercise.and_then(|it| *it.sets.get(set)?) != Some(*changed)
+        let is_lacking = |place: SetPlace, has: &dyn Fn(TrackedSet) -> bool| {
+            let workout = workout.filter(|it| it.id == place.workout);
+            workout.is_some_and(|workout| {
+                let exercise = workout.exercises.get(place.exercise);
+                let done = exercise.and_then(|it| *it.sets.get(place.set)?);
+                !done.is_some_and(has)
             })
         };
-        self.changed.with(|all| all.iter().any(is_lacking))
+        let counts = self.counts.get();
+        let weights = self.weights.get();
+        let mut counts = counts.into_iter();
+        let mut weights = weights.into_iter();
+        counts.any(|(place, count)| is_lacking(place, &|it| it.count == count))
+            || weights.any(|(place, weight)| is_lacking(place, &|it| it.weight == weight))
     }
 
-    /// What was changed for `place`.
-    fn of(self, place: SetPlace) -> Option<TrackedSet> {
-        self.changed
-            .with(|all| Some(all.iter().find(|(it, _)| *it == place)?.1))
+    /// `filled_in` with what was changed for `place`.
+    fn of(self, place: SetPlace, filled_in: TrackedSet) -> TrackedSet {
+        TrackedSet {
+            count: find(self.counts, place).unwrap_or(filled_in.count),
+            weight: find(self.weights, place).unwrap_or(filled_in.weight),
+        }
     }
 
-    fn keep(self, place: SetPlace, set: Option<TrackedSet>) {
-        self.changed.update(|all| {
-            // Those of a Workout from before are of no use any more.
-            all.retain(|(it, _)| *it != place && it.0 == place.0);
-            all.extend(set.map(|set| (place, set)));
-        });
+    fn forget(self, place: SetPlace) {
+        keep(self.counts, place, None);
+        keep(self.weights, place, None);
     }
 
     /// The numbers that `shown` has, once `change` has changed them.
@@ -89,10 +108,16 @@ impl Tracking {
         let changed = shown.with_untracked(|it| {
             let shown = it.as_ref()?;
             let (place, set) = shown.set?;
-            Some((place, change(&shown.exercise, set)?))
+            Some((place, set, change(&shown.exercise, set)?))
         });
-        if let Some((place, set)) = changed {
-            self.keep(place, Some(set));
+        let Some((place, before, set)) = changed else {
+            return;
+        };
+        if set.count != before.count {
+            keep(self.counts, place, Some(set.count));
+        }
+        if set.weight != before.weight {
+            keep(self.weights, place, Some(set.weight));
         }
     }
 
@@ -104,10 +129,30 @@ impl Tracking {
             .into_iter()
             .flatten()
         {
-            self.keep(left, None);
+            self.forget(left);
         }
         self.correcting.set(place);
     }
+}
+
+/// What was changed for `place`.
+fn find<T: Copy + Send + Sync + 'static>(
+    all: RwSignal<Vec<(SetPlace, T)>>,
+    place: SetPlace,
+) -> Option<T> {
+    all.with(|all| Some(all.iter().find(|(it, _)| *it == place)?.1))
+}
+
+fn keep<T: Send + Sync + 'static>(
+    all: RwSignal<Vec<(SetPlace, T)>>,
+    place: SetPlace,
+    changed: Option<T>,
+) {
+    all.update(|all| {
+        // Those of a Workout from before are of no use any more.
+        all.retain(|(it, _)| *it != place && it.workout == place.workout);
+        all.extend(changed.map(|changed| (place, changed)));
+    });
 }
 
 /// Goes to an exercise of `workout`, and maybe to one of its sets to correct that.
@@ -118,7 +163,11 @@ pub fn go(
     at: usize,
     correcting: Option<usize>,
 ) {
-    tracking.correct(correcting.map(|set| (workout.id, at, set)));
+    tracking.correct(correcting.map(|set| SetPlace {
+        workout: workout.id,
+        exercise: at,
+        set,
+    }));
     backend.show_workout(&workout.go_to(at));
 }
 
@@ -138,17 +187,18 @@ impl Shown {
         let at = workout.current_at();
         let exercise = workout.current()?.clone();
         // Another device may have led elsewhere, or taken the set back.
-        let correcting = tracking
-            .correcting
-            .get()
-            .and_then(|(id, exercise_at, set)| {
-                let is_done = exercise.sets.get(set).is_some_and(Option::is_some);
-                (id == workout.id && exercise_at == at && is_done).then_some(set)
-            });
+        let correcting = tracking.correcting.get().and_then(|place| {
+            let is_done = exercise.sets.get(place.set).is_some_and(Option::is_some);
+            let is_here = place.workout == workout.id && place.exercise == at;
+            (is_here && is_done).then_some(place.set)
+        });
         let set = correcting.or_else(|| exercise.next_at()).and_then(|set| {
-            let place = (workout.id, at, set);
-            let numbers = tracking.of(place).or_else(|| exercise.filled_in(set))?;
-            Some((place, numbers))
+            let place = SetPlace {
+                workout: workout.id,
+                exercise: at,
+                set,
+            };
+            Some((place, tracking.of(place, exercise.filled_in(set)?)))
         });
         Some(Self {
             workout,
@@ -190,8 +240,8 @@ pub fn WorkoutSets(
         let sets = shown.exercise.sets.len();
         let exercise = exercise_name(i18n, &shown.exercise.exercise).to_string();
         Some(match shown.set {
-            Some(((_, _, at), _)) => {
-                t_string!(i18n, workout.doing, exercise, set = at + 1, sets)
+            Some((place, _)) => {
+                t_string!(i18n, workout.doing, exercise, set = place.set + 1, sets)
             }
             None => format!("{exercise}. {}", t_string!(i18n, workout.all_done)),
         })
@@ -230,10 +280,11 @@ pub fn WorkoutSets(
             && let Some((place, _)) = shown.set
         {
             // It may have been marked too early, so what the owner typed for it waits for it.
-            let (_, _, set) = place;
+            let done = shown.exercise.filled_in(place.set);
             tracking.correct(None);
-            tracking.keep(place, shown.exercise.filled_in(set));
-            backend.track(shown.workout.with_set_at(set, None, &now()));
+            keep(tracking.counts, place, done.map(|it| it.count));
+            keep(tracking.weights, place, done.map(|it| it.weight));
+            backend.track(shown.workout.with_set_at(place.set, None, &now()));
             lost_focus.set(true);
         }
     };
@@ -250,11 +301,11 @@ pub fn WorkoutSets(
         let words = shown.with(|it| {
             let shown = it.as_ref()?;
             Some(match shown.set {
-                Some(((_, _, at), _)) if shown.is_correcting => {
-                    t_string!(i18n, workout.save_set, set = at + 1)
+                Some((place, _)) if shown.is_correcting => {
+                    t_string!(i18n, workout.save_set, set = place.set + 1)
                 }
-                Some(((_, _, at), _)) if shown.exercise.sets.len() > 1 => {
-                    t_string!(i18n, workout.set_done, set = at + 1)
+                Some((place, _)) if shown.exercise.sets.len() > 1 => {
+                    t_string!(i18n, workout.set_done, set = place.set + 1)
                 }
                 Some(_) => t_string!(i18n, workout.exercise_done).to_owned(),
                 None => {
@@ -279,20 +330,19 @@ pub fn WorkoutSets(
         let workout = &shown.workout;
         match shown.set {
             // Nothing to save.
-            Some(((_, _, set), numbers))
-                if shown.is_correcting && shown.exercise.filled_in(set) == Some(numbers) =>
+            Some((place, numbers))
+                if shown.is_correcting && shown.exercise.filled_in(place.set) == Some(numbers) =>
             {
                 go(shown.at, None);
             }
             Some((place, numbers)) => {
-                let (_, _, set) = place;
                 backend.track(if shown.is_correcting {
-                    workout.with_set_at(set, Some(numbers), &now())
+                    workout.with_set_at(place.set, Some(numbers), &now())
                 } else {
                     workout.with_set(numbers, &now())
                 });
                 tracking.correct(None);
-                tracking.keep(place, None);
+                tracking.forget(place);
             }
             None => match workout.next_open() {
                 Some(open) => go(open, None),
@@ -371,7 +421,7 @@ fn Circles(
     let correcting = Memo::new(move |_| {
         shown.with(|it| {
             let shown = it.as_ref().filter(|it| it.is_correcting)?;
-            shown.set.map(|((_, _, set), _)| set)
+            shown.set.map(|(place, _)| place.set)
         })
     });
     let circle = move |at: usize, set: usize, done: Option<String>| {
@@ -523,11 +573,11 @@ fn WeightOf(shown: Memo<Option<Shown>>, tracking: Tracking) -> impl IntoView {
     let is_shown = Memo::new(move |_| {
         let is_shown = shown.with(|it| {
             let shown = it.as_ref()?;
-            let (workout, at, set) = shown.set?.0;
+            let place = shown.set?.0;
             let adds_one = tracking
                 .adds_weight
-                .with(|all| all.contains(&(workout, at)));
-            Some(shown.exercise.shows_weight(set) || adds_one)
+                .with(|all| all.contains(&(place.workout, place.exercise)));
+            Some(shown.exercise.shows_weight(place.set) || adds_one)
         });
         is_shown.unwrap_or(false)
     });
@@ -537,8 +587,9 @@ fn WeightOf(shown: Memo<Option<Shown>>, tracking: Tracking) -> impl IntoView {
     });
     let card = NodeRef::<html::Div>::new();
     let add = move |_| {
-        if let Some((workout, at, _)) = shown.with_untracked(|it| Some(it.as_ref()?.set?.0)) {
-            tracking.adds_weight.update(|all| all.push((workout, at)));
+        if let Some(place) = shown.with_untracked(|it| Some(it.as_ref()?.set?.0)) {
+            let adds_one = (place.workout, place.exercise);
+            tracking.adds_weight.update(|all| all.push(adds_one));
         }
         // The button that had the focus is gone. The field would bring no keyboard by now.
         request_animation_frame(move || {
