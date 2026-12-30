@@ -20,6 +20,18 @@ _Avoid_: Gym, workout, exercise (as the name of the habit)
 The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing, for Water it is a **Bottle**, and for Meals the answer to the **Meal Question**. Where nothing else is said, a Check-in is one for **Movement**.
 _Avoid_: Log, entry, tracking
 
+**Workout**:
+One thing the owner did for **Movement** from start to finish, with what they tracked along the way, if anything. The **Check-in** comes first and stands on its own: tracking is always optional, and leaving a Workout early takes nothing back. The app calls it "Treino".
+_Avoid_: Training, activity, session
+
+**Workout Plan**:
+All **Routines** of the owner. It has no weekdays, so nothing in it can be missed. The app calls it "Plano de treino".
+_Avoid_: Program, schedule
+
+**Routine**:
+One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise is either strength, with sets, repetitions and weight, or timed, with minutes only. Mavie suggests the next one in turn, and the owner can pick another. The app calls it "Ficha".
+_Avoid_: Template, workout (for the list), training day
+
 **Bottle**:
 The water that the owner's bottle holds, which they say with one tap that they drank. It is 890 ml, and two a day are the target, unless the owner changes either; more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
 _Avoid_: Glass, serving, intake
