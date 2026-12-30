@@ -44,6 +44,10 @@ _Avoid_: Late, missed, deficit
 The short, happy moment that follows a **Check-in** for **Movement**, in another way each time. Undoing one stays quiet.
 _Avoid_: Reward, confetti, animation
 
+**Suggestion**:
+What Mavie leads with when the owner is about to start a **Workout**: the next **Routine**, or in a **Comeback** a **Tiny Version**. The owner asked to start, so it is no **Proposal**, and they can start with anything else.
+_Avoid_: Recommendation, today's workout
+
 **Nudge**:
 A prompt to act on a **Habit** now. It stays open until the owner does it or makes a **Conscious Skip**, and none for **Movement** comes during a **Workout**. One for Water is different: it comes only while the owner is **Behind**, and nothing follows it up.
 _Avoid_: Reminder, alert, notification
@@ -110,7 +114,7 @@ _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
 Something small that Mavie suggests by themselves on a calm home. There are two: that of the **Target Review**, and once ever that of making a **Workout Plan**, while there is no **Routine** but those marked as a **Tiny Version**. There is at most one a day, never by a push, and no answer is fine too.
-_Avoid_: Suggestion, tip, offer (as its name)
+_Avoid_: Suggestion (which leads a **Workout**), tip, offer (as its name)
 
 **Target Review**:
 The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
