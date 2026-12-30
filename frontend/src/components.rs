@@ -87,6 +87,25 @@ pub fn Message(
     }
 }
 
+/// A word in the bar of a page. `class` gives its weight, and what else is special about it.
+#[component]
+pub fn BarButton(
+    label: impl IntoView + 'static,
+    #[prop(default = "shrink-0 font-medium".into(), into)] class: Signal<&'static str>,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class=move || format!("pressable glass min-h-11.5 rounded-full px-3.5 {}", class.get())
+            disabled=disabled
+            on:click=on_tap
+        >
+            {label}
+        </button>
+    }
+}
+
 /// Circular close button in the header of the panel, replacing a floating bottom "Voltar".
 #[component]
 pub fn HeaderDismiss(
@@ -357,7 +376,7 @@ pub fn SettingsGroup(children: Children) -> impl IntoView {
 
 /// What is set, and to what. Nothing to tap.
 #[component]
-pub fn SettingsRow(label: impl IntoView + 'static, children: Children) -> impl IntoView {
+pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
     view! {
         <p class="list-row flex flex-wrap items-center justify-between gap-x-3">
             <span class="wrap-anywhere">{label}</span>
@@ -452,6 +471,9 @@ pub fn Spinner() -> impl IntoView {
     }
 }
 
+/// The path of a tick on a square of 24.
+pub const TICK: &str = "M5 13l5 5L19 7";
+
 /// A small drawing on a square of 24, in the colour of the text around it.
 #[derive(Clone, Copy)]
 pub enum Icon {
@@ -498,7 +520,7 @@ pub fn IconButton(
         Icon::Discard => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
         Icon::Minus => "M5 12h14",
         Icon::Plus => "M12 5v14M5 12h14",
-        Icon::Done => "M5 13l5 5L19 7",
+        Icon::Done => TICK,
         Icon::More => {
             "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\
              M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\

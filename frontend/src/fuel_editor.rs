@@ -2,7 +2,7 @@
 
 use crate::{
     app::Backend,
-    components::{Icon, IconButton, MainAction, QuietAction},
+    components::{BarButton, Icon, IconButton, MainAction, QuietAction},
     confirmation::{Confirmation, ConfirmationButton},
     fuel_drafts::Drafts,
     i18n::*,
@@ -126,25 +126,25 @@ pub fn FuelEditor(
         }
     });
 
-    let save_class = move || {
+    // Only while it waits does it dim after a moment.
+    let save_class = Signal::derive(move || {
         if busy.get() {
-            "pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-semibold text-tint"
+            "shrink-0 font-semibold text-tint"
         } else {
-            "glass min-h-11.5 shrink-0 rounded-full px-3.5 font-semibold text-tint transition duration-press active:opacity-60 disabled:opacity-60"
+            "shrink-0 font-semibold text-tint disabled:delay-0!"
         }
-    };
+    });
 
     view! {
         // Large text leaves no room for the title between the buttons, so it goes below them.
         <PageHeader class="flex items-center justify-between gap-2 px-5 @max-[19rem]:flex-wrap @max-[19rem]:px-4">
-            <button
-                node_ref=cancel_button
-                class="pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-medium"
+            <BarButton
                 disabled=busy
-                on:click=cancel
-            >
-                {t_string!(i18n, fuel.cancel)}
-            </button>
+                on_tap=cancel
+                label=t_string!(i18n, fuel.cancel)
+                {..}
+                node_ref=cancel_button
+            />
             <h1
                 id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
                 class="min-w-0 flex-1 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:order-last @max-[19rem]:basis-full"
@@ -152,14 +152,13 @@ pub fn FuelEditor(
                 {title}
             </h1>
             // Prevent mousedown from stealing focus from `#fuel` when a save fails.
-            <button
+            <BarButton
+                label=t_string!(i18n, fuel.save)
                 class=save_class
                 disabled=Signal::derive(cannot_save)
+                on_tap=save
                 on:mousedown=move |event| event.prevent_default()
-                on:click=save
-            >
-                {t_string!(i18n, fuel.save)}
-            </button>
+            />
             // What pulling the page down does, for VoiceOver and the keyboard. With large text
             // there is only room below the bar, where it moves nothing.
             <IconButton

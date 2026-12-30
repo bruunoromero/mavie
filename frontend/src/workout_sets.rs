@@ -3,7 +3,7 @@
 use crate::{
     app::Backend,
     clock::now,
-    components::{ActionPair, Dock, Icon, IconButton, MainAction, QuietAction},
+    components::{ActionPair, Dock, Icon, IconButton, MainAction, QuietAction, TICK},
     exercises::{exercise_name, kilograms, set_words, unit},
     fuel_editor::focus,
     i18n::*,
@@ -452,7 +452,7 @@ fn Circles(
                         stroke-linejoin="round"
                         aria-hidden="true"
                     >
-                        <path d="M5 13l5 5L19 7" />
+                        <path d=TICK />
                     </svg>
                 </span>
             </button>

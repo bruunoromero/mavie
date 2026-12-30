@@ -18,9 +18,8 @@ use leptos::{
 use mavie_rules::{Exercise, Routine};
 
 /// So close to the edge of what is seen, in pixels, a dragged row scrolls the page, by so much in
-/// each frame. At the top the bar has its place too.
+/// each frame. At the top that begins below the bar.
 const SCROLLS_NEAR: f64 = 70.;
-const BAR: f64 = 71.;
 const SCROLLS_BY: f64 = 6.;
 
 /// A row under way. All places are those in the page, however far that is scrolled.
@@ -90,6 +89,14 @@ impl Drag {
         };
         self.offset - place
     }
+}
+
+/// How much of its top the bar covers, which grows with the text.
+fn bar(scroller: &Element) -> f64 {
+    let style = window().get_computed_style(scroller).ok().flatten();
+    let bar = style.and_then(|it| it.get_property_value("scroll-padding-top").ok());
+    let bar = bar.and_then(|it| it.strip_suffix("px")?.parse().ok());
+    bar.unwrap_or_default()
 }
 
 #[derive(Clone, Copy)]
@@ -183,7 +190,7 @@ impl Dragging {
                 let (up, down) = drag.room();
                 let by = if drag.offset < 0.
                     && drag.offset > up
-                    && drag.finger < seen.top() + BAR + SCROLLS_NEAR
+                    && drag.finger < seen.top() + bar(&scroller) + SCROLLS_NEAR
                 {
                     -SCROLLS_BY
                 } else if drag.offset > 0.

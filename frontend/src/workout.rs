@@ -4,7 +4,7 @@ use crate::{
     app::Backend,
     clock::now,
     components::{
-        Dock, Icon, IconButton, MainAction, QuietAction, SettingsAction, SettingsGroup,
+        BarButton, Dock, Icon, IconButton, MainAction, QuietAction, SettingsAction, SettingsGroup,
         SettingsNav, SettingsSection,
     },
     confirmation::{Confirmation, ConfirmationButton},
@@ -31,7 +31,8 @@ use mavie_rules::{
 const START_TITLE_ID: &str = "start-sheet-title";
 const WHOLE_TITLE_ID: &str = "whole-routine-title";
 
-const BAR_BUTTON: &str = "pressable glass min-h-11.5 rounded-full px-3.5 font-medium @max-[19rem]:px-2.5 @max-[19rem]:text-small";
+/// Three buttons have to fit beside each other.
+const IN_FULL_BAR: &str = "font-medium @max-[19rem]:px-2.5 @max-[19rem]:text-small";
 
 /// "Treino de hoje": what the owner can start, with what Mavie suggests first. It also leads to the
 /// check-in for whoever moved without the app.
@@ -49,16 +50,7 @@ pub fn StartSheet(
     let Backend { screen, busy, .. } = backend;
     let dialog = NodeRef::<html::Div>::new();
     let on_close = Callback::new(move |()| is_wanted.set(None));
-    // Closed for any reason, it never comes back by itself.
-    Effect::new(move |_| {
-        if !is_open.get() {
-            is_wanted.set(None);
-        }
-    });
-    Effect::new(move |_| {
-        pages.tapped.track();
-        is_wanted.set(None);
-    });
+    stay_closed(is_open, pages, move || is_wanted.set(None));
 
     // Once a screen shows the one that was started here, its page opens.
     let started = StoredValue::new(None::<WorkoutId>);
@@ -162,6 +154,24 @@ pub fn StartSheet(
             {content}
         </Sheet>
     }
+}
+
+/// A sheet that was closed for any reason, also by a tapped push, never comes back by itself.
+/// `forget` takes back that the owner wanted it.
+fn stay_closed(
+    is_open: Memo<bool>,
+    pages: Pages,
+    forget: impl Fn() + Copy + Send + Sync + 'static,
+) {
+    Effect::new(move |_| {
+        if !is_open.get() {
+            forget();
+        }
+    });
+    Effect::new(move |_| {
+        pages.tapped.track();
+        forget();
+    });
 }
 
 /// What Mavie says about what they suggest.
@@ -376,23 +386,25 @@ pub fn WorkoutPage(
                         }
                     }
                 >
-                    <button
-                        class=BAR_BUTTON
-                        aria-haspopup="dialog"
-                        aria-label=move || {
+                    <BarButton
+                        attr:aria-haspopup="dialog"
+                        attr:aria-label=move || {
                             let (at, count) = position.get();
                             t_string!(i18n, workout.whole, at, count)
                         }
-                        on:click=move |_| wants_whole.set(true)
-                    >
-                        {move || {
+                        class=IN_FULL_BAR
+                        label=move || {
                             let (at, count) = position.get();
                             t_string!(i18n, workout.position, at, count)
-                        }}
-                    </button>
-                    <button class=BAR_BUTTON disabled=busy on:click=move |_| finish()>
-                        {t_string!(i18n, workout.finish)}
-                    </button>
+                        }
+                        on_tap=move |_| wants_whole.set(true)
+                    />
+                    <BarButton
+                        class=IN_FULL_BAR
+                        label=t_string!(i18n, workout.finish)
+                        disabled=busy
+                        on_tap=move |_| finish()
+                    />
                 </Show>
             </Show>
         </PageHeader>
@@ -445,16 +457,7 @@ fn WholeRoutine(
     let i18n = use_i18n();
     let busy = backend.busy;
     let dialog = NodeRef::<html::Div>::new();
-    // Closed for any reason, it never comes back by itself.
-    Effect::new(move |_| {
-        if !is_open.get() {
-            is_wanted.set(false);
-        }
-    });
-    Effect::new(move |_| {
-        pages.tapped.track();
-        is_wanted.set(false);
-    });
+    stay_closed(is_open, pages, move || is_wanted.set(false));
     let title = Signal::derive(move || {
         workout.with(|it| {
             let name = it.as_ref().and_then(RunningWorkout::routine_name);

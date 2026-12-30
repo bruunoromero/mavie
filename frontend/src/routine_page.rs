@@ -3,8 +3,8 @@
 use crate::{
     app::Backend,
     components::{
-        Icon, IconButton, QuietAction, SettingsAction, SettingsFooter, SettingsGroup, SettingsNav,
-        SettingsSection,
+        BarButton, Icon, IconButton, QuietAction, SettingsAction, SettingsFooter, SettingsGroup,
+        SettingsNav, SettingsSection,
     },
     confirmation::{Confirmation, ConfirmationButton},
     exercises::{amount_words, exercise_name, part_name},
@@ -211,13 +211,12 @@ pub fn EditRoutine(open_routine: OpenRoutine) -> impl IntoView {
             .into_any()
         } else {
             view! {
-                <button
+                <BarButton
+                    on_tap=switch
+                    label=t_string!(i18n, routine.edit)
+                    {..}
                     node_ref=button
-                    class="pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-medium"
-                    on:click=switch
-                >
-                    {t_string!(i18n, routine.edit)}
-                </button>
+                />
             }
             .into_any()
         }

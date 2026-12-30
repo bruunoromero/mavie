@@ -4,7 +4,7 @@
 
 use crate::{
     app::Backend,
-    components::{Icon, IconButton, SettingsAction, SettingsGroup, SettingsSection},
+    components::{Icon, IconButton, SettingsAction, SettingsGroup, SettingsSection, TICK},
     confirmation::{Confirmation, ConfirmationButton},
     exercises::{exercise_name, group_name},
     fuel_editor::focus,
@@ -548,7 +548,7 @@ fn ExerciseRow(picking: Picking, exercise: Exercise) -> impl IntoView {
                     stroke-linecap="round"
                     stroke-linejoin="round"
                 >
-                    <path d=move || if is_picked.get() { "M5 13l5 5L19 7" } else { "M12 5v14M5 12h14" } />
+                    <path d=move || if is_picked.get() { TICK } else { "M12 5v14M5 12h14" } />
                 </svg>
             </span>
         </button>
