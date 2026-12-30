@@ -1,4 +1,4 @@
-//! The patterns that every screen is made of. DESIGN.md says when to use which.
+//! The patterns that every screen is made of. docs/patterns.md says when to use which.
 
 use crate::i18n::*;
 use leptos::{ev::MouseEvent, html, prelude::*};
