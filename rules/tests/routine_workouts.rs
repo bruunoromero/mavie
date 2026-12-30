@@ -411,6 +411,106 @@ fn one_that_is_done_leads_on_to_what_is_open() {
     assert_eq!(running(&mavie, AT).next_open(), None);
 }
 
+// Correcting
+
+/// The next set of the current exercise as it is filled in, after `change` to the Workout.
+fn next_after(
+    mavie: &mut Mavie,
+    change: impl FnOnce(RunningWorkout) -> RunningWorkout,
+) -> TrackedSet {
+    let changed = change(running(mavie, AT));
+    mavie.owner(AT, SaveWorkout(changed));
+    shown(mavie, AT).1.unwrap()
+}
+
+#[test]
+fn a_corrected_set_changes_only_itself() {
+    let mut mavie = Mavie::new();
+    let done = [with_weight("80", 12), with_weight("85", 9)];
+    track(&mut mavie, AT, 1, &routine(1), &done);
+    let current = running(&mavie, AT).current().unwrap().clone();
+    // It begins with what was tracked.
+    assert_eq!(current.filled_in(0), Some(done[0]));
+    assert_eq!(current.filled_in(2), current.next_set());
+
+    let fixed = with_weight("70", 10);
+    let next = next_after(&mut mavie, |it| it.with_set_at(0, Some(fixed)));
+    let sets = |mavie: &Mavie| running(mavie, AT).exercises[0].sets.clone();
+    assert_eq!(sets(&mavie), [Some(fixed), Some(done[1]), None, None]);
+    // The set that was done last tells the weight, and no other.
+    assert_eq!(next, with_weight("85", 12));
+    // So it does once it is corrected itself.
+    let next = next_after(&mut mavie, |it| {
+        it.with_set_at(1, Some(with_weight("90", 9)))
+    });
+    assert_eq!(next, with_weight("90", 12));
+}
+
+#[test]
+fn a_set_can_be_taken_back_and_is_the_next_then() {
+    let mut mavie = Mavie::new();
+    let done = [
+        with_weight("80", 12),
+        with_weight("85", 9),
+        with_weight("90", 8),
+    ];
+    track(&mut mavie, AT, 1, &routine(1), &done);
+    let next = next_after(&mut mavie, |it| it.with_set_at(0, None));
+    assert_eq!(next, with_weight("90", 12));
+    let current = running(&mavie, AT).current().unwrap().clone();
+    assert_eq!((current.next_at(), current.count_done()), (Some(0), 2));
+
+    // Done again, it is the one that was done last, though others stand after it. That is what
+    // next time begins with too.
+    let again = with_weight("60", 15);
+    let next = next_after(&mut mavie, |it| it.with_set(again));
+    assert_eq!(next, with_weight("60", 12));
+    let mut next_time = mavie.clone();
+    next_time.owner(AT, finish(1, "2026-12-25"));
+    next_time.owner("2026-12-26 11:00", start_with(2, &routine(1)));
+    assert_eq!(shown(&next_time, "2026-12-26 11:00").0, Some(again));
+
+    // Without it, the last of the others counts, and without any, last time.
+    let next = next_after(&mut mavie, |it| it.with_set_at(0, None));
+    assert_eq!(next, with_weight("90", 12));
+    let next = next_after(&mut mavie, |it| {
+        it.with_set_at(1, None).with_set_at(2, None)
+    });
+    assert_eq!(next, count(12));
+}
+
+#[test]
+fn taking_back_makes_a_done_exercise_the_one_to_go_on_with() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &three()));
+    let workout = running(&mavie, AT);
+    let done = workout.with_set(count(12)).with_set(count(12));
+    assert_eq!(done.current_at(), 1);
+    let back = done.go_to(0).with_set_at(1, None);
+    assert_eq!((back.current_at(), back.next_open()), (0, Some(0)));
+    // There is no such set.
+    assert_eq!(done.with_set_at(2, Some(count(9))), done);
+}
+
+#[test]
+fn a_correction_that_arrives_twice_changes_nothing_more() {
+    let mut mavie = Mavie::new();
+    track(&mut mavie, AT, 1, &routine(1), &[count(12), count(9)]);
+    let tapped = mavie.now(AT);
+    let workout = running(&mavie, AT);
+    for save in [
+        SaveWorkout(workout.with_set_at(0, Some(count(10)))),
+        SaveWorkout(workout.with_set_at(0, None)),
+    ] {
+        assert!(mavie.screen(AT).lacks(&save, &tapped));
+        mavie.owner(AT, save.clone());
+        assert!(!mavie.screen(AT).lacks(&save, &tapped));
+        let once = running(&mavie, "2026-12-25 11:05");
+        mavie.owner("2026-12-25 11:05", save);
+        assert_eq!(running(&mavie, "2026-12-25 11:05"), once);
+    }
+}
+
 // Last time
 
 #[test]
@@ -554,7 +654,8 @@ fn with_body_weight_a_weight_shows_only_once_the_owner_added_one() {
     fn weight(mavie: &Mavie, at: &str) -> (bool, bool) {
         let workout = running(mavie, at);
         let current = workout.current().unwrap();
-        (current.shows_weight(), current.can_have_weight())
+        let shows_one = current.shows_weight(current.next_at().unwrap());
+        (shows_one, current.can_have_weight())
     }
     let first = |exercise, amount| {
         let mut mavie = Mavie::new();
@@ -582,6 +683,13 @@ fn with_body_weight_a_weight_shows_only_once_the_owner_added_one() {
     mavie.owner(AT, start_with(2, &push_ups));
     assert_eq!(weight(&mavie, AT), (true, true));
     assert_eq!(shown(&mavie, AT).1, Some(with_weight("5", 12)));
+
+    // One that was done with it shows it, whatever holds by now.
+    let workout = running(&mavie, AT).with_set(with_weight("5", 12));
+    let workout = workout.with_set(count(12));
+    let current = workout.current().unwrap();
+    let shows = [0, 1, 2].map(|set| current.shows_weight(set));
+    assert_eq!(shows, [true, false, false]);
 }
 
 #[test]
