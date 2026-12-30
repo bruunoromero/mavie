@@ -10,6 +10,7 @@ Before you change something, read what covers it. Each says what the code can't 
 - Fingers, focus, the keyboard, selecting, or going back on an iPhone: `docs/iphone.md`
 - A field, name or type in `State`, or anything in it: `docs/stored.md`
 - Fuel notes, their editor, drafts: `docs/fuel.md`
+- A Workout, from its start to its end: `docs/workout.md`
 - The Workout Plan, its Routines, the list of exercises: `docs/workout-plan.md`
 - The build, tools, service worker, updates, addresses and the browser's history, login, a new endpoint, a setting of the build (not one of the owner's), secrets, CI, deployment: `docs/building.md`
 - A new feature or habit, or a fact about the owner's life in code or text: `docs/later.md`

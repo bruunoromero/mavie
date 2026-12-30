@@ -42,7 +42,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     state.morning_push.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .filter(|day| message(state, *day).is_some())
         .filter_map(|day| timestamp(day, state.settings.silence.until, now))
-        .find(|time| *time > now.timestamp());
+        .find(|time| *time > now.timestamp() && state.workouts.leave_free(*time));
 }
 
 /// Returns the push if it is due. Its day then has one, so asking again can't send it twice.
@@ -73,7 +73,8 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 /// day.
 fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     let planned = state.morning_push.planned?;
-    if planned > now.timestamp() || state.settings.silence.is_at(now) {
+    let is_kept_away = state.settings.silence.is_at(now) || !state.workouts.leave_free(planned);
+    if planned > now.timestamp() || is_kept_away {
         return None;
     }
     let today = day_of(now);

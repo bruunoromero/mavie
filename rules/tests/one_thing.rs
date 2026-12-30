@@ -12,7 +12,7 @@ use mavie_rules::{
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
     Screen,
-    Situation::{self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started},
+    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped},
 };
 
 /// What is shown right after the owner did something.
@@ -46,9 +46,9 @@ fn a_day_that_goes_as_planned() {
     assert_eq!(mavie.situation("2026-12-25 13:00"), GetUp(Lunch));
 
     let started = after(&mut mavie, "2026-12-25 13:10", CheckIn(Movement));
-    assert_eq!(started, Started);
-    assert_eq!(mavie.situation("2026-12-25 22:00"), Started);
-    assert_eq!(mavie.situation("2026-12-26 03:59"), Started);
+    assert_eq!(started, Moved);
+    assert_eq!(mavie.situation("2026-12-25 22:00"), Moved);
+    assert_eq!(mavie.situation("2026-12-26 03:59"), Moved);
 
     // The day after starts from nothing.
     assert_eq!(mavie.situation("2026-12-26 04:00"), Night);
@@ -68,12 +68,12 @@ fn an_unanswered_day_never_runs_out_of_a_next_thing() {
 fn a_late_start_still_counts() {
     let mut mavie = Mavie::new();
     let at_the_last_minute = after(&mut mavie, "2026-12-25 19:30", CheckIn(Movement));
-    assert_eq!(at_the_last_minute, Started);
+    assert_eq!(at_the_last_minute, Moved);
     let undone = after(&mut mavie, "2026-12-25 19:31", UndoCheckIn(Movement));
     assert_eq!(undone, GetUp(AfterWork));
 
     let after_midnight = after(&mut mavie, "2026-12-26 01:00", CheckIn(Movement));
-    assert_eq!(after_midnight, Started);
+    assert_eq!(after_midnight, Moved);
     let undone = after(&mut mavie, "2026-12-26 01:01", UndoCheckIn(Movement));
     assert_eq!(undone, Night);
 }
@@ -89,7 +89,7 @@ fn a_slot_that_came_can_be_moved_skipped_started_or_left() {
     let at = "2026-12-25 14:00";
     let later = pick(AfterWork);
     assert_eq!(after(&mut came(), at, later), Planned(AfterWork));
-    assert_eq!(after(&mut came(), at, CheckIn(Movement)), Started);
+    assert_eq!(after(&mut came(), at, CheckIn(Movement)), Moved);
 
     let mut mavie = came();
     assert_eq!(after(&mut mavie, at, answer(Skip)), Skipped);
@@ -119,7 +119,7 @@ fn a_skipped_day_stays_quiet_until_the_owner_wants_otherwise() {
     assert_eq!(mavie.situation("2026-12-26 05:00"), Question);
 
     let started = after(&mut mavie, "2026-12-25 15:00", CheckIn(Movement));
-    assert_eq!(started, Started);
+    assert_eq!(started, Moved);
 
     let mut mavie = skipped();
     let office = after(
@@ -145,7 +145,7 @@ fn an_office_day_asks_for_nothing_but_takes_a_start() {
     assert_eq!(mavie.situation("2026-12-25 05:00"), Question);
 
     let started = after(&mut mavie, "2026-12-24 12:00", CheckIn(Movement));
-    assert_eq!(started, Started);
+    assert_eq!(started, Moved);
     let undone = after(&mut mavie, "2026-12-24 12:01", UndoCheckIn(Movement));
     assert_eq!(undone, OfficeDay);
 }

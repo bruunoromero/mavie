@@ -70,10 +70,11 @@ impl Screen {
             Situation::OfficeDay
             | Situation::Question
             | Situation::Planned(_)
-            | Situation::Started
+            | Situation::Moved
             | Situation::Skipped
             | Situation::HomeDay => true,
-            Situation::Vacation(_)
+            Situation::Workout
+            | Situation::Vacation(_)
             | Situation::Night
             | Situation::Comeback
             | Situation::GetUp(_)

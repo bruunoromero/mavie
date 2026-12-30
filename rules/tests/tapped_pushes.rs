@@ -18,6 +18,7 @@ fn every_page_is_found_again_by_its_address() {
         Page::Routine,
         Page::RoutineExercise,
         Page::Meals,
+        Page::Workout,
     ] {
         assert_eq!(Page::at(page.path()), page);
         // The service worker makes the address from the name.

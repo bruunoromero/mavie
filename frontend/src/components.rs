@@ -1,7 +1,7 @@
 //! The patterns that every screen is made of. DESIGN.md says when to use which.
 
 use crate::i18n::*;
-use leptos::{ev::MouseEvent, prelude::*};
+use leptos::{ev::MouseEvent, html, prelude::*};
 
 /// Keeps the main action of a page in view: the last thing in a
 /// [`PageBody`](crate::page_frame::PageBody).
@@ -455,6 +455,9 @@ pub enum Icon {
     Settings,
     Close,
     Back,
+    /// Goes back down to the home, where something goes on.
+    Down,
+    Discard,
     /// Completes what a sheet is for.
     Done,
     /// What else can be done, such as with a note.
@@ -469,6 +472,7 @@ pub fn IconButton(
     /// Where it stands, and when.
     #[prop(optional)]
     class: &'static str,
+    #[prop(optional)] node_ref: NodeRef<html::Button>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     let lines = match icon {
@@ -480,6 +484,8 @@ pub fn IconButton(
         }
         Icon::Close => "M6 6l12 12M18 6L6 18",
         Icon::Back => "M13 5l-7 7 7 7",
+        Icon::Down => "M5 9l7 7 7-7",
+        Icon::Discard => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
         Icon::Done => "M5 13l5 5L19 7",
         Icon::More => {
             "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\
@@ -489,6 +495,7 @@ pub fn IconButton(
     };
     view! {
         <button
+            node_ref=node_ref
             class=format!("pressable grid size-11.5 shrink-0 place-items-center rounded-full {class}")
             aria-label=label
             on:click=on_tap

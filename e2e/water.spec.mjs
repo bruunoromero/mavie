@@ -46,7 +46,7 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
     await mavie.useSmallestPhone(size);
     // From here on only the check moves the clock: a slow computer mustn't use up the ten seconds.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
-    const parts = [mavie.main.locator("h1").first(), mavie.button("Comecei")];
+    const parts = [mavie.main.locator("h1").first(), mavie.button("Começar")];
     const before = await mavie.places(parts);
     await mark(mavie);
     for (let i = 0; i < 3; i += 1) {

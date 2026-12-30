@@ -96,16 +96,17 @@ where
         is
     });
     let on_tap = move |_| gestures.close();
-    // An inner page has its title in the bar from the start, and so has the editor. Any other, and
-    // an exercise with its long name, has a large one, which goes there once it has scrolled away.
+    // An inner page has its title in the bar from the start, and a page with a header of its own
+    // brings its title too. Any other, and an exercise with its long name, has a large one, which
+    // goes into the bar once it has scrolled away.
     let has_large_title = !layer.is_inner || layer.page == Page::RoutineExercise;
-    let large_title = (has_large_title && layer.page != Page::WriteFuel).then(|| LargeTitle {
+    let large_title = (has_large_title && !has_own_header(layer.page)).then(|| LargeTitle {
         text: title,
         is_gone: RwSignal::new(false),
     });
     provide_context(large_title);
     let has_action = action.is_some();
-    let header = (layer.page != Page::WriteFuel).then(|| {
+    let header = (!has_own_header(layer.page)).then(|| {
         let title = match large_title {
             Some(LargeTitle { is_gone, .. }) => view! {
                 <span
@@ -172,6 +173,11 @@ where
             {view(layer.page, is_covered)}
         </main>
     }
+}
+
+/// Whether the page brings its own bar and title, because its buttons are its own.
+fn has_own_header(page: Page) -> bool {
+    matches!(page, Page::WriteFuel | Page::Workout)
 }
 
 /// The bar of a page: only what is in it, floating over what scrolls below and fades there. It is

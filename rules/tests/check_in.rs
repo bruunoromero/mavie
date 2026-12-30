@@ -8,9 +8,7 @@ use mavie_rules::{
     Event,
     Habit::Movement,
     MovementSlot::{AfterWork, Lunch},
-    Situation::{
-        self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started, Tiny,
-    },
+    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped, Tiny},
 };
 
 #[test]
@@ -127,7 +125,7 @@ fn start_from(
     mavie.alarms_until(&on(started), wake);
     let shown = mavie.situation(&on(started));
     let after_start = mavie.owner(&on(started), CheckIn(Movement)).next_wake;
-    assert_eq!(mavie.situation(&on(started)), Started);
+    assert_eq!(mavie.situation(&on(started)), Moved);
 
     let times = |mavie: &mut Mavie, wake| {
         let sent = mavie.alarms_until(&on("23:59"), wake).into_iter();

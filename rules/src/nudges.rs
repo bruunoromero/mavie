@@ -202,7 +202,8 @@ pub(crate) fn times_around(state: &State, day: Date, now: &Zoned) -> Vec<Timesta
 }
 
 /// When the first and the last nudge for the slot of `day` have their time, whether or not they
-/// went out. The call at the end of an early Later isn't one of them.
+/// went out, but without those that a Workout keeps away. The call at the end of an early Later
+/// isn't one of them.
 pub(crate) fn calls_for_slot(
     state: &State,
     day: Date,
@@ -210,6 +211,7 @@ pub(crate) fn calls_for_slot(
 ) -> Option<(Timestamp, Timestamp)> {
     let mut series = series(state, day, zone);
     series.retain(|it| matches!(it.nudge.place, Place::InSeries(_)));
+    series.retain(|it| state.workouts.leave_free(it.at));
     Some((series.first()?.at, series.last()?.at))
 }
 
@@ -292,10 +294,10 @@ pub(crate) fn after_sent(state: &State, day: Date, slot: MovementSlot) -> usize 
 }
 
 /// The nudges of `day` that didn't go out and wouldn't come after a later one that did, in
-/// order. Their time can be over.
+/// order. Their time can be over. None comes during a Workout.
 fn left(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
     let mut left = series(state, day, zone);
-    left.retain(|it| !state.nudges.is_over(it.nudge));
+    left.retain(|it| !state.nudges.is_over(it.nudge) && state.workouts.leave_free(it.at));
     left
 }
 

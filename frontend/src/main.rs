@@ -54,6 +54,7 @@ mod times;
 mod updates;
 mod vacation;
 mod water;
+mod workout;
 mod workout_plan;
 
 use std::time::Duration;

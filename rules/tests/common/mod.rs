@@ -9,7 +9,7 @@ use jiff::{
 };
 use mavie_rules::{
     Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
-    MovementSlot, Outcome, Push, Screen, Setting, Situation, State, handle, screen,
+    MovementSlot, Outcome, Push, Screen, Setting, Situation, State, WorkoutId, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -33,6 +33,18 @@ pub fn answer(answer: Answer) -> Action {
 
 pub fn pick(slot: MovementSlot) -> Action {
     answer(Answer::Slot(slot))
+}
+
+/// Starts a Workout.
+pub fn start(id: u64) -> Action {
+    Action::StartWorkout(WorkoutId(id))
+}
+
+/// Finishes one that began on a day such as `2026-12-24`.
+pub fn finish(id: u64, day: &str) -> Action {
+    let day = self::day(day);
+    let id = WorkoutId(id);
+    Action::FinishWorkout { id, day }
 }
 
 /// Writes a new Fuel note.

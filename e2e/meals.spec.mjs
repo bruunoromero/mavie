@@ -6,14 +6,14 @@ const WAY_IN = "Comida hoje? Toca para contar";
 const WAY_TO_CHANGE = "Comida Mudar resposta";
 const CHOICES = ["Sim", "Mais ou menos", "Não"];
 const smaller = { tiny: { day: FRIDAY, at: "2026-12-25T23:50:00Z" } };
-const started = { check_ins: [{ habit: "movement", day: FRIDAY }] };
+const moved = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 test("the home opens the meals half sheet from any evening situation, and returns to where it was", async ({ mavie }) => {
   let page;
   for (const [name, state, title] of [
     ["at night", { fuel: notes(1) }, "Boa noite!"],
     ["with something smaller", smaller, ENOUGH],
-    ["after a start", started, "Você começou!"],
+    ["after a check-in", moved, "Você se mexeu!"],
   ]) {
     await mavie.setUp(`${FRIDAY} 21:00`, state);
     if (!page) page = await mavie.open();
@@ -33,7 +33,7 @@ test("the home opens the meals half sheet from any evening situation, and return
     await expect(mavie.button(WAY_TO_CHANGE)).toBeVisible();
     if (name === "at night") await expect(mavie.skyNote).toBeVisible();
     // It is no check-in for Movement.
-    expect((await mavie.screen()).checked_in, name).toBe(name === "after a start");
+    expect((await mavie.screen()).checked_in, name).toBe(name === "after a check-in");
   }
 });
 

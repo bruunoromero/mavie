@@ -9,7 +9,7 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
-    Situation::{GetUp, HomeDay, Night, Planned, Question, Started},
+    Situation::{GetUp, HomeDay, Moved, Night, Planned, Question},
 };
 
 // The 25th is a Friday, a Home Day. The 28th, a Monday, is an Office Day.
@@ -100,7 +100,7 @@ fn an_answer_still_counts_after_the_usual_slot_came() {
     assert_eq!(mavie.situation("2026-12-25 11:30"), Planned(AfterWork));
 
     mavie.owner("2026-12-25 11:40", CheckIn(Movement));
-    assert_eq!(mavie.situation("2026-12-25 11:40"), Started);
+    assert_eq!(mavie.situation("2026-12-25 11:40"), Moved);
 }
 
 #[test]
