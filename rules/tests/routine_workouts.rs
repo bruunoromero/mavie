@@ -39,6 +39,7 @@ fn with(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
         id: RoutineId(id),
         name: id.to_string(),
         exercises: exercises.collect(),
+        is_tiny: false,
     }
 }
 
@@ -167,6 +168,29 @@ fn all_others_can_be_picked_too() {
     mavie.owner(AT, start_with(1, &routine(1)));
     assert_eq!(others(&mavie), ["1", "3"]);
     assert_eq!(others(&Mavie::new()), [""; 0]);
+}
+
+#[test]
+fn tiny_ones_take_no_turn_and_the_app_does_not_offer_them_yet() {
+    let mut mavie = Mavie::new();
+    assert_eq!(next(&mavie), None);
+    let tiny = |id| Routine {
+        is_tiny: true,
+        ..routine(id)
+    };
+    let plan = [routine(1), tiny(2), routine(3)];
+    mavie.store("workout_plan", serde_json::to_value(plan).unwrap());
+    mavie.owner("2026-12-25 12:00", start_with(1, &routine(1)));
+    mavie.owner("2026-12-25 12:01", finish(1, "2026-12-25"));
+    assert_eq!(next(&mavie).as_deref(), Some("3"));
+    let screen = mavie.screen(AT);
+    let others: Vec<_> = screen.other_routines().map(|it| it.id).collect();
+    assert_eq!(others, [RoutineId(1)]);
+
+    // Nor does one move the turn on.
+    mavie.owner("2026-12-25 13:00", start_with(2, &tiny(2)));
+    mavie.owner("2026-12-25 13:01", finish(2, "2026-12-25"));
+    assert_eq!(next(&mavie).as_deref(), Some("3"));
 }
 
 // What is tracked

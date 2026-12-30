@@ -15,6 +15,9 @@ pub struct Routine {
     pub name: String,
     /// In the order in which the owner does them, each at most once.
     pub exercises: Vec<RoutineExercise>,
+    /// Whether it is for hard days. Any number can be, and none of them takes turns.
+    #[serde(default)]
+    pub is_tiny: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +92,7 @@ impl RoutineDraft {
                 id,
                 name,
                 exercises,
+                is_tiny: false,
             },
             picked: Vec::new(),
         }
@@ -169,10 +173,13 @@ impl RoutineDraft {
         let is_changed = self.is_changed();
         let Some(stored) = stored else {
             // Whoever deleted it didn't know what is picked here.
-            let new = Self::new(self.original.id, self.original.name);
+            let original = Routine {
+                exercises: Vec::new(),
+                ..self.original
+            };
             return is_changed.then_some(Self {
+                original,
                 picked: self.picked,
-                ..new
             });
         };
         if is_changed && *stored == self.wanted() {
@@ -197,9 +204,29 @@ impl RoutineDraft {
 
 /// All Routines, the oldest first. A Routine with every exercise takes less than 5 kB, so nobody
 /// taps together more than can be stored.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(transparent)]
 pub(crate) struct WorkoutPlan(Vec<Routine>);
+
+/// The name of the tiny one that is there from the start. It is stored like one that the owner
+/// typed, so it isn't among the words of the app.
+const FIRST_TINY: &str = "10 min de esteira";
+
+/// What every owner starts with, also one whose state was stored before there was a plan.
+impl Default for WorkoutPlan {
+    fn default() -> Self {
+        let exercise = Exercise::Treadmill;
+        Self(vec![Routine {
+            id: RoutineId(0),
+            name: FIRST_TINY.to_owned(),
+            exercises: vec![RoutineExercise {
+                amount: exercise.amount(),
+                exercise,
+            }],
+            is_tiny: true,
+        }])
+    }
+}
 
 impl WorkoutPlan {
     pub(crate) fn write(&mut self, change: RoutineChange) {
@@ -224,7 +251,7 @@ impl WorkoutPlan {
 
     /// Those that take turns, in order.
     fn in_turn(&self) -> impl Iterator<Item = &Routine> {
-        self.0.iter()
+        self.0.iter().filter(|it| !it.is_tiny)
     }
 
     /// The one after the first of `started` that still takes turns. Those are of the Workouts, the

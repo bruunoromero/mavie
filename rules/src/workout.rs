@@ -171,6 +171,7 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
             id,
             name,
             exercises,
+            ..
         } = it;
         (Some(WorkoutRoutine { id, name }), exercises)
     });
@@ -285,10 +286,10 @@ impl Screen {
         self.routines.iter().find(|it| it.id == id)
     }
 
-    /// All others, in the order of the Workout Plan.
+    /// All others but the tiny ones, in the order of the Workout Plan.
     pub fn other_routines(&self) -> impl Iterator<Item = &Routine> {
         let all = self.routines.iter();
-        all.filter(|it| Some(it.id) != self.next_routine)
+        all.filter(|it| !it.is_tiny && Some(it.id) != self.next_routine)
     }
 
     /// Whether the app offers to start one: none runs, and today has no check-in yet.
