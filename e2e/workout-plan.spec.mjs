@@ -12,7 +12,9 @@ const routine = (id, name, ...exercises) => ({
   exercises: exercises.map((exercise) => ({ exercise, amount: { repetitions: { sets: 3, repetitions: 10 } } })),
 });
 const sheet = (mavie) => mavie.page.locator("[data-sheet]");
-const plan = async (mavie) => (await mavie.screen()).routines.map(({ name, exercises }) => [name, exercises.length]);
+/** Without the tiny ones, of which one is there from the start. */
+const plan = async (mavie) =>
+  (await mavie.screen()).routines.filter((it) => !it.is_tiny).map(({ name, exercises }) => [name, exercises.length]);
 const openPlan = async (mavie, state) => {
   await mavie.setUp(`${FRIDAY} 15:00`, state);
   const page = await mavie.open("/workout_plan");
@@ -51,7 +53,7 @@ test("a Routine takes a tap for each exercise, and more can be made and extended
   await mavie.setUp(`${FRIDAY} 15:00`);
   const page = await mavie.open();
   await mavie.tap("Ajustes");
-  await mavie.tap("Plano de treino");
+  await mavie.tap("Plano de treino 10 min de esteira");
   await mavie.says("Plano de treino");
   await mavie.pageRests();
   await mavie.tap("Montar uma ficha");
@@ -93,7 +95,7 @@ test("a Routine takes a tap for each exercise, and more can be made and extended
   await expect(mavie.button("Ficha A Leg press, Prancha, Esteira")).toBeVisible();
   await mavie.pageRests();
   await mavie.tap("Voltar");
-  await expect(mavie.main.getByRole("button", { name: "Plano de treino Ficha A, Ficha B" })).toBeVisible();
+  await expect(mavie.main.getByRole("button", { name: "Plano de treino Ficha A, Ficha B, 10 min de esteira" })).toBeVisible();
 });
 
 test("the cross asks before it loses something, and only then", async ({ mavie }) => {
@@ -305,7 +307,12 @@ test("a new build waits until the sheet is closed", async ({ mavie }) => {
 
 test("the plan and the sheet fit the smallest iPhone with normal and large text", async ({ mavie }) => {
   const own = { own: "Uma remada na máquina nova do fundo da academia" };
-  const page = await openPlan(mavie, { workout_plan: [routine(1, "W".repeat(40), "overhead_triceps_extension", own)] });
+  const page = await openPlan(mavie, {
+    workout_plan: [
+      routine(1, "W".repeat(40), "overhead_triceps_extension", own),
+      { ...routine(2, "M".repeat(40), own), is_tiny: true },
+    ],
+  });
   const fits = async () => {
     await mavie.pageRests();
     for (const textSize of TEXT_SIZES) {
@@ -497,6 +504,34 @@ test("a name is saved once its field is left, never blank, and never lost", asyn
   expect(await plan(mavie)).toEqual([["Pernas fortes", 1]]);
 });
 
+test("the name keeps the finger's focus when the frame after a tap comes late", async ({ mavie }) => {
+  const page = await openRoutine(mavie, "leg_press", "lunge");
+  const field = mavie.main.getByRole("textbox", { name: "Nome" });
+  const typesBeforeFrame = async (tapped, name) => {
+    await page.evaluate(() => {
+      const { requestAnimationFrame } = window;
+      const late = [];
+      window.requestAnimationFrame = (it) => late.push(it);
+      window.letFramesCome = () => {
+        window.requestAnimationFrame = requestAnimationFrame;
+        for (const it of late) it(performance.now());
+        return late.length;
+      };
+    });
+    await mavie.tap(tapped);
+    await field.tap();
+    await field.selectText();
+    expect(await page.evaluate(() => window.letFramesCome())).toBeGreaterThan(0);
+    // Real keys, because `fill` still reaches a field that lost the focus in Chromium.
+    await page.keyboard.type(name);
+    await expect(field).toHaveValue(name);
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await plan(mavie))[0][0]).toBe(name);
+  };
+  await typesBeforeFrame("Editar", "Pernas fortes");
+  await typesBeforeFrame("Tirar Avanço", "Dia de perna");
+});
+
 test("a Routine goes only after a question, also with its last exercise", async ({ mavie }) => {
   const page = await openRoutine(mavie, "leg_press", "lunge");
   await rows(mavie).first().tap();
@@ -530,6 +565,35 @@ test("a Routine goes only after a question, also with its last exercise", async 
   await mavie.says("Plano de treino");
   await expect(mavie.button("Montar uma ficha")).toBeVisible();
   await expect.poll(() => plan(mavie)).toEqual([]);
+});
+
+test("the switch for hard days moves a Routine to the group of those, and it comes back if that fails", async ({ mavie }) => {
+  const page = await openPlan(mavie, {
+    workout_plan: [routine(1, "Ficha A", "lunge"), { ...routine(2, "Uma volta", "walk"), is_tiny: true }],
+  });
+  const groups = () => mavie.main.locator(".grouped-list").allInnerTexts();
+  const tiny = mavie.switch("Para dias difíceis");
+  expect(await groups()).toEqual([expect.stringMatching(/^Ficha A/), expect.stringMatching(/^Uma volta/)]);
+  await mavie.tap("Ficha A Avanço");
+  await mavie.pageRests();
+  await page.route("**/api/actions", (route) => route.abort());
+  await tiny.tap();
+  await expect(mavie.main.getByRole("alert").first()).toContainText(NOT_SAVED);
+  await expect(tiny).toHaveAttribute("aria-checked", "false");
+  await page.unroute("**/api/actions");
+
+  // Quick taps all count.
+  await mavie.savesSlowly();
+  for (const is of ["true", "false", "true"]) {
+    await tiny.tap();
+    await expect(tiny).toHaveAttribute("aria-checked", is);
+  }
+  await expect.poll(() => plan(mavie)).toEqual([]);
+  await mavie.tap("Voltar");
+  await mavie.says("Plano de treino");
+  await mavie.pageRests();
+  expect(await groups()).toEqual([expect.stringMatching(/^Ficha A[^]*Uma volta/)]);
+  await expect(mavie.button("Montar uma ficha")).toBeVisible();
 });
 
 test("what another device changed stays, and Mavie says so", async ({ mavie }) => {

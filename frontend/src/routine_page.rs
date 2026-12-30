@@ -8,13 +8,13 @@ use crate::{
     },
     confirmation::{Confirmation, ConfirmationButton},
     exercises::{amount_words, exercise_name, part_name},
-    fuel_editor::focus,
+    fuel_editor::{focus, focus_unless_typing},
     i18n::*,
     page_gestures::PageGestures,
     pages::{Pages, leave_field},
     reorder::ExerciseOrder,
     routine_picker::Picking,
-    setting_fields::{Changes, FieldRow},
+    setting_fields::{Changes, FieldRow, SwitchRow},
     storage::storage,
 };
 use leptos::{ev::MouseEvent, html, prelude::*};
@@ -193,7 +193,7 @@ pub fn EditRoutine(open_routine: OpenRoutine) -> impl IntoView {
         is_editing.update(|is| *is = !*is);
         request_animation_frame(move || {
             if let Some(button) = button.try_get_untracked().flatten() {
-                focus(&button);
+                focus_unless_typing(&button);
             }
         });
     };
@@ -249,6 +249,13 @@ pub fn RoutinePage(open_routine: OpenRoutine, picking: Picking) -> impl IntoView
             picking.extend(&routine);
         }
     };
+    let is_tiny = Memo::new(move |_| routine.with(|it| it.as_ref().is_some_and(|it| it.is_tiny)));
+    let switch_tiny = move |_| {
+        open_routine.change(|routine| Routine {
+            is_tiny: !routine.is_tiny,
+            ..routine.clone()
+        });
+    };
     let content = move || {
         if open_routine.is_editing.get() {
             view! { <EditedRoutine open_routine routine /> }.into_any()
@@ -264,6 +271,17 @@ pub fn RoutinePage(open_routine: OpenRoutine, picking: Picking) -> impl IntoView
                         />
                     </SettingsGroup>
                 </SettingsSection>
+                <div class="mt-4 grid gap-2">
+                    <SettingsGroup>
+                        <SwitchRow
+                            label=t_string!(i18n, workout_plan.tiny)
+                            is_on=is_tiny
+                            disabled=false
+                            on_toggle=switch_tiny
+                        />
+                    </SettingsGroup>
+                    <SettingsFooter text=t_string!(i18n, routine.tiny_intro) />
+                </div>
             }
             .into_any()
         }

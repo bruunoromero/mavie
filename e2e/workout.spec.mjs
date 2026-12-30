@@ -9,12 +9,13 @@ const PLAN = [
   {
     id: 1,
     name: "Ficha A",
+    is_tiny: false,
     exercises: [
       { exercise: "machine_shoulder_press", amount: repetitions(2, 10) },
       { exercise: "plank", amount: seconds(10, 300) },
     ],
   },
-  { id: 2, name: "Ficha B", exercises: [{ exercise: "push_up", amount: repetitions(2, 1) }, { exercise: "treadmill", amount: { minutes: 10 } }] },
+  { id: 2, name: "Ficha B", is_tiny: false, exercises: [{ exercise: "push_up", amount: repetitions(2, 1) }, { exercise: "treadmill", amount: { minutes: 10 } }] },
 ];
 
 test("one goes from the home to its celebration, also over a reload", async ({ mavie }) => {
