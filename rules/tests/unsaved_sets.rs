@@ -5,13 +5,13 @@ use crate::common;
 
 use common::{Mavie, finish, is_about_another_habit, start_with};
 use mavie_rules::{
-    Action::{self, AnswerPlanProposal, CheckIn, DiscardWorkout, SaveWorkout, UndoWorkout},
+    Action::{self, AnswerPlanProposal, CheckIn, DiscardWorkout, Later, SaveWorkout, UndoWorkout},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::{LegPress, Plank},
     Habit::Movement,
     Routine, RoutineExercise, RoutineId, RunningWorkout, Screen,
-    Situation::{Moved, Question, Workout},
+    Situation::{self, Moved, Question, Workout},
     TrackedSet, WorkoutId,
 };
 
@@ -151,6 +151,19 @@ fn what_arrives_days_later_counts_for_its_own_day_without_a_celebration() {
             "2026-12-27 11:00",
         );
         assert_eq!(next.unwrap().exercises[0].last_time, Some(set(9)));
+    }
+}
+
+#[test]
+fn what_arrives_late_for_another_day_leaves_the_later_of_today() {
+    let (mavie, mut phone) = training();
+    does(&mut phone, &mavie, "2026-12-25 14:10", 10);
+    for late in [SaveWorkout(phone), finish(1, "2026-12-25")] {
+        let mut mavie = mavie.clone();
+        mavie.owner("2026-12-26 18:50", Later);
+        mavie.owner("2026-12-26 18:55", late);
+        assert_eq!(mavie.situation("2026-12-26 18:55"), Situation::Later);
+        assert!(mavie.screen("2026-12-25 23:00").checked_in);
     }
 }
 

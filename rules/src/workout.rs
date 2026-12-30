@@ -367,7 +367,7 @@ pub(crate) fn finish(state: &mut State, id: WorkoutId, day: Date, now: &Zoned) {
     if !has_moved(state, day) {
         celebrate(state, now);
     }
-    later::end(state, now);
+    end_later_on(state, day, now);
     match state.workouts.0.iter_mut().find(|it| it.it.id == id) {
         Some(running) => running.finished = Some(at),
         None => {
@@ -404,6 +404,15 @@ fn end_by_itself(state: &mut State, now: &Zoned, is_over: impl Fn(&Workout) -> b
     if let Some(over) = workouts.iter_mut().find(|it| is_over(it)) {
         over.finished = Some(over.it.ends_at().min(now.timestamp()));
         over.was_forgotten = true;
+        let day = over.it.day;
+        end_later_on(state, day, now);
+    }
+}
+
+/// For a Workout of `day`, which can end long after that. It says nothing about the Later of
+/// another day.
+fn end_later_on(state: &mut State, day: Date, now: &Zoned) {
+    if day == day_of(now) {
         later::end(state, now);
     }
 }
