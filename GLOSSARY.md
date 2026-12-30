@@ -92,14 +92,6 @@ _Avoid_: Place (alone), location, venue
 The **Movement Slot** the owner picked on most days, or after work until they picked one. It stands when Mavie's question gets no answer.
 _Avoid_: Default slot, silent slot, fallback
 
-**Launch Sequence**:
-The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then start a **Workout** on arriving. The second is where they pick a **Routine**, a **Tiny Version** included.
-_Avoid_: Checklist, routine, warm-up
-
-**Setting Off**:
-The owner's one tap that they are on their way. It leads to the second step of the **Launch Sequence**, also before its time, and is not a **Check-in**.
-_Avoid_: Start, departure, leaving
-
 **Later**:
 The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** still to come wait until then. Mavie never asks why, and it is not a **Conscious Skip**.
 _Avoid_: Meeting, snooze, delay, postponement
