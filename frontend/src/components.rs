@@ -55,7 +55,7 @@ pub fn Message(
                 })}
             {lead
                 .map(|lead| {
-                    view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
+                    view! { <p class="mt-1.25 text-lead text-pretty wrap-anywhere opacity-85">{lead}</p> }
                 })}
         }
         .into_any(),
@@ -72,7 +72,7 @@ pub fn Message(
                     })}
                 {lead
                     .map(|lead| {
-                        view! { <p class="mt-1.25 text-lead text-pretty opacity-85">{lead}</p> }
+                        view! { <p class="mt-1.25 text-lead text-pretty wrap-anywhere opacity-85">{lead}</p> }
                     })}
             </div>
         }
