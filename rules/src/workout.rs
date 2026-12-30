@@ -138,6 +138,9 @@ struct Workout {
     routine: Option<WorkoutRoutine>,
     #[serde(default)]
     exercises: Vec<WorkoutExercise>,
+    /// Which of them the owner was at when something was last tracked, counted from 0.
+    #[serde(default)]
+    at: usize,
 }
 
 impl Workout {
@@ -220,6 +223,7 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
         tracked: None,
         routine,
         exercises,
+        at: 0,
     });
 }
 
@@ -230,6 +234,7 @@ pub(crate) fn save(state: &mut State, saved: RunningWorkout, now: &Zoned) {
         && running.exercises != saved.exercises
     {
         running.exercises = saved.exercises;
+        running.at = saved.at;
         running.tracked = Some(now.timestamp());
     }
 }
@@ -265,6 +270,7 @@ pub struct RunningWorkout {
     pub day: Date,
     pub(crate) ends_at: Timestamp,
     routine: Option<WorkoutRoutine>,
+    at: usize,
     /// In the order in which the owner does them. Without a Routine there are none.
     pub exercises: Vec<WorkoutExercise>,
 }
@@ -275,23 +281,45 @@ impl RunningWorkout {
         self.routine.as_ref().map(|it| it.name.as_str())
     }
 
-    /// Which exercise it goes on with, counted from 0. `None` once there is nothing left to
-    /// track.
-    pub fn current_at(&self) -> Option<usize> {
-        self.exercises.iter().position(|it| it.next_at().is_some())
+    /// Which exercise the owner is at, counted from 0.
+    pub fn current_at(&self) -> usize {
+        self.at
     }
 
+    /// `None` only without a Routine.
     pub fn current(&self) -> Option<&WorkoutExercise> {
-        self.exercises.get(self.current_at()?)
+        self.exercises.get(self.at)
     }
 
-    /// The same with the next set done.
+    /// The same at another exercise, if there is one.
+    #[must_use]
+    pub fn go_to(&self, at: usize) -> Self {
+        let mut workout = self.clone();
+        if at < workout.exercises.len() {
+            workout.at = at;
+        }
+        workout
+    }
+
+    /// Which exercise still has a set to do: the current one, or else the first after it, or else
+    /// the first of all. `None` once there is nothing left to track.
+    pub fn next_open(&self) -> Option<usize> {
+        let count = self.exercises.len();
+        let mut in_order = (self.at..count).chain(0..self.at.min(count));
+        in_order.find(|at| self.exercises[*at].next_at().is_some())
+    }
+
+    /// The same with the next set of the current exercise done. After its last one it is at the
+    /// next that is open.
     #[must_use]
     pub fn with_set(&self, set: TrackedSet) -> Self {
         let mut workout = self.clone();
-        let mut open = workout.exercises.iter_mut().flat_map(|it| &mut it.sets);
-        if let Some(next) = open.find(|it| it.is_none()) {
-            *next = Some(set);
+        let current = workout.exercises.get_mut(self.at);
+        if let Some(current) = current
+            && let Some(at) = current.next_at()
+        {
+            current.sets[at] = Some(set);
+            workout.at = workout.next_open().unwrap_or(self.at);
         }
         workout
     }
@@ -304,6 +332,7 @@ pub(crate) fn shown(state: &State) -> Option<RunningWorkout> {
         day: running.day,
         ends_at: running.ends_at(),
         routine: running.routine.clone(),
+        at: running.at,
         exercises: running.exercises.clone(),
     })
 }

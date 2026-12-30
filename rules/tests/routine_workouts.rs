@@ -216,8 +216,9 @@ fn each_set_is_filled_in_from_the_routine_and_leads_to_the_next() {
     mavie.owner(AT, start_with(1, &with(1, &exercises)));
 
     let mut seen = Vec::new();
-    while let Some(current) = running(&mavie, AT).current() {
-        let set = current.next_set().unwrap();
+    while let workout = running(&mavie, AT)
+        && let Some((current, set)) = workout.current().and_then(|it| Some((it, it.next_set()?)))
+    {
         let (done, all) = (current.count_done(), current.sets.len());
         seen.push((
             current.exercise.clone(),
@@ -338,6 +339,76 @@ fn without_a_routine_there_is_nothing_to_track() {
     assert_eq!(workout.current(), None);
     assert_eq!(workout.exercises, []);
     assert_eq!(workout.routine_name(), None);
+}
+
+// Jumping around
+
+/// Three exercises, called "1", with two sets, two sets and one.
+fn three() -> Routine {
+    let twice = Repetitions {
+        sets: 2,
+        repetitions: 12,
+    };
+    let all = [
+        (LegPress, twice),
+        (Plank, TWICE_40_SECONDS),
+        (Treadmill, Minutes(10)),
+    ];
+    with(1, &all)
+}
+
+#[test]
+fn it_goes_on_from_the_exercise_that_the_owner_went_to() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &three()));
+    assert_eq!(running(&mavie, AT).current_at(), 0);
+
+    let there = running(&mavie, AT).go_to(1).with_set(count(45));
+    mavie.owner(AT, SaveWorkout(there));
+    // It is kept, so that it holds after the phone closed the app too.
+    let workout = running(&mavie, AT);
+    assert_eq!(workout.current_at(), 1);
+    assert_eq!(
+        tracked(&workout),
+        [vec![None; 2], vec![Some(45), None], vec![None]]
+    );
+
+    // After its last set comes the next in order that is open, and after the last one what was
+    // left before.
+    let mut seen = Vec::new();
+    while let workout = running(&mavie, AT)
+        && workout.next_open().is_some()
+    {
+        do_set(&mut mavie, AT);
+        seen.push(running(&mavie, AT).current_at());
+    }
+    assert_eq!(seen, [2, 0, 0, 0]);
+}
+
+#[test]
+fn one_that_is_done_leads_on_to_what_is_open() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &three()));
+    let minutes = running(&mavie, AT).go_to(2).with_set(count(10));
+    // Looking at it once more leads where its last set did.
+    let back = minutes.go_to(2);
+    assert_eq!(back.current().unwrap().next_set(), None);
+    assert_eq!(back.next_open(), Some(0));
+    // There is nothing to mark there.
+    assert_eq!(back.with_set(count(9)), back);
+
+    let first = back.go_to(0).with_set(count(12));
+    assert_eq!(first.next_open(), Some(0));
+    assert_eq!(first.with_set(count(12)).current_at(), 1);
+    let all = first.with_set(count(12));
+    let all = all.with_set(count(40)).with_set(count(40));
+    assert_eq!((all.current_at(), all.next_open()), (1, None));
+
+    // There is no further than the last, and nothing to go to without a Routine.
+    assert_eq!(all.go_to(3), all);
+    mavie.owner(AT, DiscardWorkout(WorkoutId(1)));
+    mavie.owner(AT, start(2));
+    assert_eq!(running(&mavie, AT).next_open(), None);
 }
 
 // Last time
