@@ -196,7 +196,7 @@ pub fn BannerAction(
     }
 }
 
-const MAIN_ACTION: &str = "pressable grid min-h-14.5 w-full place-items-center rounded-full bg-action px-6 py-2 text-center text-button text-on-action";
+const MAIN_ACTION: &str = "pressable grid min-h-14.5 w-full place-items-center rounded-full bg-action px-6 py-2 text-center text-button text-balance text-on-action";
 
 /// The one thing a screen is for. At most one per screen.
 #[component]

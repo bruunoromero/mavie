@@ -219,7 +219,9 @@ fn Root() -> impl IntoView {
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in, of allowing notifications, of typing or of a setting.
-        let is_typing = is_writing.get() | changes.is_unfinished() | is_picking.get();
+        let is_changing_set = screen.with(|screen| changed_set.is_waiting(screen.as_ref()));
+        let is_typing =
+            is_writing.get() | changes.is_unfinished() | is_picking.get() | is_changing_set;
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             reload_by_itself(backend.opening.get_value() == Opening::Told);
         }

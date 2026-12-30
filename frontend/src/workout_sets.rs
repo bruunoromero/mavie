@@ -2,13 +2,14 @@
 
 use crate::{
     app::Backend,
+    clock::now,
     components::{Dock, Icon, IconButton, MainAction},
     exercises::{exercise_name, unit},
     i18n::*,
     page_frame::PAGE_TITLE_ID,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, RunningWorkout, Step, TrackedSet, WorkoutExercise, WorkoutId};
+use mavie_rules::{Action, RunningWorkout, Screen, Step, TrackedSet, WorkoutExercise, WorkoutId};
 
 /// The numbers of the set that the owner is at, once they changed any. It outlives the page, so
 /// that a look at the home loses nothing.
@@ -21,6 +22,14 @@ type SetPlace = (WorkoutId, usize, usize);
 impl ChangedSet {
     pub fn new() -> Self {
         Self(RwSignal::new(None))
+    }
+
+    /// Whether a reload would lose a number, because its set isn't done yet.
+    pub fn is_waiting(self, screen: Option<&Screen>) -> bool {
+        let changed = self.0.get().map(|(place, _)| place);
+        let workout = screen.and_then(|screen| screen.workout(&now()));
+        let next = workout.and_then(|it| Shown::new(it, self)?.next);
+        changed.is_some() && next.map(|(place, _)| place) == changed
     }
 
     /// What was changed for `place`, and for no other.
@@ -131,7 +140,7 @@ pub fn WorkoutSets(
                     {name}
                 </h1>
             </div>
-            <div class="flex flex-wrap justify-center gap-2.5 empty:hidden" aria-hidden="true">
+            <div class="flex flex-wrap justify-center gap-2 empty:hidden" aria-hidden="true">
                 {circles}
             </div>
             <p role="status" class="sr-only">
@@ -141,7 +150,7 @@ pub fn WorkoutSets(
                 when=move || has_next.get()
                 fallback=move || {
                     view! {
-                        <p class="text-title">{t_string!(i18n, workout.exercise_done)} "!"</p>
+                        <p class="text-title">{t_string!(i18n, workout.all_done)}</p>
                     }
                 }
             >
@@ -218,14 +227,19 @@ fn Number(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
     let less = Signal::derive(move || t_string!(i18n, workout.less, part = words(0)));
     let more = Signal::derive(move || t_string!(i18n, workout.more, part = words(0)));
     view! {
-        <div class="grid min-h-31 grid-cols-[auto_1fr_auto] items-center gap-2 rounded-half-sheet bg-card px-4 py-2">
-            {button(Icon::Minus, Step::Less, less)} <output class="min-w-0">
-                <span class="block text-number tabular-nums">{count}</span>
-                " "
-                <span class="block text-body opacity-80">
-                    {move || count.get().map(words)}
-                </span>
-            </output> {button(Icon::Plus, Step::More, more)}
+        <div class="@container rounded-half-sheet bg-card px-4 py-2">
+            // With large text the number stands above the buttons.
+            <div class="grid min-h-27 grid-cols-[auto_1fr_auto] items-center gap-2">
+                {button(Icon::Minus, Step::Less, less)}
+                <output class="min-w-0 @max-[17rem]:order-first @max-[17rem]:col-span-3">
+                    <span class="block text-number tabular-nums">{count}</span>
+                    " "
+                    <span class="block text-body opacity-80">
+                        {move || count.get().map(words)}
+                    </span>
+                </output>
+                <span class="col-start-3">{button(Icon::Plus, Step::More, more)}</span>
+            </div>
         </div>
     }
 }

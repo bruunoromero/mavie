@@ -3,6 +3,20 @@ import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, movingAt, test } from "./mavie.
 
 const RUNNING = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T17:00:00Z", day_ends: "2026-12-26T07:00:00Z", finished: null }] };
 
+const repetitions = (sets, repetitions) => ({ repetitions: { sets, repetitions } });
+const seconds = (sets, seconds) => ({ seconds: { sets, seconds } });
+const PLAN = [
+  {
+    id: 1,
+    name: "Ficha A",
+    exercises: [
+      { exercise: "machine_shoulder_press", amount: repetitions(2, 10) },
+      { exercise: "plank", amount: seconds(10, 300) },
+    ],
+  },
+  { id: 2, name: "Ficha B", exercises: [{ exercise: "push_up", amount: repetitions(2, 1) }, { exercise: "treadmill", amount: { minutes: 10 } }] },
+];
+
 test("one goes from the home to its celebration, also over a reload", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("outside") });
   const page = await mavie.open();
@@ -146,4 +160,101 @@ test("the sheet and the page fit the smallest iPhone with normal and large text"
     await mavie.fits();
     await expect(mavie.button("Terminar")).toBeInViewport({ ratio: 0.99 });
   }
+});
+
+test("a whole one goes by its Ficha, set by set, also over the home and a reload", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.says("Treino de hoje");
+  await mavie.offers(["Começar Ficha A", "Ficha B", "Só me mexer, sem ficha", "Já me mexi"]);
+  await mavie.tap("Ficha B");
+  await mavie.says("Flexão de braço");
+  await mavie.pageRests();
+  const number = mavie.main.locator("output");
+  await expect(number).toHaveText("1 repetição");
+  // No less than one.
+  await expect(mavie.button("Menos repetições")).toHaveAttribute("aria-disabled", "true");
+  await mavie.tap("Mais repetições");
+  await mavie.tap("Mais repetições");
+  await expect(number).toHaveText("3 repetições");
+
+  // What was changed is still there after a look at the home, and only for its set.
+  await mavie.tap("Voltar ao início");
+  await mavie.isHome();
+  await expect(mavie.main.getByText("Ficha B. Está tudo guardado.", { exact: true })).toBeVisible();
+  await mavie.tap("Continuar");
+  await mavie.pageRests();
+  await expect(number).toHaveText("3 repetições");
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  await expect(number).toHaveText("1 repetição");
+
+  await page.reload();
+  await mavie.says("Flexão de braço");
+  await mavie.pageRests();
+  await mavie.tap("Série 2 feita");
+  await mavie.says("Esteira");
+  await expect(number).toHaveText("10 minutos");
+  await expect(mavie.button("Terminar")).toBeVisible();
+  await mavie.tap("Feito");
+  await mavie.tap("Terminar treino");
+  await expect(page.locator("[data-celebration]")).toHaveCount(1);
+  await mavie.isHome();
+  const { workouts, check_ins, workout_plan } = await mavie.state();
+  expect(workouts[0].exercises.map((it) => it.sets.map(({ count }) => count))).toEqual([[3, 1], [10]]);
+  expect(check_ins).toMatchObject([{ day: FRIDAY }]);
+  expect(workout_plan).toEqual(PLAN);
+});
+
+test("a set that isn't saved is not shown as done, and can be tapped again", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  await mavie.tap("Mais repetições");
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.main.getByRole("alert").filter({ hasText: "Não consegui salvar." })).toBeVisible();
+  await expect(mavie.main.locator("output")).toHaveText("11 repetições");
+  await page.unroute("**/api/actions");
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  // Going home early is as fine.
+  await mavie.tap("Terminar");
+  await mavie.isHome();
+  await expect(mavie.button("Desfazer")).toBeVisible();
+  const { workouts } = await mavie.state();
+  expect(workouts[0].exercises[0].sets).toEqual([{ count: 11 }, null]);
+});
+
+test("a Ficha fits the smallest iPhone with normal and large text", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.open();
+  await mavie.tap("Começar");
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    await mavie.fits();
+  }
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  const goesOver = () =>
+    mavie.main.evaluate((main) => [...main.querySelectorAll("*")].some((it) => it.scrollWidth > it.clientWidth + 1 && it.clientWidth > 1));
+  const sweep = async (button) => {
+    for (const textSize of TEXT_SIZES) {
+      await mavie.useSmallestPhone(textSize);
+      await mavie.fits();
+      expect(await goesOver(), textSize).toBe(false);
+      await expect(mavie.button("Terminar")).toBeInViewport({ ratio: 0.99 });
+      await expect(mavie.button(button)).toBeInViewport({ ratio: 0.99 });
+    }
+  };
+  await sweep("Série 1 feita");
+  await mavie.tap("Série 1 feita");
+  await mavie.tap("Série 2 feita");
+  await mavie.says("Prancha");
+  await sweep("Série 1 feita");
 });
