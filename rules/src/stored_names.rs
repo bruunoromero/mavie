@@ -70,8 +70,8 @@ fn move_changed(state: &mut Map<String, Value>) {
         own.remove("nudge_on_the_way");
         own.remove("nudge_tiny_version");
     }
-    // Mavie proposed more than this.
-    let is_gone = |proposed: &Value| proposed["proposal"] != "two_days";
+    // Mavie proposed other things once.
+    let is_gone = |it: &Value| it["proposal"] != "two_days" && it["proposal"] != "workout_plan";
     if state.get("proposed").is_some_and(is_gone) {
         state.remove("proposed");
     }

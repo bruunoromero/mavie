@@ -249,6 +249,11 @@ impl WorkoutPlan {
         &self.0
     }
 
+    /// Whether there is one that isn't for hard days.
+    pub(crate) fn has_turns(&self) -> bool {
+        self.in_turn().next().is_some()
+    }
+
     /// Those that take turns, in order.
     fn in_turn(&self) -> impl Iterator<Item = &Routine> {
         self.0.iter().filter(|it| !it.is_tiny)
