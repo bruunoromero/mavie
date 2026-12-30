@@ -2,22 +2,21 @@
 import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
-const tiny = { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z", is_tiny: true } };
+const tiny = { ...slot("lunch"), tiny: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } };
 const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
   ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"], ["Hoje é diferente", "Já comecei"]],
   ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje é diferente"]],
-  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já quero ir"], ["Já quero ir", "Cheguei"]],
-  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Tô indo", "Não dá agora"], ["Tô indo", "Cheguei"]],
-  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Tô indo", "Não dá agora"]],
-  ["on the way", `${FRIDAY} 14:00`, { ...slot("lunch"), set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } }, "Me avisa quando chegar.", ["Cheguei", "Não dá agora"], ["Cheguei"]],
+  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já comecei"], ["Já comecei"]],
+  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Comecei", "Não dá agora"], ["Comecei"]],
+  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Comecei", "Não dá agora"]],
   ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Comecei"], ["Comecei"]],
   ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Comecei", "Hoje é diferente"], ["Comecei"]],
   ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"], ["Comecei"]],
   ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"], ["Já comecei"]],
   ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"], ["Já comecei"]],
-  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já posso ir"], ["Já posso ir", "Cheguei"]],
+  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já comecei"], ["Já comecei"]],
   ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"], ["Comecei"]],
   ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
 ];

@@ -1,4 +1,4 @@
-// The Tiny Version: one suggestion of something smaller, in place of the way there.
+// The Tiny Version: one suggestion of something smaller.
 import { AFTER_WORK, ENOUGH, EPISODE_OR_AT_HOME, FRIDAY, SMALLER, expect, movingAt, test } from "./mavie.mjs";
 
 /** What the home shows below the title. The tests of the rules have all choices of places. */
@@ -30,24 +30,15 @@ test("something smaller is one tap, saved at once, and ends in a check-in", asyn
   await mavie.suggests(EPISODE_OR_AT_HOME);
 });
 
-test("it can be taken back to the step where the owner was", async ({ mavie }) => {
+test("it can be taken back", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   await mavie.shrink();
+  await page.reload();
   await mavie.tap("Voltar");
   await mavie.says("Está quase na hora!");
-  await mavie.offers(["Tô indo", "Não dá agora"]);
-  await expect.poll(async () => (await mavie.state()).set_off).toBeNull();
-
-  await mavie.tap("Tô indo");
-  await mavie.shrink();
-  await page.reload();
-  await mavie.tap("Voltar");
-  await mavie.says("Me avisa quando chegar.");
-  await page.reload();
-  await mavie.says("Me avisa quando chegar.");
-  await mavie.tap("Cheguei");
-  await expect(mavie.button("Desfazer")).toBeVisible();
+  await mavie.offers(["Comecei", "Não dá agora"]);
+  await expect.poll(async () => (await mavie.state()).tiny).toBeNull();
 });
 
 test("neither way is shown as taken if it isn't saved", async ({ mavie }) => {
@@ -71,7 +62,7 @@ test("neither way is shown as taken if it isn't saved", async ({ mavie }) => {
   await mavie.says("Está quase na hora!");
 });
 
-test("VoiceOver hears the suggestion, and the step that the way back leads to", async ({ mavie }) => {
+test("VoiceOver hears the suggestion, and what the way back leads to", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   await mavie.shrink();
@@ -82,7 +73,7 @@ test("VoiceOver hears the suggestion, and the step that the way back leads to", 
 });
 
 test("the suggestion names only places that are ticked", async ({ mavie }) => {
-  const small = { ...AFTER_WORK, set_off: { day: FRIDAY, at: "2026-12-25T21:50:00Z", is_tiny: true } };
+  const small = { ...AFTER_WORK, tiny: { day: FRIDAY, at: "2026-12-25T21:50:00Z" } };
   let page;
   for (const [words, ...places] of [SUGGESTIONS[0], SUGGESTIONS[6]]) {
     await mavie.setUp(`${FRIDAY} 18:55`, { ...small, ...movingAt(...places) });

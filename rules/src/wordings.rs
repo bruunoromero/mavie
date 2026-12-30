@@ -24,7 +24,7 @@ impl Message {
             | Self::WaterAfternoon
             | Self::WaterEvening => 3,
             Self::Weekly | Self::NudgeTinyVersion | Self::Meals => 4,
-            Self::Question | Self::NudgeFirst | Self::NudgeOnTheWay | Self::Comeback => 5,
+            Self::Question | Self::NudgeFirst | Self::Comeback => 5,
             Self::NudgeBefore | Self::NudgeComeback => 6,
             Self::NudgeLast => 7,
             Self::NudgeAfter => 8,
@@ -35,13 +35,13 @@ impl Message {
     /// its words, also by those that a note stands in for. Every message has one that names none.
     fn fits(self, wording: u8, places: MovementPlaces) -> bool {
         match (self, wording) {
-            (Self::NudgeAfter, 4) | (Self::NudgeOnTheWay, 2) => places.has(Gym),
+            (Self::NudgeAfter, 4) => places.has(Gym),
             (Self::Comeback, 2) | (Self::NudgeComeback | Self::NudgeLast, 3) => {
                 places.has(Treadmill)
             }
             (Self::Comeback, 3) | (Self::NudgeComeback, 2) => places.has(Home),
             (Self::NudgeAfter, 8)
-            | (Self::NudgeOnTheWay | Self::Comeback, 5)
+            | (Self::Comeback, 5)
             | (Self::NudgeComeback, 6)
             | (Self::NudgeLast, 7) => places.has(Outside),
             // An episode or ten minutes, so there must be both.

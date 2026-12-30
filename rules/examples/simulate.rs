@@ -178,6 +178,9 @@ struct Owner {
     /// Whether they ever say that they aren't feeling well, which only the version before
     /// Milestone 12 knows. It then sent nothing about water and meals either.
     was_unwell: bool,
+    /// Whether they ever say that they are on their way, which only the version before Milestone 13
+    /// knows. It then called later, in other words, and sent nothing about water.
+    sets_off: bool,
     /// The step before which a newer version takes over from the one it is compared with.
     updates_before: usize,
 }
@@ -193,6 +196,7 @@ impl Owner {
         let goes_away = dice.percent(30);
         // They have a phone, use the app all the same, and hardly ever say a word about Movement.
         let ignores = dice.percent(30);
+        let sets_off = dice.percent(50);
         // Some stay for months, for what needs that. They do less, or few of their weeks would
         // count for the Target Review.
         let stays = dice.percent(20);
@@ -236,6 +240,7 @@ impl Owner {
                 match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
                     // Before Milestone 12, that left out the week too.
                     Doing::Action(it) if stays && it == UNWELL && dice.percent(80) => Doing::Opened,
+                    Doing::Action(it) if !sets_off && it == SET_OFF => Doing::Opened,
                     doing => doing,
                 }
             };
@@ -282,11 +287,15 @@ impl Owner {
         } else {
             0
         };
-        let was_unwell = |step: &Step| matches!(&step.doing, Doing::Action(it) if it == UNWELL);
+        let ever = |action: &str| {
+            let is_it = |step: &Step| matches!(&step.doing, Doing::Action(it) if it == action);
+            steps.iter().any(is_it)
+        };
         Self {
             seed,
             alarms,
-            was_unwell: steps.iter().any(was_unwell),
+            was_unwell: ever(UNWELL),
+            sets_off: ever(SET_OFF),
             steps,
             sets,
             goes_away,
@@ -517,7 +526,7 @@ impl Doing {
             28..=30 => json!({ "answer": "skip" }),
             31..=34 => json!(UNWELL),
             35..=38 => json!("take_back_skip"),
-            39..=43 | 59..=64 => json!("set_off"),
+            39..=43 | 59..=64 => json!(SET_OFF),
             44..=46 => shrink(),
             47..=58 => later(),
             65..=68 => {
@@ -1145,7 +1154,6 @@ impl<'a> Life<'a> {
             "checked_in",
             "answer",
             "back_on",
-            "set_off",
             "is_tiny",
             "bottles",
             "meal_answer",
@@ -1445,12 +1453,16 @@ fn without_wording(push: &Push) -> String {
     format!("{} opens {:?} note {:?}", name(push), push.opens, push.note)
 }
 
-// What follows knows the names from before Milestones 11 and 12 as well, so that `npm run simulate`
-// can compare with them. Once Milestone 12 is online, only the new ones are needed.
+// What follows knows the names from before Milestones 11, 12 and 13 as well, so that
+// `npm run simulate` can compare with them. Once Milestone 13 is online, only the new ones are
+// needed.
 
 /// "Não estou bem", of which the version before Milestone 12 stored each day. Later ones take it as
 /// a use of the app.
 const UNWELL: &str = "rest";
+/// "Tô indo", of which the version before Milestone 13 stored that of the last day. Later ones take
+/// it as a use of the app.
+const SET_OFF: &str = "set_off";
 
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
@@ -1496,10 +1508,10 @@ fn compare(owner: &Owner, old: &[(String, String)], new: &Record, totals: &mut T
     let set = |record: &[(String, String)]| record.iter().cloned().collect::<BTreeSet<_>>();
     let (old, new) = (set(old), set(new));
     totals.count("owners compared");
-    let who = if owner.was_unwell {
-        ", of who was unwell"
-    } else {
-        ""
+    let who = match (owner.was_unwell, owner.sets_off) {
+        (_, true) => ", of who had set off",
+        (true, _) => ", of who was unwell",
+        _ => "",
     };
     for (which, one, other) in [("only before", &old, &new), ("only now", &new, &old)] {
         for (kind, line) in one.difference(other) {

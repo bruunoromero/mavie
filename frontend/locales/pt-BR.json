@@ -103,14 +103,10 @@
     "skipped_lead": "Amanhã é outro dia.",
     "take_back": "Mudei de ideia"
   },
-  "launch": {
+  "time_to_move": {
     "almost_time": "Está quase na hora!",
     "time": "Chegou a nossa hora!",
     "get_up": "Levanta, calça o tênis e vem.",
-    "set_off": "Tô indo",
-    "set_off_early": "Já quero ir",
-    "on_the_way": "Me avisa quando chegar.",
-    "arrived": "Cheguei",
     "cannot_now": "Não dá agora",
     "no_problem": "Sem problema.",
     "what_instead": "O que fica melhor?",
@@ -123,8 +119,7 @@
     "back": "Voltar",
     "agreed": "Combinado!",
     "calls_again": "Volto às {{ time }}.",
-    "tell_me": "Quando der, me avisa aqui.",
-    "can_go": "Já posso ir"
+    "tell_me": "Quando der, me avisa aqui."
   },
   "tiny": {
     "enough": "10 minutos bastam.",
@@ -473,28 +468,6 @@
       "wording_8": {
         "title": "Vamos dar uma volta?",
         "body": "É só abrir a porta e andar."
-      }
-    },
-    "nudge_on_the_way": {
-      "wording_1": {
-        "title": "E aí, chegou?",
-        "body": "Me avisa com um toque."
-      },
-      "wording_2": {
-        "title": "Já está na academia?",
-        "body": "Toca aqui quando chegar."
-      },
-      "wording_3": {
-        "title": "Tudo certo no caminho?",
-        "body": "Me conta quando chegar."
-      },
-      "wording_4": {
-        "title": "Já está por lá?",
-        "body": "Um toque e a gente comemora."
-      },
-      "wording_5": {
-        "title": "Já está lá fora?",
-        "body": "Um toque e já conta."
       }
     },
     "nudge_tiny_version": {

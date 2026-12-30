@@ -4,13 +4,13 @@ use crate::common;
 
 use common::{Mavie, all_choices, moving_at, pick};
 use mavie_rules::{
-    Action::{CheckIn, Set, SetOff, Shrink, UndoCheckIn},
+    Action::{CheckIn, Set, Shrink, UndoCheckIn},
     Clash::NoPlaceLeft,
     Habit::Movement,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     MovementSlot::Lunch,
     Setting,
-    Situation::{OnTheWay, Tiny},
+    Situation::Tiny,
     TinyVersion::{
         AtGym, AtHome, AtHomeOrOutside, EpisodeOrAtHome, EpisodeOrOutside, Outdoors,
         TreadmillEpisode,
@@ -131,45 +131,26 @@ fn a_place_switched_off_meanwhile_is_no_longer_named() {
 
 #[test]
 fn a_change_sends_nothing_and_ends_nothing_that_has_begun() {
-    for step in [Shrink, SetOff] {
-        for choice in all_choices() {
-            let mut mavie = Mavie::new();
-            mavie.owner("2026-12-25 12:00", pick(Lunch));
-            let before = mavie.owner("2026-12-25 12:50", step.clone());
-            let step_shown = mavie.situation("2026-12-25 12:50");
-
-            for place in MovementPlace::ALL {
-                let is_on = choice.contains(&place);
-                let set = Set(Setting::MovementPlace { place, is_on });
-                // Also when a nudge is due whose alarm is late.
-                let after = mavie.clone().owner("2026-12-25 13:01", set.clone());
-                assert_eq!(after.pushes, []);
-                let after = mavie.owner("2026-12-25 12:55", set);
-                assert_eq!(after.pushes, []);
-                assert_eq!(after.next_wake, before.next_wake);
-            }
-
-            assert_eq!(mavie.situation("2026-12-25 12:55"), step_shown);
-            mavie.owner("2026-12-25 12:56", CheckIn(Movement));
-            mavie.owner("2026-12-25 12:57", UndoCheckIn(Movement));
-            assert_eq!(mavie.situation("2026-12-25 12:57"), step_shown);
-        }
-    }
-}
-
-#[test]
-fn the_way_there_leads_to_the_gym_if_it_can_then_outside_and_else_stays_at_home() {
     for choice in all_choices() {
-        let expected = match () {
-            () if choice.contains(&Gym) || choice.contains(&Treadmill) => Gym,
-            () if choice.contains(&Outside) => Outside,
-            () => Home,
-        };
-        let mut mavie = moving_at(&choice);
-        mavie.owner("2026-12-25 13:00", SetOff);
-        assert_eq!(mavie.situation("2026-12-25 13:00"), OnTheWay);
-        let screen = mavie.screen("2026-12-25 13:00");
-        assert_eq!(screen.way_leads_to(), expected, "{choice:?}");
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-25 12:00", pick(Lunch));
+        let before = mavie.owner("2026-12-25 12:50", Shrink);
+
+        for place in MovementPlace::ALL {
+            let is_on = choice.contains(&place);
+            let set = Set(Setting::MovementPlace { place, is_on });
+            // Also when a nudge is due whose alarm is late.
+            let after = mavie.clone().owner("2026-12-25 13:01", set.clone());
+            assert_eq!(after.pushes, []);
+            let after = mavie.owner("2026-12-25 12:55", set);
+            assert_eq!(after.pushes, []);
+            assert_eq!(after.next_wake, before.next_wake);
+        }
+
+        assert_eq!(mavie.situation("2026-12-25 12:55"), Tiny);
+        mavie.owner("2026-12-25 12:56", CheckIn(Movement));
+        mavie.owner("2026-12-25 12:57", UndoCheckIn(Movement));
+        assert_eq!(mavie.situation("2026-12-25 12:57"), Tiny);
     }
 }
 

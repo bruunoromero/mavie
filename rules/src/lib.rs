@@ -17,7 +17,6 @@ mod fuel;
 mod giving_way;
 mod in_bloom;
 mod later;
-mod launch_sequence;
 mod meal_push;
 mod meals;
 mod morning_push;
@@ -62,7 +61,6 @@ use jiff::{
     civil::{Date, DateTime},
 };
 use later::Later;
-use launch_sequence::SetOff;
 use meal_push::MealPush;
 use meals::Meals;
 pub use meals::{MealAnswer, MealView, WayToMeals};
@@ -85,6 +83,7 @@ pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
 pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
+use tiny_version::Shrunk;
 pub use tiny_version::TinyVersion;
 use vacation::Vacations;
 pub use water::BottleResponse;
@@ -118,16 +117,13 @@ pub enum Action {
     Answer(Answer),
     /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,
-    /// Says that the owner is on their way, which is the second step of the Launch Sequence.
-    /// It also starts the sequence before its time.
-    SetOff,
-    /// Says that it is to be something smaller today: a Tiny Version, which takes the place of the
-    /// second step, and stands and ends as that does.
+    /// Says that it is to be something smaller today: a Tiny Version, which stands until the day
+    /// ends or the owner says something else.
     Shrink,
     /// Takes that back, which leads to the step where the owner was before.
     TakeBackShrink,
     /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
-    /// wait for half an hour, and the Launch Sequence is then at its first step.
+    /// wait for half an hour, and then it is time.
     Later,
     /// Says how the owner ate today. It does nothing if `day` is over, and it is no check-in for
     /// Movement.
@@ -205,7 +201,7 @@ pub struct State {
     /// When the owner last took back "not today", by the phone's clock.
     skip_taken_back: Option<DateTime>,
     answers: Answers,
-    set_off: Option<SetOff>,
+    tiny: Option<Shrunk>,
     later: Option<Later>,
     /// What a slot that the owner moved today left behind.
     set_aside: SetAside,
@@ -301,14 +297,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             days::set(&mut state, day, kind, now);
         }
         Event::Owner(Action::Answer(answer)) => {
-            launch_sequence::answered(&mut state, answer, now);
-            state.answers.set(day_of(now), answer);
+            question::answer(&mut state, answer, now);
         }
-        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
-        Event::Owner(Action::Shrink) => launch_sequence::shrink(&mut state, now),
-        Event::Owner(Action::TakeBackShrink) => {
-            launch_sequence::take_back_shrink(&mut state, now);
-        }
+        Event::Owner(Action::Shrink) => tiny_version::shrink(&mut state, now),
+        Event::Owner(Action::TakeBackShrink) => tiny_version::take_back_shrink(&mut state, now),
         Event::Owner(Action::Later) => later::start(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => skip::take_back(&mut state, now),
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),

@@ -9,12 +9,11 @@ use mavie_rules::{MovementPlace, Sky};
 pub enum Place {
     #[default]
     Hill,
-    /// Where the owner is going, with shoes on. Also for a Tiny Version there or on the treadmill.
+    /// With shoes on, for a Tiny Version there or on the treadmill.
     Gym,
     /// The same, in the open.
     Trail,
-    /// At home, on a mat, where ten minutes are enough. Also for the way there, if the owner
-    /// moves nowhere else.
+    /// At home, on a mat, where ten minutes are enough.
     Mat,
     /// Where Mavie spends a Vacation, with sunglasses on while they are awake.
     Beach,

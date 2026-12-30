@@ -4,7 +4,7 @@ use crate::common;
 
 use common::{Mavie, ate, sent_on, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, SetOff},
+    Action::{self, CheckIn, Later, Shrink},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
@@ -111,7 +111,7 @@ fn ending_a_later_leaves_it_where_that_moved_it() {
     let office = [("21:40", Later), ("21:41", set_day(FRIDAY, Office))];
     let ended = |at| {
         let mut steps = office.to_vec();
-        steps.push((at, SetOff));
+        steps.push((at, Shrink));
         friday(&steps)
     };
     assert_eq!(ended("22:05").as_deref(), Some("22:10"));
@@ -148,7 +148,7 @@ fn what_no_longer_keeps_it_away_doesnt_lose_it() {
 #[test]
 fn a_second_later_moves_it_again() {
     // Mavie calls for Movement at 22:36.
-    let steps = [("21:40", Later), ("22:05", SetOff), ("22:06", Later)];
+    let steps = [("21:40", Later), ("22:05", Shrink), ("22:06", Later)];
     assert_eq!(friday(&steps).as_deref(), Some("23:06"));
 }
 

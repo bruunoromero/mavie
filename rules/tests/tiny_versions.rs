@@ -1,26 +1,24 @@
-//! "Something smaller", in place of the way there, and the way back from it. What Mavie suggests
+//! "Something smaller", and the way back from it. What Mavie suggests
 //! then is in `movement_places.rs`.
 
 use crate::common;
 
 use common::{Mavie, answer, pick, set_day, write_fuel};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, SetOff, Shrink, TakeBackShrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Shrink, TakeBackShrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::AlarmFired,
     Habit::Movement,
-    Message::{
-        self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeOnTheWay, NudgeTinyVersion,
-    },
+    Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeTinyVersion},
     MovementSlot::{AfterWork, Lunch},
-    Situation::{self, GetUp, OfficeDay, OnTheWay, Planned, Question, Skipped, Started, Tiny},
+    Situation::{self, GetUp, OfficeDay, Planned, Question, Skipped, Started, Tiny},
 };
 
 // The 25th is a Friday, a Home Day.
 
-/// Mavie at 13:00 on that day, at the first step for lunch.
-fn at_the_first_step() -> Mavie {
+/// Mavie at 13:00 on that day, when it is time for lunch.
+fn at_lunch() -> Mavie {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 09:00", pick(Lunch));
     mavie
@@ -28,7 +26,7 @@ fn at_the_first_step() -> Mavie {
 
 /// What is shown at 13:10 when the owner chose something smaller at 13:00 and did this since.
 fn tiny_and_then(actions: &[&Action]) -> Situation {
-    let mut mavie = at_the_first_step();
+    let mut mavie = at_lunch();
     mavie.owner("2026-12-25 13:00", Shrink);
     for action in actions {
         mavie.owner("2026-12-25 13:10", (*action).clone());
@@ -37,27 +35,24 @@ fn tiny_and_then(actions: &[&Action]) -> Situation {
 }
 
 #[test]
-fn it_follows_from_both_steps_and_then_only_needs_the_check_in() {
-    for was_on_the_way in [false, true] {
-        let mut mavie = at_the_first_step();
-        if was_on_the_way {
-            mavie.owner("2026-12-25 12:58", SetOff);
-        }
+fn it_only_needs_the_check_in() {
+    let mut mavie = at_lunch();
 
-        mavie.owner("2026-12-25 13:00", Shrink);
-        assert_eq!(mavie.situation("2026-12-25 13:00"), Tiny);
-        assert!(!mavie.screen("2026-12-25 13:00").checked_in);
+    mavie.owner("2026-12-25 13:00", Shrink);
+    assert_eq!(mavie.situation("2026-12-25 13:00"), Tiny);
+    assert!(!mavie.screen("2026-12-25 13:00").checked_in);
 
-        mavie.owner("2026-12-25 13:05", CheckIn(Movement));
-        assert_eq!(mavie.situation("2026-12-25 13:05"), Started);
-    }
+    mavie.owner("2026-12-25 13:05", CheckIn(Movement));
+    assert_eq!(mavie.situation("2026-12-25 13:05"), Started);
 }
 
 #[test]
 fn it_counts_exactly_like_a_full_session() {
-    let checked_in = |step: Action| {
-        let mut mavie = at_the_first_step();
-        mavie.owner("2026-12-25 13:00", step);
+    let checked_in = |before: &[Action]| {
+        let mut mavie = at_lunch();
+        for action in before {
+            mavie.owner("2026-12-25 13:00", action.clone());
+        }
         let after = mavie.owner("2026-12-25 13:05", CheckIn(Movement));
         let screen = mavie.screen("2026-12-25 13:05");
         let nudges = mavie.nudges_of("2026-12-25", after);
@@ -69,15 +64,15 @@ fn it_counts_exactly_like_a_full_session() {
         )
     };
 
-    let full = checked_in(SetOff);
+    let full = checked_in(&[]);
 
     assert_eq!(full.1, [true, false, false]);
-    assert_eq!(checked_in(Shrink), full);
+    assert_eq!(checked_in(&[Shrink]), full);
 }
 
 #[test]
-fn the_step_stands_until_the_day_ends_also_at_night() {
-    let mut mavie = at_the_first_step();
+fn it_stands_until_the_day_ends_also_at_night() {
+    let mut mavie = at_lunch();
     mavie.owner("2026-12-25 13:00", Shrink);
 
     for later in ["2026-12-25 19:00", "2026-12-25 22:00", "2026-12-26 03:59"] {
@@ -87,7 +82,7 @@ fn the_step_stands_until_the_day_ends_also_at_night() {
 }
 
 #[test]
-fn what_ends_the_way_there_ends_it_too() {
+fn another_slot_a_skip_or_a_later_ends_it() {
     let office = &set_day("2026-12-25", Office);
     let home = &set_day("2026-12-25", Home);
     for (actions, expected) in [
@@ -98,7 +93,6 @@ fn what_ends_the_way_there_ends_it_too() {
             &[&Later, &CheckIn(Movement), &UndoCheckIn(Movement)],
             GetUp(Lunch),
         ),
-        (&[&SetOff], OnTheWay),
         // These only cover it.
         (&[office], OfficeDay),
         (&[office, home], Tiny),
@@ -113,7 +107,7 @@ fn what_ends_the_way_there_ends_it_too() {
 
 #[test]
 fn choosing_one_after_a_skip_takes_it_back() {
-    let mut mavie = at_the_first_step();
+    let mut mavie = at_lunch();
     mavie.owner("2026-12-25 12:50", answer(Skip));
 
     mavie.owner("2026-12-25 12:51", Shrink);
@@ -149,82 +143,68 @@ fn at(times: &[&str], message: Message) -> Sent {
 }
 
 #[test]
-fn nudges_wait_ten_minutes_as_on_the_way_but_ask_about_starting() {
-    let sent = nudges_after(&mut at_the_first_step(), "12:50", Shrink);
+fn nudges_wait_ten_minutes_and_ask_about_starting() {
+    let sent = nudges_after(&mut at_lunch(), "12:50", Shrink);
     assert_eq!(sent, at(&["13:00", "13:10", "13:20"], NudgeTinyVersion));
 }
 
 #[test]
-fn a_change_of_mind_gives_time_again_but_a_repeated_tap_does_not() {
+fn a_repeated_tap_gives_no_more_time_and_a_check_in_ends_them() {
     let shrunk = || {
-        let mut mavie = at_the_first_step();
+        let mut mavie = at_lunch();
         mavie.owner("2026-12-25 12:50", Shrink);
         mavie
     };
 
     let again = nudges_after(&mut shrunk(), "12:54", Shrink);
     assert_eq!(again, at(&["13:00", "13:10", "13:20"], NudgeTinyVersion));
-    let full = nudges_after(&mut shrunk(), "12:54", SetOff);
-    assert_eq!(full, at(&["13:04", "13:14", "13:24"], NudgeOnTheWay));
     let done = nudges_after(&mut shrunk(), "12:54", CheckIn(Movement));
     assert_eq!(done, []);
 }
 
 /// The same after the first nudge went out.
 fn called() -> Mavie {
-    let mut mavie = at_the_first_step();
+    let mut mavie = at_lunch();
     let sent = mavie.event("2026-12-25 12:45", AlarmFired).pushes;
     assert_eq!(sent[0].message, NudgeFirst);
     mavie
 }
 
-/// Mavie who then suggested something smaller at 12:50, from the second step if `set_off`, which
-/// the owner reached at 12:46.
-fn shrunk(set_off: bool) -> Mavie {
+/// Mavie who then suggested something smaller at 12:50.
+fn shrunk() -> Mavie {
     let mut mavie = called();
-    if set_off {
-        mavie.owner("2026-12-25 12:46", SetOff);
-    }
     mavie.owner("2026-12-25 12:50", Shrink);
     mavie
 }
 
 #[test]
-fn it_can_be_taken_back_to_the_step_from_which_it_came() {
-    for (set_off, step) in [(false, GetUp(Lunch)), (true, OnTheWay)] {
-        let mut mavie = shrunk(set_off);
-        // Twice, as when a request is repeated.
-        for _ in 0..2 {
-            mavie.owner("2026-12-25 12:51", TakeBackShrink);
-            assert_eq!(mavie.situation("2026-12-25 12:51"), step);
-        }
-
-        // Also after it was asked for twice, and as often as the owner likes.
-        mavie.owner("2026-12-25 12:52", Shrink);
-        mavie.owner("2026-12-25 12:53", Shrink);
-        assert_eq!(mavie.situation("2026-12-25 12:53"), Tiny);
-        mavie.owner("2026-12-25 12:54", TakeBackShrink);
-        assert_eq!(mavie.situation("2026-12-25 12:54"), step);
+fn it_can_be_taken_back() {
+    let mut mavie = shrunk();
+    // Twice, as when a request is repeated.
+    for _ in 0..2 {
+        mavie.owner("2026-12-25 12:51", TakeBackShrink);
+        assert_eq!(mavie.situation("2026-12-25 12:51"), GetUp(Lunch));
     }
+
+    // Also after it was asked for twice, and as often as the owner likes.
+    mavie.owner("2026-12-25 12:52", Shrink);
+    mavie.owner("2026-12-25 12:53", Shrink);
+    assert_eq!(mavie.situation("2026-12-25 12:53"), Tiny);
+    mavie.owner("2026-12-25 12:54", TakeBackShrink);
+    assert_eq!(mavie.situation("2026-12-25 12:54"), GetUp(Lunch));
 }
 
 #[test]
-fn whoever_wanted_to_go_early_or_had_said_later_is_back_there_too() {
-    let mut early = at_the_first_step();
-    early.owner("2026-12-25 10:00", SetOff);
-    early.owner("2026-12-25 10:01", Shrink);
-    early.owner("2026-12-25 10:02", TakeBackShrink);
-    assert_eq!(early.situation("2026-12-25 10:02"), OnTheWay);
-
-    let mut later = at_the_first_step();
-    later.owner("2026-12-25 12:50", Later);
-    later.owner("2026-12-25 13:21", Shrink);
-    later.owner("2026-12-25 13:22", TakeBackShrink);
-    assert_eq!(later.situation("2026-12-25 13:22"), GetUp(Lunch));
+fn whoever_had_said_later_is_back_there_too() {
+    let mut mavie = at_lunch();
+    mavie.owner("2026-12-25 12:50", Later);
+    mavie.owner("2026-12-25 13:21", Shrink);
+    mavie.owner("2026-12-25 13:22", TakeBackShrink);
+    assert_eq!(mavie.situation("2026-12-25 13:22"), GetUp(Lunch));
 }
 
 #[test]
-fn the_nudges_still_to_come_go_by_the_step_before_again() {
+fn the_nudges_still_to_come_go_by_the_slot_again() {
     // As if nothing had been.
     let straight = nudges_after(&mut called(), "12:52", pick(Lunch));
     let expected = [
@@ -233,15 +213,11 @@ fn the_nudges_still_to_come_go_by_the_step_before_again() {
         ("13:15", NudgeLast),
     ];
     assert_eq!(straight, expected.map(|(at, it)| (at.to_owned(), it)));
-    let back = nudges_after(&mut shrunk(false), "12:52", TakeBackShrink);
+    let back = nudges_after(&mut shrunk(), "12:52", TakeBackShrink);
     assert_eq!(back, straight);
 
-    // Ten minutes after setting off, not after coming back.
-    let back = nudges_after(&mut shrunk(true), "12:52", TakeBackShrink);
-    assert_eq!(back, at(&["12:56", "13:06", "13:16"], NudgeOnTheWay));
-
     // One that went out meanwhile stays behind.
-    let mut mavie = shrunk(false);
+    let mut mavie = shrunk();
     let sent = mavie.event("2026-12-25 13:00", AlarmFired).pushes;
     assert_eq!(sent[0].message, NudgeTinyVersion);
     let back = nudges_after(&mut mavie, "13:02", TakeBackShrink);
@@ -256,37 +232,34 @@ fn the_nudges_still_to_come_go_by_the_step_before_again() {
 
 #[test]
 fn taking_it_back_does_nothing_after_a_check_in_or_without_one() {
-    let mut mavie = shrunk(true);
+    let mut mavie = shrunk();
     mavie.owner("2026-12-25 12:55", CheckIn(Movement));
     mavie.owner("2026-12-25 12:56", TakeBackShrink);
     assert_eq!(mavie.situation("2026-12-25 12:56"), Started);
     mavie.owner("2026-12-25 12:57", UndoCheckIn(Movement));
     assert_eq!(mavie.situation("2026-12-25 12:57"), Tiny);
 
-    assert_eq!(tiny_and_then(&[&SetOff, &TakeBackShrink]), OnTheWay);
     assert_eq!(tiny_and_then(&[&answer(Skip), &TakeBackShrink]), Skipped);
     // Yesterday's, tapped on a screen from before the day ended.
-    let mut mavie = shrunk(false);
+    let mut mavie = shrunk();
     mavie.owner("2026-12-26 09:00", TakeBackShrink);
     assert_eq!(mavie.situation("2026-12-26 09:00"), Question);
 }
 
 #[test]
 fn a_fresh_screen_tells_whether_it_was_saved_or_taken_back() {
-    let mut mavie = at_the_first_step();
+    let mut mavie = at_lunch();
     let tapped = mavie.now("2026-12-25 13:00");
     let lacks = |mavie: &Mavie, action| {
         let fresh = mavie.screen("2026-12-25 13:01");
         fresh.lacks(&action, &tapped)
     };
-    mavie.owner("2026-12-25 12:59", SetOff);
     assert!(lacks(&mavie, Shrink));
     assert!(!lacks(&mavie, TakeBackShrink));
 
     mavie.owner("2026-12-25 13:00", Shrink);
 
     assert!(!lacks(&mavie, Shrink));
-    assert!(lacks(&mavie, SetOff));
     assert!(lacks(&mavie, TakeBackShrink));
 
     let mut started = mavie.clone();

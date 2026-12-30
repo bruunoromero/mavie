@@ -35,8 +35,7 @@ use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Answer, Celebration, DayKind, DifferentDay, Habit, InBloom, MealView, Mood,
-    MovementPlace, MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion,
-    day_of,
+    MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion, day_of,
 };
 
 /// What the panel is about.
@@ -97,7 +96,7 @@ struct Today {
     is_good_morning: bool,
     /// Whether Mavie is glad to have the owner back from a Vacation.
     welcomes_back: bool,
-    /// Whether the slot of the first step has come.
+    /// Whether the slot for which it is time has come.
     slot_came: bool,
     /// Whether Mavie offers to call again after "later".
     can_call_later: bool,
@@ -115,7 +114,6 @@ struct Today {
     comeback_note: Option<String>,
     /// What Mavie suggests when it is to be something smaller.
     tiny_version: TinyVersion,
-    way_leads_to: MovementPlace,
     /// How the check-in was celebrated, if there is one.
     celebration: Option<Celebration>,
     /// The flower that it opened.
@@ -237,7 +235,6 @@ pub fn Home(
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
                     tiny_version: screen.tiny_version(),
-                    way_leads_to: screen.way_leads_to(),
                     celebration: screen.todays_celebration(),
                     opened: screen.opened_today(),
                     problem,
@@ -277,10 +274,6 @@ pub fn Home(
                 shown.copied().filter(|_| is_today).unwrap_or_default()
             }
             Subject::Today(today) => match today.topic {
-                // Whoever can't right now is still where they were.
-                Topic::Now(Situation::OnTheWay) | Topic::CannotNow(Situation::OnTheWay) => {
-                    Place::to_move(today.way_leads_to)
-                }
                 Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
                 Topic::Now(Situation::Vacation(_)) => Place::Beach,
                 Topic::Now(_)
@@ -328,7 +321,7 @@ pub fn Home(
             Situation::Vacation(_) if mood.get() == Some(Mood::Asleep) => Pose::Sleeping,
             Situation::Night => Pose::Sleeping,
             Situation::Started => Pose::ArmsUp,
-            Situation::Comeback | Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
+            Situation::Comeback | Situation::GetUp(_) => Pose::Waving,
             Situation::Tiny => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::Vacation(_)
@@ -511,8 +504,8 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             return says(t_string!(i18n, question.how_different), lead);
         }
         Topic::CannotNow(_) => {
-            let lead = t_string!(i18n, launch.what_instead);
-            return says(t_string!(i18n, launch.no_problem), lead);
+            let lead = t_string!(i18n, time_to_move.what_instead);
+            return says(t_string!(i18n, time_to_move.no_problem), lead);
         }
     };
     let (title, lead) = match situation {
@@ -548,25 +541,24 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
         }
         Situation::GetUp(_) => {
             let title = if today.slot_came {
-                t_string!(i18n, launch.time)
+                t_string!(i18n, time_to_move.time)
             } else {
-                t_string!(i18n, launch.almost_time)
+                t_string!(i18n, time_to_move.almost_time)
             };
-            (title, t_string!(i18n, launch.get_up))
+            (title, t_string!(i18n, time_to_move.get_up))
         }
-        Situation::OnTheWay => return (t_string!(i18n, launch.on_the_way).to_owned(), None),
         Situation::Tiny => (
             t_string!(i18n, tiny.enough),
             tiny_words(i18n, today.tiny_version),
         ),
         Situation::Later => {
-            let title = t_string!(i18n, launch.agreed);
+            let title = t_string!(i18n, time_to_move.agreed);
             return match today.calls_again_at {
                 Some(at) => says(
                     title,
-                    t_string!(i18n, launch.calls_again, time = clock_time(at)),
+                    t_string!(i18n, time_to_move.calls_again, time = clock_time(at)),
                 ),
-                None => says(title, t_string!(i18n, launch.tell_me)),
+                None => says(title, t_string!(i18n, time_to_move.tell_me)),
             };
         }
         Situation::Skipped => (
@@ -663,7 +655,7 @@ fn header_action(
         Topic::CannotNow(_) => Some(
             view! {
                 <HeaderDismiss
-                    label=t_string!(i18n, launch.back)
+                    label=t_string!(i18n, time_to_move.back)
                     on_tap=move |_| detour.set(None)
                 />
             }
@@ -672,7 +664,7 @@ fn header_action(
         Topic::Now(Situation::Tiny) => Some(
             view! {
                 <HeaderDismiss
-                    label=t_string!(i18n, launch.back)
+                    label=t_string!(i18n, time_to_move.back)
                     disabled=busy
                     on_tap=move |_| backend.act(Action::TakeBackShrink)
                 />
@@ -726,7 +718,6 @@ fn actions(
     let start_early = move || quiet(t_string!(i18n, check_in.make_early), Action::CheckIn(habit));
     let set_today = move |label, kind| quiet(label, Action::SetDay { day, kind });
     let to_office = move || set_today(t_string!(i18n, days.to_office), DayKind::Office);
-    let set_off = move |label| quiet(label, Action::SetOff);
     let to_home = move || set_today(t_string!(i18n, days.to_home), DayKind::Home);
     let change = move || {
         let on_tap = move |_| detour.set(Some(Detour::ChangeSlot));
@@ -734,7 +725,7 @@ fn actions(
     };
     let cannot_now = move || {
         let on_tap = move |_| detour.set(Some(Detour::CannotNow));
-        view! { <QuietAction label=t_string!(i18n, launch.cannot_now) disabled=busy on_tap /> }
+        view! { <QuietAction label=t_string!(i18n, time_to_move.cannot_now) disabled=busy on_tap /> }
     };
     let different = move || {
         let on_tap = move |_| detour.set(Some(Detour::Different));
@@ -781,17 +772,21 @@ fn actions(
     };
     let ways_out = move || {
         let later = if can_call_later {
-            t_string!(i18n, launch.later_called_detail)
+            t_string!(i18n, time_to_move.later_called_detail)
         } else {
-            t_string!(i18n, launch.later_detail)
+            t_string!(i18n, time_to_move.later_detail)
         };
-        let later = short(t_string!(i18n, launch.later), Some(later), Action::Later);
-        let detail = t_string!(i18n, launch.not_today_detail);
+        let later = short(
+            t_string!(i18n, time_to_move.later),
+            Some(later),
+            Action::Later,
+        );
+        let detail = t_string!(i18n, time_to_move.not_today_detail);
         let skip = Action::Answer(Answer::Skip);
         let not_today = short(t_string!(i18n, question.not_today), Some(detail), skip);
-        let detail = t_string!(i18n, launch.smaller_detail);
+        let detail = t_string!(i18n, time_to_move.smaller_detail);
         let smaller = short(
-            t_string!(i18n, launch.smaller),
+            t_string!(i18n, time_to_move.smaller),
             Some(detail),
             Action::Shrink,
         );
@@ -815,24 +810,15 @@ fn actions(
         Situation::Comeback => view! { {begin()} {different()} }.into_any(),
         Situation::Started => ().into_any(),
         Situation::Planned(_) => {
-            let set_off = set_off(t_string!(i18n, launch.set_off_early));
-            view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
+            view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
         }
-        Situation::GetUp(_) => {
-            view! { {main(t_string!(i18n, launch.set_off), Action::SetOff)} {cannot_now()} }
-                .into_any()
-        }
-        Situation::OnTheWay => {
-            let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
-            view! { {arrive} {cannot_now()} }.into_any()
-        }
+        Situation::GetUp(_) => view! { {begin()} {cannot_now()} }.into_any(),
         Situation::Tiny => begin().into_any(),
         Situation::Later => {
-            let set_off = set_off(t_string!(i18n, launch.can_go));
             if can_change_slot {
-                view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
+                view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
             } else {
-                set_off.into_any()
+                start_early().into_any()
             }
         }
         Situation::Skipped => {

@@ -2,7 +2,7 @@
 // that nobody sees, and only when that is a new one (docs/iphone.md). What iOS then makes of it can't
 // be checked here.
 import { makeUpTouch } from "./finger.mjs";
-import { FRIDAY, expect, movingAt, notes, test } from "./mavie.mjs";
+import { ENOUGH, FRIDAY, expect, movingAt, notes, test } from "./mavie.mjs";
 
 const SKIES = ["08:00", "14:00", "18:30", "22:00"];
 /** What WebKit looks for: what lies above everything else in the middle, 4 pixels from the top. */
@@ -89,7 +89,7 @@ test("the strip behind the clock follows every sky", async ({ mavie }) => {
 
 test("the strip behind the clock goes on with every place and with a page", async ({ mavie }) => {
   const time = `${FRIDAY} 18:30`;
-  const set_off = { day: FRIDAY, at: new Date(`${FRIDAY}T18:30:00-03:00`) };
+  const tiny = { day: FRIDAY, at: new Date(`${FRIDAY}T18:30:00-03:00`) };
   await mavie.setUp(time, { fuel: notes(3) });
   const page = await mavie.open();
   await expect(mavie.button("Suas notas")).toBeVisible();
@@ -103,9 +103,9 @@ test("the strip behind the clock goes on with every place and with a page", asyn
   await mavie.isHome();
 
   for (const [place, seen] of [["gym", ".fill-treadmill"], ["home", ".fill-mat"], ["outside", ".fill-trail"]]) {
-    await mavie.setUp(time, { answers: { [FRIDAY]: { slot: "after_work" } }, set_off, ...movingAt(place) });
+    await mavie.setUp(time, { answers: { [FRIDAY]: { slot: "after_work" } }, tiny, ...movingAt(place) });
     await page.reload();
-    await mavie.says("Me avisa quando chegar.");
+    await mavie.says(ENOUGH);
     await expect(page.locator(`main ${seen}`).first()).toBeVisible();
     await settled(page);
     await expect(async () => stripFits(mavie, place)).toPass();
@@ -132,10 +132,10 @@ test("a tall panel moves the picture up, but nothing is cut off below the clock"
   expect(top).toBeGreaterThan(0);
 
   // A room, with a window that gets there first.
-  const set_off = { day: FRIDAY, at: new Date(`${FRIDAY}T14:00:00-03:00`) };
-  await mavie.setUp(`${FRIDAY} 14:00`, { answers: { [FRIDAY]: { slot: "lunch" } }, set_off });
+  const tiny = { day: FRIDAY, at: new Date(`${FRIDAY}T14:00:00-03:00`) };
+  await mavie.setUp(`${FRIDAY} 14:00`, { answers: { [FRIDAY]: { slot: "lunch" } }, tiny, ...movingAt("gym") });
   await page.reload();
-  await mavie.says("Me avisa quando chegar.");
+  await mavie.says(ENOUGH);
   await mavie.useSmallestPhone("150%");
   await settled(page);
   await expect(async () => stripFits(mavie, "gym with large text")).toPass();

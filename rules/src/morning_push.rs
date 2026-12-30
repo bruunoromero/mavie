@@ -2,9 +2,8 @@
 //! Message goes out in its place.
 
 use crate::{
-    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later,
-    launch_sequence::is_at_second_step, timestamp, unanswered_slot, vacation, wants_movement,
-    wordings,
+    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later, timestamp,
+    tiny_version::shrunk_at, unanswered_slot, vacation, wants_movement, wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -70,7 +69,7 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 }
 
 /// The push whose time has come, and how long it is still worth sending. The question is until
-/// the Launch Sequence begins that the day goes by without an answer, and the Weekly Message all
+/// the first Nudge of the slot that the day goes by without an answer, and the Weekly Message all
 /// day.
 fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     let planned = state.morning_push.planned?;
@@ -82,8 +81,8 @@ fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     if message == Message::Weekly {
         return Some((message, state.settings.silence.begins_in(now)));
     }
-    let sequence = state.settings.nudged_from(unanswered_slot(state, today)?);
-    let begins = timestamp(today, sequence, now)?;
+    let first_nudge = state.settings.nudged_from(unanswered_slot(state, today)?);
+    let begins = timestamp(today, first_nudge, now)?;
     let left = Duration::try_from(begins.duration_since(now.timestamp())).ok()?;
     (!left.is_zero()).then_some((message, left))
 }
@@ -109,12 +108,12 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 
-/// Whether there is something to ask about `day` that no push asked yet. Whoever is at the
-/// second step, or asked for Later, already said that they will move.
+/// Whether there is something to ask about `day` that no push asked yet. Whoever chose a
+/// Tiny Version, or asked for Later, already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
         && state.answers.on(day).is_none()
-        && !is_at_second_step(state, day)
+        && shrunk_at(state, day).is_none()
         && later::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

@@ -5,7 +5,7 @@ use crate::common;
 use common::{Mavie, answer, is_about_another_habit, pick, set_day};
 use jiff::Timestamp;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, SetOff, Shrink, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Shrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneSaved},
@@ -173,7 +173,7 @@ fn it_is_useful_until_the_slot_that_stands_without_an_answer() {
 }
 
 #[test]
-fn a_late_alarm_still_sends_it_until_that_launch_sequence_begins() {
+fn a_late_alarm_still_sends_it_until_the_first_nudge_comes() {
     let pushes = alarm(&mut Mavie::new(), "2026-12-25 18:44");
     assert_eq!(pushes[0].useful_for, Duration::from_secs(60));
 
@@ -269,20 +269,19 @@ fn left_on_the_25th(mavie: &mut Mavie, actions: &[Action]) -> Vec<(String, Messa
 }
 
 #[test]
-fn whoever_already_goes_or_told_about_a_later_is_not_asked() {
+fn whoever_chose_something_smaller_or_told_about_a_later_is_not_asked() {
     for actions in [
-        &[SetOff][..],
-        &[Shrink],
+        &[Shrink][..],
         &[Later],
-        &[Later, SetOff],
-        &[SetOff, Later],
-        // Back at their step, as before.
+        &[Later, Shrink],
+        &[Shrink, Later],
+        // Back at it, as before.
         &[
-            SetOff,
+            Shrink,
             set_day("2026-12-25", Office),
             set_day("2026-12-25", Home),
         ],
-        &[SetOff, CheckIn(Movement), UndoCheckIn(Movement)],
+        &[Shrink, CheckIn(Movement), UndoCheckIn(Movement)],
     ] {
         for in_lapse in [false, true] {
             let mut mavie = Mavie::new();
@@ -303,11 +302,11 @@ fn whoever_already_goes_or_told_about_a_later_is_not_asked() {
 #[test]
 fn taking_that_back_brings_only_what_is_still_ahead() {
     let mut mavie = Mavie::new();
-    let actions = [SetOff, answer(Skip), TakeBackSkip];
+    let actions = [Shrink, answer(Skip), TakeBackSkip];
     let early = left_on_the_25th(&mut mavie.clone(), &actions);
     assert_eq!(early[0], ("10:30".to_owned(), Message::Question));
 
-    mavie.owner("2026-12-25 10:29", SetOff);
+    mavie.owner("2026-12-25 10:29", Shrink);
     mavie.owner("2026-12-25 10:31", answer(Skip));
     let late = mavie.owner("2026-12-25 10:32", TakeBackSkip);
 
@@ -317,7 +316,7 @@ fn taking_that_back_brings_only_what_is_still_ahead() {
 
 #[test]
 fn a_late_alarm_does_not_ask_whoever_went_meanwhile() {
-    for action in [SetOff, Shrink, Later] {
+    for action in [Shrink, Later] {
         let mut mavie = Mavie::new();
         planned(&mut mavie, "2026-12-24 20:00");
         mavie.owner("2026-12-25 10:31", action.clone());

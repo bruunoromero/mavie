@@ -26,8 +26,6 @@ pub enum Message {
     /// The last one of the series. More come for this slot only if the owner asks, by asking
     /// for a Later.
     NudgeLast,
-    /// Any of them once the owner set off.
-    NudgeOnTheWay,
     /// Any of them once it is a Tiny Version.
     NudgeTinyVersion,
     /// Any of them in a Lapse, until the owner chose something.

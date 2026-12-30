@@ -4,7 +4,7 @@ use crate::common;
 
 use common::{Mavie, answer, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, SetOff},
+    Action::{self, CheckIn, Later, Shrink},
     Answer::Skip,
     DayKind::Office,
     DifferentDay::{self, AlreadyStarted, AtOffice, NotToday},
@@ -53,7 +53,7 @@ fn only_a_planned_time_can_be_changed_to_a_different_day() {
     assert_eq!(offered(&planned, at), [NotToday, AtOffice, AlreadyStarted]);
 
     // After a Later it isn't, so the one quiet action has to lead back.
-    let later = after(&[pick(Lunch), SetOff, Later], at);
+    let later = after(&[pick(Lunch), Later], at);
     assert_eq!(later.situation(at), Situation::Later);
     assert_eq!(choices(&later), [BeforeWork, AfterWork]);
     assert_eq!(offered(&later, at), []);
@@ -77,14 +77,14 @@ fn nothing_else_offers_it() {
         vec![answer(Skip)],
         vec![CheckIn(Movement)],
         vec![set_day("2026-12-25", Office)],
-        vec![SetOff],
+        vec![Shrink],
     ];
     for actions in days {
         assert_eq!(offered(&after(&actions, at), at), [], "after {actions:?}");
     }
     assert_eq!(Mavie::new().situation("2026-12-25 21:00"), Night);
     assert_eq!(offered(&Mavie::new(), "2026-12-25 21:00"), []);
-    // The first step, and a Later without another time.
+    // When it is time, and a Later without another time.
     let late = "2026-12-25 18:46";
     assert_eq!(offered(&after(&[pick(AfterWork)], late), late), []);
     assert_eq!(offered(&after(&[pick(AfterWork), Later], late), late), []);

@@ -77,7 +77,6 @@ impl Screen {
             | Situation::Night
             | Situation::Comeback
             | Situation::GetUp(_)
-            | Situation::OnTheWay
             | Situation::Tiny
             | Situation::Later => false,
         };

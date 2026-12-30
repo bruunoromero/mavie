@@ -6,7 +6,7 @@ use crate::common;
 use common::{Mavie, answer, move_slot, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, Later, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, Shrink, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Habit::Movement,
@@ -187,7 +187,7 @@ fn undoing_a_start_finds_what_the_time_made_of_the_plan() {
 }
 
 #[test]
-fn a_planned_slot_can_change_until_its_launch_sequence() {
+fn a_planned_slot_can_change_until_it_is_time() {
     let mut mavie = Mavie::new();
     assert_eq!(others(&mavie, "2026-12-25 09:00"), [], "still asked");
 
@@ -197,7 +197,7 @@ fn a_planned_slot_can_change_until_its_launch_sequence() {
     assert_eq!(others(&mavie, "2026-12-25 11:00"), [Lunch, AfterWork]);
     // From here on, "later" comes first.
     assert_eq!(others(&mavie, "2026-12-25 12:45"), []);
-    mavie.owner("2026-12-25 12:46", SetOff);
+    mavie.owner("2026-12-25 12:46", Shrink);
     assert_eq!(others(&mavie, "2026-12-25 12:46"), []);
 }
 
@@ -207,7 +207,7 @@ fn whoever_said_later_can_change_to_any_slot_but_the_one_that_waits() {
     mavie.owner("2026-12-25 09:00", pick(Lunch));
     mavie.owner("2026-12-25 12:46", Later);
     assert_eq!(others(&mavie, "2026-12-25 12:46"), [AfterWork]);
-    // It is over, and the first step stands again.
+    // It is over, and it is time again.
     assert_eq!(others(&mavie, "2026-12-25 13:16"), []);
 
     mavie.owner("2026-12-25 12:47", pick(AfterWork));
@@ -289,7 +289,7 @@ fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
         &[answer(Skip)],
         &[set_day("2026-12-25", Office)],
         &[pick(Lunch), CheckIn(Movement)],
-        &[pick(Lunch), SetOff],
+        &[pick(Lunch), Shrink],
         &[move_slot(AfterWork, "22:10")],
         &[move_slot(AfterWork, "20:10"), Later],
         &[move_slot(BeforeWork, "11:20"), move_slot(Lunch, "14:05")],
