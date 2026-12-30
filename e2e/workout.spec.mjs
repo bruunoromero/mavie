@@ -1,5 +1,5 @@
 // A Workout, from "Começar" to "Terminar". The rules for when one ends are tested in rules/.
-import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, movingAt, show, test } from "./mavie.mjs";
+import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, isUpdated, movingAt, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const RUNNING = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T17:00:00Z", day_ends: "2026-12-26T07:00:00Z", finished: null }] };
 
@@ -483,6 +483,26 @@ test("a set is kept when its save fails, and goes along with the end", async ({ 
   expect(tracked(await mavie.state())).toEqual([{ count: 10 }, null]);
 });
 
+test("a new build waits until every set is saved", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  const update = await openBeforeUpdate(mavie);
+  const { page } = mavie;
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.doSet("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  await update();
+  await page.clock.runFor(1_000);
+  expect(await page.evaluate(() => window.isOld)).toBe(true);
+  await page.unroute("**/api/actions");
+  await isUpdated(mavie);
+  await expect(mavie.button("Série 1, 10 repetições: corrigir")).toBeVisible();
+  expect(tracked(await mavie.state())).toEqual([{ count: 10 }, null]);
+});
+
 test.describe("closed without a signal", () => {
   test.use({ serviceWorkers: "allow" });
 
@@ -535,6 +555,22 @@ test("one that ended before there was a signal counts for its day when the app o
 
   await mavie.setUp("2026-12-26 09:00");
   expect((await mavie.state()).workouts).toEqual([]);
+  // The first screen is from before the set was saved, and arrives after it.
+  let isLoaded, isSaved;
+  const loaded = new Promise((done) => (isLoaded = done));
+  const saved = new Promise((done) => (isSaved = done));
+  await mavie.context.route("**/api/screen", async (route) => {
+    const response = await route.fetch();
+    isLoaded();
+    await saved;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await mavie.context.route("**/api/actions", async (route) => {
+    await loaded;
+    const response = await route.fetch();
+    await route.fulfill({ response });
+    setTimeout(isSaved, 300);
+  });
   await mavie.open();
   await expect(mavie.main.getByRole("img", { name: "Uma flor aberta nesta semana", exact: true })).toBeVisible();
   expect(await mavie.state()).toMatchObject({ workouts: [{ day: FRIDAY, was_forgotten: true }] });

@@ -417,6 +417,8 @@ pub struct Backend {
     is_saving_tracked: StoredValue<bool>,
     /// How many requests there were that change what is shown.
     asked: StoredValue<u32>,
+    /// Whether the one that runs may answer with a screen from before something was saved.
+    may_be_old: StoredValue<bool>,
 }
 
 /// Whether the backend knows that the owner opened the app. What the app loads by itself must
@@ -446,6 +448,7 @@ impl Backend {
             unsaved,
             is_saving_tracked: StoredValue::new(false),
             asked: StoredValue::new(0),
+            may_be_old: StoredValue::new(false),
         }
     }
 
@@ -481,6 +484,9 @@ impl Backend {
             }
             self.show(answer, action.map(|action| (action, asked)));
             self.busy.set(false);
+            if self.may_be_old.try_update_value(std::mem::take) == Some(true) {
+                self.ask(None);
+            }
             // What was tracked meanwhile.
             self.save_tracked();
         });
@@ -520,9 +526,12 @@ impl Backend {
                 return;
             };
             self.unsaved.settle(&workout);
-            // Any other answer may be newer.
-            let is_newest = !self.busy.get_untracked() && self.asked.get_value() == asked;
-            if is_newest && fresh.is_for(&now()) {
+            // Nobody knows which of two answers is newer.
+            if self.busy.get_untracked() {
+                self.may_be_old.set_value(true);
+            } else if self.asked.get_value() != asked || !fresh.is_for(&now()) {
+                self.ask(None);
+            } else {
                 self.show(Ok(fresh), None);
             }
             self.save_tracked();
@@ -609,8 +618,12 @@ impl Backend {
                     _ => {}
                 }
                 let settled = settled.filter(|_| !self.was_left.get_value());
-                self.celebration
-                    .set(settled.and_then(|(action, at)| fresh.celebration(action, at, &now())));
+                // One that waits for a page to go stays, unless the owner left.
+                if settled.is_some() || self.was_left.get_value() {
+                    let celebration =
+                        settled.and_then(|(action, at)| fresh.celebration(action, at, &now()));
+                    self.celebration.set(celebration);
+                }
                 self.problem.set(match unsure {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
                     Some((action, _)) if fresh.is_overtaken(&action) => Some(Problem::Overtaken),
