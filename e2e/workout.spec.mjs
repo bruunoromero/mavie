@@ -502,7 +502,8 @@ test("a Ficha fits the smallest iPhone with normal and large text", async ({ mav
   await sweep("Série 1 feita");
   // Its name comes into sight, however far down the way there was.
   await mavie.tap("Exercício anterior: Desenvolvimento na máquina");
-  await expect(mavie.main.locator("h1")).toBeInViewport({ ratio: 0.99 });
+  await mavie.says("Desenvolvimento na máquina");
+  await expect.poll(() => mavie.main.locator("[data-scrolls]").evaluate((it) => it.scrollTop)).toBe(0);
   await mavie.tap("1 de 2: ver a ficha toda");
   await mavie.says("Ficha A");
   for (const textSize of TEXT_SIZES) {
