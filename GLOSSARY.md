@@ -17,11 +17,11 @@ The **Habit** of moving the body regularly. The gym is one way to do it, not the
 _Avoid_: Gym, workout, exercise (as the name of the habit)
 
 **Check-in**:
-The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing, for Water it is a **Bottle**, and for Meals the answer to the **Meal Question**. Where nothing else is said, a Check-in is one for **Movement**.
+The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on finishing a **Workout**, or afterwards for moving that the app wasn't there for. For Water it is a **Bottle**, and for Meals the answer to the **Meal Question**. Where nothing else is said, a Check-in is one for **Movement**.
 _Avoid_: Log, entry, tracking
 
 **Workout**:
-One thing the owner did for **Movement** from start to finish, with what they tracked along the way, if anything. The **Check-in** comes first and stands on its own: tracking is always optional, and leaving a Workout early takes nothing back. The app calls it "Treino".
+One thing the owner did for **Movement** from start to finish, with what they tracked along the way, if anything. Finishing it is the **Check-in**, however little was done or tracked. It starts from a **Routine**, or from none, and then there is nothing to track. The app calls it "Treino".
 _Avoid_: Training, activity, session
 
 **Workout Plan**:
@@ -81,7 +81,7 @@ The rough part of a **Home Day** the owner picks that morning for **Movement**: 
 _Avoid_: Schedule, appointment, workout time
 
 **Different Day**:
-What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already started. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
+What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already moved. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
 _Avoid_: Exception, special day, more options
 
 **Movement Place**:
