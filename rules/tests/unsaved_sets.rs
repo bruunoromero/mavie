@@ -74,7 +74,7 @@ fn saved(mavie: &Mavie, at: &str) -> Vec<Option<u16>> {
 /// A new screen on a phone that has this Workout.
 fn seen(mavie: &Mavie, at: &str, phone: &RunningWorkout, is_unsaved: bool) -> Screen {
     let mut screen = mavie.screen(at);
-    screen.go_on_with_workout(phone, is_unsaved);
+    screen.go_on_with_workout(phone, is_unsaved, &mavie.now(at));
     screen
 }
 
@@ -400,6 +400,55 @@ fn unsaved_sets_let_one_end_by_itself_without_the_backend_as_with_it() {
         assert_eq!(again, kept);
         mavie = training().0;
     }
+}
+
+/// One that the backend took as ended at 17:10, and that as a phone without a signal has it.
+fn wrongly_ended() -> (Mavie, RunningWorkout) {
+    let (mut mavie, mut phone) = training();
+    does(&mut phone, &mavie, "2026-12-25 14:10", 10);
+    mavie.owner("2026-12-25 14:10", SaveWorkout(phone.clone()));
+    does(&mut phone, &mavie, "2026-12-25 16:50", 9);
+    (mavie, phone)
+}
+
+#[test]
+fn one_that_the_backend_took_as_ended_goes_on_with_what_is_unsaved() {
+    let (mut mavie, phone) = wrongly_ended();
+    let at = "2026-12-25 17:20";
+    assert_eq!(mavie.situation(at), Moved);
+
+    let screen = seen(&mavie, at, &phone, true);
+    assert_eq!(screen.situation(&mavie.now(at)), Workout);
+    mavie.owner(at, SaveWorkout(phone.clone()));
+    assert_eq!(mavie.screen(at), screen);
+
+    // It ends like any other, once and for all.
+    let end = "2026-12-25 19:50";
+    let kept = screen.after_forgotten(&mavie.now(end)).unwrap();
+    assert_eq!(kept, mavie.screen(end));
+    assert_eq!(seen(&mavie, end, &phone, true), kept);
+
+    // If another one runs by then, it did end.
+    let (mut mavie, phone) = wrongly_ended();
+    mavie.owner(at, start_with(2, &routine(2)));
+    assert_eq!(seen(&mavie, at, &phone, true), mavie.screen(at));
+}
+
+#[test]
+fn discarding_one_that_the_backend_took_as_ended_leaves_nothing_of_it() {
+    let (mut mavie, phone) = wrongly_ended();
+    let at = "2026-12-25 17:20";
+    let discard = DiscardWorkout(WorkoutId(1));
+    // If the request is lost, the app must say so.
+    assert!(mavie.screen(at).lacks(&discard, &mavie.now(at)));
+
+    // Also if its sets come right after it.
+    mavie.owner(at, discard.clone());
+    mavie.owner(at, SaveWorkout(phone));
+    let screen = mavie.screen(at);
+    assert!(!screen.lacks(&discard, &mavie.now(at)));
+    assert_eq!(screen.situation(&mavie.now(at)), Question);
+    assert!(!screen.checked_in);
 }
 
 #[test]

@@ -59,6 +59,23 @@ impl Screen {
         self.workout_at(id).is_some()
     }
 
+    /// Whether that Workout ended by itself and made today count.
+    pub(crate) fn has_forgotten(&self, id: WorkoutId) -> bool {
+        self.workout_at(id).is_some_and(|at| {
+            let it = self.counted[at];
+            matches!(it, Counted::Workout { was_forgotten, .. } if was_forgotten)
+        })
+    }
+
+    /// Leaves today as it was before that Workout, which goes on.
+    pub(crate) fn uncount_workout(&mut self, id: WorkoutId) {
+        if let Some(at) = self.workout_at(id) {
+            self.counted.remove(at);
+            self.checked_in = !self.counted.is_empty();
+            self.days_moved -= usize::from(!self.checked_in);
+        }
+    }
+
     /// Whether finishing that Workout made today count, and not something before it.
     pub(crate) fn began_with_workout(&self, id: WorkoutId) -> bool {
         self.workout_at(id) == Some(0)

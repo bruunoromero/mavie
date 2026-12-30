@@ -72,11 +72,11 @@ impl Unsaved {
     pub fn complete(self, fresh: &mut Screen, shown: Option<&RunningWorkout>) {
         self.0.with_untracked(|all| {
             for workout in all {
-                fresh.go_on_with_workout(workout, true);
+                fresh.go_on_with_workout(workout, true, &now());
             }
         });
         if let Some(shown) = shown {
-            fresh.go_on_with_workout(shown, false);
+            fresh.go_on_with_workout(shown, false, &now());
         }
     }
 

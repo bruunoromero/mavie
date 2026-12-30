@@ -385,9 +385,12 @@ pub(crate) fn finish(state: &mut State, id: WorkoutId, day: Date, now: &Zoned) {
     }
 }
 
-/// Leaves nothing of it. One that is finished stays.
+/// Leaves nothing of it. One that the owner finished stays. One that ended by itself doesn't: where
+/// they discarded it, it still ran.
 pub(crate) fn discard(state: &mut State, id: WorkoutId, now: &Zoned) {
-    delete(state, id, now, |it| it.finished.is_none());
+    delete(state, id, now, |it| {
+        it.finished.is_none() || it.was_forgotten
+    });
 }
 
 /// Ends the running one if its time has come: with a set it counts for its day, and without one it
@@ -567,8 +570,12 @@ impl Screen {
 
     /// Brings together this new screen and the Workout as the phone `has` it, which may be ahead
     /// of the backend. One that the backend doesn't show runs on only if something `is_unsaved`,
-    /// because the backend may not know that it does.
-    pub fn go_on_with_workout(&mut self, has: &RunningWorkout, is_unsaved: bool) {
+    /// because the backend may not know that it does, or may even count it as ended.
+    pub fn go_on_with_workout(&mut self, has: &RunningWorkout, is_unsaved: bool, now: &Zoned) {
+        let is_ahead = is_unsaved && has.ends_at() > now.timestamp();
+        if is_ahead && self.workout.is_none() && self.has_forgotten(has.id) {
+            self.uncount_workout(has.id);
+        }
         let counts = self.counts_workout(has.id);
         match &mut self.workout {
             Some(saved) if saved.id == has.id => {

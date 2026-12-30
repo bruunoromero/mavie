@@ -503,7 +503,7 @@ impl Backend {
     pub fn show_workout(self, workout: &RunningWorkout) {
         self.screen.update(|screen| {
             if let Some(screen) = screen {
-                screen.go_on_with_workout(workout, false);
+                screen.go_on_with_workout(workout, false, &now());
             }
         });
     }
