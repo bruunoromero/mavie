@@ -326,8 +326,12 @@ test("quick taps on plus and minus all count, and a finger that stays counts on"
 
   const finger = await putFinger(page, ...(await middle(mavie.button("Mais: Repetições"))));
   await expect.poll(async () => Number(await value("Repetições").innerText())).toBeGreaterThan(17);
+  // Neither the click that follows nor the count itself may add to what stood there.
+  await value("Repetições").evaluate((it) => {
+    addEventListener("pointerup", () => (window.atLift = it.innerText), true);
+  });
   await finger.lift();
-  const at = await value("Repetições").innerText();
+  const at = await page.evaluate(() => window.atLift);
   await page.waitForTimeout(400);
   await expect(value("Repetições")).toHaveText(at);
   await expect.poll(amount).toEqual({ sets: 1, repetitions: Number(at) });
