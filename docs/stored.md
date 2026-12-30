@@ -3,6 +3,7 @@
 What binds a change to `State`, or to anything in it. Installing the app again doesn't bring back what the backend stored: the owner's notes, days, check-ins and settings. A state that can't be read is the worst that can happen: the owner has no Mavie at all.
 
 - After every change, the state that is stored now still loads, with all of it.
+- All of `State` is one stored value, and Cloudflare refuses values over 2 MB. From then on nothing can be saved at all, not even a check-in. Notes have limits that keep them far below it (`docs/fuel.md`), but Workouts are kept for good, and nothing limits those or warns before. One of six exercises with three sets each takes about 2 kB, so there is room for some 1,000 of them: more than six years at three a week, and under three at one a day. So each byte that is added to a Workout counts, and before that time old ones need a place of their own.
 - A field that nothing reads any more simply goes, because loading skips it.
 - A new field needs a serde default.
 - A stored name that changes, or goes from an enum, needs a step that moves what is stored: a small one, in `rules/src/stored_names.rs`, tested with a state that the version online really stored (`rules/tests/stored_before.rs`). Names are stored where you may not expect it, such as `Message`, for whose turn each wording is.

@@ -275,7 +275,7 @@ The app updates itself, but the iPhone reads two things only when you add the ap
 - **The icon.** It may keep an old one on the Home Screen.
 - **A clear top.** An app that was added with a version from before Milestone 11 keeps a pale haze over the top of the picture, and a white clock that is hard to read over a light sky.
 
-To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times and settings. Only a note that you are still writing is on the phone alone, so save it first.
+To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times and settings. Only what isn't saved yet is on the phone alone, so save it first: a note that you are still writing, a **Ficha** that you are still putting together or renaming, and the numbers you changed for a set that isn't done. If you marked sets without a signal, open Mavie with a connection and wait about ten seconds. They are then saved by themselves.
 
 No pushes arrive meanwhile.
 
