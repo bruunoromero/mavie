@@ -48,12 +48,16 @@ impl RoutineDraft {
     pub fn extend(routine: &Routine) -> Self {
         Self {
             original: routine.clone(),
-            picked: routine.exercises.iter().map(|it| it.exercise).collect(),
+            picked: routine
+                .exercises
+                .iter()
+                .map(|it| it.exercise.clone())
+                .collect(),
         }
     }
 
-    pub fn has(&self, exercise: Exercise) -> bool {
-        self.picked.contains(&exercise)
+    pub fn has(&self, exercise: &Exercise) -> bool {
+        self.picked.contains(exercise)
     }
 
     /// How many exercises are picked.
@@ -62,11 +66,11 @@ impl RoutineDraft {
     }
 
     /// Picks an exercise, or no longer does.
-    pub fn toggle(&mut self, exercise: Exercise) {
+    pub fn toggle(&mut self, exercise: &Exercise) {
         if self.has(exercise) {
-            self.picked.retain(|picked| *picked != exercise);
+            self.picked.retain(|picked| picked != exercise);
         } else {
-            self.picked.push(exercise);
+            self.picked.push(exercise.clone());
         }
     }
 
@@ -74,11 +78,11 @@ impl RoutineDraft {
     /// numbers.
     pub fn wanted(&self) -> Routine {
         let before = &self.original.exercises;
-        let kept = before.iter().filter(|it| self.has(it.exercise)).cloned();
+        let kept = before.iter().filter(|it| self.has(&it.exercise)).cloned();
         let is_new = |it: &&Exercise| !before.iter().any(|had| had.exercise == **it);
         let added = self.picked.iter().filter(is_new);
-        let added = added.map(|&exercise| RoutineExercise {
-            exercise,
+        let added = added.map(|exercise| RoutineExercise {
+            exercise: exercise.clone(),
             amount: exercise.amount(),
         });
         Routine {

@@ -64,7 +64,7 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking) -> impl IntoView {
 fn RoutineSection(routine: Routine, picking: Picking) -> impl IntoView {
     let i18n = use_i18n();
     let row = move |RoutineExercise { exercise, amount }| {
-        let label = exercise_name(i18n, exercise);
+        let label = exercise_name(i18n, &exercise);
         view! { <SettingsRow label>{amount_words(i18n, amount)}</SettingsRow> }
     };
     let rows = routine.exercises.clone().into_iter().map(row);
