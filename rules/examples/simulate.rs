@@ -159,6 +159,8 @@ enum Doing {
     AnswerTwoDays(u64),
     /// The last time that the owner set, as it was before.
     SetBack,
+    /// Says that the next set of a Workout is done, if one runs that has any left.
+    Track,
 }
 
 struct Step {
@@ -245,7 +247,7 @@ impl Owner {
                 match dice.below(10) {
                     0..=4 => {
                         last_workout = (steps.len(), day_of(&now));
-                        Doing::Action(json!({ "start_workout": last_workout.0 }))
+                        Doing::Action(start_workout(last_workout.0))
                     }
                     // Long after it began, or for the second time.
                     5..=7 => end_workout(&mut dice, id, day),
@@ -277,6 +279,16 @@ impl Owner {
                     at: now.clone(),
                     doing: Doing::SetBack,
                 });
+            }
+            // One with a Routine is even.
+            if starts && last_workout.0 % 2 == 0 {
+                for _ in 0..dice.below(6) {
+                    now = &now + dice.minutes(60);
+                    steps.push(Step {
+                        at: now.clone(),
+                        doing: Doing::Track,
+                    });
+                }
             }
             if starts && dice.percent(50) {
                 now = &now + dice.minutes(200);
@@ -344,6 +356,28 @@ impl Owner {
         };
         (wake + late, dice.percent(20))
     }
+}
+
+/// Starts one with that id, and with a Routine if that is even.
+fn start_workout(id: usize) -> Value {
+    let exercises = json!([
+        { "exercise": "leg_press", "amount": { "repetitions": { "sets": 2, "repetitions": 10 } } },
+        { "exercise": "plank", "amount": { "seconds": { "sets": 1, "seconds": 30 } } },
+        { "exercise": { "own": "Remada" }, "amount": { "minutes": 10 } },
+    ]);
+    let routine = json!({ "id": id % 6, "name": "Ficha", "exercises": exercises });
+    let routine = (id % 2 == 0).then_some(routine);
+    json!({ "start_workout": { "id": id, "routine": routine } })
+}
+
+/// The Workout that `screen` shows, with its next set done, if one is left.
+fn with_set(screen: &Value) -> Option<Value> {
+    let mut workout = screen.get("workout")?.clone();
+    let exercises = workout.get_mut("exercises")?.as_array_mut()?;
+    let sets = exercises.iter_mut();
+    let mut sets = sets.flat_map(|it| it["sets"].as_array_mut().unwrap());
+    *sets.find(|it| it.is_null())? = json!({ "count": 7 });
+    Some(workout)
 }
 
 /// Finishes or discards it.
@@ -612,6 +646,9 @@ impl Doing {
                 event(json!({ "set": { "movement_target": days } }))
             }
             Self::AnswerTwoDays(_) => Event::AppOpened,
+            Self::Track => with_set(screen).map_or(Event::AppOpened, |workout| {
+                event(json!({ "save_workout": workout }))
+            }),
             // `Life` knows what to set.
             Self::Opened | Self::SetBack => Event::AppOpened,
             Self::Phone(it) => Event::PhoneSaved(SubscriptionFingerprint(*it)),
@@ -883,7 +920,7 @@ struct Life<'a> {
     /// The days back of all Vacations, by the day each began on.
     vacations: BTreeMap<Date, Date>,
     /// The Workout that runs, as the owner knows it, and when it ends if they forget it.
-    workout: Option<(u64, Timestamp)>,
+    workout: Option<Training>,
     /// Days that something other than an alarm happened on, or that travelling touched.
     eventful: BTreeSet<Date>,
     /// The bottles and the answer about meals, as the owner knows them.
@@ -897,6 +934,12 @@ struct Life<'a> {
     record: Record,
     history: Vec<String>,
     totals: &'a mut Totals,
+}
+
+struct Training {
+    id: u64,
+    ends: Timestamp,
+    day_ends: Timestamp,
 }
 
 impl<'a> Life<'a> {
@@ -1049,6 +1092,12 @@ impl<'a> Life<'a> {
         }
         if matches!(&step.doing, Doing::Action(action) if sets_place(action)) {
             self.check_place(&event);
+        }
+        if matches!(step.doing, Doing::Track) && self.is_training() && with_set(&before).is_some() {
+            let ends = self.now.timestamp() + SignedDuration::from_hours(3);
+            let workout = self.workout.as_mut().unwrap();
+            workout.ends = ends.min(workout.day_ends);
+            self.totals.count("sets tracked");
         }
         let pushes = self.handle(event);
         let shown = screen(&self.state, &self.now);
@@ -1286,19 +1335,23 @@ impl<'a> Life<'a> {
     }
 
     fn learn_workout(&mut self, action: &Value) {
-        if let Some(id) = action.get("start_workout").and_then(Value::as_u64)
+        if let Some(id) = action["start_workout"]["id"].as_u64()
             && serde_json::from_value::<Action>(action.clone()).is_ok()
             && !self.is_training()
         {
             let day_ends = day_of(&self.now) + 1.day();
             let day_ends = at(day_ends, time(4, 0, 0, 0), self.now.time_zone()).timestamp();
             let forgotten = self.now.timestamp() + SignedDuration::from_hours(3);
-            self.workout = Some((id, forgotten.min(day_ends)));
+            self.workout = Some(Training {
+                id,
+                ends: forgotten.min(day_ends),
+                day_ends,
+            });
             self.totals.count("Workouts");
         }
         let finished = &action["finish_workout"]["id"];
         let ended = finished.as_u64().or(action["discard_workout"].as_u64());
-        if ended.is_some() && self.workout.map(|(id, _)| id) == ended {
+        if ended.is_some() && self.workout.as_ref().map(|it| it.id) == ended {
             self.workout = None;
         }
         if finished.is_u64()
@@ -1310,8 +1363,8 @@ impl<'a> Life<'a> {
     }
 
     fn is_training(&self) -> bool {
-        self.workout
-            .is_some_and(|(_, ends)| ends > self.now.timestamp())
+        let workout = self.workout.as_ref();
+        workout.is_some_and(|it| it.ends > self.now.timestamp())
     }
 
     /// The day on which the Vacation began that runs now.

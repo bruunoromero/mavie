@@ -3,8 +3,12 @@
 use crate::{
     app::Backend,
     clock::now,
-    components::{Dock, Icon, IconButton, MainAction, Message, QuietAction},
+    components::{
+        Dock, Icon, IconButton, MainAction, QuietAction, SettingsAction, SettingsGroup,
+        SettingsNav, SettingsSection,
+    },
     confirmation::{Confirmation, ConfirmationButton},
+    exercises::exercise_name,
     fuel_editor::focus,
     i18n::*,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
@@ -13,15 +17,16 @@ use crate::{
     problem::ProblemCard,
     random_id::random_id,
     sheet::Sheet,
+    workout_sets::{ChangedSet, WorkoutSets},
 };
 use jiff::Zoned;
 use leptos::{html, prelude::*};
-use mavie_rules::{Action, Habit, Page, RunningWorkout, WorkoutId};
+use mavie_rules::{Action, Habit, Page, Routine, RunningWorkout, WorkoutId};
 
 const START_TITLE_ID: &str = "start-sheet-title";
 
-/// "Treino de hoje": what the owner can start. It also leads to the check-in for whoever moved
-/// without the app.
+/// "Treino de hoje": what the owner can start, with the next Routine first. It also leads to the
+/// check-in for whoever moved without the app.
 ///
 /// `is_wanted` is what the owner asked for, and `is_open` whether it can be, which also closes it
 /// at once when it can't any more: only an uncovered home celebrates.
@@ -60,26 +65,99 @@ pub fn StartSheet(
             pages.open(Page::Workout);
         }
     });
-    let start = move |_| {
+    let start = move |routine: Option<Routine>| {
+        // That tap is dropped.
+        if busy.get_untracked() {
+            return;
+        }
         let id = WorkoutId(random_id());
         started.set_value(Some(id));
-        backend.act(Action::StartWorkout(id));
+        backend.act(Action::StartWorkout { id, routine });
     };
     let moved_already = move |_| backend.act(Action::CheckIn(Habit::Movement));
-    view! {
-        <Sheet is_open title_id=START_TITLE_ID dialog is_busy=busy on_close>
-            <Message
-                title=view! { <span id=START_TITLE_ID>{t_string!(i18n, workout.title)}</span> }
-                lead=t_string!(i18n, workout.lead).into_any()
-            >
-                <MainAction label=t_string!(i18n, workout.start) disabled=busy on_tap=start />
-                <QuietAction
-                    label=t_string!(i18n, check_in.moved_already)
+    // They stay while the sheet leaves.
+    let routines = Memo::new(move |before: Option<&(Option<Routine>, Vec<Routine>)>| {
+        let shown = screen.with(|screen| {
+            let screen = screen.as_ref()?;
+            let others = screen.other_routines().cloned().collect();
+            Some((screen.next_routine().cloned(), others))
+        });
+        shown.or_else(|| before.cloned()).unwrap_or_default()
+    });
+    let content = move || {
+        let (next, others) = routines.get();
+        let has_next = next.is_some();
+        let first = match next {
+            Some(next) => view! { <NextRoutine routine=next busy start /> }.into_any(),
+            None => view! {
+                <p class="text-lead text-pretty">{t_string!(i18n, workout.lead)}</p>
+                <MainAction
+                    label=t_string!(i18n, workout.start)
                     disabled=busy
-                    on_tap=moved_already
+                    on_tap=move |_| start(None)
                 />
-            </Message>
+            }
+            .into_any(),
+        };
+        let moved_label = t_string!(i18n, check_in.moved_already);
+        let others = if has_next || !others.is_empty() {
+            let row = |routine: Routine| {
+                let label = routine.name.clone();
+                let on_tap = move |_| start(Some(routine.clone()));
+                view! { <SettingsNav attr:disabled=busy label on_tap /> }
+            };
+            let rows = others.into_iter().map(row).collect_view();
+            view! {
+                <SettingsSection title=t_string!(i18n, workout.or_else)>
+                    <SettingsGroup>
+                        {rows}
+                        {has_next
+                            .then(|| {
+                                view! {
+                                    <SettingsNav
+                                        attr:disabled=busy
+                                        label=t_string!(i18n, workout.without_routine)
+                                        on_tap=move |_| start(None)
+                                    />
+                                }
+                            })}
+                        <SettingsAction label=moved_label disabled=busy on_tap=moved_already />
+                    </SettingsGroup>
+                </SettingsSection>
+            }
+            .into_any()
+        } else {
+            view! { <QuietAction label=moved_label disabled=busy on_tap=moved_already /> }
+                .into_any()
+        };
+        view! { <div class="grid grid-cols-1 gap-3">{first} {others}</div> }
+    };
+    let title = Signal::derive(move || t_string!(i18n, workout.title).to_owned());
+    view! {
+        <Sheet is_open title_id=START_TITLE_ID title dialog is_busy=busy on_close>
+            {content}
         </Sheet>
+    }
+}
+
+/// The one whose turn it is, with what is in it.
+#[component]
+fn NextRoutine(
+    routine: Routine,
+    busy: RwSignal<bool>,
+    start: impl Fn(Option<Routine>) + Copy + 'static,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let names = routine.exercises.iter();
+    let names: Vec<_> = names.map(|it| exercise_name(i18n, &it.exercise)).collect();
+    let name = routine.name.clone();
+    let label = t_string!(i18n, workout.start_routine, name = name.as_str());
+    view! {
+        <div>
+            <h2 class="text-title text-balance wrap-anywhere hyphens-auto">{name}</h2>
+            <p class="mt-1.25 text-pretty wrap-anywhere opacity-85">{names.join(", ")}</p>
+        </div>
+        <MainAction label disabled=busy on_tap=move |_| start(Some(routine.clone())) />
     }
 }
 
@@ -95,6 +173,7 @@ pub fn WorkoutPage(
     /// In place of what the page says, as long as there is no screen.
     #[prop(into)]
     no_screen: ViewFn,
+    changed_set: ChangedSet,
     backend: Backend,
     pages: Pages,
 ) -> impl IntoView {
@@ -108,8 +187,14 @@ pub fn WorkoutPage(
     } = backend;
     let running = Memo::new(move |_| {
         time.track();
-        screen.with(|screen| screen.as_ref()?.workout(&now()))
+        screen.with(|screen| screen.as_ref()?.workout(&now()).cloned())
     });
+    // What the page shows, also while it leaves.
+    let shown = Memo::new(move |before: Option<&Option<RunningWorkout>>| {
+        running.get().or_else(|| before.cloned().flatten())
+    });
+    let has_exercises =
+        Memo::new(move |_| shown.with(|it| it.as_ref().is_some_and(|it| !it.exercises.is_empty())));
     Effect::new(move |was_running: Option<bool>| {
         let was_running = was_running.unwrap_or(false);
         let is_running = running.with(Option::is_some);
@@ -129,7 +214,7 @@ pub fn WorkoutPage(
             backend.act(action(running));
         }
     };
-    let finish = move |_| {
+    let finish = move || {
         act(|RunningWorkout { id, day, .. }| Action::FinishWorkout { id, day });
     };
 
@@ -156,6 +241,17 @@ pub fn WorkoutPage(
         if !has_screen.get() {
             return no_screen.run();
         }
+        if has_exercises.get() {
+            return view! {
+                <WorkoutSets
+                    workout=shown
+                    changed=changed_set
+                    backend
+                    on_finish=Callback::new(move |()| finish())
+                />
+            }
+            .into_any();
+        }
         view! {
             <div class="my-auto shrink-0 py-6 text-center">
                 <h1 id=PAGE_TITLE_ID class="text-title text-balance wrap-anywhere hyphens-auto">
@@ -166,7 +262,11 @@ pub fn WorkoutPage(
                 </p>
             </div>
             <Dock>
-                <MainAction label=t_string!(i18n, workout.finish) disabled=busy on_tap=finish />
+                <MainAction
+                    label=t_string!(i18n, workout.finish)
+                    disabled=busy
+                    on_tap=move |_| finish()
+                />
             </Dock>
         }
         .into_any()
@@ -180,6 +280,7 @@ pub fn WorkoutPage(
                 on_tap=move |_| gestures.close_all()
             />
             <Show when=move || has_screen.get()>
+                <div class="flex items-center gap-2">
                 <IconButton
                     attr:disabled=busy
                     attr:aria-haspopup="dialog"
@@ -189,6 +290,16 @@ pub fn WorkoutPage(
                     label=t_string!(i18n, workout.discard)
                     on_tap=move |_| confirm_discard.set(true)
                 />
+                <Show when=move || has_exercises.get()>
+                    <button
+                        class="pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-medium"
+                        disabled=busy
+                        on:click=move |_| finish()
+                    >
+                        {t_string!(i18n, workout.finish)}
+                    </button>
+                </Show>
+                </div>
             </Show>
         </PageHeader>
         <ProblemCard problem=shown_problem busy retry />

@@ -201,7 +201,7 @@ const MAIN_ACTION: &str = "pressable grid min-h-14.5 w-full place-items-center r
 /// The one thing a screen is for. At most one per screen.
 #[component]
 pub fn MainAction(
-    #[prop(into)] label: Signal<&'static str>,
+    #[prop(into)] label: Signal<String>,
     #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
@@ -451,6 +451,9 @@ pub enum Icon {
     /// Goes back down to the home, where something goes on.
     Down,
     Discard,
+    /// One step less or more of a number.
+    Minus,
+    Plus,
     /// Completes what a sheet is for.
     Done,
     /// What else can be done, such as with a note.
@@ -461,7 +464,7 @@ pub enum Icon {
 #[component]
 pub fn IconButton(
     icon: Icon,
-    label: &'static str,
+    #[prop(into)] label: Signal<String>,
     /// Where it stands, and when.
     #[prop(optional)]
     class: &'static str,
@@ -479,6 +482,8 @@ pub fn IconButton(
         Icon::Back => "M13 5l-7 7 7 7",
         Icon::Down => "M5 9l7 7 7-7",
         Icon::Discard => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        Icon::Minus => "M5 12h14",
+        Icon::Plus => "M12 5v14M5 12h14",
         Icon::Done => "M5 13l5 5L19 7",
         Icon::More => {
             "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\

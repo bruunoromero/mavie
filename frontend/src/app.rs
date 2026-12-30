@@ -25,6 +25,7 @@ use crate::{
     updates::watch_for_updates,
     workout::WorkoutPage,
     workout_plan::WorkoutPlan,
+    workout_sets::ChangedSet,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
@@ -65,6 +66,7 @@ fn Root() -> impl IntoView {
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
     let picking = Picking::new(backend);
+    let changed_set = ChangedSet::new();
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -308,6 +310,7 @@ fn Root() -> impl IntoView {
                     retry
                     trouble=page_trouble_view
                     no_screen=no_screen_view
+                    changed_set
                     backend
                     pages
                 />

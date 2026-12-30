@@ -49,6 +49,13 @@
   --text-fuel: 1.5rem;
   --text-fuel--line-height: 1.25;
   --text-fuel--font-weight: 500;
+  /* What is read from afar in a Workout: the exercise, and the number of the set. */
+  --text-exercise: 2.125rem;
+  --text-exercise--line-height: 1.08;
+  --text-exercise--font-weight: 600;
+  --text-number: 3.625rem;
+  --text-number--line-height: 1.05;
+  --text-number--font-weight: 600;
   --text-button: 1.3125rem;
   --text-button--line-height: 1.2;
   --text-button--font-weight: 600;

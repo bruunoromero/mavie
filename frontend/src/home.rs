@@ -36,7 +36,8 @@ use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, Mood, MovementPlace,
-    MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion, day_of,
+    MovementSlot, Page, PushTrouble, RunningWorkout, Screen, Situation, Sky, SlotTimes,
+    TinyVersion, day_of,
 };
 
 /// What the panel is about.
@@ -118,6 +119,8 @@ struct Today {
     tiny_version: TinyVersion,
     /// Where Mavie moves with the owner while a Workout runs.
     workout_place: MovementPlace,
+    /// The Routine that it follows.
+    workout_routine: Option<String>,
     /// How the check-in was celebrated, if there is one.
     celebration: Option<Celebration>,
     /// The flower that it opened.
@@ -248,6 +251,10 @@ pub fn Home(
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
                     tiny_version: screen.tiny_version(),
                     workout_place: screen.workout_place(),
+                    workout_routine: screen
+                        .workout(&now)
+                        .and_then(RunningWorkout::routine_name)
+                        .map(str::to_owned),
                     celebration: screen.todays_celebration(),
                     opened: screen.opened_today(),
                     problem,
@@ -576,10 +583,16 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
                 None => says(title, t_string!(i18n, time_to_move.tell_me)),
             };
         }
-        Situation::Workout => (
-            t_string!(i18n, workout.running),
-            t_string!(i18n, workout.running_lead),
-        ),
+        Situation::Workout => {
+            let title = t_string!(i18n, workout.running);
+            return match &today.workout_routine {
+                Some(name) => says(
+                    title,
+                    t_string!(i18n, workout.running_routine_lead, name = name.as_str()),
+                ),
+                None => says(title, t_string!(i18n, workout.running_lead)),
+            };
+        }
         Situation::Skipped => (
             t_string!(i18n, question.skipped),
             t_string!(i18n, question.skipped_lead),
