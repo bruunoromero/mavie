@@ -8,7 +8,6 @@ mod celebration;
 mod check_in;
 mod comeback;
 mod common;
-mod company;
 mod days;
 mod different_day;
 mod first_steps;

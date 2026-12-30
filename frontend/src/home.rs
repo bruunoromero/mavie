@@ -34,7 +34,7 @@ use jiff::{
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, Company, DayKind, DifferentDay, Habit, InBloom, MealView, Mood,
+    Action, Answer, Celebration, DayKind, DifferentDay, Habit, InBloom, MealView, Mood,
     MovementPlace, MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion,
     day_of,
 };
@@ -116,8 +116,6 @@ struct Today {
     /// What Mavie suggests when it is to be something smaller.
     tiny_version: TinyVersion,
     way_leads_to: MovementPlace,
-    /// What Mavie names on the way.
-    company: Option<Company>,
     /// How the check-in was celebrated, if there is one.
     celebration: Option<Celebration>,
     /// The flower that it opened.
@@ -240,7 +238,6 @@ pub fn Home(
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
                     tiny_version: screen.tiny_version(),
                     way_leads_to: screen.way_leads_to(),
-                    company: screen.company(&now),
                     celebration: screen.todays_celebration(),
                     opened: screen.opened_today(),
                     problem,
@@ -557,10 +554,7 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             };
             (title, t_string!(i18n, launch.get_up))
         }
-        Situation::OnTheWay => {
-            let company = today.company.map(|it| company_words(i18n, it).to_owned());
-            return (t_string!(i18n, launch.on_the_way).to_owned(), company);
-        }
+        Situation::OnTheWay => return (t_string!(i18n, launch.on_the_way).to_owned(), None),
         Situation::Tiny => (
             t_string!(i18n, tiny.enough),
             tiny_words(i18n, today.tiny_version),
@@ -630,17 +624,6 @@ fn tiny_words(i18n: I18nContext<Locale>, tiny: TinyVersion) -> &'static str {
         TinyVersion::AtHome => t_string!(i18n, tiny.at_home),
         TinyVersion::Outdoors => t_string!(i18n, tiny.outdoors),
         TinyVersion::AtGym => t_string!(i18n, tiny.at_gym),
-    }
-}
-
-fn company_words(i18n: I18nContext<Locale>, company: Company) -> &'static str {
-    match company {
-        Company::CheerfulMusic => t_string!(i18n, company.cheerful_music),
-        Company::Podcast => t_string!(i18n, company.podcast),
-        Company::OldMusic => t_string!(i18n, company.old_music),
-        Company::Episode => t_string!(i18n, company.episode),
-        Company::Audiobook => t_string!(i18n, company.audiobook),
-        Company::FunnyPodcast => t_string!(i18n, company.funny_podcast),
     }
 }
 

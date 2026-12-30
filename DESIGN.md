@@ -15,7 +15,6 @@ How Mavie looks and talks, for whoever builds a screen. The values (colours, siz
 Mavie speaks for the app: short, warm, "a gente".
 
 - No orders and no scolding. Not every line gets an exclamation mark.
-- Company is one line below the title on the way: something to enjoy, never an exercise. It names no title, artist or app, asks nothing, and never sounds as if Mavie had prepared something.
 - On the home, something smaller is one suggestion, "10 minutos bastam." and a line that says where, with no question and at most one "ou". An episode only goes with the treadmill, and never sounds as if it had to be seen to its end: it is longer than ten minutes. Pushes may ask ("Bora só dez minutos?"). Two of them, the first and the third wording of `nudge_comeback`, offer an episode in place of the ten minutes, or as a whole. The owner keeps those two as they are, but no new words follow them.
 - Mavie has no stated gender, so their words about themselves avoid it: "Valeu", not "Obrigado". The owner's gender isn't assumed either.
 

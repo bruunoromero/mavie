@@ -1,10 +1,10 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelId, FuelRefusal, Habit,
-    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings,
-    State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown, launch_sequence,
-    nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation, water,
+    Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
+    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings, State,
+    comeback, day_of, days, days_moved, fuel, later, later::LaterShown, launch_sequence, nudges,
+    proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -76,8 +76,6 @@ pub struct Screen {
     pub(crate) up_until: Option<Timestamp>,
     /// What waits for an answer today. When to show it is up to [`Screen::proposal`].
     pub(crate) proposal: Option<Proposal>,
-    /// The Company of today. When to name it is up to [`Screen::company`].
-    pub(crate) company: Option<Company>,
 }
 
 impl Screen {
@@ -267,6 +265,5 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         settings: state.settings.clone(),
         up_until: up_until(state, now),
         proposal: proposal::standing(state, day_of(now)),
-        company: Company::of_day(day_of(now), state.settings.movement_places),
     }
 }
