@@ -77,6 +77,12 @@
   }
 }
 
+/* Glass for a menu or a confirmation, which stands above the rest for a moment. */
+@utility menu-glass {
+  @apply glass;
+  --color-glass: var(--color-menu);
+}
+
 /* Full-bleed row press feedback for inset-grouped list rows and menus. */
 @utility pressable-row {
   @apply transition-[color,background-color,opacity] duration-press active:bg-row-press disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;

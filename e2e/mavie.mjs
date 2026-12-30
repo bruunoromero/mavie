@@ -268,9 +268,9 @@ class Mavie {
   /** How many steps the browser's history has, with those ahead. */
   steps = () => this.page.evaluate(() => history.length);
 
-  /** The home, the upper page over it, or the open Meals half-sheet. */
+  /** The home, the upper page over it, or an open half sheet. */
   get main() {
-    return this.page.locator("main:not([inert], [inert] *), [data-meals-sheet]");
+    return this.page.locator("main:not([inert], [inert] *), [data-sheet]");
   }
 
   /** What all pages over the home are in. */

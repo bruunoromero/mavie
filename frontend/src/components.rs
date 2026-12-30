@@ -86,7 +86,7 @@ pub fn Message(
     }
 }
 
-/// Circular close button in a panel or half-sheet header, replacing a floating bottom "Voltar".
+/// Circular close button in the header of the panel, replacing a floating bottom "Voltar".
 #[component]
 pub fn HeaderDismiss(
     label: &'static str,

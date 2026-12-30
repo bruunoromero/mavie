@@ -200,7 +200,7 @@ pub fn Home(
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
         time.track();
-        // A save failure while the Meals half-sheet is open belongs to that sheet, not Movement.
+        // A save failure while the Meals half sheet is open belongs to that sheet, not Movement.
         let problem = problem.get().filter(|_| !is_meals_open.get());
         let situation = situation.get();
         screen.with(|screen| match screen.as_ref().zip(situation) {

@@ -4,6 +4,7 @@
 use crate::{
     app::Backend,
     components::QuietAction,
+    confirmation::MENU,
     fuel_drafts::Drafts,
     fuel_editor::{self, focus},
     i18n::*,
@@ -417,7 +418,7 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
                     node_ref=items
                     role="menu"
                     aria-label=t_string!(i18n, fuel.menu)
-                    class="pointer-events-auto min-w-52 max-w-full animate-rise overflow-hidden rounded-card border border-line bg-sheet shadow-lifted"
+                    class=format!("{MENU} origin-top-right")
                 >
                     {children()}
                 </div>
@@ -426,7 +427,7 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
     }
 }
 
-/// A trailing icon in the note menu, on a square of 24.
+/// A leading icon in the note menu, on a square of 24.
 #[derive(Clone, Copy)]
 enum MenuIcon {
     Copy,
@@ -442,9 +443,9 @@ fn MenuItem(
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
     let class = if is_destructive {
-        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t-4 border-line px-4 py-2 text-left font-medium text-destructive first:rounded-t-card last:rounded-b-card -outline-offset-3"
+        "pressable-row relative mt-4 flex min-h-12.5 w-full items-center gap-3 rounded-half px-3.5 py-2 text-left font-medium text-destructive -outline-offset-3 before:absolute before:inset-x-3.5 before:-top-2 before:h-px before:bg-line"
     } else {
-        "pressable-row flex min-h-12.5 w-full items-center justify-between gap-4 border-t border-line px-4 py-2 text-left font-medium first:rounded-t-card first:border-t-0 last:rounded-b-card -outline-offset-3"
+        "pressable-row flex min-h-12.5 w-full items-center gap-3 rounded-half px-3.5 py-2 text-left font-medium -outline-offset-3"
     };
     let lines = match icon {
         MenuIcon::Copy => {
@@ -459,7 +460,6 @@ fn MenuItem(
     };
     view! {
         <button role="menuitem" tabindex="-1" class=class on:click=on_tap>
-            <span>{label}</span>
             <svg
                 class="size-5 shrink-0 fill-none stroke-current"
                 viewBox="0 0 24 24"
@@ -470,6 +470,7 @@ fn MenuItem(
             >
                 <path d=lines />
             </svg>
+            <span>{label}</span>
         </button>
     }
 }

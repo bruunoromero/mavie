@@ -175,7 +175,7 @@ test("the panel glides for a Comeback's note, and for a save that failed", async
   await glides(mavie, () => mavie.tap("Comecei"), "Não consegui salvar.");
 });
 
-test("the meals half-sheet opens over the home without moving the panel beneath", async ({ mavie }) => {
+test("the meals half sheet opens over the home without moving the panel beneath", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 22:00`, { check_ins: [{ habit: "movement", day: FRIDAY }], fuel: notes(1) });
   const page = await mavie.open();
   await expect(mavie.foot).toBeVisible();

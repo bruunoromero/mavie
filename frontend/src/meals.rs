@@ -1,16 +1,15 @@
-//! What the home asks about today's meals, once it is time: a half-sheet modal over the lower
-//! edge of the home (keeping Mavie visible above), opened from the habit dock or a tapped push.
+//! What the home asks about today's meals, once it is time: a half sheet, opened from the habit
+//! dock or a tapped push.
 
 use crate::{
     app::Backend,
-    components::{ActionPair, Choice, Choices, HeaderDismiss, Message, QuietAction},
-    fuel_editor::focus,
+    components::{ActionPair, Choice, Choices, Message, QuietAction},
     i18n::*,
     motion::Pose,
     pages::Pages,
-    status_bar::TopEdge,
+    sheet::{Sheet, focus_first},
 };
-use leptos::{ev, html, portal::Portal, prelude::*, wasm_bindgen::JsCast, web_sys::HtmlElement};
+use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{Action, MealAnswer, MealView, Page, WayToMeals};
 
@@ -65,7 +64,7 @@ pub fn changing(backend: Backend, pages: Pages) -> RwSignal<bool> {
     is_changing
 }
 
-/// Half-sheet modal for the Meal Question, rising over the home while keeping Mavie in view above.
+/// The half sheet for the Meal Question, with Mavie in view above it.
 #[component]
 pub fn MealsSheet(
     view: Memo<Option<MealView>>,
@@ -73,59 +72,17 @@ pub fn MealsSheet(
     is_changing: RwSignal<bool>,
     pages: Pages,
 ) -> impl IntoView {
-    let edge = expect_context::<TopEdge>();
-    let active = StoredValue::new(false);
-    let opener = StoredValue::new_local(None::<HtmlElement>);
-    let restore = move |return_focus: bool| {
-        if active.try_get_value() != Some(true) {
-            return;
-        }
-        active.set_value(false);
-        _ = edge.is_dimmed.try_set(false);
-        if let Some(target) = opener.try_update_value(Option::take).flatten()
-            && return_focus
-        {
-            // Wait a frame so `<main>` drops `inert` before restoring focus.
-            request_animation_frame(move || {
-                if target.is_connected() {
-                    focus(&target);
-                }
-            });
-        }
-    };
-    Effect::new(move |_| {
-        if view.get().is_some() {
-            if !active.get_value() {
-                active.set_value(true);
-                let prev = document()
-                    .active_element()
-                    .and_then(|el| el.dyn_into::<HtmlElement>().ok());
-                opener.set_value(prev);
-                edge.is_dimmed.set(true);
-            }
-        } else {
-            restore(false);
-        }
-    });
-    on_cleanup(move || restore(false));
-
-    let close = Callback::new(move |()| {
-        if backend.busy.get_untracked() {
-            return;
-        }
-        restore(true);
-        pages.open(Page::Home);
-    });
+    let dialog = NodeRef::<html::Div>::new();
     let is_open = Memo::new(move |_| view.with(Option::is_some));
-    let sheet = move || {
-        is_open.get().then(|| {
-            view! { <MealsDialog view backend is_changing on_close=close /> }
-        })
-    };
-    view! { <Portal>{sheet}</Portal> }
+    let on_close = Callback::new(move |()| pages.open(Page::Home));
+    view! {
+        <Sheet is_open title_id=MEALS_TITLE_ID dialog is_busy=backend.busy on_close>
+            <Meals view backend is_changing dialog on_close />
+        </Sheet>
+    }
 }
 
-/// What VoiceOver says by itself inside the half-sheet when the view transitions.
+/// What VoiceOver says by itself inside the half sheet when the view transitions.
 #[derive(Clone, Default, PartialEq)]
 struct Spoken {
     first: Option<MealView>,
@@ -134,14 +91,14 @@ struct Spoken {
 }
 
 #[component]
-fn MealsDialog(
+fn Meals(
     view: Memo<Option<MealView>>,
     backend: Backend,
     is_changing: RwSignal<bool>,
+    dialog: NodeRef<html::Div>,
     on_close: Callback<()>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let dialog = NodeRef::<html::Div>::new();
     let shown_view = Memo::new(move |_| {
         let current = view.get()?;
         Some(if is_changing.get() {
@@ -150,20 +107,16 @@ fn MealsDialog(
             current
         })
     });
-    // Move focus into the sheet on open and whenever the view swaps controls under the finger.
-    Effect::new(move |_| {
-        let Some(_) = shown_view.get() else {
-            return;
-        };
-        if let Some(dialog) = dialog.get() {
-            request_animation_frame(move || {
-                if let Ok(Some(first)) = dialog.query_selector("button:not([disabled])")
-                    && let Ok(first) = first.dyn_into::<HtmlElement>()
-                {
-                    focus(&first);
-                }
-            });
+    // Another view swaps the controls under the finger.
+    Effect::new(move |before: Option<Option<MealView>>| {
+        let shown = shown_view.get();
+        if before.is_some_and(|before| before != shown)
+            && shown.is_some()
+            && let Some(dialog) = dialog.get_untracked()
+        {
+            focus_first(dialog);
         }
+        shown
     });
     let spoken = Memo::new(move |before: Option<&Spoken>| {
         let Some(shown) = shown_view.get() else {
@@ -185,42 +138,6 @@ fn MealsDialog(
             words,
         }
     });
-    let key = window_event_listener(ev::keydown, move |event| {
-        if event.key() == "Escape" {
-            event.prevent_default();
-            on_close.run(());
-            return;
-        }
-        if event.key() == "Tab"
-            && let Some(dialog) = dialog.get_untracked()
-            && let Ok(buttons) = dialog.query_selector_all("button:not([disabled])")
-        {
-            let count = buttons.length();
-            if count == 0 {
-                return;
-            }
-            let active = document().active_element();
-            let current = (0..count).find(|&index| {
-                buttons.get(index).is_some_and(|node| {
-                    node.is_same_node(active.as_deref().map(JsCast::unchecked_ref))
-                })
-            });
-            let next = match current {
-                Some(index) if event.shift_key() => (index + count - 1) % count,
-                Some(index) => (index + 1) % count,
-                None if event.shift_key() => count - 1,
-                None => 0,
-            };
-            if let Some(target) = buttons.get(next)
-                && let Ok(target) = target.dyn_into::<HtmlElement>()
-            {
-                event.prevent_default();
-                focus(&target);
-            }
-        }
-    });
-    on_cleanup(move || key.remove());
-
     let content = move || {
         let shown = shown_view.get()?;
         let trouble = backend
@@ -232,18 +149,9 @@ fn MealsDialog(
             Some((title, lead)) => (title, Some(lead)),
             None => words(i18n, shown),
         };
-        let dismiss = view! {
-            <HeaderDismiss
-                label=t_string!(i18n, close)
-                disabled=backend.busy
-                on_tap=move |_| on_close.run(())
-            />
-        }
-        .into_any();
         Some(view! {
             <Message
                 title=view! { <span id=MEALS_TITLE_ID>{title}</span> }
-                trailing=dismiss
                 lead=lead.map(IntoAny::into_any)
                 is_alert
             >
@@ -253,31 +161,10 @@ fn MealsDialog(
     };
 
     view! {
-        <div class="fixed inset-0 z-20 flex touch-none flex-col justify-end">
-            <div
-                class="pointer-events-none fixed inset-0 animate-appear bg-dim"
-                aria-hidden="true"
-            ></div>
-            <button
-                class="relative grow"
-                tabindex="-1"
-                aria-hidden="true"
-                on:click=move |_| on_close.run(())
-            ></button>
-            <div
-                node_ref=dialog
-                data-meals-sheet=""
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby=MEALS_TITLE_ID
-                class="relative mx-auto max-h-[90dvh] w-full max-w-app animate-slide-up touch-pan-y overflow-y-auto rounded-t-sheet border-t border-line bg-sheet px-5 pt-5 pb-[max(--spacing(6),env(safe-area-inset-bottom))] shadow-page"
-            >
-                <p role="status" class="sr-only">
-                    {move || spoken.get().words}
-                </p>
-                {content}
-            </div>
-        </div>
+        <p role="status" class="sr-only">
+            {move || spoken.get().words}
+        </p>
+        {content}
     }
 }
 

@@ -35,6 +35,7 @@
   --spacing: 0.25rem;
   /* The app is one column, also on a wide window. */
   --container-app: 26.875rem;
+  --container-half-sheet: 25.875rem;
 
   /* In rem, so that they grow with the owner's text size. */
   --text-title: 1.875rem;
@@ -66,6 +67,9 @@
 
   --radius-sheet: 30px;
   --radius-card: 18px;
+  /* Clear of the edges, along the corners of the screen. */
+  --radius-half-sheet: 38px;
+  --radius-menu: 30px;
   /* Half as high as a choice of two lines, and as a half of a pair, with the usual text. So they
      are capsules in a row, and rounded rectangles once larger text makes them stand in a stack. */
   --radius-choice: 33px;
@@ -101,6 +105,7 @@
   --animate-appear: appear var(--transition-duration-slide) ease both;
   --animate-vanish: vanish var(--transition-duration-slide) ease both;
   --animate-rise: rise var(--transition-duration-slide) var(--ease-spring) both;
+  --animate-pop: pop var(--transition-duration-quick) ease both;
   --animate-lift: lift var(--transition-duration-slide) var(--ease-spring);
   --animate-slide-up: slide-up var(--transition-duration-slide) var(--ease-spring);
   --animate-spin: spin 0.9s linear infinite;
@@ -178,6 +183,14 @@
     }
   }
 
+  /* Out of the button that opened it. */
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
   /* The same in every sky. */
   --color-action: #ff7f50;
   --color-on-action: #3a1206;
@@ -211,6 +224,8 @@
   /* What floats above content, which stays easy to tell apart and to read on any of it. */
   --color-glass: color-mix(in srgb, var(--color-sheet) 78%, transparent);
   --color-glass-light: rgb(255 255 255 / 0.8);
+  /* A menu holds words of its own, so hardly anything shows through it. */
+  --color-menu: color-mix(in srgb, var(--color-sheet) 92%, transparent);
   --backdrop-glass: blur(14px) saturate(1.7);
   --color-dim: rgb(0 0 0 / 0.4);
   /* What lies below a dimmed backdrop. */

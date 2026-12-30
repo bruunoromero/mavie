@@ -1,4 +1,4 @@
-// The evening's question about meals, as a half-sheet modal over the home. Its push is in pushes.spec.mjs.
+// The evening's question about meals, as a half sheet over the home. Its push is in pushes.spec.mjs.
 import { FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
 const QUESTION = "Você comeu de um jeito que te fez bem hoje?";
@@ -8,7 +8,7 @@ const CHOICES = ["Sim", "Mais ou menos", "Não"];
 const onTheWay = { set_off: { day: FRIDAY, at: "2026-12-25T23:50:00Z" } };
 const started = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
-test("the home opens the meals half-sheet from any evening situation, and returns to where it was", async ({ mavie }) => {
+test("the home opens the meals half sheet from any evening situation, and returns to where it was", async ({ mavie }) => {
   let page;
   for (const [name, state, title] of [
     ["at night", { fuel: notes(1) }, "Boa noite!"],
@@ -70,7 +70,7 @@ test("an answer can be changed, Escape closes the sheet, and an unsaved answer i
   await mavie.says("Valeu por me contar.");
   await expect(mavie.main.getByText("Amanhã tem café da manhã de novo.", { exact: true })).toBeVisible();
 
-  // Escape closes the half-sheet back to the home, where tapping Comida opens the choices at once.
+  // Escape closes the half sheet back to the home, where tapping Comida opens the choices at once.
   await page.keyboard.press("Escape");
   await mavie.says("Boa noite!");
   await mavie.button(WAY_TO_CHANGE).focus();
@@ -121,6 +121,13 @@ test("the question fits the smallest iPhone, also with large text", async ({ mav
     for (const size of TEXT_SIZES) {
       await mavie.useSmallestPhone(size);
       await mavie.fits();
+      // Clear of the edges, with the way out at the leading one.
+      const sheet = await mavie.page.getByRole("dialog").boundingBox();
+      expect(sheet.x, size).toBeGreaterThanOrEqual(8);
+      expect(sheet.x + sheet.width, size).toBeLessThanOrEqual(375 - 8);
+      expect(sheet.y + sheet.height, size).toBeLessThanOrEqual(667 - 8);
+      const close = await mavie.button("Fechar").boundingBox();
+      expect(close.x + close.width, size).toBeLessThan(375 / 2);
     }
   };
   await fits(CHOICES);

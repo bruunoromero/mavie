@@ -1,0 +1,139 @@
+//! What is asked before something is lost, right at the button that would lose it.
+
+use crate::{
+    fuel_editor::focus,
+    page_frame::FRAME_ID,
+    sheet::{Elsewhere, keep_focus},
+};
+use leptos::{
+    html,
+    portal::Portal,
+    prelude::*,
+    web_sys::{DomRect, Element, MouseEvent},
+};
+
+const TITLE_ID: &str = "confirmation-title";
+
+/// How a confirmation and the menu of a note look. Where one comes from is up to it.
+pub const MENU: &str = "menu-glass pointer-events-auto w-67.5 max-w-full shrink-0 animate-pop touch-pan-y overflow-y-auto rounded-menu p-2";
+
+/// Comes out of the button `source` in a page: what would be lost, the answers, and last the one
+/// that changes nothing. That gets the focus. A tap elsewhere and Escape do the same as it.
+#[component]
+pub fn Confirmation(
+    open: RwSignal<bool>,
+    source: NodeRef<html::Button>,
+    title: &'static str,
+    go_on_label: &'static str,
+    #[prop(into)] on_go_on: Callback<()>,
+    children: ChildrenFn,
+) -> impl IntoView {
+    // Out of reach meanwhile.
+    let page = StoredValue::new_local(None::<Element>);
+    let restore = move || {
+        if let Some(page) = page.try_update_value(Option::take).flatten() {
+            _ = page.remove_attribute("inert");
+        }
+    };
+    Effect::new(move |_| {
+        if !open.get() {
+            restore();
+        } else if let Some(frame) = document().get_element_by_id(FRAME_ID) {
+            _ = frame.set_attribute("inert", "");
+            page.set_value(Some(frame));
+        }
+    });
+    on_cleanup(restore);
+
+    // Before `on_go_on`, so that it can focus a field during the tap.
+    let go_on = Callback::new(move |()| {
+        restore();
+        on_go_on.run(());
+    });
+    let children = StoredValue::new(children);
+    let confirmation = move || {
+        let source = source.get().filter(|_| open.get())?;
+        let answers = children.with_value(|children| children());
+        let place = source.get_bounding_client_rect();
+        Some(view! {
+            <Opened place title go_on_label on_go_on=go_on>
+                {answers}
+            </Opened>
+        })
+    };
+    view! { <Portal>{confirmation}</Portal> }
+}
+
+/// Below the button at `place`, and beginning where that does. Where there is no room for that,
+/// the distances give way first, so all of it is always on the screen.
+#[component]
+fn Opened(
+    place: DomRect,
+    title: &'static str,
+    go_on_label: &'static str,
+    on_go_on: Callback<()>,
+    children: Children,
+) -> impl IntoView {
+    let dialog = NodeRef::<html::Div>::new();
+    let go_on = NodeRef::<html::Button>::new();
+    keep_focus(dialog, on_go_on);
+    // Never on an answer that loses something.
+    Effect::new(move |_| {
+        if let Some(go_on) = go_on.get() {
+            focus(&go_on);
+        }
+    });
+    view! {
+        <div class="fixed inset-0 z-20 flex touch-none flex-col px-2 pt-2 pb-[max(--spacing(2),env(safe-area-inset-bottom))]">
+            <Elsewhere on_tap=on_go_on />
+            <div class="shrink-99999" style:flex-basis=format!("{}px", place.bottom())></div>
+            <div class="pointer-events-none relative flex min-h-0">
+                <div
+                    class="shrink-99999"
+                    style:flex-basis=format!("calc({}px - var(--spacing) * 2)", place.left())
+                ></div>
+                <div
+                    node_ref=dialog
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby=TITLE_ID
+                    class=MENU
+                    style:transform-origin=format!("{}px 0", place.width() / 2.)
+                >
+                    <p id=TITLE_ID class="px-3.5 pt-2 pb-1.5 text-small text-pretty">
+                        {title}
+                    </p>
+                    {children()}
+                    <button
+                        node_ref=go_on
+                        class=format!("{ANSWER} text-tint")
+                        on:click=move |_| on_go_on.run(())
+                    >
+                        {go_on_label}
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+const ANSWER: &str = "pressable mt-2 min-h-12.5 w-full rounded-half bg-card px-3.5 py-2 text-center font-medium -outline-offset-3";
+
+/// One answer in a [`Confirmation`]. The one that loses something comes first.
+#[component]
+pub fn ConfirmationButton(
+    label: &'static str,
+    #[prop(optional)] is_destructive: bool,
+    on_tap: impl FnMut(MouseEvent) + 'static,
+) -> impl IntoView {
+    let color = if is_destructive {
+        "text-destructive"
+    } else {
+        "text-tint"
+    };
+    view! {
+        <button class=format!("{ANSWER} {color}") on:click=on_tap>
+            {label}
+        </button>
+    }
+}

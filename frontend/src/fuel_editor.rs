@@ -1,9 +1,9 @@
 //! Where the owner writes a note.
 
 use crate::{
-    action_sheet::{ActionSheet, ActionSheetButton},
     app::Backend,
     components::{Icon, IconButton, MainAction, QuietAction},
+    confirmation::{Confirmation, ConfirmationButton},
     fuel_drafts::Drafts,
     i18n::*,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
@@ -70,6 +70,7 @@ pub fn FuelEditor(
     });
 
     let confirm_discard = RwSignal::new(false);
+    let cancel_button = NodeRef::<html::Button>::new();
     Effect::new(move |_| {
         if is_covered.get() {
             confirm_discard.set(false);
@@ -136,6 +137,7 @@ pub fn FuelEditor(
         // Large text leaves no room for the title between the buttons, so it goes below them.
         <PageHeader class="flex items-center justify-between gap-2 px-5 @max-[19rem]:flex-wrap @max-[19rem]:px-4">
             <button
+                node_ref=cancel_button
                 class="pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-medium"
                 disabled=busy
                 on:click=cancel
@@ -157,10 +159,11 @@ pub fn FuelEditor(
             >
                 {t_string!(i18n, fuel.save)}
             </button>
-            // What pulling the page down does, for VoiceOver and the keyboard.
+            // What pulling the page down does, for VoiceOver and the keyboard. With large text
+            // there is only room below the bar, where it moves nothing.
             <IconButton
                 attr:data-unseen="true"
-                class="glass not-focus-visible:sr-only"
+                class="glass not-focus-visible:sr-only @max-[19rem]:absolute @max-[19rem]:top-full @max-[19rem]:right-4"
                 icon=Icon::Close
                 label=t_string!(i18n, close)
                 on_tap=move |_| gestures.close_all()
@@ -214,22 +217,23 @@ pub fn FuelEditor(
                 </div>
             </Show>
         </PageBody>
-        <ActionSheet
+        <Confirmation
             open=confirm_discard
+            source=cancel_button
             title=t_string!(i18n, fuel.discard)
-            cancel_label=t_string!(i18n, fuel.keep_editing)
-            on_cancel=keep_editing
+            go_on_label=t_string!(i18n, fuel.keep_editing)
+            on_go_on=keep_editing
         >
-            <ActionSheetButton
+            <ConfirmationButton
                 label=t_string!(i18n, fuel.discard_action)
                 is_destructive=true
                 on_tap=discard
             />
-            <ActionSheetButton
+            <ConfirmationButton
                 label=t_string!(i18n, fuel.keep_draft)
                 on_tap=keep_draft
             />
-        </ActionSheet>
+        </Confirmation>
     }
 }
 
