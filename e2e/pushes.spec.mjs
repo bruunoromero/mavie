@@ -350,7 +350,7 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   expect(pushService.texts.map(shownByPhone)).toMatchObject([
     { title: "Vamos de pouquinho?", body: "“Dormir bem”" },
     small,
-    { title: "Bora só dez minutos?", body: "“Dormir bem”" },
+    { title: "Um episódio e pronto?", body: "“Dormir bem”" },
   ]);
   await tapOnPhone(mavie, pushService.texts[0]);
   await mavie.says("Que bom te ver!");
