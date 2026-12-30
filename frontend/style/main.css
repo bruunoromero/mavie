@@ -63,6 +63,20 @@
   @apply transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
 }
 
+/* What a control is made of that floats above content, and nothing else. It gives no colour to the
+   words and symbols on it, which are `ink` or `tint`. */
+@utility glass {
+  background: var(--color-glass);
+  backdrop-filter: var(--backdrop-glass);
+  box-shadow: var(--shadow-glass);
+
+  @media (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    background: var(--color-sheet);
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+}
+
 /* Full-bleed row press feedback for inset-grouped list rows and menus. */
 @utility pressable-row {
   @apply transition-[color,background-color,opacity] duration-press active:bg-row-press disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;

@@ -410,16 +410,16 @@ pub fn Home(
         >
             <Scene sky pose place flowers celebration=celebrations.playing is_covered picture>
                 <Show when=move || has_icons.get()>
-                    // Keeps clear of Mavie's waving arm on 375px phones while padding the chrome.
-                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1.5 text-on-sky">
+                    // Keeps clear of Mavie's waving arm on 375px phones while padding the glass.
+                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1.5">
                         <IconButton
-                            class="bg-chrome backdrop-blur-chrome"
+                            class="glass"
                             icon=Icon::Notes
                             label=t_string!(i18n, fuel.title)
                             on_tap=move |_| pages.open(Page::Fuel)
                         />
                         <IconButton
-                            class="bg-chrome backdrop-blur-chrome"
+                            class="glass"
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
                             on_tap=move |_| pages.open(Page::Settings)
@@ -442,7 +442,7 @@ pub fn Home(
                             view! {
                                 <button
                                     data-sky-note=""
-                                    class="pressable flex min-h-11 w-full items-start gap-2.5 rounded-card border border-sky-note-line bg-sky-note px-4 py-3 text-left text-on-sky backdrop-blur-chrome"
+                                    class="pressable flex min-h-11 w-full items-start gap-2.5 rounded-card border border-sky-note-line bg-sky-note px-4 py-3 text-left text-on-sky backdrop-blur-sky-note"
                                     on:click=move |_| pages.open(Page::Fuel)
                                 >
                                     <SkyNoteFlower />

@@ -126,16 +126,17 @@ pub fn FuelEditor(
 
     let save_class = move || {
         if busy.get() {
-            "pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint disabled:opacity-40"
+            "pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-semibold text-tint"
         } else {
-            "min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint transition duration-press active:opacity-60 disabled:opacity-40"
+            "glass min-h-11.5 shrink-0 rounded-full px-3.5 font-semibold text-tint transition duration-press active:opacity-60 disabled:opacity-60"
         }
     };
 
     view! {
-        <PageHeader class="flex items-center gap-1 px-3 pt-1 pb-1.5">
+        // Large text leaves no room for the title between the buttons, so it goes below them.
+        <PageHeader class="flex items-center justify-between gap-2 px-5 @max-[19rem]:flex-wrap @max-[19rem]:px-4">
             <button
-                class="pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-left font-medium"
+                class="pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-medium"
                 disabled=busy
                 on:click=cancel
             >
@@ -143,7 +144,7 @@ pub fn FuelEditor(
             </button>
             <h1
                 id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
-                class="min-w-0 flex-1 text-center text-lead font-semibold wrap-anywhere hyphens-auto"
+                class="min-w-0 flex-1 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:order-last @max-[19rem]:basis-full"
             >
                 {title}
             </h1>
@@ -159,7 +160,7 @@ pub fn FuelEditor(
             // What pulling the page down does, for VoiceOver and the keyboard.
             <IconButton
                 attr:data-unseen="true"
-                class="shrink-0 not-focus-visible:sr-only"
+                class="glass not-focus-visible:sr-only"
                 icon=Icon::Close
                 label=t_string!(i18n, close)
                 on_tap=move |_| gestures.close_all()
