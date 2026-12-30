@@ -312,7 +312,7 @@
     "name_not_saved": "Este nome ainda não foi salvo.",
     "exercises": "Exercícios",
     "add": "Adicionar exercícios",
-    "tiny_intro": "Para quando o dia pede menos, sem entrar na vez das outras.",
+    "tiny_intro": "A gente sugere esta ficha quando o dia pede menos, e deixa ela fora da vez.",
     "drag": "Arrasta para mudar a ordem.",
     "remove": "Tirar {{ exercise }}",
     "move_up": "Subir {{ exercise }}",

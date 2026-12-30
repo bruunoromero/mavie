@@ -1,5 +1,5 @@
 // Pushes, from the rules to the notification. Apple's part of the way isn't checked.
-import { EPISODE_OR_AT_HOME, FRIDAY, LATER_CALLED, expect, show, test } from "./mavie.mjs";
+import { FRIDAY, LATER_CALLED, expect, show, test } from "./mavie.mjs";
 import { shownByPhone } from "./push-service.mjs";
 
 test.use({ serviceWorkers: "allow", permissions: ["notifications"] });
@@ -122,7 +122,7 @@ test("nudges follow up around the slot, until a check-in", async ({ mavie, pushS
   // Representative nudges have words of their own, and lead to the home.
   for (const [message, title] of [
     ["nudge_first", "Daqui a pouco, a gente vai."],
-    ["nudge_tiny_version", "E aí, começou?"],
+    ["nudge_comeback", "Vamos de pouquinho?"],
   ]) {
     await deliver(mavie, { message, opens: "home" });
     await expect.poll(() => shown(mavie)).toContain(title);
@@ -420,12 +420,6 @@ test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ ma
   await mavie.says("Sem problema.");
   await tapOnPhone(mavie, nudge);
   await mavie.says("Está quase na hora!");
-  // Something smaller is saved, so the push finds it.
-  await mavie.shrink();
-  await tapOnPhone(mavie, nudge);
-  await mavie.suggests(EPISODE_OR_AT_HOME);
-  await mavie.tap("Voltar");
-  await mavie.says("Está quase na hora!");
   await expect(mavie.page).toHaveURL(`${mavie.url}/`);
 
   // Any page can be opened that way, though no push of today has one that lies over the home.
@@ -603,13 +597,6 @@ test("a tapped nudge leads to what it is about, also from the way out", async ({
   await expect.poll(() => shown(mavie)).toEqual(["Daqui a pouco, a gente vai."]);
   await tapNotification(mavie);
   await mavie.says("Está quase na hora!");
-
-  // Whoever chose something smaller is asked whether they began, and later.
-  await mavie.shrink();
-  await mavie.setUp(`${FRIDAY} 18:54`);
-  expect(pushService.pushes).toHaveLength(1);
-  await mavie.setUp(`${FRIDAY} 18:56`);
-  expect(pushService.pushes[1]).toMatchObject({ message: "nudge_tiny_version", opens: "home" });
 });
 
 test("a push that can't be read still shows something", async ({ mavie, pushService }) => {

@@ -1,7 +1,15 @@
 // The Comeback: after three Home Days without a check-in, a note of the owner and one tiny suggestion.
-import { FRIDAY, TEXT_SIZES, expect, movingAt, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, TINY, expect, movingAt, test } from "./mavie.mjs";
 
 const note = (id, text) => ({ id, text });
+let lastId = 0;
+/** Ten minutes of one exercise. */
+const routine = (name, is_tiny, exercise = "treadmill") => ({
+  id: (lastId += 1),
+  name,
+  is_tiny,
+  exercises: [{ exercise, amount: { minutes: 10 } }],
+});
 /** Friday is the fifth Home Day in a row without a check-in. */
 const lapse = {
   remembers_since: "2026-12-18",
@@ -13,7 +21,7 @@ test("it leads with a Fuel note, suggests something tiny, and ends with a check-
   const page = await mavie.open();
   await mavie.says("Que bom te ver!");
   await expect(mavie.main.getByText("“Subir a serra com eles”")).toBeVisible();
-  await expect(mavie.main.getByText("Foi você quem escreveu isso. 10 minutos bastam. Na esteira com um episódio, ou em casa.", { exact: true })).toBeVisible();
+  await expect(mavie.main.getByText(`Foi você quem escreveu isso. ${TINY}`, { exact: true })).toBeVisible();
   // Not beside it.
   await expect(mavie.main.getByText("Dormir bem", { exact: true })).toHaveCount(0);
   const offered = ["Começar", "Hoje é diferente"];
@@ -41,11 +49,49 @@ test("it leads with a Fuel note, suggests something tiny, and ends with a check-
   await mavie.says("Bom dia! Quando a gente se mexe hoje?");
 });
 
+test("a tiny Ficha leads from the Comeback to its flower, and leaves the turn alone", async ({ mavie }) => {
+  const plan = [routine("Ficha A", false), routine("Uma volta", true, "walk"), routine("Só esteira", true)];
+  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", workout_plan: plan });
+  const page = await mavie.open();
+  await mavie.suggests("Pouquinho já vale: Uma volta.");
+  await mavie.tap("Começar");
+  await mavie.says("Treino de hoje");
+  await mavie.offers(["Começar Uma volta", "Ficha A", "Só esteira", "Só me mexer, sem ficha", "Já me mexi"]);
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    await mavie.fits();
+  }
+  await mavie.tap("Começar Uma volta");
+  await mavie.says("Caminhada");
+  await mavie.pageRests();
+  // With nothing tracked.
+  await mavie.tap("Terminar");
+  await expect(page.locator("[data-celebration]")).toHaveCount(1);
+  await mavie.isHome();
+  await expect(page.getByRole("img", { name: "Uma flor aberta nesta semana", exact: true })).toBeVisible();
+  const { checked_in, next_routine } = await mavie.screen();
+  expect([checked_in, next_routine]).toEqual([true, plan[0].id]);
+});
+
+test("without one that fits, ten minutes begin without a Ficha", async ({ mavie }) => {
+  const plan = [routine("Só esteira", true), routine("Ficha A", false)];
+  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", workout_plan: plan, ...movingAt("outside") });
+  await mavie.open();
+  await mavie.suggests("10 minutos bastam. Na rua, no seu passo.");
+  await mavie.tap("Começar");
+  await mavie.says("Treino de hoje");
+  await mavie.offers(["Começar", "Ficha A", "Só esteira", "Já me mexi"]);
+  await mavie.tap("Começar");
+  await mavie.says("Vai no seu ritmo");
+  await mavie.pageRests();
+  await mavie.tap("Terminar");
+  await expect(mavie.button("Desfazer")).toBeVisible();
+});
+
 test("it waits through the slot, and a skip can be taken back", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:44`, { ...lapse, fuel: [] });
   await mavie.open();
-  await mavie.says("Que bom te ver!");
-  await expect(mavie.main.getByText("10 minutos bastam. Na esteira com um episódio, ou em casa.", { exact: true })).toBeVisible();
+  await mavie.suggests(TINY);
   await mavie.passUntil(`${FRIDAY} 19:01`);
   await mavie.says("Que bom te ver!");
   await mavie.tap("Hoje é diferente");
@@ -68,7 +114,7 @@ test("it waits through the slot, and a skip can be taken back", async ({ mavie }
 });
 
 test("it is all within reach on the smallest iPhone with normal and large text", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home", "outside") });
+  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, workout_plan: [routine("M".repeat(40), true)] });
   await mavie.open();
   await mavie.says("Que bom te ver!");
   await mavie.offers(["Começar", "Hoje é diferente"]);
@@ -89,7 +135,7 @@ const PHONES = [[375, 748], [440, 880]];
 test("a long note leaves everything in its place across phone sizes", async ({ mavie }) => {
   const text = "Subir a serra com eles sem parar no caminho, e chegar lá em cima com fôlego para rir de tudo. ".repeat(5);
   // These come with the longest words of Mavie.
-  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, ...movingAt("treadmill", "home"), fuel: [note(1, text)] });
+  await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, workout_plan: [], fuel: [note(1, text)] });
   const page = await mavie.open();
   await mavie.says("Que bom te ver!");
   await expect(mavie.main.getByText("Subir a serra")).toBeVisible();

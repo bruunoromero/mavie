@@ -1,18 +1,17 @@
 // The evening's question about meals, as a half sheet over the home. Its push is in pushes.spec.mjs.
-import { ENOUGH, FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, notes, runningSince, test } from "./mavie.mjs";
 
 const QUESTION = "Você comeu de um jeito que te fez bem hoje?";
 const WAY_IN = "Comida hoje? Toca para contar";
 const WAY_TO_CHANGE = "Comida Mudar resposta";
 const CHOICES = ["Sim", "Mais ou menos", "Não"];
-const smaller = { tiny: { day: FRIDAY, at: "2026-12-25T23:50:00Z" } };
 const moved = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 test("the home opens the meals half sheet from any evening situation, and returns to where it was", async ({ mavie }) => {
   let page;
   for (const [name, state, title] of [
     ["at night", { fuel: notes(1) }, "Boa noite!"],
-    ["with something smaller", smaller, ENOUGH],
+    ["during a Workout", runningSince("20:50"), "Treino rolando"],
     ["after a check-in", moved, "Você se mexeu!"],
   ]) {
     await mavie.setUp(`${FRIDAY} 21:00`, state);
