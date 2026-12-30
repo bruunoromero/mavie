@@ -213,7 +213,7 @@ test("a typed weight is what counts, holds for the sets that follow and is there
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
   await mavie.says("Desenvolvimento na máquina");
-  await mavie.says("Primeira vez com este");
+  await expect(mavie.main.getByText("Primeira vez com este", { exact: true })).toBeVisible();
   await mavie.pageRests();
   const field = mavie.main.getByRole("textbox", { name: "Peso em kg" });
   await expect(field).toHaveValue("");
@@ -253,11 +253,11 @@ test("a typed weight is what counts, holds for the sets that follow and is there
     { count: 10, weight: 14500 },
   ]);
 
-  await mavie.setUp("2026-12-27 18:50", { ...AFTER_WORK, workout_plan: PLAN, workouts });
+  await mavie.setUp(`${FRIDAY} 18:55`, { ...AFTER_WORK, workout_plan: PLAN, workouts });
   await page.goto(mavie.url);
   await mavie.tap("Começar");
   await mavie.tap("Ficha A");
-  await mavie.says("Última vez: 14,5 kg × 10");
+  await expect(mavie.main.getByText("Última vez: 14,5 kg × 10", { exact: true })).toBeVisible();
   await expect(field).toHaveValue("14,5");
 });
 
@@ -280,6 +280,10 @@ test("with body weight, one can be added", async ({ mavie }) => {
   await mavie.tap("Série 1 feita");
   await expect(mavie.button("Série 2 feita")).toBeEnabled();
   await expect(field).toHaveValue("4");
+  // It ends by itself while the owner is in the field.
+  await field.tap();
+  await mavie.passUntil(`${FRIDAY} 22:00`);
+  await mavie.isHome();
 });
 
 test("the button for a set stays above the keyboard, and the weight in sight", async ({ mavie }) => {
@@ -368,6 +372,9 @@ test("a Ficha fits the smallest iPhone with normal and large text", async ({ mav
       await expect(mavie.button(button)).toBeInViewport({ ratio: 0.99 });
     }
   };
+  await mavie.main.getByRole("textbox", { name: "Peso em kg" }).fill("112,5");
+  await sweep("Série 1 feita");
+  await mavie.main.getByRole("textbox", { name: "Peso em kg" }).fill("999,99");
   await sweep("Série 1 feita");
   await mavie.tap("Série 1 feita");
   await mavie.tap("Série 2 feita");

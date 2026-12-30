@@ -282,7 +282,7 @@ fn WeightOf(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
         // The button that had the focus is gone. The field would bring no keyboard by now.
         request_animation_frame(move || {
             let more = card.get_untracked();
-            let more = more.and_then(|it| it.query_selector("button:last-of-type").ok()?);
+            let more = more.and_then(|it| it.query_selector("span > button").ok()?);
             if let Some(more) = more {
                 focus(more.unchecked_ref());
             }
@@ -315,9 +315,13 @@ fn WeightField(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView
     let i18n = use_i18n();
     let field = NodeRef::<html::Input>::new();
     let weight = Memo::new(move |_| shown.with(|it| it.as_ref()?.next?.1.weight));
+    let is_long = Memo::new(move |_| weight.get().is_some_and(|it| kilograms(it).len() > 5));
     let show = move || {
-        if let Some(field) = field.get() {
-            field.set_value(&weight.get_untracked().map(kilograms).unwrap_or_default());
+        // Chromium also tells a field that it is left while the rest is gone already.
+        if let Some(weight) = weight.try_get_untracked()
+            && let Some(field) = field.get_untracked()
+        {
+            field.set_value(&weight.map(kilograms).unwrap_or_default());
         }
     };
     // Not what it says already: "7," stays while the owner types on.
@@ -332,7 +336,7 @@ fn WeightField(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView
     });
     let on_input = move |event| match Weight::typed(&event_target_value(&event)) {
         Ok(weight) => changed.change(shown, |_, set| Some(TrackedSet { weight, ..set })),
-        Err(_) => untrack(show),
+        Err(_) => show(),
     };
     view! {
         <label class="block min-w-0">
@@ -340,12 +344,14 @@ fn WeightField(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView
                 node_ref=field
                 type="text"
                 inputmode="decimal"
-                class="block w-full min-w-0 scroll-mt-4 bg-transparent text-center text-number tabular-nums outline-none placeholder:text-ink/75"
+                class="block w-full min-w-0 scroll-mt-4 bg-transparent text-center text-number tabular-nums placeholder:text-ink/75 data-[is-long=true]:text-exercise"
+                // More than "112,5" has no room between the buttons.
+                data-is-long=move || is_long.get().to_string()
                 aria-label=t_string!(i18n, workout.weight_label)
                 placeholder="–"
                 autocomplete="off"
                 on:input=on_input
-                on:blur=move |_| untrack(show)
+                on:blur=move |_| show()
             />
             <span class="block text-body opacity-80">{t_string!(i18n, workout.kilograms)}</span>
         </label>
