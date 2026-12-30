@@ -1,5 +1,5 @@
 //! The list of exercises, from which the owner picks for a Routine: a tall sheet over the Workout
-//! Plan. What is picked is kept on the phone until the backend has it.
+//! Plan or that Routine. What is picked is kept on the phone until the backend has it.
 
 use crate::{
     app::Backend,
@@ -10,6 +10,7 @@ use crate::{
     i18n::*,
     problem::ProblemCard,
     random_id::random_id,
+    routine_page::OpenRoutine,
     sheet::Sheet,
     storage::storage,
 };
@@ -28,7 +29,7 @@ pub struct Picking {
 
 impl Picking {
     /// Call it once: it keeps what is picked for as long as the app lives.
-    pub fn new(backend: Backend) -> Self {
+    pub fn new(backend: Backend, open_routine: OpenRoutine) -> Self {
         let kept = storage().and_then(|storage| storage.get_item(DRAFT_KEY).ok()?);
         let draft = RwSignal::new(kept.and_then(|kept| serde_json::from_str(&kept).ok()));
         let picking = Self { draft, backend };
@@ -41,17 +42,22 @@ impl Picking {
                 };
             }
         });
-        // Once a screen shows it.
+        // Another device may have changed the Routine. Once a screen shows what was picked, that is
+        // done, and leads to the Routine.
         Effect::new(move |_| {
-            let is_saved = backend.screen.with(|screen| {
-                let (Some(screen), Some(draft)) = (screen, draft.get_untracked()) else {
-                    return false;
+            backend.screen.with(|screen| {
+                let (Some(screen), Some(old)) = (screen, draft.get_untracked()) else {
+                    return;
                 };
-                draft.is_changed() && screen.has_routine(&draft.wanted())
+                let (id, is_changed) = (old.id(), old.is_changed());
+                let new = screen.go_on_with(old.clone());
+                if is_changed && new.is_none() {
+                    open_routine.was_picked(id);
+                }
+                if new.as_ref() != Some(&old) {
+                    draft.set(new);
+                }
             });
-            if is_saved {
-                draft.set(None);
-            }
         });
         picking
     }
@@ -92,14 +98,14 @@ impl Picking {
     fn save(self) {
         match self.draft.get_untracked() {
             Some(draft) if draft.is_changed() => {
-                self.backend.act(Action::WriteRoutine(draft.wanted()));
+                self.backend.act(Action::WriteRoutine(draft.change()));
             }
             _ => self.discard(),
         }
     }
 }
 
-/// `is_open` is whether it is in its place, over the Workout Plan.
+/// `is_open` is whether it is in its place, over the Workout Plan or a Routine.
 #[component]
 pub fn RoutinePicker(
     picking: Picking,

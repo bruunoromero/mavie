@@ -23,15 +23,18 @@ pub const PAGE_TITLE_ID: &str = "page-title";
 /// and what must stay in view above it. What takes a finger for itself there tells the
 /// [`PageGestures`], which are in the context.
 #[component]
-pub fn PageFrame<T, V>(
+pub fn PageFrame<T, A, V>(
     pages: Pages,
     /// Whether a sheet lies over it, which takes it out of reach.
     is_below_sheet: Memo<bool>,
     title: T,
+    /// What stands at the trailing end of the bar of a page, if anything.
+    action: A,
     view: V,
 ) -> impl IntoView
 where
-    T: Fn(Page) -> Signal<&'static str> + Copy + Send + 'static,
+    T: Fn(Page) -> Signal<String> + Copy + Send + 'static,
+    A: Fn(Page) -> Option<AnyView> + Copy + Send + 'static,
     V: Fn(Page, Memo<bool>) -> AnyView + Copy + Send + 'static,
 {
     let frame = NodeRef::new();
@@ -53,7 +56,7 @@ where
             on:touchcancel=move |_| gestures.give_up()
         >
             <For each=move || layers.seen() key=|layer| layer.id let:layer>
-                <PageLayer layer layers gestures title=title(layer.page) view />
+                <PageLayer layer layers gestures title=title(layer.page) action=action(layer.page) view />
             </For>
         </div>
     }
@@ -62,7 +65,7 @@ where
 /// The title at the top of what scrolls in a page, for its [`PageBody`].
 #[derive(Clone, Copy)]
 struct LargeTitle {
-    text: Signal<&'static str>,
+    text: Signal<String>,
     /// Whether it has scrolled away below the bar.
     is_gone: RwSignal<bool>,
 }
@@ -73,7 +76,8 @@ fn PageLayer<V>(
     layer: Layer,
     layers: Layers,
     gestures: PageGestures,
-    title: Signal<&'static str>,
+    title: Signal<String>,
+    action: Option<AnyView>,
     view: V,
 ) -> impl IntoView
 where
@@ -92,19 +96,21 @@ where
         is
     });
     let on_tap = move |_| gestures.close();
-    // An inner page has its title in the bar from the start, and so has the editor. Any other has a
-    // large one, which goes there once it has scrolled away.
-    let large_title = (!layer.is_inner && layer.page != Page::WriteFuel).then(|| LargeTitle {
+    // An inner page has its title in the bar from the start, and so has the editor. Any other, and
+    // an exercise with its long name, has a large one, which goes there once it has scrolled away.
+    let has_large_title = !layer.is_inner || layer.page == Page::RoutineExercise;
+    let large_title = (has_large_title && layer.page != Page::WriteFuel).then(|| LargeTitle {
         text: title,
         is_gone: RwSignal::new(false),
     });
     provide_context(large_title);
+    let has_action = action.is_some();
     let header = (layer.page != Page::WriteFuel).then(|| {
         let title = match large_title {
             Some(LargeTitle { is_gone, .. }) => view! {
                 <span
                     aria-hidden="true"
-                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:text-small opacity-0 transition-opacity data-[is-seen=true]:opacity-100"
+                    class="line-clamp-1 min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:text-small opacity-0 transition-opacity data-[is-seen=true]:opacity-100"
                     data-is-seen=move || is_gone.get().to_string()
                 >
                     {title}
@@ -114,7 +120,9 @@ where
             None => view! {
                 <h1
                     id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
-                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:text-small"
+                    // The owner gives a Routine its name, which can be too long for the bar.
+                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:text-small data-[is-name=true]:line-clamp-1"
+                    data-is-name=(layer.page == Page::Routine).to_string()
                 >
                     {title}
                 </h1>
@@ -130,7 +138,7 @@ where
             <PageHeader class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-5">
                 <IconButton class="glass" icon label on_tap />
                 {title}
-                <div class="flex min-w-11.5 justify-end">
+                <div class="relative flex min-w-11.5 justify-end">
                     // What pulling the page down does, for VoiceOver and the keyboard.
                     {layer
                         .is_inner
@@ -138,13 +146,18 @@ where
                             view! {
                                 <IconButton
                                     attr:data-unseen="true"
-                                    class="glass not-focus-visible:sr-only"
+                                    // Below the bar where something else has its place there.
+                                    class=if has_action {
+                                        "glass not-focus-visible:sr-only absolute top-full right-0"
+                                    } else {
+                                        "glass not-focus-visible:sr-only"
+                                    }
                                     icon=Icon::Close
                                     label=t_string!(i18n, close)
                                     on_tap=move |_| gestures.close_all()
                                 />
                             }
-                        })}
+                        })} {action}
                 </div>
             </PageHeader>
         }
@@ -230,6 +243,7 @@ pub fn PageBody(
     view! {
         <div
             node_ref=body
+            data-scrolls=""
             class="-mt-bar flex min-h-0 grow touch-pan-y scroll-pt-bar flex-col overflow-y-auto overscroll-contain px-5 pt-[calc(var(--spacing-bar)+--spacing(2))] pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0"
             on:scroll=on_scroll
         >

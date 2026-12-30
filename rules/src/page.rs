@@ -19,6 +19,10 @@ pub enum Page {
     Times,
     /// The owner's Workout Plan.
     WorkoutPlan,
+    /// One of its Routines. The app knows which.
+    Routine,
+    /// The numbers of one exercise in it.
+    RoutineExercise,
     /// The home, where Mavie asks how the owner ate today. [`Screen::meals`] says whether it can
     /// be shown.
     Meals,
@@ -40,6 +44,8 @@ impl Page {
             Self::WriteFuel => "/write_fuel",
             Self::Times => "/times",
             Self::WorkoutPlan => "/workout_plan",
+            Self::Routine => "/routine",
+            Self::RoutineExercise => "/routine_exercise",
             Self::Meals => "/meals",
         }
     }
@@ -53,6 +59,8 @@ impl Page {
             Self::WriteFuel,
             Self::Times,
             Self::WorkoutPlan,
+            Self::Routine,
+            Self::RoutineExercise,
             Self::Meals,
         ];
         let page = pages

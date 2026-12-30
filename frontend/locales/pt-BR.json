@@ -245,7 +245,7 @@
     "make_first": "Montar uma ficha",
     "name": "Ficha {{ letters }}",
     "make_another": "Nova ficha",
-    "add": "Adicionar exercícios",
+    "routines": "Fichas",
     "repetitions": "{{ sets }} × {{ repetitions }}",
     "seconds": "{{ sets }} × {{ seconds }} s",
     "minutes": "{{ minutes }} min",
@@ -257,6 +257,37 @@
     "discard": "Descartar o que você escolheu?",
     "discard_action": "Descartar",
     "keep_picking": "Continuar escolhendo"
+  },
+  "routine": {
+    "edit": "Editar",
+    "done": "Pronto",
+    "name": "Nome",
+    "needs_name": "Toda ficha precisa de um nome, então deixei o de antes.",
+    "name_not_saved": "Este nome ainda não foi salvo.",
+    "exercises": "Exercícios",
+    "add": "Adicionar exercícios",
+    "drag": "Arrasta para mudar a ordem.",
+    "remove": "Tirar {{ exercise }}",
+    "move_up": "Subir {{ exercise }}",
+    "move_down": "Descer {{ exercise }}",
+    "moved": "{{ exercise }}: {{ place }} de {{ count }}",
+    "remove_this": "Tirar da ficha",
+    "delete": "Apagar ficha",
+    "delete_question": "Apagar esta ficha de vez?",
+    "last_question": "Este é o último exercício. Sem ele, a ficha é apagada de vez.",
+    "keep": "Ficar com a ficha",
+    "overtaken": {
+      "title": "Esta ficha mudou em outro aparelho.",
+      "lead": "Confere como ela ficou e tenta de novo."
+    }
+  },
+  "amount": {
+    "sets": "Séries",
+    "repetitions": "Repetições",
+    "seconds": "Segundos",
+    "minutes": "Minutos",
+    "less": "Menos: {{ part }}",
+    "more": "Mais: {{ part }}"
   },
   "exercise_groups": {
     "legs": "Pernas",

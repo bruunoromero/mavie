@@ -13,6 +13,7 @@ use crate::{
     page_frame::{PageBody, PageFrame},
     pages::{Pages, leave_setting},
     problem::{Problem, ProblemCard},
+    routine_page::{EditRoutine, OpenRoutine, RoutineExercisePage, RoutinePage},
     routine_picker::{Picking, RoutinePicker},
     scene::Vignette,
     setting_fields::Changes,
@@ -63,7 +64,8 @@ fn Root() -> impl IntoView {
     provide_context(pages);
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
-    let picking = Picking::new(backend);
+    let open_routine = OpenRoutine::new(backend, changes, pages);
+    let picking = Picking::new(backend, open_routine);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -178,13 +180,14 @@ fn Root() -> impl IntoView {
         !pages.shows_home() && !is_signed_out
     });
     let is_writing = Memo::new(move |_| pages.current() == Page::WriteFuel && is_covered.get());
-    let is_picking = Memo::new(move |_| {
-        picking.is_open() && pages.current() == Page::WorkoutPlan && is_covered.get()
-    });
+    // For a new Routine over the plan, and for one that is there over its own page.
+    let shows_plan =
+        Memo::new(move |_| matches!(pages.current(), Page::WorkoutPlan | Page::Routine));
+    let is_picking = Memo::new(move |_| picking.is_open() && shows_plan.get() && is_covered.get());
     // What was picked waits for the page to be opened again.
     Effect::new(move |_| {
         let is_idle = || picking.is_open() && !picking.is_changed();
-        if pages.current() != Page::WorkoutPlan && untrack(is_idle) {
+        if !shows_plan.get() && untrack(is_idle) {
             picking.discard();
         }
     });
@@ -256,7 +259,9 @@ fn Root() -> impl IntoView {
         }
         .into_any(),
         Page::Times => view! { <Times changes /> }.into_any(),
-        Page::WorkoutPlan => view! { <WorkoutPlan backend picking /> }.into_any(),
+        Page::WorkoutPlan => view! { <WorkoutPlan backend picking open_routine /> }.into_any(),
+        Page::Routine => view! { <RoutinePage open_routine picking /> }.into_any(),
+        Page::RoutineExercise => view! { <RoutineExercisePage open_routine /> }.into_any(),
     };
     let page_trouble_view = move || {
         let trouble = shown_trouble.get().is_some();
@@ -268,16 +273,27 @@ fn Root() -> impl IntoView {
         None => was_new.copied().unwrap_or(true),
     });
     let page_title = move |page| {
-        Signal::derive(move || match page {
-            // No page lies over the home then.
-            Page::Home | Page::Meals => t_string!(i18n, app_name),
-            Page::Settings => t_string!(i18n, settings.title),
-            Page::Fuel => t_string!(i18n, fuel.title),
-            Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
-            Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
-            Page::WriteFuel => t_string!(i18n, fuel.edit_title),
-            Page::Times => t_string!(i18n, times.title),
-            Page::WorkoutPlan => t_string!(i18n, workout_plan.title),
+        Signal::derive(move || {
+            let title = match page {
+                // No page lies over the home then.
+                Page::Home | Page::Meals => t_string!(i18n, app_name),
+                Page::Settings => t_string!(i18n, settings.title),
+                Page::Fuel => t_string!(i18n, fuel.title),
+                Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
+                Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
+                Page::WriteFuel => t_string!(i18n, fuel.edit_title),
+                Page::Times => t_string!(i18n, times.title),
+                Page::WorkoutPlan => t_string!(i18n, workout_plan.title),
+                Page::Routine => return open_routine.name(),
+                Page::RoutineExercise => open_routine.exercise_name(i18n),
+            };
+            title.to_owned()
+        })
+    };
+    let page_action = move |page| {
+        (page == Page::Routine).then(|| {
+            view! { <Show when=move || has_screen.get()><EditRoutine open_routine /></Show> }
+                .into_any()
         })
     };
     let page_view = move |page, is_covered| {
@@ -314,7 +330,7 @@ fn Root() -> impl IntoView {
         <StatusBar edge sky is_covered />
         <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
-            <PageFrame pages is_below_sheet=is_picking title=page_title view=page_view />
+            <PageFrame pages is_below_sheet=is_picking title=page_title action=page_action view=page_view />
         </Show>
         <RoutinePicker picking is_open=is_picking backend retry />
     }
@@ -431,7 +447,7 @@ impl Backend {
             Ok(screen) => {
                 // Whoever does something uses the app too.
                 self.opening_was_told();
-                if screen.is_too_late(&action) {
+                if screen.is_too_late(&action) || screen.is_overtaken(&action) {
                     self.unsure.set_value(Some((action, asked.clone())));
                 }
                 Ok(screen)
@@ -462,6 +478,7 @@ impl Backend {
                     .set(settled.and_then(|(action, at)| fresh.celebration(action, at, &now())));
                 self.problem.set(match unsure {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
+                    Some((action, _)) if fresh.is_overtaken(&action) => Some(Problem::Overtaken),
                     Some((action, at)) if fresh.lacks(&action, &at) => Some(Problem::NotSaved),
                     _ => None,
                 });

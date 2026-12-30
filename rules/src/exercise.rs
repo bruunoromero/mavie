@@ -2,6 +2,7 @@
 
 use crate::MovementPlace;
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 
 /// Makes the list out of its groups, both in the order in which the owner sees them.
 macro_rules! exercises {
@@ -64,6 +65,73 @@ pub enum Amount {
     Repetitions { sets: u8, repetitions: u8 },
     Seconds { sets: u8, seconds: u16 },
     Minutes(u16),
+}
+
+/// One of the numbers in an [`Amount`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AmountPart {
+    Sets,
+    Repetitions,
+    Seconds,
+    Minutes,
+}
+
+/// What one tap does to a number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Less,
+    More,
+}
+
+impl AmountPart {
+    /// The least and the most, and how much one tap changes.
+    fn limits(self) -> (RangeInclusive<u16>, u16) {
+        match self {
+            Self::Sets => (1..=10, 1),
+            Self::Repetitions => (1..=50, 1),
+            Self::Seconds => (5..=300, 5),
+            Self::Minutes => (1..=180, 1),
+        }
+    }
+}
+
+impl Amount {
+    /// The numbers that the owner can change, in order.
+    pub fn parts(self) -> Vec<(AmountPart, u16)> {
+        match self {
+            Self::Repetitions { sets, repetitions } => vec![
+                (AmountPart::Sets, sets.into()),
+                (AmountPart::Repetitions, repetitions.into()),
+            ],
+            Self::Seconds { sets, seconds } => vec![
+                (AmountPart::Sets, sets.into()),
+                (AmountPart::Seconds, seconds),
+            ],
+            Self::Minutes(minutes) => vec![(AmountPart::Minutes, minutes)],
+        }
+    }
+
+    /// The same with one step less or more of `part`, or `None` where it goes no further.
+    pub fn step(mut self, part: AmountPart, step: Step) -> Option<Self> {
+        let (_, now) = self.parts().into_iter().find(|it| it.0 == part)?;
+        let (range, by) = part.limits();
+        let next = match step {
+            Step::Less => now.checked_sub(by)?,
+            Step::More => now + by,
+        };
+        if !range.contains(&next) {
+            return None;
+        }
+        match (&mut self, part) {
+            (Self::Repetitions { sets, .. } | Self::Seconds { sets, .. }, AmountPart::Sets) => {
+                *sets = next.try_into().ok()?;
+            }
+            (Self::Repetitions { repetitions, .. }, _) => *repetitions = next.try_into().ok()?,
+            (Self::Seconds { seconds, .. }, _) => *seconds = next,
+            (Self::Minutes(minutes), _) => *minutes = next,
+        }
+        Some(self)
+    }
 }
 
 impl Exercise {

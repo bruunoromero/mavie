@@ -2,7 +2,7 @@
 
 use crate::i18n::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{Amount, Exercise, ExerciseGroup};
+use mavie_rules::{Amount, AmountPart, Exercise, ExerciseGroup};
 
 pub fn group_name(i18n: I18nContext<Locale>, group: ExerciseGroup) -> &'static str {
     match group {
@@ -14,6 +14,15 @@ pub fn group_name(i18n: I18nContext<Locale>, group: ExerciseGroup) -> &'static s
         ExerciseGroup::Arms => t_string!(i18n, exercise_groups.arms),
         ExerciseGroup::Abs => t_string!(i18n, exercise_groups.abs),
         ExerciseGroup::Cardio => t_string!(i18n, exercise_groups.cardio),
+    }
+}
+
+pub fn part_name(i18n: I18nContext<Locale>, part: AmountPart) -> &'static str {
+    match part {
+        AmountPart::Sets => t_string!(i18n, amount.sets),
+        AmountPart::Repetitions => t_string!(i18n, amount.repetitions),
+        AmountPart::Seconds => t_string!(i18n, amount.seconds),
+        AmountPart::Minutes => t_string!(i18n, amount.minutes),
     }
 }
 

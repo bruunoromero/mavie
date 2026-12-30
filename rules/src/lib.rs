@@ -55,7 +55,7 @@ use comeback::ComebackNotes;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
 pub use different_day::DifferentDay;
-pub use exercise::{Amount, Exercise, ExerciseGroup};
+pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
@@ -81,7 +81,7 @@ pub use push_permission::{Permission, PushInvitation, PushRepair, PushTrouble};
 use question::Answers;
 pub use question::{Answer, MovementSlot};
 use routine::WorkoutPlan;
-pub use routine::{Routine, RoutineDraft, RoutineExercise, RoutineId};
+pub use routine::{Routine, RoutineChange, RoutineDraft, RoutineExercise, RoutineId};
 pub use screen::{BOTTLE_UNDO_OFFERED_FOR, Screen, screen};
 use serde::{Deserialize, Serialize};
 pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
@@ -163,9 +163,11 @@ pub enum Action {
     /// Changes one of the settings from now on. It changes nothing if there is a
     /// [`Settings::conflict`].
     Set(Setting),
-    /// Adds a Routine to the Workout Plan, or gives the one with the same id all that this one has.
-    /// It changes nothing if there are no exercises in it.
-    WriteRoutine(Routine),
+    /// Adds a Routine to the Workout Plan, or changes one that is still as it was before. It
+    /// changes nothing if that would leave it without exercises or without a name.
+    WriteRoutine(RoutineChange),
+    /// Deletes a Routine for good, as long as it is still like this one.
+    DeleteRoutine(Routine),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -322,7 +324,8 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
         Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
-        Event::Owner(Action::WriteRoutine(routine)) => state.workout_plan.write(routine),
+        Event::Owner(Action::WriteRoutine(change)) => state.workout_plan.write(change),
+        Event::Owner(Action::DeleteRoutine(routine)) => state.workout_plan.delete(&routine),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
