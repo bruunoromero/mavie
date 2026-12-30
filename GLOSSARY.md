@@ -21,7 +21,7 @@ The owner's own one-tap statement that they did something for a **Habit**. For *
 _Avoid_: Log, entry, tracking
 
 **Workout**:
-One thing the owner did for **Movement** from start to finish, with what they tracked along the way, if anything. Finishing it is the **Check-in**, however little was done or tracked. It starts from a **Routine**, or from none, and then there is nothing to track. The app calls it "Treino".
+One thing the owner did for **Movement** from start to finish, with what they tracked along the way, if anything. Finishing it is the **Check-in**, however little was done or tracked. It starts from a **Routine**, or from none, and then there is nothing to track. One that the owner forgot to finish ends by itself, and is a Check-in if anything was tracked. The app calls it "Treino".
 _Avoid_: Training, activity, session
 
 **Workout Plan**:
@@ -45,7 +45,7 @@ The short, happy moment that follows a **Check-in** for **Movement**, in another
 _Avoid_: Reward, confetti, animation
 
 **Nudge**:
-A prompt to act on a **Habit** now. It stays open until the owner does it, shrinks it to a **Tiny Version**, or makes a **Conscious Skip**. One for Water is different: it comes only while the owner is **Behind**, and nothing follows it up.
+A prompt to act on a **Habit** now. It stays open until the owner does it or makes a **Conscious Skip**, and none for **Movement** comes during a **Workout**. One for Water is different: it comes only while the owner is **Behind**, and nothing follows it up.
 _Avoid_: Reminder, alert, notification
 
 **Wording**:
@@ -93,7 +93,7 @@ The **Movement Slot** the owner picked on most days, or after work until they pi
 _Avoid_: Default slot, silent slot, fallback
 
 **Launch Sequence**:
-The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then say when they arrive. A **Tiny Version** can take the place of the second.
+The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then start a **Workout** on arriving. The second is where they pick a **Routine**, a **Tiny Version** included.
 _Avoid_: Checklist, routine, warm-up
 
 **Setting Off**:
@@ -124,12 +124,8 @@ _Avoid_: Suggestion, tip, offer (as its name)
 The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
 _Avoid_: Assessment, evaluation, progress
 
-**Company**:
-Something to enjoy along the way, such as music, an episode, a podcast or an audiobook. Mavie names one in a single line once the owner is on their way, another one each day, and only what fits the **Movement Places**. There is nothing to answer, and Mavie never asks what the owner likes, or whether they did it.
-_Avoid_: Theme, motivation, reward, challenge
-
 **Comeback**:
-What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
+What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**, which then comes before the next **Routine**. It takes the place of the question on each **Home Day** until a **Check-in**.
 _Avoid_: Restart, reset, penalty
 
 **Absence**:
