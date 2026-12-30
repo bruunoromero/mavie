@@ -351,6 +351,122 @@ test("a set that isn't saved is not shown as done, and can be tapped again", asy
   expect(workouts[0].exercises[0].sets).toEqual([{ count: 11 }, null]);
 });
 
+const THREE = [
+  {
+    id: 1,
+    name: "Ficha A",
+    exercises: [
+      { exercise: "machine_shoulder_press", amount: repetitions(2, 10) },
+      { exercise: "plank", amount: seconds(2, 30) },
+      { exercise: "treadmill", amount: { minutes: 10 } },
+    ],
+  },
+];
+
+test("any exercise is in reach, and the Workout goes on from there, also over a reload", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: THREE });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  await expect(mavie.button(/^Exercício anterior/)).toHaveCount(0);
+  await mavie.main.getByRole("textbox", { name: "Peso em kg" }).fill("20");
+
+  // The machine is taken.
+  await mavie.tap("1 de 3: ver a ficha toda");
+  await mavie.says("Ficha A");
+  await mavie.offers(["Desenvolvimento na máquina 0 de 2", "Prancha 0 de 2", "Esteira 0 de 1", "Descartar treino"]);
+  await mavie.tap("Esteira 0 de 1");
+  await mavie.says("Esteira");
+  await expect(mavie.button("3 de 3: ver a ficha toda")).toBeFocused();
+  await mavie.tap("Exercício anterior: Prancha");
+  await mavie.tap("Série 1 feita");
+  await mavie.tap("Mais segundos");
+  // Neither a jump nor what is changed in between loses what was typed for another.
+  await mavie.tap("Exercício anterior: Desenvolvimento na máquina");
+  await expect(mavie.button("Série 1 feita")).toBeFocused();
+  await expect(mavie.main.getByRole("textbox", { name: "Peso em kg" })).toHaveValue("20");
+  await mavie.tap("Próximo exercício: Prancha");
+  await expect(mavie.main.locator("output")).toHaveText("35 segundos");
+
+  await page.reload();
+  await mavie.says("Prancha");
+  await mavie.pageRests();
+  await mavie.tap("Série 2 feita");
+  await mavie.says("Esteira");
+  await mavie.tap("Feito");
+  // What was left before, in order.
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.tap("Próximo exercício: Prancha");
+  await expect(mavie.main.getByText("Feito!", { exact: true })).toBeVisible();
+  await mavie.tap("Próximo");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.tap("Série 1 feita");
+  await mavie.tap("Série 2 feita");
+  await expect(mavie.button("Terminar treino")).toBeVisible();
+
+  await mavie.tap("1 de 3: ver a ficha toda");
+  await mavie.offers(["Desenvolvimento na máquina 2 de 2", "Prancha 2 de 2", "Esteira 1 de 1", "Descartar treino"]);
+  const question = page.getByRole("dialog").filter({ hasText: "Descartar este treino?" });
+  await mavie.tap("Descartar treino");
+  await question.getByRole("button", { name: "Continuar treinando" }).tap();
+  await expect(question).toHaveCount(0);
+  await expect(mavie.button("Descartar treino")).toBeFocused();
+  await mavie.tap("Descartar treino");
+  await question.getByRole("button", { name: "Descartar", exact: true }).tap();
+  await mavie.isHome();
+  expect((await mavie.state()).workouts).toEqual([]);
+});
+
+test("a set that is done can be corrected and taken back", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: THREE });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  const field = mavie.main.getByRole("textbox", { name: "Peso em kg" });
+  const sets = async () => (await mavie.state()).workouts[0].exercises[0].sets;
+  await field.fill("20");
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  // What is typed for the next one waits meanwhile.
+  await field.fill("25");
+
+  const first = (done) => mavie.button(`Série 1, ${done}: corrigir`);
+  await first("20 kg × 10").tap();
+  await expect(field).toHaveValue("20");
+  await field.fill("22");
+  await mavie.tap("Deixar como está");
+  await expect(mavie.button("Série 2 feita")).toBeFocused();
+  await expect(field).toHaveValue("25");
+  await first("20 kg × 10").tap();
+  await expect(field).toHaveValue("20");
+  await field.fill("22");
+  await mavie.tap("Menos repetições");
+  // A failed save leaves the owner where they were.
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("Salvar série 1");
+  await expect(mavie.main.getByRole("alert").filter({ hasText: "Não consegui salvar." })).toBeVisible();
+  await expect(field).toHaveValue("22");
+  await page.unroute("**/api/actions");
+  await mavie.tap("Salvar série 1");
+  await expect(first("22 kg × 9")).toBeVisible();
+  await expect(field).toHaveValue("25");
+  expect(await sets()).toEqual([{ count: 9, weight: 22000 }, null]);
+
+  // Marked too early.
+  await mavie.tap("Série 2 feita");
+  await mavie.says("Prancha");
+  await mavie.tap("Exercício anterior: Desenvolvimento na máquina");
+  await mavie.tap("Série 2, 25 kg × 10: corrigir");
+  await mavie.tap("Desmarcar");
+  await expect(mavie.button("Série 2 feita")).toBeFocused();
+  await expect(field).toHaveValue("25");
+  expect(await sets()).toEqual([{ count: 9, weight: 22000 }, null]);
+});
+
 test("a Ficha fits the smallest iPhone with normal and large text", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
   await mavie.open();
@@ -378,7 +494,20 @@ test("a Ficha fits the smallest iPhone with normal and large text", async ({ mav
   await mavie.main.getByRole("textbox", { name: "Peso em kg" }).fill("999,99");
   await sweep("Série 1 feita");
   await mavie.tap("Série 1 feita");
+  await mavie.tap("Série 1, 999,99 kg × 10: corrigir");
+  await sweep("Salvar série 1");
+  await mavie.tap("Deixar como está");
   await mavie.tap("Série 2 feita");
   await mavie.says("Prancha");
   await sweep("Série 1 feita");
+  // Its name comes into sight, however far down the way there was.
+  await mavie.tap("Exercício anterior: Desenvolvimento na máquina");
+  await mavie.says("Desenvolvimento na máquina");
+  await expect.poll(() => mavie.main.locator("[data-scrolls]").evaluate((it) => it.scrollTop)).toBe(0);
+  await mavie.tap("1 de 2: ver a ficha toda");
+  await mavie.says("Ficha A");
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    await mavie.fits();
+  }
 });
