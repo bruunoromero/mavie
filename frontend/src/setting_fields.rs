@@ -128,14 +128,14 @@ impl Changes {
 
 /// Borderless compact capsule for native iOS date and time pickers.
 pub const COMPACT_FIELD: &str =
-    "min-h-11 min-w-0 rounded-card bg-sheet px-3 tabular-nums outline-offset-0";
+    "min-h-11 min-w-0 rounded-full bg-sheet px-3.5 tabular-nums outline-offset-0";
 
 /// Compact numeric text input inside a settings row.
 const NUMBER_FIELD: &str =
-    "min-h-11 w-22 min-w-0 rounded-card bg-sheet px-3 text-right tabular-nums outline-offset-0";
+    "min-h-11 w-22 min-w-0 rounded-full bg-sheet px-3.5 text-right tabular-nums outline-offset-0";
 
 /// Borderless native `<select>` styled as an iOS Settings pop-up button with room for its chevron.
-pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-offset-0";
+pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-full bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-offset-0";
 
 /// Trailing up/down chevron for iOS pop-up buttons (`<select>`).
 #[component]
@@ -238,9 +238,10 @@ pub fn FieldRow(
     children: Children,
 ) -> impl IntoView {
     view! {
-        <div node_ref=place tabindex="-1" class="px-4 py-1.5 outline-none">
+        <div node_ref=place tabindex="-1" class="list-row outline-none">
             <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <label class="flex min-h-11 min-w-0 grow flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                // The field ends where the row does, also below its name once the text is large.
+                <label class="flex min-h-11 min-w-0 grow flex-wrap items-center justify-between gap-x-3 gap-y-1 *:last:ml-auto">
                     <span class="font-medium wrap-anywhere">{label}</span>
                     {children()}
                 </label>
@@ -445,7 +446,7 @@ pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     });
     view! {
         <Field label about changes reset>
-            <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
+            <span class="relative inline-flex min-w-0 max-w-full items-center">
                 <select
                     node_ref=field
                     class=POPUP_SELECT
@@ -470,23 +471,23 @@ pub fn SwitchRow(
 ) -> impl IntoView {
     let track = move || {
         if is_on.get() {
-            "relative block h-7.75 w-12.75 rounded-full bg-switch-on transition-colors duration-quick"
+            "relative block h-7 w-16 rounded-full bg-switch-on transition-colors duration-quick"
         } else {
-            "relative block h-7.75 w-12.75 rounded-full bg-switch-off transition-colors duration-quick"
+            "relative block h-7 w-16 rounded-full bg-switch-off transition-colors duration-quick"
         }
     };
     let thumb = move || {
         if is_on.get() {
-            "absolute top-0.5 left-0.5 block size-6.75 translate-x-5 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
+            "absolute top-0.5 left-0.5 block h-6 w-9.75 translate-x-5.25 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
         } else {
-            "absolute top-0.5 left-0.5 block size-6.75 translate-x-0 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
+            "absolute top-0.5 left-0.5 block h-6 w-9.75 translate-x-0 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
         }
     };
     view! {
-        <div class="flex min-h-14 items-center justify-between gap-x-3 px-4 py-1.5">
+        <div class="list-row flex items-center justify-between gap-x-3">
             <span class="font-medium wrap-anywhere" aria-hidden="true">{label}</span>
             <button
-                class="pressable grid min-h-11 min-w-13 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
+                class="pressable grid min-h-11 min-w-16 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
                 role="switch"
                 aria-label=label
                 aria-checked=move || is_on.get().to_string()
@@ -523,7 +524,7 @@ pub fn SwitchField(
     let conflict = changes.conflict_about(setting(false));
     let explanation = move || {
         let (wanted, Conflict { clash, .. }) = conflict.get()?;
-        Some(view! { <p class="px-4 pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
+        Some(view! { <p class="px-inset pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
     };
     // Each tap would take the focus from a button that is really disabled.
     let disabled = Signal::derive(move || changes.backend.busy.get());

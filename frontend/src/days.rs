@@ -65,7 +65,7 @@ fn Day(day: Date, is_today: bool, days: Memo<Vec<PlannedDay>>, changes: Changes)
     };
 
     view! {
-        <div class="px-4 py-1.5">
+        <div class="list-row">
             <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span class="font-medium wrap-anywhere">{date.clone()}</span>
                 <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
@@ -132,7 +132,7 @@ pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView 
         <SettingsSection title=t_string!(i18n, weekdays.title)>
             <SettingsGroup>
                 // As many in a row as are large enough for a finger, whatever the text size.
-                <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-2.5 py-2">
+                <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-3 py-2">
                     {Weekday::ALL.map(day).collect_view()}
                 </div>
             </SettingsGroup>

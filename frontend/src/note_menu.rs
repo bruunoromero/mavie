@@ -402,7 +402,7 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
             ></div>
             <div
                 node_ref=card
-                class="pointer-events-none relative min-h-0 scale-lifted animate-lift overflow-hidden rounded-card shadow-lifted"
+                class="pointer-events-none relative min-h-0 scale-lifted animate-lift overflow-hidden rounded-group shadow-lifted"
                 style:margin-left=px(left)
                 style:width=px(width)
                 style=("--lift-scale", if open.is_lifted { "var(--scale-lifted)" } else { "1" })

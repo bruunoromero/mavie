@@ -50,40 +50,42 @@ pub fn FuelList(
         (count > 0).then(|| {
             view! {
                 <div class="shrink-0 pb-4">
-                    <button
-                        class="pressable-row flex min-h-14 w-full items-center justify-between gap-3 rounded-card border border-line px-4 py-2 text-left font-medium -outline-offset-3"
-                        on:click=move |_| pages.open(Page::DeletedFuel)
-                    >
-                        <span class="flex min-w-0 items-center gap-2.5">
-                            <svg
-                                class="size-5 shrink-0 fill-none stroke-current opacity-75"
-                                viewBox="0 0 24 24"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <polyline points="21 8 21 21 3 21 3 8" />
-                                <rect x="1" y="3" width="22" height="5" />
-                                <line x1="10" y1="12" x2="14" y2="12" />
-                            </svg>
-                            <span class="wrap-anywhere">{t!(i18n, fuel.archive_title)}</span>
-                        </span>
-                        <span class="flex shrink-0 items-center gap-1.5">
-                            " "
-                            <span class="tabular-nums opacity-80">{count}</span>
-                            <svg
-                                class="size-4 shrink-0 fill-none stroke-current opacity-60"
-                                viewBox="0 0 24 24"
-                                stroke-width="2.5"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <path d="M9 6l6 6-6 6" />
-                            </svg>
-                        </span>
-                    </button>
+                    <SettingsGroup>
+                        <button
+                            class="pressable-row list-row flex w-full items-center justify-between gap-2 rounded-group text-left font-medium -outline-offset-3"
+                            on:click=move |_| pages.open(Page::DeletedFuel)
+                        >
+                            <span class="flex min-w-0 items-center gap-2">
+                                <svg
+                                    class="size-5 shrink-0 fill-none stroke-current opacity-75"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <polyline points="21 8 21 21 3 21 3 8" />
+                                    <rect x="1" y="3" width="22" height="5" />
+                                    <line x1="10" y1="12" x2="14" y2="12" />
+                                </svg>
+                                <span class="wrap-anywhere hyphens-auto">{t!(i18n, fuel.archive_title)}</span>
+                            </span>
+                            <span class="flex shrink-0 items-center gap-1.5">
+                                " "
+                                <span class="tabular-nums opacity-80">{count}</span>
+                                <svg
+                                    class="size-4 shrink-0 fill-none stroke-current opacity-60"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="2.5"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M9 6l6 6-6 6" />
+                                </svg>
+                            </span>
+                        </button>
+                    </SettingsGroup>
                 </div>
             }
         })
@@ -139,12 +141,12 @@ pub fn DeletedFuelList(backend: Backend) -> impl IntoView {
     });
     view! {
         <div class="grid shrink-0 gap-3 pb-4">
-            <p class="text-small text-pretty opacity-80">{t!(i18n, fuel.archive_intro)}</p>
+            <p class="px-inset text-small text-pretty opacity-80">{t!(i18n, fuel.archive_intro)}</p>
             <Show
                 when=move || !deleted.with(Vec::is_empty)
                 fallback=move || {
                     view! {
-                        <p class="rounded-card bg-card px-4 py-6 text-center opacity-80">
+                        <p class="rounded-group bg-card px-inset py-6 text-center opacity-80">
                             {t!(i18n, fuel.archive_empty)}
                         </p>
                     }
@@ -157,7 +159,7 @@ pub fn DeletedFuelList(backend: Backend) -> impl IntoView {
                             .into_iter()
                             .map(|Fuel { id, text }| {
                                 view! {
-                                    <li class="rounded-card bg-card px-4 pt-3.5 pb-1">
+                                    <li class="rounded-group bg-card px-inset pt-4 pb-1">
                                         <p class="wrap-anywhere whitespace-pre-wrap opacity-90">
                                             {text}
                                         </p>
@@ -197,7 +199,7 @@ fn Note(fuel: Fuel, menu: NoteMenu) -> impl IntoView {
                 // Its picture lies above the rest then.
                 let unseen = if menu.is_open(id) { "opacity-0" } else { "" };
                 format!(
-                    "rounded-card px-4 pt-3.5 pb-1 bg-card transition-[scale] {slowly} {lifted} {unseen}",
+                    "rounded-group px-inset pt-4 pb-1 bg-card transition-[scale] {slowly} {lifted} {unseen}",
                 )
             }
             on:pointerdown=move |event| menu.press(&event, id)
