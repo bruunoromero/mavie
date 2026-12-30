@@ -957,6 +957,29 @@ struct Training {
     day_ends: Timestamp,
 }
 
+impl Training {
+    /// The one that ran when another version took over.
+    fn stored(state: &str) -> Option<Self> {
+        let state: Value = serde_json::from_str(state).unwrap();
+        let mut all = state.get("workouts")?.as_array()?.iter();
+        let it = all.find(|it| it["finished"].is_null())?;
+        let time = |name: &str| it[name].as_str().map(|it| it.parse::<Timestamp>().unwrap());
+        let day_ends = time("day_ends")?;
+        let last = time("tracked").or(time("started"))?;
+        let has_sets = it.get("exercises").is_some_and(|exercises| {
+            let mut exercises = exercises.as_array().unwrap().iter();
+            exercises.any(|it| it["sets"].as_array().unwrap().iter().any(Value::is_object))
+        });
+        Some(Self {
+            id: it["id"].as_u64()?,
+            day: it["day"].as_str()?.parse().ok()?,
+            has_sets,
+            ends: day_ends.min(last + SignedDuration::from_hours(3)),
+            day_ends,
+        })
+    }
+}
+
 impl<'a> Life<'a> {
     fn live(
         owner: &'a Owner,
@@ -972,6 +995,7 @@ impl<'a> Life<'a> {
         let state = from.as_ref().map_or_else(State::default, |from| {
             serde_json::from_str(&from.state).expect("a new version reads what an old one stored")
         });
+        let workout = from.as_ref().and_then(|from| Training::stored(&from.state));
         let review = from.is_none().then(|| Review::new(day_of(start)));
         let mut life = Self {
             owner,
@@ -983,7 +1007,7 @@ impl<'a> Life<'a> {
             came: BTreeMap::new(),
             set: BTreeMap::new(),
             vacations: BTreeMap::new(),
-            workout: None,
+            workout,
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
