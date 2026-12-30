@@ -112,6 +112,38 @@ impl AmountPart {
     }
 }
 
+impl Amount {
+    /// The numbers that the owner can change, in order.
+    pub fn parts(self) -> Vec<(AmountPart, u16)> {
+        match self {
+            Self::Repetitions { sets, repetitions } => vec![
+                (AmountPart::Sets, sets.into()),
+                (AmountPart::Repetitions, repetitions.into()),
+            ],
+            Self::Seconds { sets, seconds } => vec![
+                (AmountPart::Sets, sets.into()),
+                (AmountPart::Seconds, seconds),
+            ],
+            Self::Minutes(minutes) => vec![(AmountPart::Minutes, minutes)],
+        }
+    }
+
+    /// The same with one step less or more of `part`, or `None` where it goes no further.
+    pub fn step(mut self, part: AmountPart, step: Step) -> Option<Self> {
+        let (_, now) = self.parts().into_iter().find(|it| it.0 == part)?;
+        let next = part.next(now, step)?;
+        match (&mut self, part) {
+            (Self::Repetitions { sets, .. } | Self::Seconds { sets, .. }, AmountPart::Sets) => {
+                *sets = next.try_into().ok()?;
+            }
+            (Self::Repetitions { repetitions, .. }, _) => *repetitions = next.try_into().ok()?,
+            (Self::Seconds { seconds, .. }, _) => *seconds = next,
+            (Self::Minutes(minutes), _) => *minutes = next,
+        }
+        Some(self)
+    }
+}
+
 impl Exercise {
     /// How it is counted, with the numbers that it arrives with in a Routine.
     pub fn amount(&self) -> Amount {

@@ -12,6 +12,8 @@ pub enum Problem {
     NotSaved,
     /// The last action no longer makes sense, and trying again won't help.
     TooLate,
+    /// Another device changed the same thing, so the last action changed nothing.
+    Overtaken,
 }
 
 impl Problem {
@@ -35,6 +37,10 @@ impl Problem {
             Self::TooLate => (
                 t_string!(i18n, fuel.too_late.title),
                 t_string!(i18n, fuel.too_late.lead),
+            ),
+            Self::Overtaken => (
+                t_string!(i18n, routine.overtaken.title),
+                t_string!(i18n, routine.overtaken.lead),
             ),
         };
         Some(words)

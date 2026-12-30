@@ -2,11 +2,11 @@
 
 use crate::{
     Action, Answer, Celebration, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
-    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine, RoutineDraft,
-    RoutineId, Settings, State, WorkoutId, comeback, counted, counted::Counted, day_of, days,
-    days_moved, fuel, later, later::LaterShown, nudges, own_exercises, proposal, routine,
-    sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water, workout,
-    workout::RunningWorkout,
+    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
+    RoutineChange, RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, counted,
+    counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
+    own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot,
+    vacation, water, workout, workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -200,9 +200,15 @@ impl Screen {
         RoutineDraft::new(id, routine::free_name(&self.routines, name))
     }
 
-    /// Whether `routine` is saved just as it is here.
-    pub fn has_routine(&self, routine: &Routine) -> bool {
-        self.routines.contains(routine)
+    pub fn routine(&self, id: RoutineId) -> Option<&Routine> {
+        self.routines.iter().find(|it| it.id == id)
+    }
+
+    /// What is picked, for the Routine as it is here: another device may have changed it since.
+    /// What both did is in it then. `None` if there is nothing left to save.
+    pub fn go_on_with(&self, draft: RoutineDraft) -> Option<RoutineDraft> {
+        let stored = self.routine(draft.id());
+        draft.go_on(stored)
     }
 
     /// The one of the owner's own that has this name, but for accents, capitals and spaces.
@@ -232,7 +238,8 @@ impl Screen {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
-            Action::WriteRoutine(routine) => !self.has_routine(routine),
+            Action::WriteRoutine(change) => self.routine(change.after.id) != Some(&change.after),
+            Action::DeleteRoutine(routine) => self.routine(routine.id).is_some(),
             Action::CreateExercise(name) => self.own_exercise(name).is_none(),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
@@ -284,6 +291,20 @@ impl Screen {
         };
         !self.deleted_fuel.iter().any(|fuel| fuel.id == *id)
             && !self.notes().any(|note| note.id == *id)
+    }
+
+    /// Whether `action` did nothing because another device changed the same thing before.
+    pub fn is_overtaken(&self, action: &Action) -> bool {
+        match action {
+            Action::WriteRoutine(RoutineChange { before, after }) => {
+                let stored = self.routine(after.id);
+                stored != before.as_ref() && stored != Some(after)
+            }
+            Action::DeleteRoutine(routine) => {
+                self.routine(routine.id).is_some_and(|it| it != routine)
+            }
+            _ => false,
+        }
     }
 }
 

@@ -23,6 +23,56 @@ pub struct RoutineExercise {
     pub amount: Amount,
 }
 
+impl Routine {
+    /// The longest name that the app takes, in the units that browsers count.
+    pub const NAME_FITS: u16 = 40;
+
+    /// The same under another name, or `None` if that is blank.
+    pub fn renamed(&self, name: &str) -> Option<Self> {
+        let name = name.trim().to_owned();
+        (!name.is_empty()).then(|| Self {
+            name,
+            ..self.clone()
+        })
+    }
+
+    pub fn with_amount(&self, exercise: &Exercise, amount: Amount) -> Self {
+        let mut routine = self.clone();
+        let mut all = routine.exercises.iter_mut();
+        if let Some(it) = all.find(|it| it.exercise == *exercise) {
+            it.amount = amount;
+        }
+        routine
+    }
+
+    /// The same without `exercise`. If that was the last one, the Routine can only be deleted.
+    pub fn without(&self, exercise: &Exercise) -> Self {
+        let mut routine = self.clone();
+        routine.exercises.retain(|it| it.exercise != *exercise);
+        routine
+    }
+
+    /// The same with `exercise` in another place, counted from 0.
+    pub fn with_moved(&self, exercise: &Exercise, to: usize) -> Self {
+        let mut routine = self.clone();
+        let all = &mut routine.exercises;
+        if let Some(from) = all.iter().position(|it| it.exercise == *exercise) {
+            let moved = all.remove(from);
+            all.insert(to.min(all.len()), moved);
+        }
+        routine
+    }
+}
+
+/// What the owner makes of a Routine. It holds only as long as that is still like `before`, so that
+/// it never undoes in silence what another device changed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutineChange {
+    /// `None` for a new one.
+    pub before: Option<Routine>,
+    pub after: Routine,
+}
+
 /// A Routine for which the owner is picking exercises.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutineDraft {
@@ -54,6 +104,10 @@ impl RoutineDraft {
                 .map(|it| it.exercise.clone())
                 .collect(),
         }
+    }
+
+    pub fn id(&self) -> RoutineId {
+        self.original.id
     }
 
     pub fn has(&self, exercise: &Exercise) -> bool {
@@ -91,9 +145,53 @@ impl RoutineDraft {
         }
     }
 
+    /// What saves it.
+    pub fn change(&self) -> RoutineChange {
+        let is_new = self.original.exercises.is_empty();
+        RoutineChange {
+            before: (!is_new).then(|| self.original.clone()),
+            after: self.wanted(),
+        }
+    }
+
     /// Whether anything would be lost without it.
     pub fn is_changed(&self) -> bool {
         self.wanted() != self.original
+    }
+
+    /// The same for what the Routine is by now: `stored`, or gone. `None` if nothing is left to do.
+    pub(crate) fn go_on(self, stored: Option<&Routine>) -> Option<Self> {
+        let is_new = self.original.exercises.is_empty();
+        let before = (!is_new).then_some(&self.original);
+        if stored == before {
+            return Some(self);
+        }
+        let is_changed = self.is_changed();
+        let Some(stored) = stored else {
+            // Whoever deleted it didn't know what is picked here.
+            let new = Self::new(self.original.id, self.original.name);
+            return is_changed.then_some(Self {
+                picked: self.picked,
+                ..new
+            });
+        };
+        if is_changed && *stored == self.wanted() {
+            return None;
+        }
+        let had = |exercise: &Exercise| {
+            self.original
+                .exercises
+                .iter()
+                .any(|it| it.exercise == *exercise)
+        };
+        let mut draft = Self::extend(stored);
+        draft.picked.retain(|it| self.has(it) || !had(it));
+        for exercise in &self.picked {
+            if !had(exercise) && !draft.has(exercise) {
+                draft.picked.push(exercise.clone());
+            }
+        }
+        Some(draft)
     }
 }
 
@@ -104,14 +202,20 @@ impl RoutineDraft {
 pub(crate) struct WorkoutPlan(Vec<Routine>);
 
 impl WorkoutPlan {
-    pub(crate) fn write(&mut self, routine: Routine) {
-        if routine.exercises.is_empty() {
+    pub(crate) fn write(&mut self, change: RoutineChange) {
+        let RoutineChange { before, after } = change;
+        if after.exercises.is_empty() || after.name.trim().is_empty() {
             return;
         }
-        match self.0.iter_mut().find(|it| it.id == routine.id) {
-            Some(stored) => *stored = routine,
-            None => self.0.push(routine),
+        match (self.0.iter_mut().find(|it| it.id == after.id), before) {
+            (Some(stored), Some(before)) if *stored == before => *stored = after,
+            (None, None) => self.0.push(after),
+            _ => {}
         }
+    }
+
+    pub(crate) fn delete(&mut self, routine: &Routine) {
+        self.0.retain(|it| it != routine);
     }
 
     pub(crate) fn routines(&self) -> Vec<Routine> {

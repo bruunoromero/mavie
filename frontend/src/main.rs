@@ -38,6 +38,8 @@ mod places;
 mod problem;
 mod proposal;
 mod random_id;
+mod reorder;
+mod routine_page;
 mod routine_picker;
 mod scene;
 mod service_worker;

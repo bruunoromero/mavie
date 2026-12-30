@@ -378,10 +378,17 @@ pub fn SettingsAction(
     /// Accent-tinted text for standalone settings commands (e.g. enabling notifications).
     #[prop(optional)]
     is_tinted: bool,
+    /// For one that deletes.
+    #[prop(optional)]
+    is_destructive: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
-    let color = if is_tinted { "text-tint" } else { "" };
+    let color = match (is_destructive, is_tinted) {
+        (true, _) => "text-destructive",
+        (false, true) => "text-tint",
+        (false, false) => "",
+    };
     view! {
         <button
             class=format!(

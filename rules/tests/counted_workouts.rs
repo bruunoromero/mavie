@@ -7,12 +7,12 @@ use common::{
     Mavie, SAO_PAULO, TOKYO, finish, go_until, is_about_another_habit, pick, start, start_with,
 };
 use mavie_rules::{
-    Action::{self, CheckIn, DiscardWorkout, SaveWorkout, UndoCheckIn, UndoWorkout},
+    Action::{CheckIn, DiscardWorkout, SaveWorkout, UndoCheckIn, UndoWorkout, WriteRoutine},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::LegPress,
     Habit::Movement,
-    Message, Outcome, Routine, RoutineExercise, RoutineId, Screen,
+    Message, Outcome, Routine, RoutineChange, RoutineExercise, RoutineId, Screen,
     Situation::{self, Moved, Question, Vacation, Workout},
     WorkoutId,
 };
@@ -291,7 +291,11 @@ fn undoing_takes_back_the_last_thing_that_made_the_day_count() {
 fn undoing_gives_the_turn_back() {
     let mut mavie = Mavie::new();
     for id in 1..=3 {
-        mavie.owner("2026-12-25 09:00", Action::WriteRoutine(routine(id)));
+        let change = RoutineChange {
+            before: None,
+            after: routine(id),
+        };
+        mavie.owner("2026-12-25 09:00", WriteRoutine(change));
     }
     let next = |mavie: &Mavie| mavie.screen("2026-12-25 12:00").next_routine().unwrap().id;
     train(&mut mavie, 1, "2026-12-25 10:00");

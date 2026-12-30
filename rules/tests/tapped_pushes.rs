@@ -15,6 +15,8 @@ fn every_page_is_found_again_by_its_address() {
         Page::WriteFuel,
         Page::Times,
         Page::WorkoutPlan,
+        Page::Routine,
+        Page::RoutineExercise,
         Page::Meals,
         Page::Workout,
     ] {
