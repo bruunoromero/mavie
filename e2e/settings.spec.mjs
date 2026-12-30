@@ -1,5 +1,5 @@
 // What the owner can set: when Mavie speaks, which weekdays are Home Days, and the targets.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, isUpdated, movingAt, openBeforeUpdate, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, isUpdated, movingAt, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const field = (mavie, name) => mavie.main.getByLabel(name, { exact: true });
 
@@ -162,6 +162,28 @@ test("the targets change what the home counts to", async ({ mavie }) => {
   await expect(mavie.bottle("0 de 3")).toBeVisible();
   await mavie.checkIn();
   await expect(mavie.main.getByText("A segunda flor abriu. Semana feita!", { exact: true })).toBeVisible();
+});
+
+test("what is typed stays when another device changes the same", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 10:00`);
+  const page = await mavie.open("/settings");
+  await mavie.pageRests();
+  const bottle = field(mavie, "Tamanho da garrafa");
+  const seesAnother = async (bottle_ml) => {
+    await mavie.act({ set: { bottle_ml } });
+    const loaded = page.waitForResponse("**/api/screen");
+    await show(page, false);
+    await show(page, true);
+    await loaded;
+  };
+  await bottle.fill("750");
+  await seesAnother(640);
+  await expect(bottle).toHaveValue("750");
+  await bottle.press("Enter");
+  await expect.poll(async () => (await mavie.settings()).bottle_ml).toBe(750);
+  // Nothing is typed any more, so it follows.
+  await seesAnother(500);
+  await expect(bottle).toHaveValue("500");
 });
 
 test("coming days changed faster than they are saved all get there", async ({ mavie }) => {

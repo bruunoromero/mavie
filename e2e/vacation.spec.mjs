@@ -1,5 +1,5 @@
 // A Vacation: turned on in the settings, over by itself or with one tap there or on the home.
-import { FRIDAY, expect, isUpdated, openBeforeUpdate, test } from "./mavie.mjs";
+import { FRIDAY, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const TITLE = "Boas férias!";
 const QUESTION = "Quando a gente se mexe hoje?";
@@ -56,6 +56,22 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   await expect(field(mavie)).toHaveCount(0);
   await mavie.tap("Fechar");
   await mavie.says(WELCOME);
+});
+
+test("the day that is typed stays when another device changes it", async ({ mavie }) => {
+  await mavie.setUp("2026-12-26 14:00", AWAY);
+  const page = await mavie.open("/settings");
+  await expect(field(mavie)).toHaveValue("2026-12-29");
+  await field(mavie).fill("2027-01-03");
+  await mavie.act({ go_on_vacation: { back: "2026-12-31" } });
+  const loaded = page.waitForResponse("**/api/screen");
+  await show(page, false);
+  await show(page, true);
+  await loaded;
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-disabled", "false");
+  await expect(field(mavie)).toHaveValue("2027-01-03");
+  await field(mavie).blur();
+  await expect.poll(() => backOn(mavie)).toBe("2027-01-03");
 });
 
 test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {

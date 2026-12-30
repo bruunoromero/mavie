@@ -108,6 +108,11 @@ impl Changes {
         self.is_day_open.set(is_open);
     }
 
+    /// Whether it does.
+    pub fn is_day_open(self) -> bool {
+        self.is_day_open.get_untracked()
+    }
+
     fn save_next(self) {
         // Without a screen something went wrong, and says so. The owner sees what is saved.
         let Some(settings) = self.settings_now() else {
@@ -355,14 +360,23 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
     let i18n = use_i18n();
     let field = NodeRef::<html::Input>::new();
     let is_editing = RwSignal::new(false);
+    // It isn't left yet, so what another device saves meanwhile must not take its place.
+    let is_typed = StoredValue::new(false);
     let shown = move || saved.get().map(show).unwrap_or_default();
     let reset = move || {
         if let Some(field) = field.get_untracked() {
             field.set_value(&untrack(shown));
         }
     };
+    Effect::new(move |_| {
+        saved.track();
+        if !is_typed.get_value() {
+            reset();
+        }
+    });
     let save = move |event| {
         is_editing.set(false);
+        is_typed.set_value(false);
         changes.is_typed.set(false);
         // Pages leave their field before they go (`leave_field`). Should one ever not, Chromium
         // still tells the field, but only once the rest is gone.
@@ -412,10 +426,11 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
                     aria-label=label
                     inputmode=unit.map(|_| "numeric")
                     autocomplete="off"
-                    prop:value=shown
+                    prop:value=untrack(shown)
                     on:focus=move |_| is_editing.set(true)
                     on:input=move |_| {
                         is_editing.set(true);
+                        is_typed.set_value(true);
                         changes.is_typed.set(true);
                     }
                     on:blur=save
