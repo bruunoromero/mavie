@@ -63,7 +63,7 @@ fn Root() -> impl IntoView {
     provide_context(pages);
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
-    let picking = Picking::new(backend);
+    let picking = Picking::new(backend, i18n);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -185,7 +185,7 @@ fn Root() -> impl IntoView {
     Effect::new(move |_| {
         let is_idle = || picking.is_open() && !picking.is_changed();
         if pages.current() != Page::WorkoutPlan && untrack(is_idle) {
-            picking.discard();
+            picking.close();
         }
     });
     // What a page had to say was read there, and isn't about what the home offers. The question

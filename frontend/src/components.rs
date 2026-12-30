@@ -452,6 +452,8 @@ pub enum Icon {
     Done,
     /// What else can be done, such as with a note.
     More,
+    /// Empties a field.
+    Clear,
 }
 
 /// `label` is only heard, by VoiceOver.
@@ -471,6 +473,7 @@ pub fn IconButton(
              M12.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0\
              M6.4 16a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"
         }
+        Icon::Clear => "M8 8l8 8M16 8L8 16",
         Icon::Close => "M6 6l12 12M18 6L6 18",
         Icon::Back => "M13 5l-7 7 7 7",
         Icon::Done => "M5 13l5 5L19 7",
