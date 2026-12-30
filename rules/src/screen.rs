@@ -253,11 +253,11 @@ impl Screen {
                 self.shows_workout(*id) || (*day == self.day && !self.checked_in)
             }
             Action::DiscardWorkout(id) => self.shows_workout(*id),
-            // Not even one that is over by now has it.
-            Action::SaveWorkout(saved) => !self
-                .workout
-                .as_ref()
-                .is_some_and(|it| it.id == saved.id && it.exercises == saved.exercises),
+            // Nothing tells what is in one that is over, or whether it ended on another day.
+            Action::SaveWorkout(saved) => match &self.workout {
+                Some(it) if it.id == saved.id => saved.is_ahead_of(it),
+                _ => saved.day == self.day && !self.counts_workout(saved.id),
+            },
             _ if !self.is_for(at) => false,
             // Another one that runs says why this one doesn't.
             Action::StartWorkout { id, .. } => self.workout.is_none() && !self.counts_workout(*id),

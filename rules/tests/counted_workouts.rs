@@ -29,6 +29,7 @@ fn routine(id: u64) -> Routine {
         id: RoutineId(id),
         name: id.to_string(),
         exercises: vec![RoutineExercise { exercise, amount }],
+        is_tiny: false,
     }
 }
 
@@ -37,7 +38,7 @@ fn track(mavie: &mut Mavie, at: &str) -> Outcome {
     let now = mavie.now(at);
     let workout = mavie.screen_at(&now).workout(&now).unwrap().clone();
     let set = workout.current().unwrap().next_set().unwrap();
-    mavie.owner(at, SaveWorkout(workout.with_set(set)))
+    mavie.owner(at, SaveWorkout(workout.with_set(set, &now)))
 }
 
 /// A Workout with one set done at its start.

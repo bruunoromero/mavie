@@ -132,8 +132,9 @@ pub enum Action {
         /// deleted it since.
         routine: Option<Routine>,
     },
-    /// Says what was tracked so far in the one that runs. It names all of it, so that it can be
-    /// repeated, and what got lost is made good by the next.
+    /// Says what was tracked so far in one, which may have ended since. It names all of it and when
+    /// each set was done, so that it can be repeated and be late, and what got lost is made good
+    /// by the next.
     SaveWorkout(RunningWorkout),
     /// The check-in for `day`, on which it started.
     FinishWorkout {
@@ -238,6 +239,7 @@ pub struct State {
     /// Only those that the owner made without the app. Finished Workouts count by themselves.
     check_ins: Vec<CheckIn>,
     workouts: Workouts,
+    deleted_workouts: workout::Deleted,
     settings: Settings,
     home_weekdays_before: HomeWeekdaysBefore,
     days: Days,
@@ -327,7 +329,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             let undone = CheckIn { habit, day };
             state.check_ins.retain(|check_in| *check_in != undone);
         }
-        Event::Owner(Action::UndoWorkout(id)) => state.workouts.undo(id),
+        Event::Owner(Action::UndoWorkout(id)) => workout::undo(&mut state, id, now),
         Event::Owner(Action::StartWorkout { id, routine }) => {
             workout::start(&mut state, id, routine, now);
         }
@@ -335,7 +337,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::FinishWorkout { id, day }) => {
             workout::finish(&mut state, id, day, now);
         }
-        Event::Owner(Action::DiscardWorkout(id)) => workout::discard(&mut state, id),
+        Event::Owner(Action::DiscardWorkout(id)) => workout::discard(&mut state, id, now),
         Event::Owner(Action::SetDay { day, kind }) => {
             days::set(&mut state, day, kind, now);
         }

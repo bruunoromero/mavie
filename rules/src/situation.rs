@@ -1,7 +1,7 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, later,
+    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, RunningWorkout, Screen, Sky, later,
     later::LaterShown, mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
 use jiff::{
@@ -92,7 +92,7 @@ impl Screen {
         });
         let moments = of_later.into_iter().flatten().chain(of_offer);
         let moments = moments.chain(of_slots).chain(self.up_until);
-        let moments = moments.chain(self.workout.as_ref().map(|it| it.ends_at));
+        let moments = moments.chain(self.workout.as_ref().map(RunningWorkout::ends_at));
         let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)

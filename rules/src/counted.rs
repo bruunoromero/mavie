@@ -75,7 +75,7 @@ impl Screen {
     pub fn after_forgotten(&self, now: &Zoned) -> Option<Self> {
         let workout = self.workout.as_ref()?;
         let counts = workout.has_sets() && workout.day == self.day && self.is_for(now);
-        if !counts || workout.ends_at > now.timestamp() {
+        if !counts || workout.ends_at() > now.timestamp() {
             return None;
         }
         let mut screen = self.clone();
