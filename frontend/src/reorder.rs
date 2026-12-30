@@ -4,7 +4,7 @@
 use crate::{
     components::SettingsGroup,
     exercises::exercise_name,
-    fuel_editor::focus,
+    fuel_editor::focus_unless_typing,
     i18n::*,
     page_gestures::PageGestures,
     routine_page::{DeleteQuestion, OpenRoutine},
@@ -303,7 +303,7 @@ fn focus_in(list: NodeRef<html::Div>, row: usize, what: &[String]) {
         };
         let mut found = what.iter().filter_map(|it| row()?.query_selector(it).ok()?);
         if let Some(button) = found.next() {
-            focus(button.unchecked_ref::<HtmlElement>());
+            focus_unless_typing(button.unchecked_ref::<HtmlElement>());
         }
     });
 }

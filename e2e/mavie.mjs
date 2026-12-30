@@ -343,6 +343,21 @@ class Mavie {
     await this.page.evaluate((size) => (document.documentElement.style.fontSize = size), textSize);
   }
 
+  /**
+   * Call it before the app is opened, and then `window.showKeyboard(height)` in the page. An iPhone
+   * lays its keyboard over the app, and only says how much of it is still seen.
+   */
+  async fakeKeyboard() {
+    await this.context.addInitScript(() => {
+      const seen = Object.assign(new EventTarget(), { offsetTop: 0, height: innerHeight, width: innerWidth });
+      Object.defineProperty(window, "visualViewport", { configurable: true, value: seen });
+      window.showKeyboard = (height, offsetTop = 0) => {
+        Object.assign(seen, { offsetTop, height: document.documentElement.clientHeight - height });
+        seen.dispatchEvent(new Event("resize"));
+      };
+    });
+  }
+
   /** Nothing goes over the side, and everything to tap is large enough. */
   async fits() {
     const { width: room } = this.page.viewportSize();
