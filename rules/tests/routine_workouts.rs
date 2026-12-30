@@ -10,7 +10,7 @@ use mavie_rules::{
     Event::AlarmFired,
     Exercise::{self, LegPress, Plank, PushUp, Treadmill},
     Habit::Movement,
-    NotAWeight, Outcome, Routine, RoutineExercise, RoutineId, RunningWorkout,
+    NotAWeight, Outcome, Routine, RoutineChange, RoutineExercise, RoutineId, RunningWorkout,
     Step::{Less, More},
     TrackedSet, Weight, WorkoutId,
 };
@@ -47,7 +47,14 @@ fn with(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
 fn with_routines(count: u64) -> Mavie {
     let mut mavie = Mavie::new();
     for id in 1..=count {
-        mavie.owner(AT, WriteRoutine(routine(id)));
+        let after = routine(id);
+        mavie.owner(
+            AT,
+            WriteRoutine(RoutineChange {
+                before: None,
+                after,
+            }),
+        );
     }
     mavie
 }

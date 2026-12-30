@@ -39,7 +39,7 @@ pub fn edit(fuel: &Fuel, drafts: Drafts, pages: Pages) {
 /// while the screen is loaded again.
 #[component]
 pub fn FuelEditor(
-    title: Signal<&'static str>,
+    title: Signal<String>,
     is_covered: Memo<bool>,
     has_screen: Memo<bool>,
     retry: Callback<()>,

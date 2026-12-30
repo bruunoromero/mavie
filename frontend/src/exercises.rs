@@ -19,6 +19,15 @@ pub fn group_name(i18n: I18nContext<Locale>, group: ExerciseGroup) -> &'static s
     }
 }
 
+pub fn part_name(i18n: I18nContext<Locale>, part: AmountPart) -> &'static str {
+    match part {
+        AmountPart::Sets => t_string!(i18n, amount.sets),
+        AmountPart::Repetitions => t_string!(i18n, amount.repetitions),
+        AmountPart::Seconds => t_string!(i18n, amount.seconds),
+        AmountPart::Minutes => t_string!(i18n, amount.minutes),
+    }
+}
+
 /// Such as "3 × 10".
 pub fn amount_words(i18n: I18nContext<Locale>, amount: Amount) -> String {
     match amount {

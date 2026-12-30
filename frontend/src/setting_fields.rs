@@ -11,7 +11,7 @@ use crate::{
 use jiff::civil::Time;
 use leptos::{ev::KeyboardEvent, html, prelude::*};
 use leptos_i18n::I18nContext;
-use mavie_rules::{Action, Clash, Conflict, Setting, Settings};
+use mavie_rules::{Action, Clash, Conflict, Routine, RoutineChange, RoutineId, Setting, Settings};
 
 /// What the owner wants to change. It outlives the page, whose last field is left as it closes.
 #[derive(Clone, Copy)]
@@ -19,6 +19,8 @@ pub struct Changes {
     backend: Backend,
     /// One request runs at a time, and none of these may get lost meanwhile.
     waiting: RwSignal<Vec<Action>>,
+    /// The one that runs, until its answer is in.
+    sent: RwSignal<Option<Action>>,
     /// The last one that couldn't be, as long as it stands.
     conflict: RwSignal<Option<(Setting, Conflict)>>,
     /// What the owner wanted last, unless they left it.
@@ -35,6 +37,7 @@ impl Changes {
         let changes = Self {
             backend,
             waiting: RwSignal::new(Vec::new()),
+            sent: RwSignal::new(None),
             conflict: RwSignal::new(None),
             latest: StoredValue::new(None),
             is_typed: RwSignal::new(false),
@@ -42,7 +45,11 @@ impl Changes {
         };
         Effect::new(move |_| {
             let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());
-            if is_waiting && !backend.busy.get() {
+            if backend.busy.get() {
+                return;
+            }
+            changes.sent.set(None);
+            if is_waiting {
                 changes.save_next();
             }
         });
@@ -58,6 +65,42 @@ impl Changes {
     /// Something else than a setting, which may follow one right away.
     pub fn want_action(self, action: Action) {
         self.waiting.update(|waiting| waiting.push(action));
+    }
+
+    /// Quick taps on the same Routine wait together.
+    pub fn change_routine(self, before: Routine, after: Routine) {
+        self.waiting.update(|waiting| match waiting.last_mut() {
+            Some(Action::WriteRoutine(last)) if last.after == before => last.after = after,
+            _ => waiting.push(Action::WriteRoutine(RoutineChange {
+                before: Some(before),
+                after,
+            })),
+        });
+    }
+
+    /// A Routine as the owner wants it, with what isn't saved yet. `None` once it is gone.
+    pub fn routine(self, id: RoutineId) -> Option<Routine> {
+        let wanted = |action: &Action| match action {
+            Action::WriteRoutine(change) if change.after.id == id => {
+                Some(Some(change.after.clone()))
+            }
+            Action::DeleteRoutine(routine) if routine.id == id => Some(None),
+            _ => None,
+        };
+        let waiting = self
+            .waiting
+            .with(|waiting| waiting.iter().rev().find_map(wanted));
+        let sent = self.sent.with(|sent| wanted(sent.as_ref()?));
+        let saved = self
+            .backend
+            .screen
+            .with(|screen| screen.as_ref()?.routine(id).cloned());
+        waiting.or(sent).unwrap_or(saved)
+    }
+
+    /// Whether a field holds something that isn't left yet.
+    pub fn set_typed(self, is_typed: bool) {
+        self.is_typed.set(is_typed);
     }
 
     /// Tells whether the field for the day back holds another one than what is saved.
@@ -79,7 +122,10 @@ impl Changes {
             Action::Set(setting) if let Some(conflict) = settings.conflict(setting) => {
                 self.conflict.set(Some((setting, conflict)));
             }
-            next => self.backend.act(next),
+            next => {
+                self.sent.set(Some(next.clone()));
+                self.backend.act(next);
+            }
         }
     }
 

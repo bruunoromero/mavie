@@ -2,16 +2,15 @@
 
 use crate::{
     app::Backend,
-    components::{
-        Dock, MainAction, SettingsAction, SettingsGroup, SettingsNav, SettingsRow, SettingsSection,
-    },
-    exercises::{amount_words, exercise_name},
+    components::{Dock, MainAction, SettingsAction, SettingsGroup, SettingsNav, SettingsSection},
+    exercises::exercise_name,
     i18n::*,
     pages::Pages,
+    routine_page::OpenRoutine,
     routine_picker::Picking,
 };
 use leptos::prelude::*;
-use mavie_rules::{Page, Routine, RoutineExercise};
+use mavie_rules::{Page, Routine};
 
 fn routines(backend: Backend) -> Memo<Vec<Routine>> {
     let screen = backend.screen;
@@ -24,7 +23,7 @@ fn routines(backend: Backend) -> Memo<Vec<Routine>> {
 
 /// The page.
 #[component]
-pub fn WorkoutPlan(backend: Backend, picking: Picking) -> impl IntoView {
+pub fn WorkoutPlan(backend: Backend, picking: Picking, open_routine: OpenRoutine) -> impl IntoView {
     let i18n = use_i18n();
     let routines = routines(backend);
     let begin = move |_| picking.begin(|letters| t_string!(i18n, workout_plan.name, letters));
@@ -39,46 +38,34 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking) -> impl IntoView {
             }
             .into_any();
         }
-        let routines = routines.into_iter();
+        let row = move |Routine {
+                            id,
+                            name,
+                            exercises,
+                        }: Routine| {
+            let names = exercises.iter().map(|it| exercise_name(i18n, &it.exercise));
+            let names = names.collect::<Vec<_>>().join(", ");
+            view! {
+                <SettingsNav label=name on_tap=move |_| open_routine.open(id)>
+                    {names}
+                </SettingsNav>
+            }
+        };
         view! {
-            <div class="grid shrink-0 grid-cols-1 gap-3">
-                {routines
-                    .map(|routine| view! { <RoutineSection routine picking /> })
-                    .collect_view()}
-                <div class="mt-4">
+            <div class="shrink-0">
+                <SettingsSection title=t_string!(i18n, workout_plan.routines)>
                     <SettingsGroup>
+                        {routines.into_iter().map(row).collect_view()}
                         <SettingsAction
                             label=t_string!(i18n, workout_plan.make_another)
                             is_tinted=true
                             on_tap=begin
                         />
                     </SettingsGroup>
-                </div>
+                </SettingsSection>
             </div>
         }
         .into_any()
-    }
-}
-
-#[component]
-fn RoutineSection(routine: Routine, picking: Picking) -> impl IntoView {
-    let i18n = use_i18n();
-    let row = move |RoutineExercise { exercise, amount }| {
-        let label = exercise_name(i18n, &exercise);
-        view! { <SettingsRow label>{amount_words(i18n, amount)}</SettingsRow> }
-    };
-    let rows = routine.exercises.clone().into_iter().map(row);
-    view! {
-        <SettingsSection title=routine.name.clone()>
-            <SettingsGroup>
-                {rows.collect_view()}
-                <SettingsAction
-                    label=t_string!(i18n, workout_plan.add)
-                    is_tinted=true
-                    on_tap=move |_| picking.extend(&routine)
-                />
-            </SettingsGroup>
-        </SettingsSection>
     }
 }
 
