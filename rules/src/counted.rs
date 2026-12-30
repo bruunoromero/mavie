@@ -86,16 +86,22 @@ impl Screen {
         self.counted.iter().position(is_it)
     }
 
-    /// The same screen once the Workout has ended by itself that ran when it was made, if that
-    /// made its day count. So the app needs no backend to see it.
+    /// The same screen once the Workout has ended by itself that ran when it was made. So the app
+    /// needs no backend to see it.
     pub fn after_forgotten(&self, now: &Zoned) -> Option<Self> {
         let workout = self.workout.as_ref()?;
-        let counts = workout.has_sets() && workout.day == self.day && self.is_for(now);
-        if !counts || workout.ends_at() > now.timestamp() {
+        if !self.is_for(now) || workout.ends_at() > now.timestamp() {
             return None;
         }
         let mut screen = self.clone();
         screen.workout = None;
+        if !workout.has_sets() {
+            screen.next_routine = self.next_routine_without_workout;
+            return Some(screen);
+        }
+        if workout.day != self.day {
+            return Some(screen);
+        }
         screen.days_moved += usize::from(!self.checked_in);
         screen.checked_in = true;
         screen.counted.push(Counted::Workout {

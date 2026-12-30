@@ -187,6 +187,12 @@ struct Workout {
     was_forgotten: bool,
 }
 
+impl Workout {
+    fn routine(&self) -> Option<RoutineId> {
+        Some(self.it.routine.as_ref()?.id)
+    }
+}
+
 /// Those that are over, which are kept for good, and at most one that runs.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Workouts(Vec<Workout>);
@@ -219,7 +225,14 @@ impl Workouts {
     /// The Routines that they started from, the newest first.
     pub(crate) fn routines_started(&self) -> impl Iterator<Item = RoutineId> {
         let newest_first = self.0.iter().rev();
-        newest_first.filter_map(|stored| Some(stored.it.routine.as_ref()?.id))
+        newest_first.filter_map(Workout::routine)
+    }
+
+    /// The same without the one that runs.
+    pub(crate) fn routines_finished(&self) -> impl Iterator<Item = RoutineId> {
+        let newest_first = self.0.iter().rev();
+        let finished = newest_first.filter(|it| it.finished.is_some());
+        finished.filter_map(Workout::routine)
     }
 
     /// The newest of this exercise that was tracked.

@@ -41,6 +41,8 @@ pub struct Screen {
     pub routines: Vec<Routine>,
     /// The one of `routines` whose turn it is.
     pub(crate) next_routine: Option<RoutineId>,
+    /// The same if nothing is left of the Workout that runs.
+    pub(crate) next_routine_without_workout: Option<RoutineId>,
     /// Those that the owner added to the list, the newest first.
     pub own_exercises: Vec<Exercise>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
@@ -332,6 +334,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         deleted_fuel: state.fuel.deleted(now),
         routines: state.workout_plan.all().to_vec(),
         next_routine: state.workout_plan.next(state.workouts.routines_started()),
+        next_routine_without_workout: state.workout_plan.next(state.workouts.routines_finished()),
         own_exercises: state.own_exercises.all(),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),

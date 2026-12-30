@@ -110,6 +110,28 @@ fn a_set_that_was_taken_back_makes_nothing_count() {
 }
 
 #[test]
+fn a_kept_screen_gives_the_turn_back_once_one_without_a_set_is_forgotten() {
+    let mut mavie = Mavie::new();
+    for id in 1..=3 {
+        let change = RoutineChange {
+            before: None,
+            after: routine(id),
+        };
+        mavie.owner("2026-12-25 09:00", WriteRoutine(change));
+    }
+    // Not the one whose turn it was.
+    mavie.owner("2026-12-25 14:00", start_with(1, &routine(2)));
+    let kept = mavie.screen("2026-12-25 14:00");
+    let next = |screen: &Screen| screen.next_routine().unwrap().id;
+    assert_eq!(next(&kept), RoutineId(3));
+
+    let now = mavie.now("2026-12-25 17:00");
+    let kept = kept.after_forgotten(&now).unwrap();
+    assert_eq!(next(&kept), RoutineId(1));
+    assert_eq!(kept, mavie.screen_at(&now));
+}
+
+#[test]
 fn one_that_goes_on_until_the_day_ends_counts_for_that_day() {
     let mut mavie = Mavie::new();
     // The night after Friday.
