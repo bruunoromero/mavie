@@ -483,6 +483,74 @@ test("a set is kept when its save fails, and goes along with the end", async ({ 
   expect(tracked(await mavie.state())).toEqual([{ count: 10 }, null]);
 });
 
+test("nothing done while a set is being saved is lost, neither before nor after the answer", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: THREE });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  const field = mavie.main.getByRole("textbox", { name: "Peso em kg" });
+  const number = mavie.main.locator("output");
+  await field.fill("20");
+  // The backend has it at once, and the phone hears of it later.
+  const hold = async () => {
+    let count = 0;
+    let release;
+    const released = new Promise((done) => (release = done));
+    await page.route("**/api/actions", async (route) => {
+      const response = await route.fetch();
+      count++;
+      await released;
+      await route.fulfill({ response });
+    });
+    return async () => {
+      await expect.poll(() => count).toBeGreaterThan(0);
+      const answered = page.waitForResponse("**/api/actions");
+      release();
+      await (await answered).finished();
+      await page.unroute("**/api/actions");
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
+  };
+
+  // Plus, minus and typing are about the next set at once.
+  let answer = await hold();
+  await mavie.doSet("Série 1 feita");
+  await mavie.tap("Mais repetições");
+  await mavie.tap("Mais repetições");
+  await mavie.tap("Menos repetições");
+  await field.fill("25,");
+  for (const isAnswered of [false, true]) {
+    if (isAnswered) await answer();
+    await expect(number).toHaveText("11 repetições");
+    await expect(field).toHaveValue("25,");
+    await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  }
+
+  // So are jumping, and a correction that is halfway through.
+  answer = await hold();
+  await mavie.doSet("Série 2 feita");
+  await mavie.tap("Mais segundos");
+  await mavie.tap("Exercício anterior: Desenvolvimento na máquina");
+  await mavie.tap("Série 1, 20 kg × 10: corrigir");
+  await field.fill("22");
+  for (const isAnswered of [false, true]) {
+    if (isAnswered) await answer();
+    await expect(field).toHaveValue("22");
+    await expect(mavie.button("Salvar série 1")).toBeEnabled();
+  }
+  answer = await hold();
+  await mavie.doSet("Salvar série 1");
+  await mavie.tap("Próximo exercício: Prancha");
+  for (const isAnswered of [false, true]) {
+    if (isAnswered) await answer();
+    await mavie.says("Prancha");
+    await expect(number).toHaveText("35 segundos");
+  }
+  await expect.poll(async () => tracked(await mavie.state())).toEqual([{ count: 10, weight: 22000 }, { count: 11, weight: 25000 }]);
+});
+
 test("a new build waits until every set is saved", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
   const update = await openBeforeUpdate(mavie);

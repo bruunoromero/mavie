@@ -383,8 +383,9 @@ fn with_set(screen: &Value, now: &Zoned) -> Option<Value> {
         Some((it, set))
     })?;
     exercise["sets"][set] = json!({ "count": 7 });
-    // An older version doesn't know when.
-    if let Some(changed) = exercise.get_mut("changed") {
+    // An older version doesn't know when, nor does one that began with it.
+    if let Some(changed) = exercise.get_mut("changed").and_then(Value::as_array_mut) {
+        changed.resize(changed.len().max(set + 1), 0.into());
         changed[set] = now.timestamp().as_millisecond().into();
     }
     Some(workout)
