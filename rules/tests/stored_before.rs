@@ -233,9 +233,10 @@ fn the_same_pushes_come_at_the_same_times_with_the_same_words_but_no_test_push()
 }
 
 #[test]
-fn two_days_that_wait_for_an_answer_still_do() {
+fn what_waits_for_an_answer_still_does() {
     for (proposal, expected) in [
         (json!("two_days"), json!("two_days")),
+        (json!("workout_plan"), json!("workout_plan")),
         (json!("boredom_question"), Value::Null),
         (json!({ "theme": "old_favorite" }), Value::Null),
     ] {
@@ -275,8 +276,14 @@ fn all_else_beside_them_stays_as_it_was() {
     let now = serde_json::to_value(now).unwrap();
     for (name, before) in before.as_object().unwrap() {
         // The test weeks are gone too. Water and meals are asked about again today, because only
-        // Movement was skipped.
-        let changed = ["rested", "test_weeks", "water_nudges", "meal_push"];
+        // Movement was skipped. And Mavie proposes to make a Workout Plan.
+        let changed = [
+            "rested",
+            "test_weeks",
+            "water_nudges",
+            "meal_push",
+            "proposed",
+        ];
         if !changed.contains(&name.as_str()) {
             assert_eq!(now[name], *before, "{name}");
         }

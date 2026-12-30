@@ -5,9 +5,10 @@ use crate::{
     app::Backend,
     components::{ActionPair, QuietAction},
     i18n::*,
+    pages::Pages,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Proposal, Setting};
+use mavie_rules::{Action, Page, Proposal, Setting};
 
 /// There is at most one. Once it has an answer, its room stays for as long as the home says the
 /// same as before, or everything above it would move under the finger.
@@ -17,6 +18,7 @@ pub fn ProposalCard<T>(
     /// What the home says above it.
     message: Memo<T>,
     backend: Backend,
+    pages: Pages,
 ) -> impl IntoView
 where
     T: Clone + PartialEq + Send + Sync + 'static,
@@ -37,10 +39,13 @@ where
     });
     let shown = Memo::new(move |_| room.with(|room| room.as_ref().map(|(_, proposal)| *proposal)));
     let is_answered = Memo::new(move |_| proposal.with(Option::is_none));
-    let answer = move |label, action: Action, words| {
+    let answer = move |label, action: Action, words, leads_to: Option<Page>| {
         let on_tap = move |_| {
             reply.set(words);
             backend.act(action.clone());
+            if let Some(page) = leads_to {
+                pages.open(page);
+            }
         };
         view! { <QuietAction label disabled=backend.busy on_tap /> }
     };
@@ -54,11 +59,30 @@ where
                         t_string!(i18n, two_days.accept),
                         Action::Set(Setting::TWO_DAYS),
                         t_string!(i18n, two_days.accepted),
+                        None,
                     ),
                     answer(
                         t_string!(i18n, two_days.decline),
                         Action::Set(Setting::THREE_DAYS),
                         t_string!(i18n, two_days.declined),
+                        None,
+                    ),
+                ),
+                Proposal::WorkoutPlan => (
+                    t_string!(i18n, make_plan.title),
+                    t_string!(i18n, make_plan.about),
+                    // Its words are there once the owner comes back.
+                    answer(
+                        t_string!(i18n, make_plan.accept),
+                        Action::AnswerPlanProposal,
+                        t_string!(i18n, make_plan.accepted),
+                        Some(Page::WorkoutPlan),
+                    ),
+                    answer(
+                        t_string!(i18n, make_plan.decline),
+                        Action::AnswerPlanProposal,
+                        t_string!(i18n, make_plan.declined),
+                        None,
                     ),
                 ),
             };

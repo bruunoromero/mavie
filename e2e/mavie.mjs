@@ -181,11 +181,13 @@ class Mavie {
 
   /**
    * Sets the backend's time, and what is stored if `state` is given: any part of the rules'
-   * `State`, as JSON. What is due by then happens, such as a push.
+   * `State`, as JSON. What is due by then happens, such as a push. Mavie proposes no Workout Plan
+   * unless `plan_proposal` is "to_come", or that would stand on almost every home.
    */
   async setUp(time, state) {
     this.now = at(time);
-    return this.ask("/api/debug/setup", { now: this.now, state });
+    const stored = state && { plan_proposal: "over", ...state };
+    return this.ask("/api/debug/setup", { now: this.now, state: stored });
   }
 
   /** Opens the app at the time last set up. `path` may be a whole address. */

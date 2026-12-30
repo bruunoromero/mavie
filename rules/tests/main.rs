@@ -28,6 +28,7 @@ mod nudge_notes;
 mod nudges;
 mod one_thing;
 mod own_exercises;
+mod plan_proposal;
 mod question;
 mod routine_workouts;
 mod routines;

@@ -81,7 +81,7 @@ use own_exercises::OwnExercises;
 pub use own_exercises::{ExerciseSearch, NewExercise};
 pub use page::{FROM_PUSH, Page};
 pub use proposal::Proposal;
-use proposal::Proposed;
+use proposal::{PlanProposal, Proposed};
 pub use push::{Message, Push};
 pub use push_permission::{Permission, PushInvitation, PushRepair, PushTrouble};
 use question::Answers;
@@ -199,6 +199,9 @@ pub enum Action {
     /// Adds an exercise of the owner's own to the list, under the name that they typed. It changes
     /// nothing if one is called that already, but for accents, capitals and spaces.
     CreateExercise(String),
+    /// Answers [`Proposal::WorkoutPlan`], whether or not the owner wants to make one now: it only
+    /// ends it.
+    AnswerPlanProposal,
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -270,6 +273,7 @@ pub struct State {
     absences: Absences,
     /// On how many days Mavie proposed to move on two days a week.
     days_proposing_two: u8,
+    plan_proposal: PlanProposal,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -356,6 +360,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::WriteRoutine(change)) => state.workout_plan.write(change),
         Event::Owner(Action::DeleteRoutine(routine)) => state.workout_plan.delete(&routine),
         Event::Owner(Action::CreateExercise(name)) => state.own_exercises.create(&name),
+        Event::Owner(Action::AnswerPlanProposal) => state.plan_proposal = PlanProposal::Over,
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {

@@ -226,6 +226,14 @@
     "accepted": "Combinado! Dois dias por semana.",
     "declined": "Combinado! Seguimos com três."
   },
+  "make_plan": {
+    "title": "Que tal montar uma ficha?",
+    "about": "Você escolhe os exercícios, e eu te acompanho.",
+    "accept": "Bora montar",
+    "decline": "Tô bem assim",
+    "accepted": "Combinado! O plano fica em Ajustes.",
+    "declined": "Combinado! Se der vontade, é em Ajustes."
+  },
   "days": {
     "title": "Seus dias",
     "intro": "Nos dias em casa, a gente se mexe.",

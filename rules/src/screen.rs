@@ -241,6 +241,7 @@ impl Screen {
             Action::WriteRoutine(change) => self.routine(change.after.id) != Some(&change.after),
             Action::DeleteRoutine(routine) => self.routine(routine.id).is_some(),
             Action::CreateExercise(name) => self.own_exercise(name).is_none(),
+            Action::AnswerPlanProposal => self.proposal == Some(Proposal::WorkoutPlan),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
