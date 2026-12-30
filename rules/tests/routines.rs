@@ -122,7 +122,7 @@ fn the_owner_changes_numbers_order_exercises_and_name_of_one() {
         &|it| it.with_amount(&Exercise::PushUp, four_sets.unwrap()),
         &|it| it.with_moved(&Exercise::PushUp, 2),
         &|it| it.with_moved(&Exercise::Walk, 0),
-        &|it| it.without(&Exercise::Plank),
+        &|it| it.without(&Exercise::Plank).unwrap(),
         &|it| it.renamed("  Dia de casa ").unwrap(),
     ];
     let mut now = made;
@@ -168,10 +168,19 @@ fn one_always_has_a_name() {
 }
 
 #[test]
+fn the_last_exercise_can_not_be_taken_out() {
+    let mut mavie = without_routines();
+    let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
+    let last = made.without(&Exercise::PushUp).unwrap();
+    assert_eq!(last.exercises.len(), 1);
+    assert_eq!(last.without(&Exercise::Plank), None);
+}
+
+#[test]
 fn a_change_from_another_device_is_kept_and_the_screen_says_so() {
     let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
-    let elsewhere = made.without(&Exercise::Plank);
+    let elsewhere = made.without(&Exercise::Plank).unwrap();
     mavie.owner(AT, change(&made, &elsewhere));
 
     // Here it still looks as before.

@@ -509,13 +509,13 @@ impl OpenRoutine {
     /// Takes an exercise out, or `asks` first if the Routine would go with it. Tells whether it
     /// did.
     pub fn remove(self, exercise: &Exercise, asks: RwSignal<bool>) -> bool {
-        let is_last = untrack(|| self.routine()).is_none_or(|it| it.exercises.len() < 2);
-        if is_last {
-            asks.set(true);
-        } else {
-            self.change(|routine| routine.without(exercise));
+        let without = untrack(|| self.routine()).and_then(|it| it.without(exercise));
+        let has_removed = without.is_some();
+        match without {
+            Some(without) => self.change(|_| without),
+            None => asks.set(true),
         }
-        !is_last
+        has_removed
     }
 }
 

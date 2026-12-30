@@ -48,11 +48,12 @@ impl Routine {
         routine
     }
 
-    /// The same without `exercise`. If that was the last one, the Routine can only be deleted.
-    pub fn without(&self, exercise: &Exercise) -> Self {
+    /// The same without `exercise`, or `None` if that is the last one: then the Routine can only be
+    /// deleted.
+    pub fn without(&self, exercise: &Exercise) -> Option<Self> {
         let mut routine = self.clone();
         routine.exercises.retain(|it| it.exercise != *exercise);
-        routine
+        (!routine.exercises.is_empty()).then_some(routine)
     }
 
     /// The same with `exercise` in another place, counted from 0.
