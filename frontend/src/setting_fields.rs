@@ -345,7 +345,7 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
             <Show when=move || is_editing.get()>
                 <button
                     type="button"
-                    class="pressable min-h-11 min-w-11 rounded-card bg-sheet px-2.5 text-small font-semibold text-tint"
+                    class="pressable min-h-11 min-w-11 rounded-full bg-sheet px-2.5 text-small font-semibold text-tint"
                     on:mousedown=move |event| event.prevent_default()
                     on:click=confirm
                 >
