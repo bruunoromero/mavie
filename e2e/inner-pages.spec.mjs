@@ -286,6 +286,32 @@ test("a button goes straight home from an inner page, for VoiceOver and the keyb
   await expect(field(mavie)).toHaveValue(LINE);
 });
 
+// What scrolls goes below the bar, so only the bar's own room keeps the words in sight.
+test("nothing hides below a page's bar, which takes the title over once that has scrolled away", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  await mavie.open();
+  await mavie.tap("Ajustes");
+  await mavie.pageRests();
+  const bar = mavie.main.locator("header");
+  const small = bar.getByText("Ajustes");
+  const top = (part) => part.evaluate((it) => it.getBoundingClientRect().top);
+  const barEnds = () => bar.evaluate((it) => it.getBoundingClientRect().bottom);
+  await expect(small).toHaveCSS("opacity", "0");
+  expect(await top(mavie.main.locator("h1"))).toBeGreaterThanOrEqual(await barEnds());
+  await list(mavie).evaluate((it) => it.scrollTo(0, 200));
+  await expect(small).toHaveCSS("opacity", "1");
+  expect(await top(list(mavie))).toBeLessThanOrEqual(await top(bar));
+  await list(mavie).evaluate((it) => it.scrollTo(0, 0));
+  await expect(small).toHaveCSS("opacity", "0");
+
+  // A row leads to its own section, which must not end up below the bar either.
+  await mavie.main.getByRole("button", { name: /^Silêncio/ }).tap();
+  await mavie.says("Horários");
+  await mavie.pageRests();
+  await expect.poll(() => scrollTop(mavie)).toBeGreaterThan(0);
+  expect(await top(mavie.main.getByRole("heading", { name: "Silêncio" }))).toBeGreaterThanOrEqual(await barEnds());
+});
+
 // Chromium keeps the first pixels of a real touch to itself, unlike an iPhone.
 test("at the edge nothing scrolls from the first pixel on, but the page waits for ten", async ({ mavie }) => {
   await openEditor(mavie);

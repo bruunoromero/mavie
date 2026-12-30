@@ -52,6 +52,14 @@ where
     }
 }
 
+/// The title at the top of what scrolls in a page, for its [`PageBody`].
+#[derive(Clone, Copy)]
+struct LargeTitle {
+    text: Signal<&'static str>,
+    /// Whether it has scrolled away below the bar.
+    is_gone: RwSignal<bool>,
+}
+
 /// One of the pages. Only the upper one is within reach.
 #[component]
 fn PageLayer<V>(
@@ -77,79 +85,93 @@ where
         is
     });
     let on_tap = move |_| gestures.close();
-    // Its padding lines up the drawing of the icon with the content, not the room to tap.
-    let header = if layer.page == Page::WriteFuel {
-        ().into_any()
-    } else if layer.is_inner {
-        view! {
-            <PageHeader class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 px-1.25 pt-1 pb-1.5">
-                <IconButton
-                    class="justify-self-start"
-                    icon=Icon::Back
-                    label=t_string!(i18n, back)
-                    on_tap
-                />
+    // An inner page has its title in the bar from the start, and so has the editor. Any other has a
+    // large one, which goes there once it has scrolled away.
+    let large_title = (!layer.is_inner && layer.page != Page::WriteFuel).then(|| LargeTitle {
+        text: title,
+        is_gone: RwSignal::new(false),
+    });
+    provide_context(large_title);
+    let header = (layer.page != Page::WriteFuel).then(|| {
+        let title = match large_title {
+            Some(LargeTitle { is_gone, .. }) => view! {
+                <span
+                    aria-hidden="true"
+                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto opacity-0 transition-opacity data-[is-seen=true]:opacity-100"
+                    data-is-seen=move || is_gone.get().to_string()
+                >
+                    {title}
+                </span>
+            }
+            .into_any(),
+            None => view! {
                 <h1
                     id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
                     class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto"
                 >
                     {title}
                 </h1>
-                // What pulling the page down does, for VoiceOver and the keyboard.
+            }
+            .into_any(),
+        };
+        let (icon, label) = if layer.is_inner {
+            (Icon::Back, t_string!(i18n, back))
+        } else {
+            (Icon::Close, t_string!(i18n, close))
+        };
+        view! {
+            <PageHeader class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-5">
+                <IconButton class="glass" icon label on_tap />
+                {title}
                 <div class="flex min-w-11.5 justify-end">
-                    <IconButton
-                        attr:data-unseen="true"
-                        class="not-focus-visible:sr-only"
-                        icon=Icon::Close
-                        label=t_string!(i18n, close)
-                        on_tap=move |_| gestures.close_all()
-                    />
+                    // What pulling the page down does, for VoiceOver and the keyboard.
+                    {layer
+                        .is_inner
+                        .then(|| {
+                            view! {
+                                <IconButton
+                                    attr:data-unseen="true"
+                                    class="glass not-focus-visible:sr-only"
+                                    icon=Icon::Close
+                                    label=t_string!(i18n, close)
+                                    on_tap=move |_| gestures.close_all()
+                                />
+                            }
+                        })}
                 </div>
             </PageHeader>
         }
-        .into_any()
-    } else {
-        view! {
-            <PageHeader class="flex items-center justify-between gap-2 pt-1.5 pr-1.25 pb-1.5 pl-5">
-                <h1
-                    id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
-                    class="min-w-0 text-title wrap-anywhere hyphens-auto"
-                >
-                    {title}
-                </h1>
-                <IconButton icon=Icon::Close label=t_string!(i18n, close) on_tap />
-            </PageHeader>
-        }
-        .into_any()
-    };
+    });
     view! {
         <main
             node_ref=page
             inert=is_covered
-            class="absolute inset-0 flex flex-col bg-sheet shadow-page"
+            class="absolute inset-0 isolate flex flex-col bg-sheet shadow-page"
         >
-            <div class="flex shrink-0 touch-none justify-center pt-2 pb-0.5" aria-hidden="true">
-                <span class="h-1.25 w-9 rounded-full bg-ink/20"></span>
-            </div>
             {header}
             {view(layer.page, is_covered)}
         </main>
     }
 }
 
-/// It never scrolls, so no finger on it is the browser's.
+/// The bar of a page: only what is in it, floating over what scrolls below and fades there. It is
+/// as high as `--spacing-bar` as long as its title has one line. It never scrolls itself, so no
+/// finger on it is the browser's.
 #[component]
 pub fn PageHeader(class: &'static str, children: Children) -> impl IntoView {
     view! {
-        <header class=format!("shrink-0 touch-none {class}")>
-            {children()}
+        <header class="@container relative z-10 shrink-0 touch-none before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-4 before:-z-10 before:bg-linear-to-b before:from-sheet before:from-70% before:to-transparent">
+            <div class="flex justify-center pt-2 pb-0.5" aria-hidden="true">
+                <span class="h-1.25 w-9 rounded-full bg-ink/20"></span>
+            </div>
+            <div class=format!("pt-1 pb-1.5 {class}")>{children()}</div>
         </header>
     }
 }
 
-/// The part of a page that scrolls. Below another page it stays where it was, also if what is in it
-/// goes away and comes again, which is what `has_screen` tells. It begins at its top again when
-/// `to_top` goes off.
+/// The part of a page that scrolls, also below the bar. Below another page it stays where it was,
+/// also if what is in it goes away and comes again, which is what `has_screen` tells. It begins at
+/// its top again when `to_top` goes off.
 #[component]
 pub fn PageBody(
     is_covered: Memo<bool>,
@@ -158,6 +180,18 @@ pub fn PageBody(
     children: Children,
 ) -> impl IntoView {
     let body = NodeRef::<html::Div>::new();
+    let large_title = use_context::<Option<LargeTitle>>().flatten();
+    let title = NodeRef::<html::H1>::new();
+    let on_scroll = move |_| {
+        if let Some(LargeTitle { is_gone, .. }) = large_title
+            && let (Some(body), Some(title)) = (body.get_untracked(), title.get_untracked())
+        {
+            let is = body.scroll_top() >= title.offset_height();
+            if is_gone.get_untracked() != is {
+                is_gone.set(is);
+            }
+        }
+    };
     let was_at = StoredValue::new(0);
     Effect::new(move |was_covered: Option<bool>| {
         let is_covered = is_covered.get();
@@ -189,8 +223,21 @@ pub fn PageBody(
     view! {
         <div
             node_ref=body
-            class="flex min-h-0 grow touch-pan-y flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0"
+            class="-mt-bar flex min-h-0 grow touch-pan-y scroll-pt-bar flex-col overflow-y-auto overscroll-contain px-5 pt-[calc(var(--spacing-bar)+--spacing(2))] pb-[max(--spacing(6),env(safe-area-inset-bottom))] has-[[data-dock]]:pb-0"
+            on:scroll=on_scroll
         >
+            {large_title
+                .map(|LargeTitle { text, .. }| {
+                    view! {
+                        <h1
+                            id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
+                            node_ref=title
+                            class="shrink-0 pb-3 text-title wrap-anywhere hyphens-auto"
+                        >
+                            {text}
+                        </h1>
+                    }
+                })}
             {children()}
         </div>
     }

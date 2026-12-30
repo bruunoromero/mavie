@@ -77,7 +77,7 @@ pub fn ProblemCard(
         })
     };
     view! {
-        <div role="alert" class="shrink-0 px-5">
+        <div role="alert" class="relative z-10 shrink-0 px-5">
             {card}
         </div>
     }
