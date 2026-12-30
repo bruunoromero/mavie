@@ -39,6 +39,9 @@ pub struct WorkoutExercise {
     /// The last set of this exercise that was tracked before this Workout, from whatever Routine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_time: Option<TrackedSet>,
+    /// Which set was done last, because one that was taken back can be done after a later one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_done: Option<usize>,
 }
 
 /// What the owner did in one set.
@@ -61,6 +64,7 @@ impl WorkoutExercise {
             amount,
             sets: vec![None; sets.into()],
             last_time: before.last_set(&exercise),
+            last_done: None,
             exercise,
         }
     }
@@ -83,19 +87,31 @@ impl WorkoutExercise {
         self.sets.iter().position(Option::is_none)
     }
 
-    /// What is filled in for that one: what the owner did last time, or else what the Routine has.
-    /// Once a set is done, its weight holds for those to come, also if it has none.
+    /// The one that was done last.
+    fn last_set(&self) -> Option<TrackedSet> {
+        let last = self.last_done.and_then(|at| *self.sets.get(at)?);
+        last.or_else(|| self.sets.iter().flatten().last().copied())
+    }
+
+    /// What is filled in for that one. The Routine says how many, and never how much weight: that
+    /// is of the set that was done last, also if it has none, and before that of last time.
     pub fn next_set(&self) -> Option<TrackedSet> {
-        self.next_at()?;
+        self.filled_in(self.next_at()?)
+    }
+
+    /// The same for any set. One that is done has what was tracked.
+    pub fn filled_in(&self, set: usize) -> Option<TrackedSet> {
+        if let Some(done) = self.sets.get(set)? {
+            return Some(*done);
+        }
         let count = match self.amount {
             Amount::Repetitions { repetitions, .. } => repetitions.into(),
             Amount::Seconds { seconds, .. } => seconds,
             Amount::Minutes(minutes) => minutes,
         };
-        let done = self.sets.iter().flatten().last();
         Some(TrackedSet {
-            count: self.last_time.map_or(count, |it| it.count),
-            weight: done.or(self.last_time.as_ref()).and_then(|it| it.weight),
+            count,
+            weight: self.last_set().or(self.last_time).and_then(|it| it.weight),
         })
     }
 
@@ -116,9 +132,10 @@ impl WorkoutExercise {
         self.part() == AmountPart::Repetitions
     }
 
-    /// Whether the owner is asked for one. With body weight that begins once they added one.
-    pub fn shows_weight(&self) -> bool {
-        let has_one = self.next_set().is_some_and(|it| it.weight.is_some());
+    /// Whether the owner is asked for one for `set`. With body weight that begins once they added
+    /// one.
+    pub fn shows_weight(&self, set: usize) -> bool {
+        let has_one = self.filled_in(set).is_some_and(|it| it.weight.is_some());
         self.can_have_weight() && (has_one || !self.exercise.is_bodyweight())
     }
 }
@@ -142,6 +159,9 @@ struct Workout {
     routine: Option<WorkoutRoutine>,
     #[serde(default)]
     exercises: Vec<WorkoutExercise>,
+    /// Which of them the owner was at when something was last tracked, counted from 0.
+    #[serde(default)]
+    at: usize,
 }
 
 impl Workout {
@@ -192,7 +212,7 @@ impl Workouts {
     fn last_set(&self, exercise: &Exercise) -> Option<TrackedSet> {
         let newest_first = self.0.iter().rev().flat_map(|it| it.exercises.iter().rev());
         let mut same = newest_first.filter(|it| it.exercise == *exercise);
-        same.find_map(|it| it.sets.iter().flatten().last().copied())
+        same.find_map(WorkoutExercise::last_set)
     }
 
     /// Whether none runs at `at`, a time from now on, so that Mavie may call the owner to move.
@@ -237,6 +257,7 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
             id,
             name,
             exercises,
+            ..
         } = it;
         let exercises = exercises.into_iter();
         let exercises = exercises.map(|it| WorkoutExercise::new(it, &state.workouts));
@@ -252,6 +273,7 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
         tracked: None,
         routine,
         exercises,
+        at: 0,
     });
 }
 
@@ -262,6 +284,7 @@ pub(crate) fn save(state: &mut State, saved: RunningWorkout, now: &Zoned) {
         && running.exercises != saved.exercises
     {
         running.exercises = saved.exercises;
+        running.at = saved.at;
         running.tracked = Some(now.timestamp());
     }
 }
@@ -314,6 +337,7 @@ pub struct RunningWorkout {
     pub day: Date,
     pub(crate) ends_at: Timestamp,
     routine: Option<WorkoutRoutine>,
+    at: usize,
     /// In the order in which the owner does them. Without a Routine there are none.
     pub exercises: Vec<WorkoutExercise>,
 }
@@ -328,23 +352,63 @@ impl RunningWorkout {
         self.routine.as_ref().map(|it| it.name.as_str())
     }
 
-    /// Which exercise it goes on with, counted from 0. `None` once there is nothing left to
-    /// track.
-    pub fn current_at(&self) -> Option<usize> {
-        self.exercises.iter().position(|it| it.next_at().is_some())
+    /// Which exercise the owner is at, counted from 0.
+    pub fn current_at(&self) -> usize {
+        self.at
     }
 
+    /// `None` only without a Routine.
     pub fn current(&self) -> Option<&WorkoutExercise> {
-        self.exercises.get(self.current_at()?)
+        self.exercises.get(self.at)
     }
 
-    /// The same with the next set done.
+    /// The same at another exercise, if there is one.
+    #[must_use]
+    pub fn go_to(&self, at: usize) -> Self {
+        let mut workout = self.clone();
+        if at < workout.exercises.len() {
+            workout.at = at;
+        }
+        workout
+    }
+
+    /// Which exercise still has a set to do: the current one, or else the first after it, or else
+    /// the first of all. `None` once there is nothing left to track.
+    pub fn next_open(&self) -> Option<usize> {
+        let count = self.exercises.len();
+        let mut in_order = (self.at..count).chain(0..self.at.min(count));
+        in_order.find(|at| self.exercises[*at].next_at().is_some())
+    }
+
+    /// The same with the next set of the current exercise done. After its last one it is at the
+    /// next that is open.
     #[must_use]
     pub fn with_set(&self, set: TrackedSet) -> Self {
         let mut workout = self.clone();
-        let mut open = workout.exercises.iter_mut().flat_map(|it| &mut it.sets);
-        if let Some(next) = open.find(|it| it.is_none()) {
-            *next = Some(set);
+        let current = workout.exercises.get_mut(self.at);
+        if let Some(current) = current
+            && let Some(at) = current.next_at()
+        {
+            current.sets[at] = Some(set);
+            current.last_done = Some(at);
+            workout.at = workout.next_open().unwrap_or(self.at);
+        }
+        workout
+    }
+
+    /// The same with `set` of the current exercise, counted from 0, corrected or taken back. That
+    /// changes no other.
+    #[must_use]
+    pub fn with_set_at(&self, set: usize, to: Option<TrackedSet>) -> Self {
+        let mut workout = self.clone();
+        let current = workout.exercises.get_mut(self.at);
+        if let Some(current) = current
+            && let Some(it) = current.sets.get_mut(set)
+        {
+            *it = to;
+            if to.is_none() && current.last_done == Some(set) {
+                current.last_done = None;
+            }
         }
         workout
     }
@@ -357,6 +421,7 @@ pub(crate) fn shown(state: &State) -> Option<RunningWorkout> {
         day: running.day,
         ends_at: running.ends_at(),
         routine: running.routine.clone(),
+        at: running.at,
         exercises: running.exercises.clone(),
     })
 }
@@ -375,10 +440,10 @@ impl Screen {
         self.routines.iter().find(|it| it.id == id)
     }
 
-    /// All others, in the order of the Workout Plan.
+    /// All others but the tiny ones, in the order of the Workout Plan.
     pub fn other_routines(&self) -> impl Iterator<Item = &Routine> {
         let all = self.routines.iter();
-        all.filter(|it| Some(it.id) != self.next_routine)
+        all.filter(|it| !it.is_tiny && Some(it.id) != self.next_routine)
     }
 
     /// Whether the app offers to start one, also when today counts already.

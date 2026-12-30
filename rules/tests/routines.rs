@@ -6,13 +6,30 @@ use common::Mavie;
 use mavie_rules::{
     Action::{self, DeleteRoutine, WriteRoutine},
     Amount::{self, Minutes, Repetitions, Seconds},
-    AmountPart, Exercise, ExerciseGroup, MovementPlace, Routine, RoutineChange, RoutineDraft,
-    RoutineId, Screen, Step,
+    AmountPart, Event, Exercise, ExerciseGroup, MovementPlace, Routine, RoutineChange,
+    RoutineDraft, RoutineId, Screen, Step,
 };
 use std::slice;
 
 const FIRST: RoutineId = RoutineId(1);
 const AT: &str = "2026-12-25 11:00";
+
+/// Mavie after the owner deleted the one that is there from the start.
+fn without_routines() -> Mavie {
+    let mut mavie = Mavie::new();
+    for first in mavie.screen(AT).routines {
+        mavie.owner(AT, DeleteRoutine(first));
+    }
+    mavie
+}
+
+/// The same Routine, for hard days or no longer.
+fn tiny(routine: &Routine, is_tiny: bool) -> Routine {
+    Routine {
+        is_tiny,
+        ..routine.clone()
+    }
+}
 
 /// What the app calls a new one.
 fn name(letters: &str) -> String {
@@ -93,7 +110,7 @@ fn numbers_change_one_step_at_a_time_within_their_limits() {
 
 #[test]
 fn the_owner_changes_numbers_order_exercises_and_name_of_one() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let made = make(
         &mut mavie,
         FIRST,
@@ -139,7 +156,7 @@ fn the_owner_changes_numbers_order_exercises_and_name_of_one() {
 
 #[test]
 fn one_always_has_a_name() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp]);
     assert_eq!(made.renamed(" \n "), None);
     let blank = Routine {
@@ -152,7 +169,7 @@ fn one_always_has_a_name() {
 
 #[test]
 fn a_change_from_another_device_is_kept_and_the_screen_says_so() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
     let elsewhere = made.without(&Exercise::Plank);
     mavie.owner(AT, change(&made, &elsewhere));
@@ -183,8 +200,72 @@ fn a_change_from_another_device_is_kept_and_the_screen_says_so() {
 }
 
 #[test]
-fn one_is_deleted_and_stays_so() {
+fn a_tiny_one_is_there_from_the_start_and_never_comes_back_once_deleted() {
     let mut mavie = Mavie::new();
+    let [first] = &mavie.screen(AT).routines[..] else {
+        panic!("{:?}", mavie.screen(AT).routines);
+    };
+    let first = first.clone();
+    assert!(first.is_tiny);
+    assert_eq!(first.name, "10 min de esteira");
+    let [treadmill] = &first.exercises[..] else {
+        panic!("{:?}", first.exercises);
+    };
+    assert_eq!(treadmill.exercise, Exercise::Treadmill);
+    assert_eq!(treadmill.amount, Minutes(10));
+
+    // It changes like any other.
+    let changed = first.renamed("Episódio na esteira").unwrap();
+    mavie.owner(AT, change(&first, &changed));
+    assert_eq!(mavie.screen(AT).routines, slice::from_ref(&changed));
+
+    mavie.owner(AT, DeleteRoutine(changed));
+    mavie.event("2026-12-26 11:00", Event::AppOpened);
+    assert_eq!(mavie.screen("2027-03-01 11:00").routines, []);
+}
+
+#[test]
+fn any_number_can_be_tiny_and_no_longer_be() {
+    let mut mavie = Mavie::new();
+    let ids = [FIRST, RoutineId(2)];
+    let made = ids.map(|id| make(&mut mavie, id, &[Exercise::PushUp]));
+    let are_tiny = |mavie: &Mavie| -> Vec<bool> {
+        let routines = mavie.screen("2027-03-01 11:00").routines.into_iter();
+        routines.map(|it| it.is_tiny).collect()
+    };
+    assert_eq!(are_tiny(&mavie), [true, false, false]);
+    for one in &made {
+        let mark = change(one, &tiny(one, true));
+        assert!(mavie.screen(AT).lacks(&mark, &mavie.now(AT)));
+        mavie.owner(AT, mark.clone());
+        // It may come again.
+        mavie.owner(AT, mark.clone());
+        assert!(!mavie.screen(AT).lacks(&mark, &mavie.now(AT)));
+    }
+    assert_eq!(are_tiny(&mavie), [true, true, true]);
+    mavie.owner(AT, change(&tiny(&made[0], true), &made[0]));
+    assert_eq!(are_tiny(&mavie), [true, false, true]);
+}
+
+#[test]
+fn picking_for_a_tiny_one_leaves_it_tiny_also_if_it_was_deleted_meanwhile() {
+    let mut mavie = without_routines();
+    let made = make(&mut mavie, FIRST, &[Exercise::PushUp]);
+    let marked = tiny(&made, true);
+    mavie.owner(AT, change(&made, &marked));
+    let mut draft = RoutineDraft::extend(&marked);
+    draft.toggle(&Exercise::Plank);
+    assert!(draft.wanted().is_tiny);
+
+    mavie.owner(AT, DeleteRoutine(marked));
+    let anew = mavie.screen(AT).go_on_with(draft).unwrap();
+    mavie.owner(AT, WriteRoutine(anew.change()));
+    assert!(mavie.screen(AT).routines[0].is_tiny);
+}
+
+#[test]
+fn one_is_deleted_and_stays_so() {
+    let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp]);
     let other = make(&mut mavie, RoutineId(2), &[Exercise::Walk]);
     let delete = DeleteRoutine(made);
@@ -199,7 +280,7 @@ fn one_is_deleted_and_stays_so() {
 
 #[test]
 fn what_is_picked_joins_what_another_device_changed() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
     let mut draft = RoutineDraft::extend(&made);
     let unchanged = draft.clone();
@@ -267,7 +348,7 @@ fn pick_more(routine: &Routine, exercises: &[Exercise]) -> Routine {
 
 #[test]
 fn each_exercise_arrives_counted_as_what_it_is() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     make(
         &mut mavie,
         FIRST,
@@ -296,7 +377,7 @@ fn each_exercise_arrives_counted_as_what_it_is() {
 
 #[test]
 fn new_ones_are_named_by_the_first_letter_that_is_free() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let names = |mavie: &Mavie| -> Vec<String> {
         let routines = mavie.screen(AT).routines.into_iter();
         routines.map(|it| it.name).collect()
@@ -309,7 +390,7 @@ fn new_ones_are_named_by_the_first_letter_that_is_free() {
     assert_eq!(made[25..], ["Ficha Z", "Ficha AA", "Ficha AB"]);
 
     // One that the owner has under another name leaves its letter free, and takes that of its own.
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::Lunge]);
     mavie.owner(AT, change(&made, &made.renamed("ficha b").unwrap()));
     make(&mut mavie, RoutineId(2), &[Exercise::Lunge]);
@@ -319,7 +400,7 @@ fn new_ones_are_named_by_the_first_letter_that_is_free() {
 
 #[test]
 fn one_sent_twice_is_one_and_the_screen_tells_whether_it_was_saved() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let draft = pick(&mavie.screen(AT), FIRST, &[Exercise::PushUp]);
     let write = WriteRoutine(draft.change());
     let tapped = mavie.now(AT);
@@ -336,7 +417,7 @@ fn one_sent_twice_is_one_and_the_screen_tells_whether_it_was_saved() {
 
 #[test]
 fn one_without_exercises_is_never_kept_and_empties_no_other() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let draft = mavie.screen(AT).new_routine(FIRST, name);
     assert_eq!(draft.count(), 0);
     mavie.owner(AT, WriteRoutine(draft.change()));
@@ -355,7 +436,7 @@ fn one_without_exercises_is_never_kept_and_empties_no_other() {
 
 #[test]
 fn more_can_be_picked_for_one_and_what_was_there_keeps_its_place_and_numbers() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
     let other = make(&mut mavie, RoutineId(2), &[Exercise::Walk]);
     let (sets, repetitions) = (4, 12);
@@ -384,7 +465,7 @@ fn more_can_be_picked_for_one_and_what_was_there_keeps_its_place_and_numbers() {
 
 #[test]
 fn what_is_picked_is_only_given_up_once_it_is_saved_or_changes_nothing() {
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     let before = mavie.screen(AT);
     let mut draft = before.new_routine(FIRST, name);
     assert!(!draft.is_changed());
@@ -406,7 +487,7 @@ fn what_is_picked_is_only_given_up_once_it_is_saved_or_changes_nothing() {
 #[test]
 fn one_of_the_owners_own_is_counted_in_repetitions_takes_a_weight_and_fits_every_place() {
     let own = Exercise::Own("Remada cavalinho".to_owned());
-    let mut mavie = Mavie::new();
+    let mut mavie = without_routines();
     make(&mut mavie, FIRST, &[own.clone(), Exercise::Plank]);
 
     let screen = mavie.screen("2027-03-01 11:00");

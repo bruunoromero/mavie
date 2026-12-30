@@ -12,12 +12,13 @@ use crate::{
 use leptos::prelude::*;
 use mavie_rules::{Page, Routine};
 
-fn routines(backend: Backend) -> Memo<Vec<Routine>> {
+/// Those that take turns, and the tiny ones.
+fn routines(backend: Backend) -> Memo<(Vec<Routine>, Vec<Routine>)> {
     let screen = backend.screen;
     Memo::new(move |_| {
-        screen
-            .with(|screen| screen.as_ref().map(|screen| screen.routines.clone()))
-            .unwrap_or_default()
+        let routines = screen.with(|screen| Some(screen.as_ref()?.routines.clone()));
+        let routines = routines.unwrap_or_default().into_iter();
+        routines.partition(|it| !it.is_tiny)
     })
 }
 
@@ -28,20 +29,12 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking, open_routine: OpenRoutine
     let routines = routines(backend);
     let begin = move |_| picking.begin(|letters| t_string!(i18n, workout_plan.name, letters));
     move || {
-        let routines = routines.get();
-        if routines.is_empty() {
-            return view! {
-                <p class="shrink-0 text-lead text-pretty">{t_string!(i18n, workout_plan.intro)}</p>
-                <Dock>
-                    <MainAction label=t_string!(i18n, workout_plan.make_first) on_tap=begin />
-                </Dock>
-            }
-            .into_any();
-        }
+        let (routines, tiny) = routines.get();
         let row = move |Routine {
                             id,
                             name,
                             exercises,
+                            ..
                         }: Routine| {
             let names = exercises.iter().map(|it| exercise_name(i18n, &it.exercise));
             let names = names.collect::<Vec<_>>().join(", ");
@@ -51,6 +44,25 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking, open_routine: OpenRoutine
                 </SettingsNav>
             }
         };
+        let tiny = (!tiny.is_empty()).then(|| {
+            view! {
+                <div class="shrink-0">
+                    <SettingsSection title=t_string!(i18n, workout_plan.tiny)>
+                        <SettingsGroup>{tiny.into_iter().map(row).collect_view()}</SettingsGroup>
+                    </SettingsSection>
+                </div>
+            }
+        });
+        if routines.is_empty() {
+            return view! {
+                <p class="shrink-0 text-lead text-pretty">{t_string!(i18n, workout_plan.intro)}</p>
+                {tiny}
+                <Dock>
+                    <MainAction label=t_string!(i18n, workout_plan.make_first) on_tap=begin />
+                </Dock>
+            }
+            .into_any();
+        }
         view! {
             <div class="shrink-0">
                 <SettingsSection title=t_string!(i18n, workout_plan.routines)>
@@ -64,6 +76,7 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking, open_routine: OpenRoutine
                     </SettingsGroup>
                 </SettingsSection>
             </div>
+            {tiny}
         }
         .into_any()
     }
@@ -75,8 +88,9 @@ pub fn WorkoutPlanSetting(backend: Backend, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
     let routines = routines(backend);
     let names = Memo::new(move |_| {
-        routines.with(|all| {
-            let names: Vec<_> = all.iter().map(|it| it.name.as_str()).collect();
+        routines.with(|(routines, tiny)| {
+            let all = routines.iter().chain(tiny);
+            let names: Vec<_> = all.map(|it| it.name.as_str()).collect();
             names.join(", ")
         })
     });

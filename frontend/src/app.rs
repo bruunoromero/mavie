@@ -26,7 +26,7 @@ use crate::{
     updates::watch_for_updates,
     workout::WorkoutPage,
     workout_plan::WorkoutPlan,
-    workout_sets::ChangedSet,
+    workout_sets::Tracking,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
@@ -68,7 +68,7 @@ fn Root() -> impl IntoView {
     let changes = Changes::new(backend);
     let open_routine = OpenRoutine::new(backend, changes, pages);
     let picking = Picking::new(backend, i18n, open_routine);
-    let changed_set = ChangedSet::new();
+    let tracking = Tracking::new();
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -187,6 +187,14 @@ fn Root() -> impl IntoView {
     let shows_plan =
         Memo::new(move |_| matches!(pages.current(), Page::WorkoutPlan | Page::Routine));
     let is_picking = Memo::new(move |_| picking.is_open() && shows_plan.get() && is_covered.get());
+    // The whole Routine of the Workout that runs, over its page.
+    let wants_whole = RwSignal::new(false);
+    let is_whole_open = Memo::new(move |_| {
+        let is_running =
+            screen.with(|it| it.as_ref().is_some_and(|it| it.workout(&now()).is_some()));
+        wants_whole.get() && is_running && pages.current() == Page::Workout && is_covered.get()
+    });
+    let is_below_sheet = Memo::new(move |_| is_picking.get() || is_whole_open.get());
     // What was picked waits for the page to be opened again.
     Effect::new(move |_| {
         let is_idle = || picking.is_open() && !picking.is_changed();
@@ -222,7 +230,7 @@ fn Root() -> impl IntoView {
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in, of allowing notifications, of typing or of a setting.
-        let is_changing_set = screen.with(|screen| changed_set.is_waiting(screen.as_ref()));
+        let is_changing_set = screen.with(|screen| tracking.is_waiting(screen.as_ref()));
         let is_typing =
             is_writing.get() | changes.is_unfinished() | is_picking.get() | is_changing_set;
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
@@ -328,7 +336,9 @@ fn Root() -> impl IntoView {
                     retry
                     trouble=page_trouble_view
                     no_screen=no_screen_view
-                    changed_set
+                    tracking
+                    wants_whole
+                    is_whole_open
                     backend
                     pages
                 />
@@ -352,7 +362,7 @@ fn Root() -> impl IntoView {
         <StatusBar edge sky is_covered />
         <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
-            <PageFrame pages is_below_sheet=is_picking title=page_title action=page_action view=page_view />
+            <PageFrame pages is_below_sheet title=page_title action=page_action view=page_view />
         </Show>
         <RoutinePicker picking is_open=is_picking backend retry />
     }

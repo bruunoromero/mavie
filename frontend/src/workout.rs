@@ -18,13 +18,16 @@ use crate::{
     problem::ProblemCard,
     random_id::random_id,
     sheet::Sheet,
-    workout_sets::{ChangedSet, WorkoutSets},
+    workout_sets::{Tracking, WorkoutSets},
 };
 use jiff::Zoned;
 use leptos::{html, prelude::*};
-use mavie_rules::{Action, Habit, Page, Routine, RunningWorkout, WorkoutId};
+use mavie_rules::{Action, Habit, Page, Routine, RunningWorkout, WorkoutExercise, WorkoutId};
 
 const START_TITLE_ID: &str = "start-sheet-title";
+const WHOLE_TITLE_ID: &str = "whole-routine-title";
+
+const BAR_BUTTON: &str = "pressable glass min-h-11.5 rounded-full px-3.5 font-medium @max-[19rem]:px-2.5 @max-[19rem]:text-small";
 
 /// "Treino de hoje": what the owner can start, with the next Routine first. It also leads to the
 /// check-in for whoever moved without the app.
@@ -189,7 +192,9 @@ pub fn WorkoutPage(
     /// In place of what the page says, as long as there is no screen.
     #[prop(into)]
     no_screen: ViewFn,
-    changed_set: ChangedSet,
+    tracking: Tracking,
+    wants_whole: RwSignal<bool>,
+    is_whole_open: Memo<bool>,
     backend: Backend,
     pages: Pages,
 ) -> impl IntoView {
@@ -225,6 +230,22 @@ pub fn WorkoutPage(
         }
         false
     });
+    let position = Memo::new(move |_| {
+        let position = shown.with(|it| {
+            let workout = tracking.at_place(it.as_ref()?);
+            Some((workout.current_at() + 1, workout.exercises.len()))
+        });
+        position.unwrap_or_default()
+    });
+    // With large text the owner may leave an exercise from below its name.
+    let to_top = Trigger::new();
+    Effect::new(move |was: Option<(usize, usize)>| {
+        let is = position.get();
+        if was.is_some_and(|was| was != is) {
+            to_top.notify();
+        }
+        is
+    });
     let act = move |action: fn(RunningWorkout) -> Action| {
         if let Some(running) = running.get_untracked() {
             backend.act(action(running));
@@ -237,12 +258,15 @@ pub fn WorkoutPage(
     let confirm_discard = RwSignal::new(false);
     let discard_button = NodeRef::<html::Button>::new();
     Effect::new(move |_| {
-        if is_covered.get() || running.with(Option::is_none) {
+        // With a Routine it is asked in the sheet, and goes with that.
+        let is_gone = has_exercises.get() && !is_whole_open.get();
+        if is_covered.get() || running.with(Option::is_none) || is_gone {
             confirm_discard.set(false);
         }
     });
     let discard = move |_| {
         confirm_discard.set(false);
+        wants_whole.set(false);
         act(|running| Action::DiscardWorkout(running.id));
     };
     let keep_going = Callback::new(move |()| {
@@ -273,7 +297,7 @@ pub fn WorkoutPage(
             return view! {
                 <WorkoutSets
                     workout=shown
-                    changed=changed_set
+                    tracking
                     backend
                     on_finish=Callback::new(move |()| finish())
                 />
@@ -310,35 +334,59 @@ pub fn WorkoutPage(
                 on_tap=move |_| gestures.close_all()
             />
             <Show when=move || has_screen.get()>
-                <div class="flex items-center gap-2">
-                <IconButton
-                    attr:disabled=busy
-                    attr:aria-haspopup="dialog"
-                    node_ref=discard_button
-                    class="glass"
-                    icon=Icon::Discard
-                    label=t_string!(i18n, workout.discard)
-                    on_tap=move |_| confirm_discard.set(true)
-                />
-                <Show when=move || has_exercises.get()>
+                <Show
+                    when=move || has_exercises.get()
+                    fallback=move || {
+                        view! {
+                            <IconButton
+                                attr:disabled=busy
+                                attr:aria-haspopup="dialog"
+                                node_ref=discard_button
+                                class="glass"
+                                icon=Icon::Discard
+                                label=t_string!(i18n, workout.discard)
+                                on_tap=move |_| confirm_discard.set(true)
+                            />
+                        }
+                    }
+                >
                     <button
-                        class="pressable glass min-h-11.5 shrink-0 rounded-full px-3.5 font-medium"
-                        disabled=busy
-                        on:click=move |_| finish()
+                        class=BAR_BUTTON
+                        aria-haspopup="dialog"
+                        aria-label=move || {
+                            let (at, count) = position.get();
+                            t_string!(i18n, workout.whole, at, count)
+                        }
+                        on:click=move |_| wants_whole.set(true)
                     >
+                        {move || {
+                            let (at, count) = position.get();
+                            t_string!(i18n, workout.position, at, count)
+                        }}
+                    </button>
+                    <button class=BAR_BUTTON disabled=busy on:click=move |_| finish()>
                         {t_string!(i18n, workout.finish)}
                     </button>
                 </Show>
-                </div>
             </Show>
         </PageHeader>
         <ProblemCard problem=shown_problem busy retry />
-        <PageBody is_covered has_screen to_top=None>
+        <PageBody is_covered has_screen to_top=Some(to_top)>
             {move || trouble.run()}
             {content}
         </PageBody>
         // The bar and the button for a set stay in reach while the owner types a weight.
         <div class="shrink-0" style:height=move || room(covered.get().below)></div>
+        <WholeRoutine
+            workout=shown
+            tracking
+            is_open=is_whole_open
+            is_wanted=wants_whole
+            busy
+            discard_button
+            on_discard=move || confirm_discard.set(true)
+            pages
+        />
         <Confirmation
             open=confirm_discard
             source=discard_button
@@ -352,5 +400,81 @@ pub fn WorkoutPage(
                 on_tap=discard
             />
         </Confirmation>
+    }
+}
+
+/// All exercises of the Workout, with how many sets of each are done. A tap leads to one.
+#[component]
+fn WholeRoutine(
+    workout: Memo<Option<RunningWorkout>>,
+    tracking: Tracking,
+    is_open: Memo<bool>,
+    is_wanted: RwSignal<bool>,
+    busy: RwSignal<bool>,
+    /// The one here, out of which the question comes.
+    discard_button: NodeRef<html::Button>,
+    on_discard: impl Fn() + Copy + Send + Sync + 'static,
+    pages: Pages,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let dialog = NodeRef::<html::Div>::new();
+    // Closed for any reason, it never comes back by itself.
+    Effect::new(move |_| {
+        if !is_open.get() {
+            is_wanted.set(false);
+        }
+    });
+    Effect::new(move |_| {
+        pages.tapped.track();
+        is_wanted.set(false);
+    });
+    let title = Signal::derive(move || {
+        workout.with(|it| {
+            let name = it.as_ref().and_then(RunningWorkout::routine_name);
+            name.unwrap_or_default().to_owned()
+        })
+    });
+    let rows = move || {
+        let exercises = workout.with(|it| it.as_ref().map(|it| it.exercises.clone()));
+        let row = |(at, it): (usize, WorkoutExercise)| {
+            let on_tap = move |_| {
+                if let Some(saved) = workout.get_untracked() {
+                    tracking.go(saved, at, None);
+                }
+                is_wanted.set(false);
+            };
+            view! {
+                <SettingsNav attr:disabled=busy label=exercise_name(i18n, &it.exercise) on_tap>
+                    {t_string!(i18n, workout.position, at = it.count_done(), count = it.sets.len())}
+                </SettingsNav>
+            }
+        };
+        let exercises = exercises.unwrap_or_default().into_iter();
+        exercises.enumerate().map(row).collect_view()
+    };
+    view! {
+        <Sheet
+            is_open
+            title_id=WHOLE_TITLE_ID
+            title
+            dialog
+            is_busy=busy
+            on_close=Callback::new(move |()| is_wanted.set(false))
+        >
+            <div class="grid grid-cols-1 gap-7">
+                <SettingsGroup>{rows}</SettingsGroup>
+                <SettingsGroup>
+                    <SettingsAction
+                        label=t_string!(i18n, workout.discard)
+                        is_destructive=true
+                        disabled=busy
+                        on_tap=move |_| on_discard()
+                        {..}
+                        node_ref=discard_button
+                        aria-haspopup="dialog"
+                    />
+                </SettingsGroup>
+            </div>
+        </Sheet>
     }
 }
