@@ -77,6 +77,11 @@
   }
 }
 
+/* A row that scrolls sideways, as what is cut off at its end shows. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
 /* Glass for a menu or a confirmation, which stands above the rest for a moment. */
 @utility menu-glass {
   @apply glass;

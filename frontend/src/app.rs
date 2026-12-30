@@ -13,6 +13,7 @@ use crate::{
     page_frame::{PageBody, PageFrame},
     pages::{Pages, leave_setting},
     problem::{Problem, ProblemCard},
+    routine_picker::{Picking, RoutinePicker},
     scene::Vignette,
     setting_fields::Changes,
     settings::Settings,
@@ -22,6 +23,7 @@ use crate::{
     storage::{reload_by_itself, take_reloaded_by_itself},
     times::Times,
     updates::watch_for_updates,
+    workout_plan::WorkoutPlan,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
@@ -61,6 +63,7 @@ fn Root() -> impl IntoView {
     provide_context(pages);
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
+    let picking = Picking::new(backend);
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -74,6 +77,12 @@ fn Root() -> impl IntoView {
         // Closing it leads to the other notes, as usual.
         pages.open(Page::Fuel);
         pages.open(Page::WriteFuel);
+    } else if is_plain_address
+        && untrack(|| pages.current()) == Page::Home
+        && untrack(|| picking.is_changed())
+    {
+        pages.open(Page::Settings);
+        pages.open(Page::WorkoutPlan);
     }
     let load = move || {
         backend.ask(None);
@@ -169,6 +178,16 @@ fn Root() -> impl IntoView {
         !pages.shows_home() && !is_signed_out
     });
     let is_writing = Memo::new(move |_| pages.current() == Page::WriteFuel && is_covered.get());
+    let is_picking = Memo::new(move |_| {
+        picking.is_open() && pages.current() == Page::WorkoutPlan && is_covered.get()
+    });
+    // What was picked waits for the page to be opened again.
+    Effect::new(move |_| {
+        let is_idle = || picking.is_open() && !picking.is_changed();
+        if pages.current() != Page::WorkoutPlan && untrack(is_idle) {
+            picking.discard();
+        }
+    });
     // What a page had to say was read there, and isn't about what the home offers. The question
     // about meals is a page of its own here.
     Effect::new(move |was: Option<Page>| {
@@ -197,7 +216,7 @@ fn Root() -> impl IntoView {
     let outdated = watch_for_updates();
     Effect::new(move |_| {
         // Never in the middle of a check-in, of allowing notifications, of typing or of a setting.
-        let is_typing = is_writing.get() | changes.is_unfinished();
+        let is_typing = is_writing.get() | changes.is_unfinished() | is_picking.get();
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             reload_by_itself(backend.opening.get_value() == Opening::Told);
         }
@@ -237,6 +256,7 @@ fn Root() -> impl IntoView {
         }
         .into_any(),
         Page::Times => view! { <Times changes /> }.into_any(),
+        Page::WorkoutPlan => view! { <WorkoutPlan backend picking /> }.into_any(),
     };
     let page_trouble_view = move || {
         let trouble = shown_trouble.get().is_some();
@@ -257,6 +277,7 @@ fn Root() -> impl IntoView {
             Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
             Page::WriteFuel => t_string!(i18n, fuel.edit_title),
             Page::Times => t_string!(i18n, times.title),
+            Page::WorkoutPlan => t_string!(i18n, workout_plan.title),
         })
     };
     let page_view = move |page, is_covered| {
@@ -293,8 +314,9 @@ fn Root() -> impl IntoView {
         <StatusBar edge sky is_covered />
         <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
-            <PageFrame pages title=page_title view=page_view />
+            <PageFrame pages is_below_sheet=is_picking title=page_title view=page_view />
         </Show>
+        <RoutinePicker picking is_open=is_picking backend retry />
     }
 }
 

@@ -2,9 +2,10 @@
 
 use crate::{
     Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
-    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings, State,
-    comeback, day_of, days, days_moved, fuel, later, later::LaterShown, nudges, proposal,
-    sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water,
+    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine, RoutineDraft,
+    RoutineId, Settings, State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown,
+    nudges, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation,
+    water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,8 @@ pub struct Screen {
     pub fuel: Vec<Fuel>,
     /// Recently deleted notes that can still be restored, newest first.
     pub deleted_fuel: Vec<Fuel>,
+    /// The Workout Plan, the oldest first.
+    pub routines: Vec<Routine>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
@@ -171,6 +174,16 @@ impl Screen {
         self.fuel.iter()
     }
 
+    /// Begins a Routine without exercises. `name` makes the name of one out of its letter.
+    pub fn new_routine(&self, id: RoutineId, name: impl Fn(&str) -> String) -> RoutineDraft {
+        RoutineDraft::new(id, routine::free_name(&self.routines, name))
+    }
+
+    /// Whether `routine` is saved just as it is here.
+    pub fn has_routine(&self, routine: &Routine) -> bool {
+        self.routines.contains(routine)
+    }
+
     /// Whether it is still about today. If not, it must not be shown any more.
     pub fn is_for(&self, now: &Zoned) -> bool {
         self.day == day_of(now)
@@ -191,6 +204,7 @@ impl Screen {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
+            Action::WriteRoutine(routine) => !self.has_routine(routine),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
@@ -242,6 +256,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.notes(),
         deleted_fuel: state.fuel.deleted(now),
+        routines: state.workout_plan.routines(),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,

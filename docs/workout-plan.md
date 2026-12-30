@@ -1,0 +1,12 @@
+# The Workout Plan
+
+What binds changes to the Workout Plan, its Routines and the list of exercises.
+
+- The list is `Exercise` in `rules/src/exercise.rs`, in the order in which the owner sees it, with all that is known about each. Its words are in the locale file, and `frontend/src/exercises.rs` leads from one to the other. The names of the enum are stored: one that goes or changes needs a step (`docs/stored.md`). An exercise with new facts, such as another place, changes no Routine that has it.
+- The treadmill is a Movement Place of its own and not part of the gym, so that Mavie never names one that the owner doesn't use.
+- Picking is a `RoutineDraft` (`rules/src/routine.rs`). What the Routine had stays first, in its order and with its numbers, also when it was tapped away and back. A new exercise arrives with what `Exercise::amount` says.
+- `WriteRoutine` names all that the Routine has then, and the phone makes its id (within 53 bits, as for a note), so that a repeated one is harmless. It doesn't look at what the Routine was when the draft began: the last one to save wins, also over another device.
+- A Routine without exercises is never kept. The rules ignore one, instead of deleting what was there, and the sheet can't be confirmed without any.
+- The app has the word in the name of a new Routine, the rules choose its letter (`Screen::new_routine`), and what is stored is the whole name.
+- What is picked is kept in the phone's `localStorage` (`Picking` in `frontend/src/routine_picker.rs`) until a screen shows it saved, because a save that fails drops the screen, and signing in again leaves the page. The sheet is there exactly as long as that draft, but only over the plan. So it comes back with the page, and an app that starts at home opens it if something was picked. It hangs beside the pages and not in one, or a dropped screen would take it away.
+- Nothing starts from a Routine yet, and nothing on the page may promise it. The plan has no weekdays, and nothing may suggest any.

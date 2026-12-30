@@ -17,6 +17,8 @@ pub enum Page {
     WriteFuel,
     /// Where the owner sets the times of all pushes, those of the Movement Slots first.
     Times,
+    /// The owner's Workout Plan.
+    WorkoutPlan,
     /// The home, where Mavie asks how the owner ate today. [`Screen::meals`] says whether it can
     /// be shown.
     Meals,
@@ -37,6 +39,7 @@ impl Page {
             Self::DeletedFuel => "/deleted_fuel",
             Self::WriteFuel => "/write_fuel",
             Self::Times => "/times",
+            Self::WorkoutPlan => "/workout_plan",
             Self::Meals => "/meals",
         }
     }
@@ -49,6 +52,7 @@ impl Page {
             Self::DeletedFuel,
             Self::WriteFuel,
             Self::Times,
+            Self::WorkoutPlan,
             Self::Meals,
         ];
         let page = pages
