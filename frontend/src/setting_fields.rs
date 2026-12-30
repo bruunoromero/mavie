@@ -11,7 +11,7 @@ use crate::{
 use jiff::civil::Time;
 use leptos::{ev::KeyboardEvent, html, prelude::*};
 use leptos_i18n::I18nContext;
-use mavie_rules::{Action, Clash, Conflict, Setting, Settings};
+use mavie_rules::{Action, Clash, Conflict, Routine, RoutineChange, RoutineId, Setting, Settings};
 
 /// What the owner wants to change. It outlives the page, whose last field is left as it closes.
 #[derive(Clone, Copy)]
@@ -19,6 +19,8 @@ pub struct Changes {
     backend: Backend,
     /// One request runs at a time, and none of these may get lost meanwhile.
     waiting: RwSignal<Vec<Action>>,
+    /// The one that runs, until its answer is in.
+    sent: RwSignal<Option<Action>>,
     /// The last one that couldn't be, as long as it stands.
     conflict: RwSignal<Option<(Setting, Conflict)>>,
     /// What the owner wanted last, unless they left it.
@@ -35,6 +37,7 @@ impl Changes {
         let changes = Self {
             backend,
             waiting: RwSignal::new(Vec::new()),
+            sent: RwSignal::new(None),
             conflict: RwSignal::new(None),
             latest: StoredValue::new(None),
             is_typed: RwSignal::new(false),
@@ -42,7 +45,11 @@ impl Changes {
         };
         Effect::new(move |_| {
             let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());
-            if is_waiting && !backend.busy.get() {
+            if backend.busy.get() {
+                return;
+            }
+            changes.sent.set(None);
+            if is_waiting {
                 changes.save_next();
             }
         });
@@ -60,9 +67,50 @@ impl Changes {
         self.waiting.update(|waiting| waiting.push(action));
     }
 
+    /// Quick taps on the same Routine wait together.
+    pub fn change_routine(self, before: Routine, after: Routine) {
+        self.waiting.update(|waiting| match waiting.last_mut() {
+            Some(Action::WriteRoutine(last)) if last.after == before => last.after = after,
+            _ => waiting.push(Action::WriteRoutine(RoutineChange {
+                before: Some(before),
+                after,
+            })),
+        });
+    }
+
+    /// A Routine as the owner wants it, with what isn't saved yet. `None` once it is gone.
+    pub fn routine(self, id: RoutineId) -> Option<Routine> {
+        let wanted = |action: &Action| match action {
+            Action::WriteRoutine(change) if change.after.id == id => {
+                Some(Some(change.after.clone()))
+            }
+            Action::DeleteRoutine(routine) if routine.id == id => Some(None),
+            _ => None,
+        };
+        let waiting = self
+            .waiting
+            .with(|waiting| waiting.iter().rev().find_map(wanted));
+        let sent = self.sent.with(|sent| wanted(sent.as_ref()?));
+        let saved = self
+            .backend
+            .screen
+            .with(|screen| screen.as_ref()?.routine(id).cloned());
+        waiting.or(sent).unwrap_or(saved)
+    }
+
+    /// Whether a field holds something that isn't left yet.
+    pub fn set_typed(self, is_typed: bool) {
+        self.is_typed.set(is_typed);
+    }
+
     /// Tells whether the field for the day back holds another one than what is saved.
     pub fn set_day_open(self, is_open: bool) {
         self.is_day_open.set(is_open);
+    }
+
+    /// Whether it does.
+    pub fn is_day_open(self) -> bool {
+        self.is_day_open.get_untracked()
     }
 
     fn save_next(self) {
@@ -79,7 +127,10 @@ impl Changes {
             Action::Set(setting) if let Some(conflict) = settings.conflict(setting) => {
                 self.conflict.set(Some((setting, conflict)));
             }
-            next => self.backend.act(next),
+            next => {
+                self.sent.set(Some(next.clone()));
+                self.backend.act(next);
+            }
         }
     }
 
@@ -128,14 +179,14 @@ impl Changes {
 
 /// Borderless compact capsule for native iOS date and time pickers.
 pub const COMPACT_FIELD: &str =
-    "min-h-11 min-w-0 rounded-card bg-sheet px-3 tabular-nums outline-offset-0";
+    "min-h-11 min-w-0 rounded-full bg-sheet px-3.5 tabular-nums outline-offset-0";
 
 /// Compact numeric text input inside a settings row.
 const NUMBER_FIELD: &str =
-    "min-h-11 w-22 min-w-0 rounded-card bg-sheet px-3 text-right tabular-nums outline-offset-0";
+    "min-h-11 w-22 min-w-0 rounded-full bg-sheet px-3.5 text-right tabular-nums outline-offset-0";
 
 /// Borderless native `<select>` styled as an iOS Settings pop-up button with room for its chevron.
-pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-card bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-offset-0";
+pub const POPUP_SELECT: &str = "popup-select min-h-11 min-w-0 max-w-full appearance-none rounded-full bg-transparent py-1 pr-6 pl-2 text-right opacity-80 outline-offset-0";
 
 /// Trailing up/down chevron for iOS pop-up buttons (`<select>`).
 #[component]
@@ -238,9 +289,10 @@ pub fn FieldRow(
     children: Children,
 ) -> impl IntoView {
     view! {
-        <div node_ref=place tabindex="-1" class="px-4 py-1.5 outline-none">
+        <div node_ref=place tabindex="-1" class="list-row outline-none">
             <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <label class="flex min-h-11 min-w-0 grow flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                // The field ends where the row does, also below its name once the text is large.
+                <label class="flex min-h-11 min-w-0 grow flex-wrap items-center justify-between gap-x-3 gap-y-1 *:last:ml-auto">
                     <span class="font-medium wrap-anywhere">{label}</span>
                     {children()}
                 </label>
@@ -308,14 +360,23 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
     let i18n = use_i18n();
     let field = NodeRef::<html::Input>::new();
     let is_editing = RwSignal::new(false);
+    // It isn't left yet, so what another device saves meanwhile must not take its place.
+    let is_typed = StoredValue::new(false);
     let shown = move || saved.get().map(show).unwrap_or_default();
     let reset = move || {
         if let Some(field) = field.get_untracked() {
             field.set_value(&untrack(shown));
         }
     };
+    Effect::new(move |_| {
+        saved.track();
+        if !is_typed.get_value() {
+            reset();
+        }
+    });
     let save = move |event| {
         is_editing.set(false);
+        is_typed.set_value(false);
         changes.is_typed.set(false);
         // Pages leave their field before they go (`leave_field`). Should one ever not, Chromium
         // still tells the field, but only once the rest is gone.
@@ -345,7 +406,7 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
             <Show when=move || is_editing.get()>
                 <button
                     type="button"
-                    class="pressable min-h-11 min-w-11 rounded-card bg-sheet px-2.5 text-small font-semibold text-tint"
+                    class="pressable min-h-11 min-w-11 rounded-full bg-sheet px-2.5 text-small font-semibold text-tint"
                     on:mousedown=move |event| event.prevent_default()
                     on:click=confirm
                 >
@@ -365,10 +426,11 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
                     aria-label=label
                     inputmode=unit.map(|_| "numeric")
                     autocomplete="off"
-                    prop:value=shown
+                    prop:value=untrack(shown)
                     on:focus=move |_| is_editing.set(true)
                     on:input=move |_| {
                         is_editing.set(true);
+                        is_typed.set_value(true);
                         changes.is_typed.set(true);
                     }
                     on:blur=save
@@ -445,7 +507,7 @@ pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     });
     view! {
         <Field label about changes reset>
-            <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
+            <span class="relative inline-flex min-w-0 max-w-full items-center">
                 <select
                     node_ref=field
                     class=POPUP_SELECT
@@ -470,23 +532,23 @@ pub fn SwitchRow(
 ) -> impl IntoView {
     let track = move || {
         if is_on.get() {
-            "relative block h-7.75 w-12.75 rounded-full bg-switch-on transition-colors duration-quick"
+            "relative block h-7 w-16 rounded-full bg-switch-on transition-colors duration-quick"
         } else {
-            "relative block h-7.75 w-12.75 rounded-full bg-switch-off transition-colors duration-quick"
+            "relative block h-7 w-16 rounded-full bg-switch-off transition-colors duration-quick"
         }
     };
     let thumb = move || {
         if is_on.get() {
-            "absolute top-0.5 left-0.5 block size-6.75 translate-x-5 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
+            "absolute top-0.5 left-0.5 block h-6 w-9.75 translate-x-5.25 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
         } else {
-            "absolute top-0.5 left-0.5 block size-6.75 translate-x-0 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
+            "absolute top-0.5 left-0.5 block h-6 w-9.75 translate-x-0 rounded-full bg-switch-thumb shadow-thumb transition-transform duration-quick"
         }
     };
     view! {
-        <div class="flex min-h-14 items-center justify-between gap-x-3 px-4 py-1.5">
+        <div class="list-row flex items-center justify-between gap-x-3">
             <span class="font-medium wrap-anywhere" aria-hidden="true">{label}</span>
             <button
-                class="pressable grid min-h-11 min-w-13 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
+                class="pressable grid min-h-11 min-w-16 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
                 role="switch"
                 aria-label=label
                 aria-checked=move || is_on.get().to_string()
@@ -523,7 +585,7 @@ pub fn SwitchField(
     let conflict = changes.conflict_about(setting(false));
     let explanation = move || {
         let (wanted, Conflict { clash, .. }) = conflict.get()?;
-        Some(view! { <p class="px-4 pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
+        Some(view! { <p class="px-inset pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
     };
     // Each tap would take the focus from a button that is really disabled.
     let disabled = Signal::derive(move || changes.backend.busy.get());

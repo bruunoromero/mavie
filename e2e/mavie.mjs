@@ -21,15 +21,18 @@ export const notes = (count) =>
 /** Friday goes by the slot after work, at 19:00. */
 export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };
 
-/** The ways out of the Launch Sequence, where no phone gets pushes and where one does. */
+/** The ways out once it is time, where no phone gets pushes and where one does. */
 export const LATER = "Mais tarde sem pressa";
 export const LATER_CALLED = "Mais tarde em 30 min";
-export const SMALLER = "Algo menor vale igual";
 export const SKIP = "Hoje não tudo bem";
 
-/** What a Tiny Version is called, and what Mavie suggests for it until the owner says where they move. */
-export const ENOUGH = "10 minutos bastam.";
-export const EPISODE_OR_AT_HOME = "Na esteira com um episódio, ou em casa.";
+/** What a Comeback suggests until the owner changes their plan. */
+export const TINY = "Pouquinho já vale: 10 min de esteira.";
+
+/** A Workout without a Routine that began on Friday at this time, such as "18:30". */
+export const runningSince = (time) => ({
+  workouts: [{ id: 1, day: FRIDAY, started: new Date(`${FRIDAY}T${time}:00-03:00`), day_ends: "2026-12-26T07:00:00Z", finished: null }],
+});
 
 /** The owner moves at these Movement Places and no others, such as "gym". */
 export const movingAt = (...places) => ({
@@ -87,12 +90,29 @@ export const show = (page, visible) =>
 /** "2026-12-25 09:00" on the phone, which is in São Paulo, or a time as the backend gives it. */
 const at = (time) => new Date(time.endsWith("Z") ? time : `${time.replace(" ", "T")}-03:00`);
 
+/** Holds back what waits for a frame, until the function given back is called. It tells how many. */
+export const holdFrames = async (page) => {
+  await page.evaluate(() => {
+    const { requestAnimationFrame } = window;
+    const late = [];
+    window.requestAnimationFrame = (it) => late.push(it);
+    window.letFramesCome = () => {
+      window.requestAnimationFrame = requestAnimationFrame;
+      for (const it of late) it(performance.now());
+      return late.length;
+    };
+  });
+  return () => page.evaluate(() => window.letFramesCome());
+};
+
 class Mavie {
   pageErrors = [];
 
   constructor(context, url) {
     this.context = context;
     this.url = url;
+    /** Stays, while `url` can become the door of the browser. */
+    this.server = url;
   }
 
   async signIn() {
@@ -155,13 +175,13 @@ class Mavie {
     await this.context.grantPermissions(this.door ? names.slice(0, 1) : names);
   }
 
-  /** Asks the backend directly, without the app. */
+  /** Asks the backend directly, without the app and also while that is offline. */
   async ask(path, body) {
-    const answer = await fetch(this.url + path, {
+    const answer = await fetch(this.server + path, {
       method: body === undefined ? "GET" : "POST",
       headers: {
         Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
-        Origin: this.url,
+        Origin: this.server,
         "Time-Zone": "America/Sao_Paulo",
         "Content-Type": "application/json",
       },
@@ -178,11 +198,13 @@ class Mavie {
 
   /**
    * Sets the backend's time, and what is stored if `state` is given: any part of the rules'
-   * `State`, as JSON. What is due by then happens, such as a push.
+   * `State`, as JSON. What is due by then happens, such as a push. Mavie proposes no Workout Plan
+   * unless `plan_proposal` is "to_come", or that would stand on almost every home.
    */
   async setUp(time, state) {
     this.now = at(time);
-    return this.ask("/api/debug/setup", { now: this.now, state });
+    const stored = state && { plan_proposal: "over", ...state };
+    return this.ask("/api/debug/setup", { now: this.now, state: stored });
   }
 
   /** Opens the app at the time last set up. `path` may be a whole address. */
@@ -218,19 +240,32 @@ class Mavie {
     await this.says("Horários");
   }
 
-  /** From a step of the Launch Sequence to something smaller, with this suggestion. */
-  async shrink(suggestion = EPISODE_OR_AT_HOME) {
-    await this.tap("Não dá agora");
-    await this.tap(SMALLER);
-    await this.suggests(suggestion);
+  /** The home is at a Comeback that suggests this, without a note. */
+  async suggests(suggestion) {
+    await this.says("Que bom te ver!");
+    await expect(this.main.getByText(suggestion, { exact: true })).toBeVisible();
   }
 
-  /** The home is at a Tiny Version, with these words for where. */
-  async suggests(suggestion) {
-    await this.says(ENOUGH);
-    await expect(this.main.getByText(suggestion, { exact: true })).toBeVisible();
-    await this.offers(["Comecei"]);
-    await expect(this.button("Voltar")).toBeVisible();
+  /** From a home that offers `start` to the check-in of whoever moved without the app. */
+  async checkIn(start = "Começar") {
+    await this.tap(start);
+    await this.says("Treino de hoje");
+    await this.tap("Já me mexi");
+  }
+
+  /** From the home into a Workout. */
+  async startWorkout(start = "Começar") {
+    await this.tap(start);
+    await this.says("Treino de hoje");
+    await this.tap("Começar");
+    await this.says("Vai no seu ritmo");
+    await this.pageRests();
+  }
+
+  /** Taps the button for a set. Two taps at once would count as one. */
+  async doSet(name) {
+    await this.page.clock.fastForward(500);
+    await this.tap(name);
   }
 
   /** What the owner does from now on takes a moment to be saved. */
@@ -268,9 +303,9 @@ class Mavie {
   /** How many steps the browser's history has, with those ahead. */
   steps = () => this.page.evaluate(() => history.length);
 
-  /** The home, the upper page over it, or the open Meals half-sheet. */
+  /** The home, the upper page over it, or an open half sheet. */
   get main() {
-    return this.page.locator("main:not([inert], [inert] *), [data-meals-sheet]");
+    return this.page.locator("main:not([inert], [inert] *), [data-sheet]");
   }
 
   /** What all pages over the home are in. */
@@ -325,6 +360,21 @@ class Mavie {
   async useSmallestPhone(textSize) {
     await this.page.setViewportSize({ width: 375, height: 667 });
     await this.page.evaluate((size) => (document.documentElement.style.fontSize = size), textSize);
+  }
+
+  /**
+   * Call it before the app is opened, and then `window.showKeyboard(height)` in the page. An iPhone
+   * lays its keyboard over the app, and only says how much of it is still seen.
+   */
+  async fakeKeyboard() {
+    await this.context.addInitScript(() => {
+      const seen = Object.assign(new EventTarget(), { offsetTop: 0, height: innerHeight, width: innerWidth });
+      Object.defineProperty(window, "visualViewport", { configurable: true, value: seen });
+      window.showKeyboard = (height, offsetTop = 0) => {
+        Object.assign(seen, { offsetTop, height: document.documentElement.clientHeight - height });
+        seen.dispatchEvent(new Event("resize"));
+      };
+    });
   }
 
   /** Nothing goes over the side, and everything to tap is large enough. */

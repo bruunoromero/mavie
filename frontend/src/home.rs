@@ -9,8 +9,10 @@ use crate::{
         ActionPair, Choice, HeaderDismiss, Icon, IconButton, MainAction, Message, QuietAction,
         ShortChoices, UndoPill,
     },
+    confirmation::{Confirmation, ConfirmationButton},
     flowers::{FlowersInWords, Petals, opened_in_words},
     foot::Foot,
+    fuel_editor::focus,
     i18n::*,
     meals::{self, MealsSheet},
     motion::Pose,
@@ -26,17 +28,18 @@ use crate::{
     slots::{Slots, clock_time},
     status_bar::TopEdge,
     vacation::day_in_words,
+    workout::{StartSheet, suggestion_words},
 };
 use jiff::{
     Zoned,
     civil::{Date, Time},
 };
-use leptos::prelude::*;
+use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Answer, Celebration, Company, DayKind, DifferentDay, Habit, InBloom, MealView, Mood,
-    MovementPlace, MovementSlot, Page, PushTrouble, Screen, Situation, Sky, SlotTimes, TinyVersion,
-    day_of,
+    Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, Mood, MovementPlace,
+    MovementSlot, Page, PushTrouble, RunningWorkout, Screen, Situation, Sky, SlotTimes, Suggestion,
+    Undo, day_of,
 };
 
 /// What the panel is about.
@@ -45,7 +48,7 @@ enum Subject {
     Welcome,
     /// Still loading, if there is no problem.
     NoScreen(Option<Problem>),
-    Today(Today),
+    Today(Box<Today>),
 }
 
 /// What the owner asked the panel for, in place of what the situation says. Any other
@@ -97,7 +100,7 @@ struct Today {
     is_good_morning: bool,
     /// Whether Mavie is glad to have the owner back from a Vacation.
     welcomes_back: bool,
-    /// Whether the slot of the first step has come.
+    /// Whether the slot for which it is time has come.
     slot_came: bool,
     /// Whether Mavie offers to call again after "later".
     can_call_later: bool,
@@ -107,19 +110,23 @@ struct Today {
     slots: Vec<MovementSlot>,
     /// What they can change a planned one to, with the current one among them.
     slots_to_change_to: Vec<MovementSlot>,
-    different_days: Vec<DifferentDay>,
+    /// Whether it can still turn out to be a different day.
+    can_be_different: bool,
     slot_times: SlotTimes,
     /// The slot that the question names, which stands if it gets no answer.
     unanswered_slot: Option<MovementSlot>,
     /// The note that a Comeback leads with.
     comeback_note: Option<String>,
-    /// What Mavie suggests when it is to be something smaller.
-    tiny_version: TinyVersion,
-    way_leads_to: MovementPlace,
-    /// What Mavie names on the way.
-    company: Option<Company>,
+    /// What Mavie leads with.
+    suggestion: Suggestion,
+    /// Where Mavie moves with the owner while a Workout runs.
+    workout_place: MovementPlace,
+    /// The Routine that it follows.
+    workout_routine: Option<String>,
     /// How the check-in was celebrated, if there is one.
     celebration: Option<Celebration>,
+    /// What can be taken back, if anything made the day count.
+    undo: Option<Undo>,
     /// The flower that it opened.
     opened: Option<InBloom>,
     problem: Option<Problem>,
@@ -162,8 +169,21 @@ pub fn Home(
         meals.get()
     });
     let is_meals_open = Memo::new(move |_| active_meals.get().is_some());
-    let is_elsewhere = Memo::new(move |_| is_covered.get() || is_meals_open.get());
-    let celebrations = Celebrations::new(backend.celebration, is_elsewhere);
+    // Whether today counted when the owner asked for the sheet. It closes once that changes.
+    let wants_start = RwSignal::new(None::<bool>);
+    let is_starting = Memo::new(move |_| {
+        time.track();
+        let can_start = |screen: &Screen| {
+            wants_start.get() == Some(screen.checked_in) && screen.can_start_workout(&now())
+        };
+        let can_start = screen.with(|screen| screen.as_ref().is_some_and(can_start));
+        can_start && !is_covered.get() && !is_meals_open.get()
+    });
+    let is_elsewhere =
+        Memo::new(move |_| is_covered.get() || is_meals_open.get() || is_starting.get());
+    // Its page is about to leave, once a Workout was finished there.
+    let is_finishing = Memo::new(move |_| pages.current() == Page::Workout);
+    let celebrations = Celebrations::new(backend.celebration, is_elsewhere, is_finishing);
     let has_icons = Memo::new(move |_| has_screen.get() && !is_covered.get());
     let mood = Memo::new(move |_| {
         time.track();
@@ -200,28 +220,26 @@ pub fn Home(
     // Only what the message depends on, so that it stays put when the same comes again.
     let subject = Memo::new(move |_| {
         time.track();
-        // A save failure while the Meals half-sheet is open belongs to that sheet, not Movement.
+        // A save failure while the Meals half sheet is open belongs to that sheet, not Movement.
         let problem = problem.get().filter(|_| !is_meals_open.get());
         let situation = situation.get();
         screen.with(|screen| match screen.as_ref().zip(situation) {
             Some((screen, situation)) => {
                 let now = now();
                 let slots_to_change_to = screen.slots_to_change_to(&now);
-                let different_days = screen.different_days(&now);
+                let can_be_different = screen.can_be_different(&now);
                 let topic = match detour.get() {
                     Some(Detour::ChangeSlot) if !slots_to_change_to.is_empty() => {
                         Topic::ChangeSlot(situation)
                     }
-                    Some(Detour::Different) if !different_days.is_empty() => {
-                        Topic::Different(situation)
-                    }
+                    Some(Detour::Different) if can_be_different => Topic::Different(situation),
                     Some(Detour::CannotNow) if situation.has_ways_out() => {
                         Topic::CannotNow(situation)
                     }
                     _ => Topic::Now(situation),
                 };
                 let is_asked = situation == Situation::Question;
-                Subject::Today(Today {
+                Subject::Today(Box::new(Today {
                     habit: screen.habit,
                     day: screen.day,
                     topic,
@@ -234,17 +252,21 @@ pub fn Home(
                     slot: screen.slot(),
                     slots: screen.slots_left(&now),
                     slots_to_change_to,
-                    different_days,
+                    can_be_different,
                     slot_times: screen.settings.slot_times,
                     unanswered_slot: screen.unanswered_slot.filter(|_| is_asked),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
-                    tiny_version: screen.tiny_version(),
-                    way_leads_to: screen.way_leads_to(),
-                    company: screen.company(&now),
+                    suggestion: screen.suggestion(),
+                    workout_place: screen.workout_place(),
+                    workout_routine: screen
+                        .workout(&now)
+                        .and_then(RunningWorkout::routine_name)
+                        .map(str::to_owned),
                     celebration: screen.todays_celebration(),
+                    undo: screen.undo(),
                     opened: screen.opened_today(),
                     problem,
-                })
+                }))
             }
             None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::Welcome,
             None => Subject::NoScreen(problem),
@@ -280,11 +302,7 @@ pub fn Home(
                 shown.copied().filter(|_| is_today).unwrap_or_default()
             }
             Subject::Today(today) => match today.topic {
-                // Whoever can't right now is still where they were.
-                Topic::Now(Situation::OnTheWay) | Topic::CannotNow(Situation::OnTheWay) => {
-                    Place::to_move(today.way_leads_to)
-                }
-                Topic::Now(Situation::Tiny) => Place::to_move(today.tiny_version.place()),
+                Topic::Now(Situation::Workout) => Place::to_move(today.workout_place),
                 Topic::Now(Situation::Vacation(_)) => Place::Beach,
                 Topic::Now(_)
                 | Topic::ChangeSlot(_)
@@ -330,9 +348,9 @@ pub fn Home(
         match situation {
             Situation::Vacation(_) if mood.get() == Some(Mood::Asleep) => Pose::Sleeping,
             Situation::Night => Pose::Sleeping,
-            Situation::Started => Pose::ArmsUp,
-            Situation::Comeback | Situation::GetUp(_) | Situation::OnTheWay => Pose::Waving,
-            Situation::Tiny => Pose::Standing,
+            Situation::Moved => Pose::ArmsUp,
+            Situation::Comeback | Situation::GetUp(_) => Pose::Waving,
+            Situation::Workout => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::Vacation(_)
             | Situation::OfficeDay
@@ -365,6 +383,18 @@ pub fn Home(
             ..before.cloned().unwrap_or_default()
         },
     });
+    let undoing = Undoing {
+        asks: RwSignal::new(false),
+        button: NodeRef::new(),
+    };
+    let undo = Memo::new(move |_| screen.with(|screen| screen.as_ref()?.undo()));
+    // The question was about something else then, or can't be seen.
+    Effect::new(move |_| {
+        undo.track();
+        is_elsewhere.track();
+        topic.track();
+        undoing.asks.set(false);
+    });
     let message = move || match subject.get() {
         Subject::Welcome => view! { <Welcome /> }.into_any(),
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
@@ -380,8 +410,8 @@ pub fn Home(
             let has_quote = !is_alert && today.topic == Topic::Now(Situation::Comeback);
             let quote = today.comeback_note.clone().filter(|_| has_quote);
             let lead = lead.map(IntoAny::into_any);
-            let trailing = header_action(i18n, &today, backend, detour);
-            let actions = actions(i18n, today, backend, detour);
+            let trailing = header_action(i18n, &today, backend, detour, undoing);
+            let actions = actions(i18n, *today, backend, detour, wants_start, pages);
             view! {
                 <Message title trailing quote lead is_alert>
                     {actions}
@@ -397,12 +427,13 @@ pub fn Home(
     let said = view! {
         {message}
         <Show when=move || has_screen.get()>
-            <ProposalCard proposal message=topic backend />
+            <ProposalCard proposal message=topic backend pages />
         </Show>
     };
 
     view! {
         <main
+            id="home"
             class="isolate mx-auto flex min-h-dvh max-w-app flex-col overflow-clip"
             inert=is_elsewhere
             on:pointerdown:capture=move |_| celebrations.touched()
@@ -410,16 +441,16 @@ pub fn Home(
         >
             <Scene sky pose place flowers celebration=celebrations.playing is_covered picture>
                 <Show when=move || has_icons.get()>
-                    // Keeps clear of Mavie's waving arm on 375px phones while padding the chrome.
-                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1.5 text-on-sky">
+                    // Keeps clear of Mavie's waving arm on 375px phones while padding the glass.
+                    <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1.5">
                         <IconButton
-                            class="bg-chrome backdrop-blur-chrome"
+                            class="glass"
                             icon=Icon::Notes
                             label=t_string!(i18n, fuel.title)
                             on_tap=move |_| pages.open(Page::Fuel)
                         />
                         <IconButton
-                            class="bg-chrome backdrop-blur-chrome"
+                            class="glass"
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
                             on_tap=move |_| pages.open(Page::Settings)
@@ -442,7 +473,7 @@ pub fn Home(
                             view! {
                                 <button
                                     data-sky-note=""
-                                    class="pressable flex min-h-11 w-full items-start gap-2.5 rounded-card border border-sky-note-line bg-sky-note px-4 py-3 text-left text-on-sky backdrop-blur-chrome"
+                                    class="pressable flex min-h-11 w-full items-start gap-2.5 rounded-card border border-sky-note-line bg-sky-note px-4 py-3 text-left text-on-sky backdrop-blur-sky-note"
                                     on:click=move |_| pages.open(Page::Fuel)
                                 >
                                     <SkyNoteFlower />
@@ -465,6 +496,48 @@ pub fn Home(
             </Panel>
         </main>
         <MealsSheet view=active_meals backend is_changing=is_changing_meals pages />
+        <StartSheet is_open=is_starting is_wanted=wants_start backend pages />
+        <UndoQuestion undoing undo backend />
+    }
+}
+
+/// Taking back what made today count. It asks first if sets go with it.
+#[derive(Clone, Copy)]
+struct Undoing {
+    asks: RwSignal<bool>,
+    button: NodeRef<html::Button>,
+}
+
+#[component]
+fn UndoQuestion(undoing: Undoing, undo: Memo<Option<Undo>>, backend: Backend) -> impl IntoView {
+    let i18n = use_i18n();
+    let Undoing { asks, button } = undoing;
+    let keep = move |()| {
+        asks.set(false);
+        if let Some(button) = button.get_untracked() {
+            focus(&button);
+        }
+    };
+    let take_back = move |_| {
+        asks.set(false);
+        if let Some(undo) = undo.get_untracked() {
+            backend.act(undo.action);
+        }
+    };
+    view! {
+        <Confirmation
+            open=asks
+            source=button
+            title=t_string!(i18n, check_in.undo_question)
+            go_on_label=t_string!(i18n, check_in.keep)
+            on_go_on=keep
+        >
+            <ConfirmationButton
+                label=t_string!(i18n, check_in.undo_workout)
+                is_destructive=true
+                on_tap=take_back
+            />
+        </Confirmation>
     }
 }
 
@@ -514,8 +587,8 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             return says(t_string!(i18n, question.how_different), lead);
         }
         Topic::CannotNow(_) => {
-            let lead = t_string!(i18n, launch.what_instead);
-            return says(t_string!(i18n, launch.no_problem), lead);
+            let lead = t_string!(i18n, time_to_move.what_instead);
+            return says(t_string!(i18n, time_to_move.no_problem), lead);
         }
     };
     let (title, lead) = match situation {
@@ -542,8 +615,7 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             return says(t_string!(i18n, question.planned, time = start(slot)), lead);
         }
         Situation::Comeback => {
-            let enough = t_string!(i18n, tiny.enough);
-            let mut lead = format!("{enough} {}", tiny_words(i18n, today.tiny_version));
+            let mut lead = suggestion_words(i18n, &today.suggestion);
             if today.comeback_note.is_some() {
                 lead = format!("{} {lead}", t_string!(i18n, comeback.written));
             }
@@ -551,28 +623,30 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
         }
         Situation::GetUp(_) => {
             let title = if today.slot_came {
-                t_string!(i18n, launch.time)
+                t_string!(i18n, time_to_move.time)
             } else {
-                t_string!(i18n, launch.almost_time)
+                t_string!(i18n, time_to_move.almost_time)
             };
-            (title, t_string!(i18n, launch.get_up))
+            (title, t_string!(i18n, time_to_move.get_up))
         }
-        Situation::OnTheWay => {
-            let company = today.company.map(|it| company_words(i18n, it).to_owned());
-            return (t_string!(i18n, launch.on_the_way).to_owned(), company);
-        }
-        Situation::Tiny => (
-            t_string!(i18n, tiny.enough),
-            tiny_words(i18n, today.tiny_version),
-        ),
         Situation::Later => {
-            let title = t_string!(i18n, launch.agreed);
+            let title = t_string!(i18n, time_to_move.agreed);
             return match today.calls_again_at {
                 Some(at) => says(
                     title,
-                    t_string!(i18n, launch.calls_again, time = clock_time(at)),
+                    t_string!(i18n, time_to_move.calls_again, time = clock_time(at)),
                 ),
-                None => says(title, t_string!(i18n, launch.tell_me)),
+                None => says(title, t_string!(i18n, time_to_move.tell_me)),
+            };
+        }
+        Situation::Workout => {
+            let title = t_string!(i18n, workout.running);
+            return match &today.workout_routine {
+                Some(name) => says(
+                    title,
+                    t_string!(i18n, workout.running_routine_lead, name = name.as_str()),
+                ),
+                None => says(title, t_string!(i18n, workout.running_lead)),
             };
         }
         Situation::Skipped => (
@@ -598,7 +672,7 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             t_string!(i18n, check_in.night),
             t_string!(i18n, check_in.night_lead),
         ),
-        Situation::Started => {
+        Situation::Moved => {
             let title = match today.celebration {
                 Some(Celebration::Leaves) => t_string!(i18n, check_in.celebrated.leaves),
                 Some(Celebration::Dance) => t_string!(i18n, check_in.celebrated.dance),
@@ -621,46 +695,23 @@ fn says(title: impl Into<String>, lead: impl Into<String>) -> (String, Option<St
     (title.into(), Some(lead.into()))
 }
 
-fn tiny_words(i18n: I18nContext<Locale>, tiny: TinyVersion) -> &'static str {
-    match tiny {
-        TinyVersion::EpisodeOrAtHome => t_string!(i18n, tiny.episode_or_at_home),
-        TinyVersion::EpisodeOrOutside => t_string!(i18n, tiny.episode_or_outside),
-        TinyVersion::TreadmillEpisode => t_string!(i18n, tiny.treadmill_episode),
-        TinyVersion::AtHomeOrOutside => t_string!(i18n, tiny.at_home_or_outside),
-        TinyVersion::AtHome => t_string!(i18n, tiny.at_home),
-        TinyVersion::Outdoors => t_string!(i18n, tiny.outdoors),
-        TinyVersion::AtGym => t_string!(i18n, tiny.at_gym),
-    }
-}
-
-fn company_words(i18n: I18nContext<Locale>, company: Company) -> &'static str {
-    match company {
-        Company::CheerfulMusic => t_string!(i18n, company.cheerful_music),
-        Company::Podcast => t_string!(i18n, company.podcast),
-        Company::OldMusic => t_string!(i18n, company.old_music),
-        Company::Episode => t_string!(i18n, company.episode),
-        Company::Audiobook => t_string!(i18n, company.audiobook),
-        Company::FunnyPodcast => t_string!(i18n, company.funny_podcast),
-    }
-}
-
-/// The compact control beside the panel's title: a close button on detours and a Tiny Version,
-/// or the discreet undo pill after a check-in.
+/// The compact control beside the panel's title: a close button on detours, or the discreet undo
+/// pill after a check-in.
 fn header_action(
     i18n: I18nContext<Locale>,
     today: &Today,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
+    undoing: Undoing,
 ) -> Option<AnyView> {
     let busy = backend.busy;
-    let habit = today.habit;
     let can_change_slot = !today.slots_to_change_to.is_empty();
     match today.topic {
         Topic::ChangeSlot(_) => {
-            let label = if today.different_days.is_empty() {
-                t_string!(i18n, question.keep)
-            } else {
+            let label = if today.can_be_different {
                 t_string!(i18n, question.back)
+            } else {
+                t_string!(i18n, question.keep)
             };
             Some(view! { <HeaderDismiss label on_tap=move |_| detour.set(None) /> }.into_any())
         }
@@ -680,32 +731,34 @@ fn header_action(
         Topic::CannotNow(_) => Some(
             view! {
                 <HeaderDismiss
-                    label=t_string!(i18n, launch.back)
+                    label=t_string!(i18n, time_to_move.back)
                     on_tap=move |_| detour.set(None)
                 />
             }
             .into_any(),
         ),
-        Topic::Now(Situation::Tiny) => Some(
-            view! {
-                <HeaderDismiss
-                    label=t_string!(i18n, launch.back)
-                    disabled=busy
-                    on_tap=move |_| backend.act(Action::TakeBackShrink)
-                />
-            }
-            .into_any(),
-        ),
-        Topic::Now(Situation::Started) => Some(
-            view! {
-                <UndoPill
-                    label=t_string!(i18n, check_in.undo)
-                    disabled=busy
-                    on_tap=move |_| backend.act(Action::UndoCheckIn(habit))
-                />
-            }
-            .into_any(),
-        ),
+        Topic::Now(Situation::Moved) => {
+            let Undo {
+                action,
+                deletes_sets,
+                leaves_another,
+            } = today.undo.clone()?;
+            // Nothing else tells that undoing did something if the day still counts.
+            let label = if leaves_another {
+                t_string!(i18n, check_in.undo_last)
+            } else {
+                t_string!(i18n, check_in.undo)
+            };
+            let on_tap = move |_| {
+                if deletes_sets {
+                    undoing.asks.set(true);
+                } else {
+                    backend.act(action.clone());
+                }
+            };
+            let node_ref = undoing.button;
+            Some(view! { <UndoPill label disabled=busy node_ref on_tap /> }.into_any())
+        }
         Topic::Now(_) => None,
     }
 }
@@ -716,6 +769,8 @@ fn actions(
     today: Today,
     backend: Backend,
     detour: RwSignal<Option<Detour>>,
+    wants_start: RwSignal<Option<bool>>,
+    pages: Pages,
 ) -> AnyView {
     let Today {
         habit,
@@ -725,25 +780,29 @@ fn actions(
         slot,
         slots,
         slots_to_change_to,
-        different_days,
+        can_be_different,
         slot_times,
+        undo,
         ..
     } = today;
     let busy = backend.busy;
-    let main = move |label: &'static str, action: Action| {
-        let on_tap = move |_| backend.act(action.clone());
-        view! { <MainAction label disabled=busy on_tap /> }
+    let counts = undo.is_some();
+    let start = move |_| wants_start.set(Some(counts));
+    let begin = move || {
+        view! { <MainAction label=t_string!(i18n, workout.start) disabled=busy on_tap=start /> }
     };
-    let begin = move || main(t_string!(i18n, check_in.make), Action::CheckIn(habit));
+    let start_early = move || {
+        view! {
+            <QuietAction label=t_string!(i18n, workout.start_early) disabled=busy on_tap=start />
+        }
+    };
     let quiet = move |label, action: Action| {
         let on_tap = move |_| backend.act(action.clone());
         view! { <QuietAction label disabled=busy on_tap /> }
     };
     let can_change_slot = !slots_to_change_to.is_empty();
-    let start_early = move || quiet(t_string!(i18n, check_in.make_early), Action::CheckIn(habit));
     let set_today = move |label, kind| quiet(label, Action::SetDay { day, kind });
     let to_office = move || set_today(t_string!(i18n, days.to_office), DayKind::Office);
-    let set_off = move |label| quiet(label, Action::SetOff);
     let to_home = move || set_today(t_string!(i18n, days.to_home), DayKind::Home);
     let change = move || {
         let on_tap = move |_| detour.set(Some(Detour::ChangeSlot));
@@ -751,7 +810,7 @@ fn actions(
     };
     let cannot_now = move || {
         let on_tap = move |_| detour.set(Some(Detour::CannotNow));
-        view! { <QuietAction label=t_string!(i18n, launch.cannot_now) disabled=busy on_tap /> }
+        view! { <QuietAction label=t_string!(i18n, time_to_move.cannot_now) disabled=busy on_tap /> }
     };
     let different = move || {
         let on_tap = move |_| detour.set(Some(Detour::Different));
@@ -772,84 +831,66 @@ fn actions(
         let on_tap = move |_| backend.act(action.clone());
         view! { <Choice is_short=true label detail disabled=busy on_tap /> }
     };
-    let differ = move |days: Vec<DifferentDay>| {
-        let answer = move |different| {
-            let (label, action) = match different {
-                DifferentDay::NotToday => (
-                    t_string!(i18n, question.not_today),
-                    Action::Answer(Answer::Skip),
-                ),
-                DifferentDay::AtOffice => {
-                    let kind = DayKind::Office;
-                    (
-                        t_string!(i18n, question.at_office),
-                        Action::SetDay { day, kind },
-                    )
-                }
-                DifferentDay::AlreadyStarted => {
-                    (t_string!(i18n, check_in.make_early), Action::CheckIn(habit))
-                }
-            };
-            short(label, None, action)
-        };
+    let differ = move || {
+        let not_today = Action::Answer(Answer::Skip);
+        let kind = DayKind::Office;
+        let at_office = Action::SetDay { day, kind };
         view! {
-            <ShortChoices>{days.into_iter().map(answer).collect_view()}</ShortChoices>
+            <ShortChoices>
+                {short(t_string!(i18n, question.not_today), None, not_today)}
+                {short(t_string!(i18n, question.at_office), None, at_office)}
+                {short(t_string!(i18n, check_in.moved_already), None, Action::CheckIn(habit))}
+            </ShortChoices>
+            {start_early()}
         }
     };
     let ways_out = move || {
         let later = if can_call_later {
-            t_string!(i18n, launch.later_called_detail)
+            t_string!(i18n, time_to_move.later_called_detail)
         } else {
-            t_string!(i18n, launch.later_detail)
+            t_string!(i18n, time_to_move.later_detail)
         };
-        let later = short(t_string!(i18n, launch.later), Some(later), Action::Later);
-        let detail = t_string!(i18n, launch.not_today_detail);
+        let later = short(
+            t_string!(i18n, time_to_move.later),
+            Some(later),
+            Action::Later,
+        );
+        let detail = t_string!(i18n, time_to_move.not_today_detail);
         let skip = Action::Answer(Answer::Skip);
         let not_today = short(t_string!(i18n, question.not_today), Some(detail), skip);
-        let detail = t_string!(i18n, launch.smaller_detail);
-        let smaller = short(
-            t_string!(i18n, launch.smaller),
-            Some(detail),
-            Action::Shrink,
-        );
         view! {
             <ShortChoices>
-                {later} {smaller} {not_today}
+                {later} {not_today}
             </ShortChoices>
         }
     };
     let situation = match topic {
         Topic::Now(situation) => situation,
         Topic::ChangeSlot(_) => {
-            let quiet = (!different_days.is_empty()).then(different);
+            let quiet = can_be_different.then(different);
             return view! { {choices(slots_to_change_to, slot)} {quiet} }.into_any();
         }
-        Topic::Different(_) => return differ(different_days).into_any(),
+        Topic::Different(_) => return differ().into_any(),
         Topic::CannotNow(_) => return ways_out().into_any(),
     };
     match situation {
         Situation::Question => view! { {choices(slots, None)} {different()} }.into_any(),
         Situation::Comeback => view! { {begin()} {different()} }.into_any(),
-        Situation::Started => ().into_any(),
-        Situation::Planned(_) => {
-            let set_off = set_off(t_string!(i18n, launch.set_off_early));
-            view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
-        }
-        Situation::GetUp(_) => {
-            view! { {main(t_string!(i18n, launch.set_off), Action::SetOff)} {cannot_now()} }
+        Situation::Workout => {
+            let on_tap = move |_| pages.open(Page::Workout);
+            view! { <MainAction label=t_string!(i18n, workout.go_on) disabled=busy on_tap /> }
                 .into_any()
         }
-        Situation::OnTheWay => {
-            let arrive = main(t_string!(i18n, launch.arrived), Action::CheckIn(habit));
-            view! { {arrive} {cannot_now()} }.into_any()
+        Situation::Moved => start_early().into_any(),
+        Situation::Planned(_) => {
+            view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
         }
-        Situation::Tiny => begin().into_any(),
+        Situation::GetUp(_) => view! { {begin()} {cannot_now()} }.into_any(),
         Situation::Later => {
-            let set_off = set_off(t_string!(i18n, launch.can_go));
             if can_change_slot {
-                view! { <ActionPair>{change()} {set_off}</ActionPair> }.into_any()
+                view! { <ActionPair>{change()} {start_early()}</ActionPair> }.into_any()
             } else {
-                set_off.into_any()
+                start_early().into_any()
             }
         }
         Situation::Skipped => {

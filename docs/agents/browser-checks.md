@@ -46,13 +46,14 @@ test("the last slot comes", async ({ mavie }) => {
 - On the home, old words stay for a moment while they fade (`data-leaving`). `mavie.says` waits until they are gone, so call it before you look for anything else there. To check something during a movement, stop its animations and set their time, as `e2e/panel.spec.mjs` does.
 - On the home, look for a text below the title with `{ exact: true }`: once an answer was tapped, title and text also stand together where only VoiceOver finds them.
 - The rules plan pushes anew at every event, so a planned time in a state you set up may not stay. Read it back from `mavie.state()`.
-- `mavie.offers` leaves out the answers to a Proposal (`mavie.proposal`), as it does the foot.
+- `mavie.offers` leaves out the answers to a Proposal (`mavie.proposal`), as it does the foot. The one to make a Workout Plan comes only if the state has `plan_proposal: "to_come"`, or it would stand on almost every home.
 - `pushService` stands in for Apple's. It gives subscriptions, decrypts what arrives and can drop a subscription. See `e2e/pushes.spec.mjs`, also for handing a push to the service worker. `shownByPhone` gives what an iPhone shows without one.
 - `putFinger` in `e2e/finger.mjs` is a finger that stays down, to scroll, hold or pull with. Chromium keeps its first 15 pixels or so to itself, unlike an iPhone. For those there is `makeUpTouch`, which tells only the app of a touch: nothing scrolls or taps by itself. In WebKit every finger is one of those.
 - An open page is in `mavie.frame`, and below an inner one lies the page it was opened from. `mavie.main` is only ever what is within reach. Wait for `mavie.pageRests()` before measuring where something is.
 - In WebKit, each owner has an address of their own (`goThroughDoor`), because it sends no secure cookies to http://localhost. So load `mavie.url + path`, never just a path, and go offline with `mavie.setOffline`.
 - Service workers are blocked unless a file or group allows them with `test.use({ serviceWorkers: "allow" })`.
 - Only `Date` and timers of the page follow the set clock. The service worker, the login and push signatures keep the real time.
+- `fill` focuses a field first and types only then. What takes the focus in between, such as a frame that comes late, can lose the text without a word, which failed only in WebKit in CI. Chromium hides it, unless real keys type (`page.keyboard.type`).
 - Prove a new check: break what it guards, and see it fail.
 - Look at a movement from inside the page: start to record it in the `evaluate` that begins it, as "the X slides the page away" in `e2e/gestures.spec.mjs` does. A look from outside can come after it is over, which has failed only in CI. Prove it with a wait of a second before the look.
 

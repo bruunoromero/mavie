@@ -2,10 +2,7 @@
 import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const NOTE = "Quero subir a escada brincando.";
-const onTheWay = {
-  answers: { [FRIDAY]: { slot: "lunch" } },
-  set_off: { day: FRIDAY, at: "2026-12-25T16:00:00Z" },
-};
+const LUNCH = { answers: { [FRIDAY]: { slot: "lunch" } } };
 const response = (mavie) => mavie.foot.getByRole("status");
 /** What tells whether anything above the foot was moved or built anew. */
 const mark = (mavie) => mavie.main.locator("h1").first().evaluate((title) => (title.dataset.marked = "yes"));
@@ -42,14 +39,14 @@ test("bottles are added and undone, and are gone the day after", async ({ mavie 
 });
 
 test("the undo stays for ten seconds, and moves nothing above it", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 14:00`, onTheWay);
+  await mavie.setUp(`${FRIDAY} 14:00`, LUNCH);
   const page = await mavie.open();
   for (const size of TEXT_SIZES) {
-    await mavie.says("Me avisa quando chegar.");
+    await mavie.says("Chegou a nossa hora!");
     await mavie.useSmallestPhone(size);
     // From here on only the check moves the clock: a slow computer mustn't use up the ten seconds.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
-    const parts = [mavie.main.locator("h1").first(), mavie.button("Cheguei")];
+    const parts = [mavie.main.locator("h1").first(), mavie.button("Começar")];
     const before = await mavie.places(parts);
     await mark(mavie);
     for (let i = 0; i < 3; i += 1) {
@@ -73,7 +70,7 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
 });
 
 test("a bottle leaves the owner where they are, also when it isn't saved", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 14:00`, onTheWay);
+  await mavie.setUp(`${FRIDAY} 14:00`, LUNCH);
   const page = await mavie.open();
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema.");

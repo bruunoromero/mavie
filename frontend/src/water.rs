@@ -47,7 +47,7 @@ pub fn BottleButton(backend: Backend, node_ref: NodeRef<html::Button>) -> impl I
         // The owner may tap for several. A button that is really disabled would lose the focus.
         <button
             node_ref=node_ref
-            class="pressable flex min-h-14 min-w-0 flex-1 basis-36 items-center gap-2.5 rounded-action bg-card py-1.5 pr-3 pl-2.5 text-left font-medium"
+            class="pressable flex min-h-14 min-w-0 flex-1 basis-36 items-center gap-2.5 rounded-card bg-card py-1.5 pr-3 pl-2.5 text-left font-medium"
             aria-disabled=move || busy.get().to_string()
             on:click=on_tap
         >

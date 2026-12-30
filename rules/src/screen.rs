@@ -1,10 +1,12 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, CheckIn, Company, Fuel, FuelDraft, FuelId, FuelRefusal, Habit,
-    MealAnswer, MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings,
-    State, comeback, day_of, days, days_moved, fuel, later, later::LaterShown, launch_sequence,
-    nudges, proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation, water,
+    Action, Answer, Celebration, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
+    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
+    RoutineChange, RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, counted,
+    counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
+    own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot,
+    vacation, water, workout, workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -25,12 +27,24 @@ pub struct Screen {
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
+    /// What makes today count. When it can be taken back is up to [`Screen::undo`].
+    pub(crate) counted: Vec<Counted>,
+    /// When to show it is up to [`Screen::workout`].
+    pub(crate) workout: Option<RunningWorkout>,
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
     /// The owner's live notes to themselves, newest first.
     pub fuel: Vec<Fuel>,
     /// Recently deleted notes that can still be restored, newest first.
     pub deleted_fuel: Vec<Fuel>,
+    /// The Workout Plan, the oldest first.
+    pub routines: Vec<Routine>,
+    /// The one of `routines` whose turn it is.
+    pub(crate) next_routine: Option<RoutineId>,
+    /// The same if nothing is left of the Workout that runs.
+    pub(crate) next_routine_without_workout: Option<RoutineId>,
+    /// Those that the owner added to the list, the newest first.
+    pub own_exercises: Vec<Exercise>,
     /// How many days of this week, Monday to Sunday, have a check-in for Movement.
     pub(crate) days_moved: usize,
     /// The one of `fuel` to show on the home.
@@ -56,14 +70,12 @@ pub struct Screen {
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
     pub(crate) last_nudge: Option<Timestamp>,
-    /// Whether the owner set off today, also while something else matters more.
-    pub(crate) set_off: bool,
-    /// Whether a Tiny Version took the place of the way there.
-    pub(crate) is_tiny: bool,
-    /// The last Later, for as long as the Launch Sequence goes by it.
+    /// The last Later, for as long as it matters when it is time.
     pub(crate) later: Option<LaterShown>,
     /// Whether today is a Home Day in a Lapse.
     pub(crate) comeback: bool,
+    /// The one of `routines` that a Comeback suggests, whether or not there is one today.
+    pub(crate) tiny_routine: Option<RoutineId>,
     /// The one of `fuel` that the Comeback leads with.
     pub(crate) note_of_comeback: Option<FuelId>,
     /// How many bottles of water the owner had today.
@@ -76,8 +88,6 @@ pub struct Screen {
     pub(crate) up_until: Option<Timestamp>,
     /// What waits for an answer today. When to show it is up to [`Screen::proposal`].
     pub(crate) proposal: Option<Proposal>,
-    /// The Company of today. When to name it is up to [`Screen::company`].
-    pub(crate) company: Option<Company>,
 }
 
 impl Screen {
@@ -117,10 +127,17 @@ impl Screen {
     }
 
     /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was
-    /// saved. Only a check-in is celebrated, only on its day and never long after it.
+    /// saved. Only what made its day count is celebrated, only on that day and never long after it.
     pub fn celebration(&self, action: &Action, at: &Zoned, now: &Zoned) -> Option<Celebration> {
         let is_celebrated = match action {
-            Action::CheckIn(habit) => *habit == self.habit && self.is_for(at),
+            Action::CheckIn(habit) => {
+                *habit == self.habit
+                    && self.is_for(at)
+                    && self.counted.first() == Some(&Counted::CheckIn)
+            }
+            Action::FinishWorkout { id, day } => {
+                *day == self.day && self.is_for(at) && self.began_with_workout(*id)
+            }
             _ => false,
         };
         let is_in_time = now.duration_since(at) <= CELEBRATED_WITHIN;
@@ -128,9 +145,14 @@ impl Screen {
             .filter(|_| is_celebrated && is_in_time)
     }
 
-    /// How today's check-in was celebrated, for as long as there is one.
+    /// How it was celebrated that today counts, for as long as it does. A Workout that ended by
+    /// itself wasn't.
     pub fn todays_celebration(&self) -> Option<Celebration> {
-        self.last_celebration.filter(|_| self.checked_in)
+        let was_celebrated = match self.counted.first()? {
+            Counted::CheckIn => true,
+            Counted::Workout { was_forgotten, .. } => !was_forgotten,
+        };
+        self.last_celebration.filter(|_| was_celebrated)
     }
 
     /// Why `draft` can't be saved as it is now, or `None` if it can.
@@ -175,6 +197,29 @@ impl Screen {
         self.fuel.iter()
     }
 
+    /// Begins a Routine without exercises. `name` makes the name of one out of its letter.
+    pub fn new_routine(&self, id: RoutineId, name: impl Fn(&str) -> String) -> RoutineDraft {
+        RoutineDraft::new(id, routine::free_name(&self.routines, name))
+    }
+
+    pub fn routine(&self, id: RoutineId) -> Option<&Routine> {
+        self.routines.iter().find(|it| it.id == id)
+    }
+
+    /// What is picked, for the Routine as it is here: another device may have changed it since.
+    /// What both did is in it then. `None` if there is nothing left to save.
+    pub fn go_on_with(&self, draft: RoutineDraft) -> Option<RoutineDraft> {
+        let stored = self.routine(draft.id());
+        draft.go_on(stored)
+    }
+
+    /// The one of the owner's own that has this name, but for accents, capitals and spaces.
+    pub fn own_exercise(&self, name: &str) -> Option<&Exercise> {
+        let is_it =
+            |it: &&Exercise| matches!(it, Exercise::Own(own) if own_exercises::is_same(own, name));
+        self.own_exercises.iter().find(is_it)
+    }
+
     /// Whether it is still about today. If not, it must not be shown any more.
     pub fn is_for(&self, now: &Zoned) -> bool {
         self.day == day_of(now)
@@ -195,6 +240,10 @@ impl Screen {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
+            Action::WriteRoutine(change) => self.routine(change.after.id) != Some(&change.after),
+            Action::DeleteRoutine(routine) => self.routine(routine.id).is_some(),
+            Action::CreateExercise(name) => self.own_exercise(name).is_none(),
+            Action::AnswerPlanProposal => self.proposal == Some(Proposal::WorkoutPlan),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
@@ -202,21 +251,36 @@ impl Screen {
             // Only a day that is still ahead can be shown as the day back.
             Action::GoOnVacation { back } => *back > self.day && self.back_on != Some(*back),
             Action::EndVacation => self.is_on_vacation(),
+            // The day of its start can be over.
+            Action::FinishWorkout { id, day } => {
+                self.shows_workout(*id) || (*day == self.day && !self.counts_workout(*id))
+            }
+            Action::DiscardWorkout { id, .. } => self.shows_workout(*id) || self.has_forgotten(*id),
+            // Nothing tells what is in one that is over, or whether it ended on another day.
+            Action::SaveWorkout(saved) => match &self.workout {
+                Some(it) if it.id == saved.id => saved.is_ahead_of(it),
+                _ => saved.day == self.day && !self.counts_workout(saved.id),
+            },
             _ if !self.is_for(at) => false,
+            // Another one that runs says why this one doesn't.
+            Action::StartWorkout { id, .. } => self.workout.is_none() && !self.counts_workout(*id),
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
-            Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
+            Action::UndoCheckIn(habit) => {
+                *habit == self.habit && self.counted.contains(&Counted::CheckIn)
+            }
+            Action::UndoWorkout(id) => self.counts_workout(*id),
             Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.is_tiny,
-            Action::Shrink => !self.is_tiny,
-            // It does nothing after a check-in, which the screen shows.
-            Action::TakeBackShrink => self.is_tiny && !self.checked_in,
             // These hide a Later, so nothing proves that it is missing.
             Action::Later if self.checked_in || self.is_on_vacation() || self.is_office_day() => {
                 false
             }
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
         }
+    }
+
+    fn shows_workout(&self, id: WorkoutId) -> bool {
+        self.workout.as_ref().is_some_and(|it| it.id == id)
     }
 
     /// Whether `action` came too late to do anything, and trying again won't help: the note
@@ -228,6 +292,20 @@ impl Screen {
         !self.deleted_fuel.iter().any(|fuel| fuel.id == *id)
             && !self.notes().any(|note| note.id == *id)
     }
+
+    /// Whether `action` did nothing because another device changed the same thing before.
+    pub fn is_overtaken(&self, action: &Action) -> bool {
+        match action {
+            Action::WriteRoutine(RoutineChange { before, after }) => {
+                let stored = self.routine(after.id);
+                stored != before.as_ref() && stored != Some(after)
+            }
+            Action::DeleteRoutine(routine) => {
+                self.routine(routine.id).is_some_and(|it| it != routine)
+            }
+            _ => false,
+        }
+    }
 }
 
 /// When the last nudge of today's slot is over, if that is after Mavie would go to sleep.
@@ -238,15 +316,26 @@ fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
 
 /// Decides what the screen shows. Read-only.
 pub fn screen(state: &State, now: &Zoned) -> Screen {
+    // Its alarm can be late.
+    let mut state = state.clone();
+    workout::end_forgotten(&mut state, now);
+    let state = &state;
     let habit = Habit::Movement;
+    let counted = counted::on(state, day_of(now));
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
         habit,
-        checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
+        checked_in: !counted.is_empty(),
+        counted,
+        workout: workout::shown(state),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.notes(),
         deleted_fuel: state.fuel.deleted(now),
+        routines: state.workout_plan.all().to_vec(),
+        next_routine: state.workout_plan.next(state.workouts.routines_started()),
+        next_routine_without_workout: state.workout_plan.next(state.workouts.routines_finished()),
+        own_exercises: state.own_exercises.all(),
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
@@ -257,16 +346,14 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
-        set_off: launch_sequence::is_at_second_step(state, day_of(now)),
-        is_tiny: launch_sequence::is_tiny(state, day_of(now)),
         later: later::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
+        tiny_routine: tiny_version::suggested(state, day_of(now)).map(|it| it.id),
         note_of_comeback: comeback::note(state, day_of(now)),
         bottles: state.bottles.on(day_of(now)),
         meal_answer: state.meals.on(day_of(now)),
         settings: state.settings.clone(),
         up_until: up_until(state, now),
         proposal: proposal::standing(state, day_of(now)),
-        company: Company::of_day(day_of(now), state.settings.movement_places),
     }
 }

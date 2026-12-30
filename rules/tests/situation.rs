@@ -7,7 +7,7 @@ use mavie_rules::{
     Action::{CheckIn, UndoCheckIn},
     DayKind::{Home, Office},
     Habit::Movement,
-    Situation::{Night, OfficeDay, Question, Started},
+    Situation::{Moved, Night, OfficeDay, Question},
 };
 
 #[test]
@@ -36,8 +36,8 @@ fn a_check_in_wins_on_any_day_until_it_is_undone() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-24 11:00", CheckIn(Movement));
 
-    assert_eq!(mavie.situation("2026-12-24 11:00"), Started);
-    assert_eq!(mavie.situation("2026-12-25 03:59"), Started);
+    assert_eq!(mavie.situation("2026-12-24 11:00"), Moved);
+    assert_eq!(mavie.situation("2026-12-25 03:59"), Moved);
 
     mavie.owner("2026-12-24 12:00", UndoCheckIn(Movement));
     assert_eq!(mavie.situation("2026-12-24 12:00"), OfficeDay);

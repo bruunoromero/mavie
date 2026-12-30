@@ -7,7 +7,7 @@ use common::Mavie;
 use mavie_rules::next_moment;
 
 #[test]
-fn it_is_when_a_sky_a_slot_or_a_launch_sequence_begins() {
+fn it_is_when_a_sky_a_slot_or_the_first_nudge_comes() {
     let mavie = Mavie::new();
     let day = [
         "2026-12-25 05:00",

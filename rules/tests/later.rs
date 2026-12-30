@@ -4,20 +4,16 @@ use crate::common;
 
 use common::{Mavie, answer, clock, pick, set_day};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, SetOff, TakeBackSkip, UndoCheckIn},
+    Action::{self, CheckIn, Later, TakeBackSkip, UndoCheckIn},
     Answer::Skip,
     DayKind::{Home, Office},
     Event::{AlarmFired, PhoneGone, PhoneSaved},
     Habit::Movement,
-    Message::{
-        self, NudgeAfter, NudgeAfterLater, NudgeBefore, NudgeFirst, NudgeLast, NudgeOnTheWay,
-    },
+    Message::{self, NudgeAfter, NudgeAfterLater, NudgeBefore, NudgeFirst, NudgeLast},
     Mood,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     PushTrouble, Setting,
-    Situation::{
-        self, GetUp, HomeDay, Night, OfficeDay, OnTheWay, Planned, Question, Skipped, Started,
-    },
+    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped},
     SubscriptionFingerprint, next_moment,
 };
 use std::time::Duration;
@@ -46,12 +42,11 @@ fn lunch_later(time: &str) -> Mavie {
     mavie
 }
 
-/// On the way since 19:30, after every nudge of the day, and then Later.
+/// A Later long after every nudge of the day.
 fn late_later(time: &str) -> Mavie {
     let mut mavie = Mavie::new();
     let opened = mavie.event(&on("09:00"), PhoneSaved(PHONE));
     mavie.alarms_until(&on("19:30"), opened.next_wake);
-    mavie.owner(&on("19:30"), SetOff);
     mavie.owner(&on(time), Later);
     mavie
 }
@@ -151,7 +146,7 @@ fn a_late_alarm_sends_only_the_newest_after_later_too() {
 }
 
 #[test]
-fn the_home_waits_and_is_then_at_the_first_step() {
+fn the_home_waits_and_then_it_is_time() {
     let mut mavie = lunch_until("12:46");
     assert_eq!(mavie.situation(&on("12:46")), GetUp(Lunch));
 
@@ -172,10 +167,9 @@ fn the_home_waits_and_is_then_at_the_first_step() {
 fn a_later_that_ends_early_leaves_the_nudges_as_they_are() {
     let mut mavie = lunch_later("12:46");
 
-    mavie.owner(&on("12:52"), SetOff);
-    mavie.owner(&on("12:52"), SetOff);
+    end_by_mistake(&mut mavie, "12:52");
 
-    assert_eq!(mavie.situation(&on("12:52")), OnTheWay);
+    assert_eq!(mavie.situation(&on("12:52")), GetUp(Lunch));
     assert_eq!(times(&mavie, "12:52"), ["13:16", "13:26", "13:36"]);
 
     // The next Later is a new one.
@@ -184,50 +178,12 @@ fn a_later_that_ends_early_leaves_the_nudges_as_they_are() {
     assert_eq!(times(&mavie, "12:55"), ["13:25", "13:35", "13:45"]);
 }
 
-#[test]
-fn a_later_on_the_way_leads_back_to_the_first_step() {
-    // Called at 12:45, and at 12:58 while on the way.
-    let mut mavie = lunch_until("12:46");
-    mavie.owner(&on("12:48"), SetOff);
-    assert_eq!(mavie.event(&on("12:58"), AlarmFired).pushes.len(), 1);
-
-    let told = mavie.owner(&on("13:00"), Later);
-
-    assert_eq!(mavie.situation(&on("13:00")), Situation::Later);
-    assert_eq!(mavie.situation(&on("13:30")), GetUp(Lunch));
-    // Neither setting off nor a Later used one up.
-    assert_eq!(
-        mavie.nudges_of(DAY, told),
-        [
-            ("13:30".to_owned(), NudgeAfterLater),
-            ("13:40".to_owned(), NudgeLast)
-        ]
-    );
-}
-
-#[test]
-fn setting_off_after_a_later_asks_about_arriving() {
-    let mut mavie = lunch_later("12:46");
-    mavie.event(&on("13:16"), AlarmFired);
-
-    let left = mavie.owner(&on("13:18"), SetOff);
-
-    assert_eq!(mavie.situation(&on("13:18")), OnTheWay);
-    assert_eq!(
-        mavie.nudges_of(DAY, left),
-        [
-            ("13:28".to_owned(), NudgeOnTheWay),
-            ("13:38".to_owned(), NudgeOnTheWay)
-        ]
-    );
-}
-
-/// Set off for after work at 15:00, and put off then.
+/// The owner picked after work, and then asked for Later hours before that, on a device that still
+/// showed that it was time for an earlier slot.
 fn early_later(time: &str) -> Mavie {
     let mut mavie = Mavie::new();
     mavie.event(&on("08:00"), PhoneSaved(PHONE));
     mavie.owner(&on("09:00"), pick(AfterWork));
-    mavie.owner(&on("15:00"), SetOff);
     mavie.owner(&on(time), Later);
     mavie
 }
@@ -243,7 +199,7 @@ fn own_series() -> [(String, Message); 4] {
 }
 
 #[test]
-fn an_early_start_that_a_later_interrupts_goes_on_after_it() {
+fn after_a_later_long_before_the_slot_it_is_time_for_half_an_hour() {
     let mut mavie = early_later("15:05");
 
     // One call when it ends, and the slot keeps its own.
@@ -273,10 +229,9 @@ fn an_early_start_that_a_later_interrupts_goes_on_after_it() {
     let next = kept.next_moment(&mavie.now(&on("15:35")));
     assert_eq!(mavie.local(Some(next)), on("16:05"));
 
-    // Setting off again works as ever.
-    mavie.alarms_until(&on("16:10"), Some(mavie.now(&on("15:35")).timestamp()));
-    mavie.owner(&on("16:10"), SetOff);
-    assert_eq!(mavie.situation(&on("16:10")), OnTheWay);
+    // Ending it leaves the slot its nudges.
+    mavie.alarms_until(&on("16:03"), Some(mavie.now(&on("15:35")).timestamp()));
+    end_by_mistake(&mut mavie, "16:03");
     assert_eq!(times(&mavie, "16:11"), ["18:45", "18:55", "19:05", "19:15"]);
 }
 
@@ -305,7 +260,7 @@ fn the_call_after_an_early_later_comes_once_and_only_while_it_helps() {
 fn a_later_right_before_the_slot_after_an_early_one_uses_nothing_up() {
     // The first is over by a tap, but its call is still to come.
     let mut mavie = early_later("18:12");
-    mavie.owner(&on("18:14"), SetOff);
+    end_by_mistake(&mut mavie, "18:14");
 
     mavie.owner(&on("18:16"), Later);
 
@@ -365,22 +320,19 @@ fn mavie_offers_to_call_after_a_later_only_if_they_can() {
     assert!(!offers(&Mavie::new(), "18:50"));
 
     // It agrees with what the home says afterwards, and the open app looks again when it changes.
-    for (set_off, before, after) in [("09:40", "09:59", "10:00"), ("19:30", "23:29", "23:30")] {
-        let mut mavie = Mavie::new();
-        mavie.event(&on("08:00"), PhoneSaved(PHONE));
-        mavie.owner(&on("09:00"), pick(AfterWork));
-        mavie.owner(&on(set_off), SetOff);
-        assert_ne!(offers(&mavie, before), offers(&mavie, after));
-        for time in [before, after] {
-            let mut told = mavie.clone();
-            told.owner(&on(time), Later);
-            assert_eq!(offers(&mavie, time), back(&told, time).is_some(), "{time}");
-        }
-        let next = mavie
-            .screen(&on(before))
-            .next_moment(&mavie.now(&on(before)));
-        assert_eq!(mavie.local(Some(next)), on(after));
+    // It is time from 23:20 on for half an hour.
+    let mavie = late_later("22:50");
+    let (before, after) = ("23:29", "23:30");
+    assert_ne!(offers(&mavie, before), offers(&mavie, after));
+    for time in [before, after] {
+        let mut told = mavie.clone();
+        told.owner(&on(time), Later);
+        assert_eq!(offers(&mavie, time), back(&told, time).is_some(), "{time}");
     }
+    let next = mavie
+        .screen(&on(before))
+        .next_moment(&mavie.now(&on(before)));
+    assert_eq!(mavie.local(Some(next)), on(after));
 }
 
 #[test]
@@ -411,7 +363,7 @@ fn a_skip_or_a_check_in_ends_later_and_its_nudges() {
 
     let mut mavie = lunch_later("12:46");
     mavie.owner(&on("12:50"), CheckIn(Movement));
-    assert_eq!(mavie.situation(&on("12:50")), Started);
+    assert_eq!(mavie.situation(&on("12:50")), Moved);
     assert!(rest(&mavie, "12:50").is_empty());
     // Undoing it brings back what is still ahead, but no Later.
     mavie.owner(&on("13:20"), UndoCheckIn(Movement));
@@ -448,23 +400,18 @@ fn an_office_day_only_matters_more_than_later() {
 
 #[test]
 fn a_day_without_a_slot_can_have_a_later_too() {
-    // On the way for the last slot, the day became an Office Day by mistake.
+    // After the last slot the day became an Office Day by mistake, while another device still
+    // showed that it was time.
     let mut mavie = Mavie::new();
-    mavie.owner(&on("18:50"), SetOff);
     mavie.owner(&on("19:20"), set_day(DAY, Office));
     mavie.owner(&on("19:21"), set_day(DAY, Home));
-    assert_eq!(mavie.situation(&on("19:21")), OnTheWay);
+    assert_eq!(mavie.situation(&on("19:21")), HomeDay);
 
     let told = mavie.owner(&on("19:22"), Later);
 
     assert_eq!(mavie.situation(&on("19:22")), Situation::Later);
     assert_eq!(mavie.nudges_of(DAY, told)[0].0, "19:52");
     assert_eq!(mavie.situation(&on("19:52")), GetUp(AfterWork));
-
-    // Without one, there is still no slot.
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-28 19:30", set_day("2026-12-28", Home));
-    assert_eq!(mavie.situation("2026-12-28 19:31"), HomeDay);
 }
 
 #[test]
@@ -501,7 +448,8 @@ fn mavie_stays_up_until_after_the_last_of_several_nudges() {
     mavie.owner(&on("09:00"), pick(AfterWork));
     // Two are still to come, and then wait once more.
     mavie.owner(&on("19:01"), Later);
-    mavie.owner(&on("19:20"), SetOff);
+    mavie.owner(&on("19:20"), CheckIn(Movement));
+    mavie.owner(&on("19:20"), UndoCheckIn(Movement));
     mavie.owner(&on("19:30"), Later);
 
     assert_eq!(times(&mavie, "19:31"), ["20:00", "20:10"]);
@@ -549,7 +497,6 @@ fn nothing_is_moved_into_the_silent_hours() {
     let mut mavie = Mavie::new();
     mavie.event(&on("08:00"), PhoneSaved(PHONE));
     mavie.owner(&on("09:00"), pick(BeforeWork));
-    mavie.owner(&on("09:40"), SetOff);
     let told = mavie.owner(&on("09:45"), Later);
     assert_eq!(back(&mavie, "09:45"), None);
     assert_eq!(
@@ -644,7 +591,7 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     mavie.owner(&on("12:46"), Later);
     assert!(!mavie.screen(&on("12:47")).lacks(&Later, &tapped));
 
-    mavie.owner(&on("12:47"), SetOff);
+    end_by_mistake(&mut mavie, "12:47");
     assert!(mavie.screen(&on("12:47")).lacks(&Later, &tapped));
 
     // One that ran out by the clock is not the next one.

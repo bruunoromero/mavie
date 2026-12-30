@@ -2,9 +2,8 @@
 //! Message goes out in its place.
 
 use crate::{
-    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later,
-    launch_sequence::is_at_second_step, timestamp, unanswered_slot, vacation, wants_movement,
-    wordings,
+    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later, timestamp,
+    unanswered_slot, vacation, wants_movement, wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -43,7 +42,7 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
     state.morning_push.planned = vacation::days_to_plan(state, DAYS_TO_SEARCH, now)
         .filter(|day| message(state, *day).is_some())
         .filter_map(|day| timestamp(day, state.settings.silence.until, now))
-        .find(|time| *time > now.timestamp());
+        .find(|time| *time > now.timestamp() && state.workouts.leave_free(*time));
 }
 
 /// Returns the push if it is due. Its day then has one, so asking again can't send it twice.
@@ -70,11 +69,12 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
 }
 
 /// The push whose time has come, and how long it is still worth sending. The question is until
-/// the Launch Sequence begins that the day goes by without an answer, and the Weekly Message all
+/// the first Nudge of the slot that the day goes by without an answer, and the Weekly Message all
 /// day.
 fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     let planned = state.morning_push.planned?;
-    if planned > now.timestamp() || state.settings.silence.is_at(now) {
+    let is_kept_away = state.settings.silence.is_at(now) || !state.workouts.leave_free(planned);
+    if planned > now.timestamp() || is_kept_away {
         return None;
     }
     let today = day_of(now);
@@ -82,8 +82,8 @@ fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     if message == Message::Weekly {
         return Some((message, state.settings.silence.begins_in(now)));
     }
-    let sequence = state.settings.nudged_from(unanswered_slot(state, today)?);
-    let begins = timestamp(today, sequence, now)?;
+    let first_nudge = state.settings.nudged_from(unanswered_slot(state, today)?);
+    let begins = timestamp(today, first_nudge, now)?;
     let left = Duration::try_from(begins.duration_since(now.timestamp())).ok()?;
     (!left.is_zero()).then_some((message, left))
 }
@@ -109,12 +109,11 @@ fn is_weekly_due(state: &State, day: Date) -> bool {
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 
-/// Whether there is something to ask about `day` that no push asked yet. Whoever is at the
-/// second step, or asked for Later, already said that they will move.
+/// Whether there is something to ask about `day` that no push asked yet. Whoever
+/// asked for Later already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
         && state.answers.on(day).is_none()
-        && !is_at_second_step(state, day)
         && later::slot_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

@@ -36,6 +36,12 @@ test("a note is saved, edited, deleted and brought back from toast or archive", 
   await expect(mavie.main.getByText("Nota apagada.")).toHaveCount(0);
   await mavie.tap("Apagadas recentemente 1");
   await mavie.says("Apagadas recentemente");
+  // A word for each line, also with large text.
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    const lines = await mavie.main.locator("h1").evaluate((it) => it.offsetHeight / parseFloat(getComputedStyle(it).lineHeight));
+    expect(Math.round(lines), textSize).toBeLessThanOrEqual(2);
+  }
   await expect(mavie.main.getByText(`${LINE} Com vento. 💚`)).toBeVisible();
   await mavie.tap("Restaurar");
   await expect(mavie.main.getByText("Nenhuma nota apagada por aqui.")).toBeVisible();
@@ -123,6 +129,14 @@ test("cancelling an edited note offers discarding, keeping the draft, or staying
   await expect(sheet).toHaveCount(0);
   await expect(field(mavie)).toBeFocused();
 
+  // So does a tap elsewhere, which does nothing else.
+  await mavie.tap("Cancelar");
+  await expect(sheet.getByRole("button")).toHaveText(["Descartar", "Manter rascunho", "Continuar editando"]);
+  await mavie.page.touchscreen.tap(200, 700);
+  await expect(sheet).toHaveCount(0);
+  await expect(field(mavie)).toBeFocused();
+  await expect(field(mavie)).toHaveValue(LINE);
+
   await mavie.tap("Cancelar");
   await choose("Continuar editando");
   await expect(sheet).toHaveCount(0);
@@ -155,8 +169,42 @@ test("cancelling an edited note offers discarding, keeping the draft, or staying
 
 test("the note editor fits the smallest iPhone with normal and large text", async ({ mavie }) => {
   await mavie.pageRests();
+  const dialog = mavie.page.getByRole("dialog");
+  const boxOf = (part) => part.boundingBox();
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     await mavie.fits();
+
+    // The way home for the keyboard comes into view without moving or covering anything.
+    const parts = [mavie.main.locator("header"), mavie.button("Cancelar"), mavie.button("Salvar")];
+    const before = await Promise.all(parts.map(boxOf));
+    await mavie.button("Cancelar").focus();
+    for (let i = 0; i < 3 && !(await mavie.button("Fechar").evaluate((it) => it === document.activeElement)); i += 1) {
+      await mavie.page.keyboard.press("Tab");
+    }
+    await expect(mavie.button("Fechar")).toBeFocused();
+    const way = await boxOf(mavie.button("Fechar"));
+    expect(way.width, textSize).toBeGreaterThanOrEqual(44);
+    expect(way.x + way.width, textSize).toBeLessThanOrEqual(375);
+    const [header, cancel, save] = await Promise.all(parts.map(boxOf));
+    expect(header.height, textSize).toBe(before[0].height);
+    for (const { x, y, width, height } of [cancel, save]) {
+      const isApart = way.x >= x + width || way.x + way.width <= x || way.y >= y + height || way.y + way.height <= y;
+      expect(isApart, textSize).toBe(true);
+    }
+
+    // The question about discarding comes out of the button that asks it, and all of it is in view.
+    await mavie.tap("Cancelar");
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((it) => Promise.all(it.getAnimations().map((animation) => animation.finished)));
+    const asked = await boxOf(dialog);
+    expect(asked.y, textSize).toBeGreaterThanOrEqual(cancel.y + cancel.height);
+    expect(asked.y, textSize).toBeLessThan(cancel.y + cancel.height + 20);
+    expect(asked.x, textSize).toBeGreaterThanOrEqual(8);
+    expect(asked.x + asked.width, textSize).toBeLessThanOrEqual(375 - 8);
+    expect(asked.y + asked.height, textSize).toBeLessThanOrEqual(667 - 8);
+    expect(await dialog.evaluate((it) => it.scrollHeight - it.clientHeight), textSize).toBe(0);
+    await mavie.page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
   }
 });

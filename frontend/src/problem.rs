@@ -10,8 +10,12 @@ pub enum Problem {
     NoScreen(ApiError),
     /// The screen shows that the last action was not saved.
     NotSaved,
+    /// There is no signal to finish the Workout with, so it goes on.
+    CannotFinish,
     /// The last action no longer makes sense, and trying again won't help.
     TooLate,
+    /// Another device changed the same thing, so the last action changed nothing.
+    Overtaken,
 }
 
 impl Problem {
@@ -32,9 +36,17 @@ impl Problem {
                 t_string!(i18n, save_failed.title),
                 t_string!(i18n, save_failed.lead),
             ),
+            Self::CannotFinish => (
+                t_string!(i18n, workout.cannot_finish.title),
+                t_string!(i18n, workout.cannot_finish.lead),
+            ),
             Self::TooLate => (
                 t_string!(i18n, fuel.too_late.title),
                 t_string!(i18n, fuel.too_late.lead),
+            ),
+            Self::Overtaken => (
+                t_string!(i18n, routine.overtaken.title),
+                t_string!(i18n, routine.overtaken.lead),
             ),
         };
         Some(words)
@@ -77,7 +89,7 @@ pub fn ProblemCard(
         })
     };
     view! {
-        <div role="alert" class="shrink-0 px-5">
+        <div role="alert" class="relative z-10 shrink-0 px-5">
             {card}
         </div>
     }

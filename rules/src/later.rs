@@ -1,5 +1,5 @@
 //! Later: now isn't the moment, and nobody asks why. Mavie calls again after half an hour, and
-//! then the Launch Sequence is at its first step.
+//! then it is time.
 
 use crate::{MovementSlot, Settings, State, day_of, nudges, skip};
 use jiff::{
@@ -21,7 +21,7 @@ pub(crate) struct Later {
     pub(crate) slot: MovementSlot,
     told_at: Timestamp,
     /// The place in the slot's series of the nudge that was next, which comes at its end.
-    /// `None` if it ends before the series begins, after an early start. Then a call of
+    /// `None` if it ends before the series begins. Then a call of
     /// its own comes at its end, and the series stays as it is.
     pub(crate) first_nudge: Option<usize>,
     /// Whether the owner ended it, by saying so or by what they did.
@@ -49,10 +49,9 @@ pub(crate) struct LaterShown {
     /// Whether a push comes then.
     pub(crate) calls_back: bool,
     pub(crate) ended: bool,
-    /// Until when Mavie doesn't sleep, or whoever taps a late nudge wouldn't find its step.
+    /// Until when Mavie doesn't sleep, or whoever taps a late nudge wouldn't find that it is time.
     pub(crate) up_until: Timestamp,
-    /// Whether the slot's own Launch Sequence is still to come. Then the first step only stands
-    /// until `up_until`.
+    /// Whether the slot's own Nudges are still to come. Then it is only time until `up_until`.
     pub(crate) is_early: bool,
 }
 
@@ -86,7 +85,8 @@ pub(crate) fn shown(state: &State, gets_pushes: bool, now: &Zoned) -> Option<Lat
 pub(crate) fn start(state: &mut State, now: &Zoned) {
     let day = day_of(now);
     skip::take_back(state, now);
-    // Whoever set off on a day that became a Home Day after its last slot has none.
+    // A day that became a Home Day after its last slot has none, and the app can still show the
+    // slot from before.
     let slot = nudges::slot_of(state, day).unwrap_or(MovementSlot::AfterWork);
     let is_running = later_on(state, day, slot).is_some_and(|later| later.is_running(now));
     if is_running {
@@ -102,7 +102,6 @@ pub(crate) fn start(state: &mut State, now: &Zoned) {
         first_nudge: (!is_early).then(|| nudges::next_number(state, slot, now)),
         ended: false,
     });
-    state.set_off = None;
 }
 
 /// Whether Mavie could call at the end of a Later that the owner asks for now.

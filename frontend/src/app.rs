@@ -13,6 +13,8 @@ use crate::{
     page_frame::{PageBody, PageFrame},
     pages::{Pages, leave_setting},
     problem::{Problem, ProblemCard},
+    routine_page::{EditRoutine, OpenRoutine, RoutineExercisePage, RoutinePage},
+    routine_picker::{Picking, RoutinePicker},
     scene::Vignette,
     setting_fields::Changes,
     settings::Settings,
@@ -21,11 +23,17 @@ use crate::{
     status_bar::{StatusBar, TopEdge},
     storage::{reload_by_itself, take_reloaded_by_itself},
     times::Times,
+    unsaved::{Unsaved, forget_screen, keep_screen},
     updates::watch_for_updates,
+    workout::WorkoutPage,
+    workout_plan::WorkoutPlan,
+    workout_sets::Tracking,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
-use mavie_rules::{Action, BottleResponse, Celebration, Page, PushRepair, PushTrouble, Screen};
+use mavie_rules::{
+    Action, BottleResponse, Celebration, Page, PushRepair, PushTrouble, RunningWorkout, Screen,
+};
 use std::time::Duration;
 
 /// How often an open app checks whether it needs a new screen by itself.
@@ -61,6 +69,9 @@ fn Root() -> impl IntoView {
     provide_context(pages);
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
+    let open_routine = OpenRoutine::new(backend, changes, pages);
+    let picking = Picking::new(backend, i18n, open_routine);
+    let tracking = Tracking::new();
     // Signing in again, or closing the app, ends up here with the note still unfinished.
     // A login that didn't work out has something to say first, in the address.
     let is_plain_address = location().search().is_ok_and(|search| search.is_empty());
@@ -74,6 +85,12 @@ fn Root() -> impl IntoView {
         // Closing it leads to the other notes, as usual.
         pages.open(Page::Fuel);
         pages.open(Page::WriteFuel);
+    } else if is_plain_address
+        && untrack(|| pages.current()) == Page::Home
+        && untrack(|| picking.is_changed())
+    {
+        pages.open(Page::Settings);
+        pages.open(Page::WorkoutPlan);
     }
     let load = move || {
         backend.ask(None);
@@ -85,13 +102,28 @@ fn Root() -> impl IntoView {
         backend.opening.set_value(Opening::New);
     }
     load();
+    backend.save_tracked();
+    Effect::new(move |_| {
+        backend.screen.with(|screen| {
+            if let Some(screen) = screen {
+                keep_screen(screen);
+            }
+        });
+    });
     // Says so as soon as the connection is lost, then keeps trying until it is back.
     let offline = window_event_listener(ev::offline, move |_| load());
+    let online = window_event_listener(ev::online, move |_| {
+        load();
+        backend.save_tracked();
+    });
     // So does an app that stays open until the day after, while the sky moves on.
     let look_again = move || {
         let is_offline = problem.get_untracked() == Some(Problem::NoScreen(ApiError::Offline));
         if !document().hidden() && (backend.forget_another_day() || is_offline) {
             load();
+        }
+        if !document().hidden() {
+            backend.save_tracked();
         }
     };
     let looks = set_interval_with_handle(look_again, LOOK_EVERY);
@@ -100,6 +132,7 @@ fn Root() -> impl IntoView {
         backend.forget_another_day();
         backend.opening.set_value(Opening::New);
         load();
+        backend.save_tracked();
     };
     let resumed = window_event_listener(ev::visibilitychange, move |_| {
         if document().hidden() {
@@ -126,6 +159,7 @@ fn Root() -> impl IntoView {
     });
     on_cleanup(move || {
         offline.remove();
+        online.remove();
         if let Ok(looks) = looks {
             looks.clear();
         }
@@ -169,6 +203,25 @@ fn Root() -> impl IntoView {
         !pages.shows_home() && !is_signed_out
     });
     let is_writing = Memo::new(move |_| pages.current() == Page::WriteFuel && is_covered.get());
+    // For a new Routine over the plan, and for one that is there over its own page.
+    let shows_plan =
+        Memo::new(move |_| matches!(pages.current(), Page::WorkoutPlan | Page::Routine));
+    let is_picking = Memo::new(move |_| picking.is_open() && shows_plan.get() && is_covered.get());
+    // The whole Routine of the Workout that runs, over its page.
+    let wants_whole = RwSignal::new(false);
+    let is_whole_open = Memo::new(move |_| {
+        let is_running =
+            screen.with(|it| it.as_ref().is_some_and(|it| it.workout(&now()).is_some()));
+        wants_whole.get() && is_running && pages.current() == Page::Workout && is_covered.get()
+    });
+    let is_below_sheet = Memo::new(move |_| is_picking.get() || is_whole_open.get());
+    // What was picked waits for the page to be opened again.
+    Effect::new(move |_| {
+        let is_idle = || picking.is_open() && !picking.is_changed();
+        if !shows_plan.get() && untrack(is_idle) {
+            picking.close();
+        }
+    });
     // What a page had to say was read there, and isn't about what the home offers. The question
     // about meals is a page of its own here.
     Effect::new(move |was: Option<Page>| {
@@ -196,8 +249,15 @@ fn Root() -> impl IntoView {
 
     let outdated = watch_for_updates();
     Effect::new(move |_| {
-        // Never in the middle of a check-in, of allowing notifications, of typing or of a setting.
-        let is_typing = is_writing.get() | changes.is_unfinished();
+        // Never in the middle of a check-in, of allowing notifications, of typing or of a setting,
+        // nor while something is only on the phone.
+        let is_changing_set = screen.with(|screen| tracking.is_waiting(screen.as_ref()));
+        let is_unsaved = !backend.unsaved.is_empty();
+        let is_typing = is_writing.get()
+            | changes.is_unfinished()
+            | is_picking.get()
+            | is_changing_set
+            | is_unsaved;
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             reload_by_itself(backend.opening.get_value() == Opening::Told);
         }
@@ -229,7 +289,7 @@ fn Root() -> impl IntoView {
     };
     let page_content = move |page| match page {
         _ if !has_screen.get() => no_screen_view().into_any(),
-        Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
+        Page::Home | Page::Meals | Page::WriteFuel | Page::Workout => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::DeletedFuel => view! { <DeletedFuelList backend /> }.into_any(),
         Page::Settings => view! {
@@ -237,6 +297,9 @@ fn Root() -> impl IntoView {
         }
         .into_any(),
         Page::Times => view! { <Times changes /> }.into_any(),
+        Page::WorkoutPlan => view! { <WorkoutPlan backend picking open_routine /> }.into_any(),
+        Page::Routine => view! { <RoutinePage open_routine picking /> }.into_any(),
+        Page::RoutineExercise => view! { <RoutineExercisePage open_routine /> }.into_any(),
     };
     let page_trouble_view = move || {
         let trouble = shown_trouble.get().is_some();
@@ -248,15 +311,28 @@ fn Root() -> impl IntoView {
         None => was_new.copied().unwrap_or(true),
     });
     let page_title = move |page| {
-        Signal::derive(move || match page {
-            // No page lies over the home then.
-            Page::Home | Page::Meals => t_string!(i18n, app_name),
-            Page::Settings => t_string!(i18n, settings.title),
-            Page::Fuel => t_string!(i18n, fuel.title),
-            Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
-            Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
-            Page::WriteFuel => t_string!(i18n, fuel.edit_title),
-            Page::Times => t_string!(i18n, times.title),
+        Signal::derive(move || {
+            let title = match page {
+                // No page lies over the home then.
+                Page::Home | Page::Meals => t_string!(i18n, app_name),
+                Page::Settings => t_string!(i18n, settings.title),
+                Page::Fuel => t_string!(i18n, fuel.title),
+                Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
+                Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
+                Page::WriteFuel => t_string!(i18n, fuel.edit_title),
+                Page::Times => t_string!(i18n, times.title),
+                Page::Workout => t_string!(i18n, workout.title),
+                Page::WorkoutPlan => t_string!(i18n, workout_plan.title),
+                Page::Routine => return open_routine.name(),
+                Page::RoutineExercise => return open_routine.exercise_name(i18n),
+            };
+            title.to_owned()
+        })
+    };
+    let page_action = move |page| {
+        (page == Page::Routine).then(|| {
+            view! { <Show when=move || has_screen.get()><EditRoutine open_routine /></Show> }
+                .into_any()
         })
     };
     let page_view = move |page, is_covered| {
@@ -270,6 +346,24 @@ fn Root() -> impl IntoView {
                     retry
                     trouble=page_trouble_view
                     drafts
+                    backend
+                    pages
+                />
+            }
+            .into_any();
+        }
+        if page == Page::Workout {
+            return view! {
+                <WorkoutPage
+                    time
+                    is_covered
+                    has_screen
+                    retry
+                    trouble=page_trouble_view
+                    no_screen=no_screen_view
+                    tracking
+                    wants_whole
+                    is_whole_open
                     backend
                     pages
                 />
@@ -293,8 +387,9 @@ fn Root() -> impl IntoView {
         <StatusBar edge sky is_covered />
         <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
-            <PageFrame pages title=page_title view=page_view />
+            <PageFrame pages is_below_sheet title=page_title action=page_action view=page_view />
         </Show>
+        <RoutinePicker picking is_open=is_picking backend retry />
     }
 }
 
@@ -316,6 +411,14 @@ pub struct Backend {
     was_left: StoredValue<bool>,
     /// Set it before loading, whenever the owner opened the app or came back to it.
     opening: StoredValue<Opening>,
+    /// What was tracked and isn't saved. The `screen` has it all the same.
+    unsaved: Unsaved,
+    /// Whether that is on its way. It keeps nothing else from running.
+    is_saving_tracked: StoredValue<bool>,
+    /// How many requests there were that change what is shown.
+    asked: StoredValue<u32>,
+    /// Whether the one that runs may answer with a screen from before something was saved.
+    may_be_old: StoredValue<bool>,
 }
 
 /// Whether the backend knows that the owner opened the app. What the app loads by itself must
@@ -331,8 +434,10 @@ enum Opening {
 
 impl Backend {
     fn new() -> Self {
+        let unsaved = Unsaved::new();
         Self {
-            screen: RwSignal::new(None),
+            // A Workout goes on at once, also without a signal.
+            screen: RwSignal::new(unsaved.last_screen()),
             problem: RwSignal::new(None),
             busy: RwSignal::new(false),
             celebration: RwSignal::new(None),
@@ -340,6 +445,10 @@ impl Backend {
             unsure: StoredValue::new(None),
             was_left: StoredValue::new(false),
             opening: StoredValue::new(Opening::Told),
+            unsaved,
+            is_saving_tracked: StoredValue::new(false),
+            asked: StoredValue::new(0),
+            may_be_old: StoredValue::new(false),
         }
     }
 
@@ -354,6 +463,7 @@ impl Backend {
             return;
         }
         self.busy.set(true);
+        self.asked.update_value(|asked| *asked += 1);
         if action.is_some() {
             self.was_left.set_value(false);
         }
@@ -374,7 +484,69 @@ impl Backend {
             }
             self.show(answer, action.map(|action| (action, asked)));
             self.busy.set(false);
+            if self.may_be_old.try_update_value(std::mem::take) == Some(true) {
+                self.ask(None);
+            }
+            // What was tracked meanwhile.
+            self.save_tracked();
         });
+    }
+
+    /// Shows and keeps what the owner tracked, and saves it as soon as that works.
+    pub fn track(self, workout: RunningWorkout) {
+        self.show_workout(&workout);
+        self.unsaved.keep(workout);
+        self.save_tracked();
+    }
+
+    /// The same Workout with something newer in it, or at another exercise.
+    pub fn show_workout(self, workout: &RunningWorkout) {
+        self.screen.update(|screen| {
+            if let Some(screen) = screen {
+                screen.go_on_with_workout(workout, false, &now());
+            }
+        });
+    }
+
+    /// Sends what isn't saved. If that fails, nobody needs to hear of it: it is kept, and whoever
+    /// calls this next tries again.
+    fn save_tracked(self) {
+        let Some(workout) = self.unsaved.next() else {
+            return;
+        };
+        if self.is_saving_tracked.get_value() {
+            return;
+        }
+        self.is_saving_tracked.set_value(true);
+        let asked = self.asked.get_value();
+        spawn_local(async move {
+            let answer = send_action(&Action::SaveWorkout(workout.clone())).await;
+            self.is_saving_tracked.set_value(false);
+            let Ok(fresh) = answer else {
+                return;
+            };
+            self.unsaved.settle(&workout);
+            // Nobody knows which of two answers is newer.
+            if self.busy.get_untracked() {
+                self.may_be_old.set_value(true);
+            } else if self.asked.get_value() != asked || !fresh.is_for(&now()) {
+                self.ask(None);
+            } else {
+                self.show(Ok(fresh), None);
+            }
+            self.save_tracked();
+        });
+    }
+
+    /// Sends `action`. Nothing that was tracked may come after the end of its Workout.
+    async fn send(self, action: &Action) -> Result<Screen, ApiError> {
+        if let Action::FinishWorkout { .. } = action {
+            while let Some(workout) = self.unsaved.next() {
+                send_action(&Action::SaveWorkout(workout.clone())).await?;
+                self.unsaved.settle(&workout);
+            }
+        }
+        send_action(action).await
     }
 
     async fn load(self) -> Result<Screen, ApiError> {
@@ -397,19 +569,26 @@ impl Backend {
     }
 
     /// When saving fails, only the answer may have got lost. So the old screen goes, and
-    /// a new one is loaded to find out.
+    /// a new one is loaded to find out. Only what ends a Workout leaves it: there is often no
+    /// signal at a gym, and then the Workout goes on.
     async fn save(self, action: Action, asked: &Zoned) -> Result<Screen, ApiError> {
-        match send_action(&action).await {
+        match self.send(&action).await {
             Err(ApiError::Offline | ApiError::Failed) => {
+                let ends_workout = matches!(
+                    action,
+                    Action::FinishWorkout { .. } | Action::DiscardWorkout { .. }
+                );
                 self.unsure.set_value(Some((action, asked.clone())));
-                self.drop_screen();
-                self.problem.set(None);
+                if !ends_workout {
+                    self.drop_screen();
+                    self.problem.set(None);
+                }
                 self.load().await
             }
             Ok(screen) => {
                 // Whoever does something uses the app too.
                 self.opening_was_told();
-                if screen.is_too_late(&action) {
+                if screen.is_too_late(&action) || screen.is_overtaken(&action) {
                     self.unsure.set_value(Some((action, asked.clone())));
                 }
                 Ok(screen)
@@ -421,7 +600,7 @@ impl Backend {
     /// `taken` is the action that this is the answer to, if any, and when it was taken.
     fn show(self, answer: Result<Screen, ApiError>, taken: Option<(Action, Zoned)>) {
         match answer {
-            Ok(fresh) => {
+            Ok(mut fresh) => {
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
                 // Whoever left doesn't come back for a celebration.
                 let settled = unsure.as_ref().or(taken.as_ref());
@@ -433,21 +612,52 @@ impl Backend {
                     Some((action @ Action::UndoBottle { .. }, at)) if !fresh.lacks(action, at) => {
                         self.bottle_response.set(None);
                     }
+                    Some((action @ Action::DiscardWorkout { id, .. }, at))
+                        if !fresh.lacks(action, at) =>
+                    {
+                        self.unsaved.forget(*id);
+                    }
                     _ => {}
                 }
                 let settled = settled.filter(|_| !self.was_left.get_value());
-                self.celebration
-                    .set(settled.and_then(|(action, at)| fresh.celebration(action, at, &now())));
+                // One that waits for a page to go stays, unless the owner left.
+                if settled.is_some() || self.was_left.get_value() {
+                    let celebration =
+                        settled.and_then(|(action, at)| fresh.celebration(action, at, &now()));
+                    self.celebration.set(celebration);
+                }
                 self.problem.set(match unsure {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
+                    Some((action, _)) if fresh.is_overtaken(&action) => Some(Problem::Overtaken),
                     Some((action, at)) if fresh.lacks(&action, &at) => Some(Problem::NotSaved),
                     _ => None,
                 });
-                self.screen.set(Some(fresh));
+                self.screen.update(|screen| {
+                    let shown = screen.as_ref().and_then(|it| it.workout(&now()));
+                    self.unsaved.complete(&mut fresh, shown);
+                    *screen = Some(fresh);
+                });
             }
             Err(error) => {
-                self.drop_screen();
-                self.problem.set(Some(Problem::NoScreen(error)));
+                let trains = |screen: &Screen| screen.workout(&now()).is_some();
+                let shown = self.screen.get_untracked().filter(trains);
+                let last = shown.or_else(|| self.unsaved.last_screen());
+                let last = last.filter(|_| error != ApiError::SignedOut);
+                let Some(last) = last else {
+                    forget_screen();
+                    self.drop_screen();
+                    self.problem.set(Some(Problem::NoScreen(error)));
+                    return;
+                };
+                // The Workout goes on as if nothing were wrong.
+                self.screen.set(Some(last));
+                let unsure = self.unsure.try_update_value(Option::take).flatten();
+                self.problem.set(match unsure {
+                    Some((Action::FinishWorkout { .. }, _)) if error == ApiError::Offline => {
+                        Some(Problem::CannotFinish)
+                    }
+                    unsure => unsure.map(|_| Problem::NotSaved),
+                });
             }
         }
     }

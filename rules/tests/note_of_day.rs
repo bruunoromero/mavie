@@ -5,7 +5,7 @@ use crate::common;
 use common::{Mavie, SAO_PAULO, with_notes, write_fuel};
 use jiff::{ToSpan, civil::date};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, RestoreFuel, SetOff, WriteFuel},
+    Action::{CheckIn, DeleteFuel, RestoreFuel, WriteFuel},
     Fuel, FuelDraft, FuelId,
     Habit::Movement,
     Screen,
@@ -59,22 +59,6 @@ fn the_only_note_is_there_every_day() {
     for day in days(5) {
         assert_eq!(shown(&mavie, &day).as_deref(), Some("Subir a serra"));
     }
-}
-
-#[test]
-fn the_first_step_shows_it_and_the_second_does_not() {
-    let mut mavie = with_notes(&["Subir a serra"]);
-    let is_shown = |mavie: &Mavie, at: &str| {
-        let screen = mavie.screen(at);
-        screen.note_of_day(&mavie.now(at)).is_some()
-    };
-    assert!(is_shown(&mavie, "2026-12-25 18:50"));
-
-    mavie.owner("2026-12-25 18:50", SetOff);
-    assert!(!is_shown(&mavie, "2026-12-25 18:50"));
-
-    mavie.owner("2026-12-25 19:00", CheckIn(Movement));
-    assert!(is_shown(&mavie, "2026-12-25 19:00"));
 }
 
 #[test]

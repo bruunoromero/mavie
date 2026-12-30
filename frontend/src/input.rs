@@ -21,7 +21,7 @@ const TAP_DRIFT_PX: f64 = 10.;
 const DOUBLE_TAP_PX: f64 = 44.;
 
 /// Fields where typing on the virtual keyboard must not turn on button focus rings.
-const TEXT_FIELDS: &str = "textarea, input:not([type='button']):not([type='submit']):not([type='checkbox']):not([type='radio'])";
+pub const TEXT_FIELDS: &str = "textarea, input:not([type='button']):not([type='submit']):not([type='checkbox']):not([type='radio'])";
 /// Controls where rapid taps or double-tap word selection belong to the control, never zoom.
 const INTERACTIVE_OR_EDITABLE: &str = "button, a, input, textarea, select, label";
 

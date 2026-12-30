@@ -8,8 +8,9 @@ use jiff::{
     civil::{Date, Time},
 };
 use mavie_rules::{
-    Action, Answer, DayKind, Event, FuelDraft, FuelId, MealAnswer, Message, MovementPlace,
-    MovementSlot, Outcome, Push, Screen, Setting, Situation, State, handle, screen,
+    Action, Amount, Answer, DayKind, Event, Exercise, FuelDraft, FuelId, MealAnswer, Message,
+    MovementPlace, MovementSlot, Outcome, Push, Routine, RoutineChange, RoutineExercise, RoutineId,
+    Screen, Setting, Situation, State, TrackedSet, WorkoutExercise, WorkoutId, handle, screen,
 };
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
@@ -33,6 +34,56 @@ pub fn answer(answer: Answer) -> Action {
 
 pub fn pick(slot: MovementSlot) -> Action {
     answer(Answer::Slot(slot))
+}
+
+/// Starts a Workout without a Routine.
+pub fn start(id: u64) -> Action {
+    let id = WorkoutId(id);
+    Action::StartWorkout { id, routine: None }
+}
+
+/// Starts one that follows this Routine.
+pub fn start_with(id: u64, routine: &Routine) -> Action {
+    let id = WorkoutId(id);
+    let routine = Some(routine.clone());
+    Action::StartWorkout { id, routine }
+}
+
+/// A Routine of these, called "1" for the id 1.
+pub fn routine(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
+    let exercises = exercises.iter().cloned();
+    let exercises = exercises.map(|(exercise, amount)| RoutineExercise { exercise, amount });
+    Routine {
+        id: RoutineId(id),
+        name: id.to_string(),
+        exercises: exercises.collect(),
+        is_tiny: false,
+    }
+}
+
+/// Adds it to the Workout Plan.
+pub fn write(after: Routine) -> Action {
+    let before = None;
+    Action::WriteRoutine(RoutineChange { before, after })
+}
+
+/// What is filled in for the set to be done next.
+pub fn next_set(exercise: &WorkoutExercise) -> Option<TrackedSet> {
+    exercise.filled_in(exercise.next_at()?)
+}
+
+/// Finishes one that began on a day such as `2026-12-24`.
+pub fn finish(id: u64, day: &str) -> Action {
+    let day = self::day(day);
+    let id = WorkoutId(id);
+    Action::FinishWorkout { id, day }
+}
+
+/// Discards one, on a phone that knows of nothing tracked in it.
+pub fn discard(id: u64) -> Action {
+    let id = WorkoutId(id);
+    let last_change = Timestamp::UNIX_EPOCH;
+    Action::DiscardWorkout { id, last_change }
 }
 
 /// Writes a new Fuel note.
@@ -155,10 +206,15 @@ impl Mavie {
     /// Has `day` stored as one to pass over, which the owner can't say.
     pub fn pass_over(&mut self, day: &str) {
         let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
-        state["passed_over"]
-            .as_array_mut()
-            .unwrap()
-            .push(day.into());
+        let mut days = state["passed_over"].take();
+        days.as_array_mut().unwrap().push(day.into());
+        self.store("passed_over", days);
+    }
+
+    /// Has this stored as one part of the state, whatever was there.
+    pub fn store(&mut self, part: &str, value: serde_json::Value) {
+        let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
+        state[part] = value;
         self.stored = state.to_string();
         self.state = serde_json::from_str(&self.stored).unwrap();
     }

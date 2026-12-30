@@ -186,6 +186,7 @@ test("the menu fits the smallest iPhone with normal and large text", async ({ ma
     for (const button of await mavie.page.getByRole("button", { name: "Opções da nota" }).all()) {
       await button.tap();
       await mavie.page.clock.fastForward(1_000);
+      await menu(mavie).evaluate((it) => Promise.all(it.getAnimations().map((animation) => animation.finished)));
       for (const name of ["Copiar", "Editar", "Apagar"]) {
         const place = await item(mavie, name).boundingBox();
         expect(place.x).toBeGreaterThanOrEqual(0);

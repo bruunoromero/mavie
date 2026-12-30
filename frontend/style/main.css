@@ -58,15 +58,44 @@
   }
 }
 
-/* How everything to tap answers a finger, and looks while it can't be tapped. Only the main
-   action sinks instead. */
+/* How everything to tap answers a finger, and looks while it can't be tapped. */
 @utility pressable {
   @apply transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
+}
+
+/* What a control is made of that floats above content, and nothing else. It gives no colour to the
+   words and symbols on it, which are `ink` or `tint`. */
+@utility glass {
+  background: var(--color-glass);
+  backdrop-filter: var(--backdrop-glass);
+  box-shadow: var(--shadow-glass);
+
+  @media (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    background: var(--color-sheet);
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+}
+
+/* A row that scrolls sideways, as what is cut off at its end shows. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
+/* Glass for a menu or a confirmation, which stands above the rest for a moment. */
+@utility menu-glass {
+  @apply glass;
+  --color-glass: var(--color-menu);
 }
 
 /* Full-bleed row press feedback for inset-grouped list rows and menus. */
 @utility pressable-row {
   @apply transition-[color,background-color,opacity] duration-press active:bg-row-press disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
+}
+
+/* A row of an inset-grouped list, with room for a control of 44px. */
+@utility list-row {
+  @apply min-h-row px-inset py-2;
 }
 
 /* Leading-inset dividers between rows of an inset-grouped list, flush to the trailing edge. */
@@ -80,10 +109,15 @@
     position: absolute;
     top: 0;
     right: 0;
-    left: 1rem;
+    left: var(--spacing-inset);
     height: 1px;
     background: var(--color-line);
     pointer-events: none;
+  }
+
+  /* A group without a heading of its own stands as clear of the one above as one with a heading. */
+  .grouped-list + .grouped-list {
+    margin-top: 1.25rem;
   }
 
   /* WebKit needs `text-align-last: right` so shorter selected options sit flush to the chevron. */

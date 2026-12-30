@@ -1,5 +1,5 @@
 // A Vacation: turned on in the settings, over by itself or with one tap there or on the home.
-import { FRIDAY, expect, isUpdated, openBeforeUpdate, test } from "./mavie.mjs";
+import { FRIDAY, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const TITLE = "Boas férias!";
 const QUESTION = "Quando a gente se mexe hoje?";
@@ -27,7 +27,7 @@ test("it is turned on in the settings and ended on the home", async ({ mavie }) 
   await mavie.tap("Fechar");
   await mavie.says(TITLE);
   await meetsAgain(mavie, "1º de janeiro");
-  await mavie.offers(["Já voltei", "Já comecei"]);
+  await mavie.offers(["Já voltei", "Começar agora"]);
   await expect(mavie.bottle("0 hoje")).toBeVisible();
 
   await mavie.tap("Já voltei");
@@ -56,6 +56,22 @@ test("the day back is changed and the Vacation ended in the settings", async ({ 
   await expect(field(mavie)).toHaveCount(0);
   await mavie.tap("Fechar");
   await mavie.says(WELCOME);
+});
+
+test("the day that is typed stays when another device changes it", async ({ mavie }) => {
+  await mavie.setUp("2026-12-26 14:00", AWAY);
+  const page = await mavie.open("/settings");
+  await expect(field(mavie)).toHaveValue("2026-12-29");
+  await field(mavie).fill("2027-01-03");
+  await mavie.act({ go_on_vacation: { back: "2026-12-31" } });
+  const loaded = page.waitForResponse("**/api/screen");
+  await show(page, false);
+  await show(page, true);
+  await loaded;
+  await expect(mavie.switch("Em férias")).toHaveAttribute("aria-disabled", "false");
+  await expect(field(mavie)).toHaveValue("2027-01-03");
+  await field(mavie).blur();
+  await expect.poll(() => backOn(mavie)).toBe("2027-01-03");
 });
 
 test("a day that can't be is said, and nothing is saved", async ({ mavie }) => {
@@ -108,7 +124,7 @@ test("a check-in is celebrated on the hill, and its undo leads back to the beach
   await expect(beach).toHaveCount(1);
   await expect(sunglasses).toHaveCount(1);
   await expect(page.locator("main .fill-flower")).toHaveCount(0);
-  await mavie.tap("Já comecei");
+  await mavie.checkIn("Começar agora");
   await expect(flower).toBeVisible();
   await expect(beach).toHaveCount(0);
   await expect(sunglasses).toHaveCount(0);
@@ -155,5 +171,5 @@ test("an Office Day and one without a slot left welcome the owner too", async ({
   await page.reload();
   await mavie.tap("Já voltei");
   await mavie.says(WELCOME);
-  await expect(mavie.main.getByText("Do jeito que der. Começar já vale.", { exact: true })).toBeVisible();
+  await expect(mavie.main.getByText("Do jeito que der. Pouquinho já vale.", { exact: true })).toBeVisible();
 });

@@ -74,7 +74,7 @@ Measured only on a development computer (release build, local `workerd`, the who
 
 ## Updates on the phone
 
-An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded, but not while the note editor is open. What an iPhone reads only when the app is added stays as it was then: the name, the icon, and how the top of the screen looks behind the clock. For those, remove the app and add it again: [`docs/setup.md`](docs/setup.md#add-mavie-again) has the steps. It also loses the permission for notifications until they are allowed again.
+An installed app updates itself: it looks for a new version each time it is opened or resumed, and reloads once it is downloaded, but not while that would interrupt or lose something, such as a note that is being written or a set that isn't saved. What an iPhone reads only when the app is added stays as it was then: the name, the icon, and how the top of the screen looks behind the clock. For those, remove the app and add it again: [`docs/setup.md`](docs/setup.md#add-mavie-again) has the steps. It also loses the permission for notifications until they are allowed again.
 
 The PNG icons in `frontend/icons/` are exported from `icon.svg` there.
 

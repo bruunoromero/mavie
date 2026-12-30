@@ -90,7 +90,7 @@ pub fn Foot(
                     }}
                 </div>
                 <div
-                    class="flex flex-col justify-center rounded-action px-2.5 py-1"
+                    class="flex flex-col justify-center rounded-card px-2.5 py-1"
                     class=("bg-card/65", has_response)
                     class:pointer-events-none=move || !has_response.get()
                 >

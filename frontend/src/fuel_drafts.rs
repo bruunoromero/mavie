@@ -4,7 +4,10 @@
 //! Each draft has its own key, and is read again whenever it is needed, so that two windows
 //! of the app don't undo each other's work.
 
-use crate::storage::storage;
+use crate::{
+    random_id::random_id,
+    storage::{keys, read, remove_same, write},
+};
 use leptos::prelude::*;
 use mavie_rules::{Fuel, FuelDraft, FuelId, Screen};
 
@@ -53,7 +56,7 @@ impl Drafts {
                 None => draft.is_changed(),
             })
         });
-        self.start(unfinished.unwrap_or_else(|| FuelDraft::new(random_id())));
+        self.start(unfinished.unwrap_or_else(|| FuelDraft::new(FuelId(random_id()))));
     }
 
     /// Opens a saved note, with the changes to it that were left unfinished.
@@ -81,8 +84,9 @@ impl Drafts {
     /// Lets the draft replace what is saved now, whatever that is.
     pub fn overrule(self) {
         let anyway = self.open.get_untracked().and_then(|draft| {
-            self.screen
-                .with_untracked(|screen| Some(screen.as_ref()?.overrule_fuel(&draft, random_id())))
+            self.screen.with_untracked(|screen| {
+                Some(screen.as_ref()?.overrule_fuel(&draft, FuelId(random_id())))
+            })
         });
         if let Some(anyway) = anyway {
             self.discard();
@@ -151,7 +155,7 @@ impl Drafts {
         let left = self.open.get_untracked()?;
         self.open.set(None);
         // Another window may have opened another note since.
-        remove(OPEN_KEY, &left.id.0.to_string());
+        remove_same(OPEN_KEY, &left.id.0.to_string());
         Some(left)
     }
 }
@@ -165,11 +169,8 @@ fn draft(id: FuelId) -> Option<FuelDraft> {
 }
 
 fn all() -> Vec<FuelDraft> {
-    let Some(storage) = storage() else {
-        return Vec::new();
-    };
-    let keys = (0..storage.length().unwrap_or(0)).filter_map(|at| storage.key(at).ok()?);
-    keys.filter_map(|key| draft(FuelId(key.strip_prefix(DRAFT_KEY)?.parse().ok()?)))
+    keys()
+        .filter_map(|key| draft(FuelId(key.strip_prefix(DRAFT_KEY)?.parse().ok()?)))
         .collect()
 }
 
@@ -181,30 +182,6 @@ fn keep(draft: &FuelDraft) {
 
 fn forget(draft: &FuelDraft) {
     if let Ok(json) = serde_json::to_string(draft) {
-        remove(&key(draft.id), &json);
+        remove_same(&key(draft.id), &json);
     }
-}
-
-fn read(key: &str) -> Option<String> {
-    storage()?.get_item(key).ok()?
-}
-
-fn write(key: &str, value: &str) {
-    if let Some(storage) = storage() {
-        _ = storage.set_item(key, value);
-    }
-}
-
-/// Removes a value unless another window has written a different one.
-fn remove(key: &str, value: &str) {
-    if read(key).as_deref() == Some(value)
-        && let Some(storage) = storage()
-    {
-        _ = storage.remove_item(key);
-    }
-}
-
-/// Up to 53 bits, which is all that [`FuelId`] may have.
-fn random_id() -> FuelId {
-    FuelId((js_sys::Math::random() * (1_u64 << 53) as f64) as u64)
 }

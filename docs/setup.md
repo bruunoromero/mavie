@@ -230,7 +230,7 @@ From now on, every change merged to `main` goes online by itself.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example, or be on their way with you.
+You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.
@@ -275,7 +275,7 @@ The app updates itself, but the iPhone reads two things only when you add the ap
 - **The icon.** It may keep an old one on the Home Screen.
 - **A clear top.** An app that was added with a version from before Milestone 11 keeps a pale haze over the top of the picture, and a white clock that is hard to read over a light sky.
 
-To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times and settings. Only a note that you are still writing is on the phone alone, so save it first.
+To get both, add Mavie again. It takes about five minutes. What you saved in Mavie stays: notes, times and settings. Only what isn't saved yet is on the phone alone. So first save a note that you are still writing and a **Ficha** that you are still putting together or renaming, and finish a **Treino** that is still running. If you marked sets without a signal, open Mavie with a connection and wait about ten seconds: they are then saved by themselves.
 
 No pushes arrive meanwhile.
 

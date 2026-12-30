@@ -6,6 +6,7 @@ use crate::{
     fuel::{FuelId, Notes},
     has_moved,
     nudge_notes::shorten,
+    tiny_version,
     turns::Turns,
     vacation,
 };
@@ -43,12 +44,14 @@ pub(crate) fn note_in_push(state: &State, today: Date) -> Option<String> {
     state.fuel.text(note(state, today)?).map(shorten)
 }
 
-/// Must come before any change of the notes, or today's could change too. In an Absence nobody
-/// sees the note, so its turn waits for the Weekly Message, or for the owner.
-pub(crate) fn remember_note(state: &mut State, now: &Zoned) {
+/// Keeps the note and the tiny Routine of today. Must come before any change of either, or today's
+/// could change too. In an Absence nobody sees them, so their turn waits for the owner, and that
+/// of the note also for the Weekly Message.
+pub(crate) fn remember(state: &mut State, now: &Zoned) {
     let today = day_of(now);
     if is_due(state, today) && !absence::is_absent(state, today) {
         take_note(state, today);
+        tiny_version::remember(state, today);
     }
 }
 

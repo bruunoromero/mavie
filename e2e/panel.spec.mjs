@@ -1,6 +1,6 @@
 // How the home moves: the panel keeps its height wherever it can, and glides where it can't, with
 // the picture. Everything is measured, also in the middle of a movement.
-import { AFTER_WORK, FRIDAY, LATER, SKIP, SMALLER, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { AFTER_WORK, FRIDAY, LATER, SKIP, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
 const QUESTION = "Bom dia! Quando a gente se mexe hoje?";
 const WIDTHS = [375, 440];
@@ -130,28 +130,30 @@ for (const width of WIDTHS) {
       ["19:00 Depois", "Combinado: às 19:00"],
       ["Mudar o horário", "Qual horário fica melhor?"],
       ["19:00 Depois", "Combinado: às 19:00"],
-      ["Já quero ir", "Me avisa quando chegar."],
-      ["Não dá agora", "Sem problema."],
-      [SMALLER, "10 minutos bastam."],
-      ["Voltar", "Me avisa quando chegar."],
+    ];
+    const stepsOnceItIsTime = [
       ["Não dá agora", "Sem problema."],
       [LATER, "Combinado!"],
       ["Mudar o horário", "Qual horário fica melhor?"],
       ["Deixar como está", "Combinado!"],
-      ["Já posso ir", "Me avisa quando chegar."],
-      ["Não dá agora", "Sem problema."],
-      [SKIP, "Tudo bem, hoje não."],
     ];
-    for (const [tap, title] of steps) {
-      await mavie.tap(tap);
-      await mavie.says(title);
-      await look(title);
-    }
-    await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
-    await mavie.passInApp(`${FRIDAY} 18:50`);
+    const take = async (steps) => {
+      for (const [tap, title] of steps) {
+        await mavie.tap(tap);
+        await mavie.says(title);
+        await look(title);
+      }
+    };
+    await take(steps);
+    await mavie.setUp(`${FRIDAY} 12:50`, { answers: { [FRIDAY]: { slot: "lunch" } } });
+    await mavie.passInApp(`${FRIDAY} 12:50`);
     await page.reload();
     await mavie.says("Está quase na hora!");
     await look("Está quase na hora!");
+    await take(stepsOnceItIsTime);
+    // The Later is over, and it is time again.
+    await mavie.passInApp(`${FRIDAY} 13:21`);
+    await take([["Não dá agora", "Sem problema."], [SKIP, "Tudo bem, hoje não."]]);
   });
 }
 
@@ -172,10 +174,11 @@ test("the panel glides for a Comeback's note, and for a save that failed", async
   await glides(mavie, () => mavie.tap("Hoje é diferente"), "Como é hoje?");
   await glides(mavie, () => mavie.tap("Voltar"), "Que bom te ver!");
   await page.route("**/api/actions", (route) => route.abort());
-  await glides(mavie, () => mavie.tap("Comecei"), "Não consegui salvar.");
+  await mavie.tap("Começar");
+  await glides(mavie, () => mavie.tap("Já me mexi"), "Não consegui salvar.");
 });
 
-test("the meals half-sheet opens over the home without moving the panel beneath", async ({ mavie }) => {
+test("the meals half sheet opens over the home without moving the panel beneath", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 22:00`, { check_ins: [{ habit: "movement", day: FRIDAY }], fuel: notes(1) });
   const page = await mavie.open();
   await expect(mavie.foot).toBeVisible();
@@ -184,7 +187,7 @@ test("the meals half-sheet opens over the home without moving the panel beneath"
   await mavie.tap("Comida hoje? Toca para contar");
   await mavie.says("Você comeu de um jeito que te fez bem hoje?");
   await mavie.tap("Fechar");
-  await mavie.says("Você começou!");
+  await mavie.says("Você se mexeu!");
   await isStill(page);
   expect((await measure(page)).panel).toBeCloseTo(before.panel, 1);
 });
@@ -273,7 +276,7 @@ test("old and new words are never readable together, and only the new ones can b
   for (const step of steps) expect(Math.min(...step), String(step)).toBeLessThan(0.15);
   // Nothing of the old words is left.
   await isStill(page);
-  await mavie.offers([LATER, SMALLER, SKIP]);
+  await mavie.offers([LATER, SKIP]);
   await expect(mavie.button("Voltar")).toBeVisible();
 });
 
@@ -285,30 +288,30 @@ test("Mavie stays in the place and sits down, and only another place fades in", 
   const isMarked = () => places.evaluateAll((all) => all.map((it) => !!it.marked));
   const head = () => page.evaluate(() => document.querySelector("[data-mavie] circle").getBoundingClientRect().top);
   await mavie.says("Está quase na hora!");
-  for (const [tap, title] of [[null, "Está quase na hora!"], ["Tô indo", "Me avisa quando chegar."]]) {
-    if (tap) await mavie.tap(tap);
-    await mavie.says(title);
-    // The old place is gone once the new one is there.
-    await expect(places).toHaveCount(1);
-    if (tap) expect(await isMarked()).toEqual([false]);
-    await mark();
-    await page.waitForTimeout(700);
-    const stood = await head();
-    await mavie.tap("Não dá agora");
-    await mavie.says("Sem problema.");
-    await expect.poll(async () => (await head()) - stood).toBeGreaterThan(10);
-    expect(await isMarked()).toEqual([true]);
-    await mavie.tap("Voltar");
-    await mavie.says(title);
-    expect(await isMarked()).toEqual([true]);
-  }
+  await expect(places).toHaveCount(1);
+  await mark();
+  await page.waitForTimeout(700);
+  const stood = await head();
+  await mavie.tap("Não dá agora");
+  await mavie.says("Sem problema.");
+  await expect.poll(async () => (await head()) - stood).toBeGreaterThan(10);
+  expect(await isMarked()).toEqual([true]);
+  await mavie.tap("Voltar");
+  await mavie.says("Está quase na hora!");
+  expect(await isMarked()).toEqual([true]);
+  await mavie.startWorkout();
+  await mavie.tap("Voltar ao início");
+  await mavie.isHome();
+  // The old place is gone once the new one is there.
+  await expect(places).toHaveCount(1);
+  expect(await isMarked()).toEqual([false]);
 });
 
 test("with reduced motion everything is in its new place at once", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await mavie.says(QUESTION);
+  await mavie.says("Está quase na hora!");
   await page.evaluate(() => {
     window.moves = 0;
     for (const it of ["transitionrun", "animationstart"]) addEventListener(it, () => (window.moves += 1), true);
@@ -318,11 +321,9 @@ test("with reduced motion everything is in its new place at once", async ({ mavi
       if (moved.some((it) => it !== "none") || document.querySelector("[data-leaving]")) window.moves += 1;
     }).observe(document.querySelector("[data-panel]").parentElement);
   });
-  await mavie.tap("19:00 Depois");
-  await mavie.says("Combinado: às 19:00");
-  await mavie.tap("Já quero ir");
-  await mavie.says("Me avisa quando chegar.");
-  await expect(page.locator("main [data-place]")).toHaveCount(1);
+  await mavie.tap("Não dá agora");
+  await mavie.tap(SKIP);
+  await mavie.says("Tudo bem, hoje não.");
   expect(await page.evaluate(() => window.moves)).toBe(0);
 });
 
@@ -391,17 +392,16 @@ test("a check-in, a bottle, their undo and loading again move nothing else", asy
   await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   await mavie.passInApp(`${FRIDAY} 18:50`);
   await page.reload();
-  await mavie.tap("Tô indo");
-  await mavie.says("Me avisa quando chegar.");
+  await mavie.says("Está quase na hora!");
   await isStill(page);
-  const onTheWay = await measure(page);
-  await mavie.tap("Cheguei");
+  const itIsTime = await measure(page);
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
-  await isAsBefore(onTheWay);
+  await isAsBefore(itIsTime);
   await mavie.page.touchscreen.tap(200, 200);
   await mavie.tap("Desfazer");
-  await mavie.says("Me avisa quando chegar.");
-  await isAsBefore(onTheWay);
+  await mavie.says("Está quase na hora!");
+  await isAsBefore(itIsTime);
 });
 
 /** Without the foot, which is gone while there is no screen. The shadow may be in the middle of a hop to another place. */

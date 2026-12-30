@@ -1,7 +1,7 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, Screen, Sky, later,
+    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, RunningWorkout, Screen, Sky, later,
     later::LaterShown, mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
 use jiff::{
@@ -11,8 +11,10 @@ use jiff::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Situation {
-    /// The owner checked in today, which comes before everything else.
-    Started,
+    /// The owner is moving, which comes before everything else.
+    Workout,
+    /// The owner checked in today, which comes before all that follows.
+    Moved,
     /// Until the day back that it names, Mavie only wishes the owner a good vacation. It covers all
     /// that follows, also the night, in which Mavie sleeps.
     Vacation(Date),
@@ -23,20 +25,13 @@ pub enum Situation {
     /// Mavie asks when the owner will move. There is at least one slot left to pick.
     Question,
     /// The Comeback, all day until night, in place of the question and all that follows from it:
-    /// Mavie suggests a Tiny Version.
+    /// Mavie leads with a Tiny Version.
     Comeback,
     /// The owner picked this slot, and until it comes there is nothing to do.
     Planned(MovementSlot),
-    /// The first step of the Launch Sequence, for the slot that the owner picked or the one
-    /// that stands without an answer. It begins with the slot's first Nudge, and also follows a
-    /// Later.
+    /// It is time, for the slot that the owner picked or the one that stands without an answer. It
+    /// begins with the slot's first Nudge, and also follows a Later.
     GetUp(MovementSlot),
-    /// The second step of the Launch Sequence: the owner set off and says when they arrive.
-    /// Mavie stays up for that.
-    OnTheWay,
-    /// It is to be something smaller, and the owner says when they start. It takes the place of
-    /// the second step, and Mavie stays up for it too.
-    Tiny,
     /// Now isn't the moment, and Mavie waits for half an hour.
     Later,
     /// The owner said "not today".
@@ -49,7 +44,7 @@ pub enum Situation {
 impl Situation {
     /// Whether the owner can say there that they can't right now, and what fits better.
     pub fn has_ways_out(self) -> bool {
-        matches!(self, Self::GetUp(_) | Self::OnTheWay)
+        matches!(self, Self::GetUp(_))
     }
 }
 
@@ -59,16 +54,10 @@ impl Screen {
     /// again.
     pub fn situation(&self, now: &Zoned) -> Situation {
         match self.mood(now) {
-            Mood::Happy => Situation::Started,
+            _ if self.workout(now).is_some() => Situation::Workout,
+            Mood::Happy => Situation::Moved,
             Mood::Asleep | Mood::Ready if let Some(back) = self.back_on => {
                 Situation::Vacation(back)
-            }
-            Mood::Asleep | Mood::Ready if self.is_at_second_step() => {
-                if self.is_tiny {
-                    Situation::Tiny
-                } else {
-                    Situation::OnTheWay
-                }
             }
             Mood::Asleep => Situation::Night,
             Mood::Ready if self.is_office_day() => Situation::OfficeDay,
@@ -79,6 +68,8 @@ impl Screen {
     /// How Mavie is doing, now that it is known what the owner said today.
     pub fn mood(&self, now: &Zoned) -> Mood {
         match mood(sky(now), self.checked_in) {
+            // Not even a check-in ends it.
+            _ if self.workout(now).is_some() => Mood::Ready,
             // The slot can be late, and so can nudges after a Later.
             Mood::Asleep if self.is_up_late(now) => Mood::Ready,
             mood => mood,
@@ -98,6 +89,7 @@ impl Screen {
         });
         let moments = of_later.into_iter().flatten().chain(of_offer);
         let moments = moments.chain(of_slots).chain(self.up_until);
+        let moments = moments.chain(self.workout.as_ref().map(RunningWorkout::ends_at));
         let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)
@@ -117,16 +109,14 @@ impl Screen {
         is_waiting && is_ahead && trouble.is_none()
     }
 
-    /// The words of the note to show on the home now, if there is one. On the way, or
-    /// with a Tiny Version, there is one thing to do, and nothing to read. A Comeback leads with
-    /// a note of its own.
+    /// The words of the note to show on the home now, if there is one. A Comeback leads
+    /// with a note of its own.
     pub fn note_of_day(&self, now: &Zoned) -> Option<&str> {
         let situation = self.situation(now);
-        let has_none = matches!(
-            situation,
-            Situation::OnTheWay | Situation::Tiny | Situation::Comeback
-        );
-        self.words_of(self.note_of_day.filter(|_| !has_none))
+        self.words_of(
+            self.note_of_day
+                .filter(|_| situation != Situation::Comeback),
+        )
     }
 
     /// The words of the note that the Comeback leads with, if it stands now and there is one.
@@ -163,12 +153,7 @@ impl Screen {
         days.any(|it| it.day == self.day && it.kind == DayKind::Office)
     }
 
-    /// Whether the owner is on their way, or at a Tiny Version instead.
-    fn is_at_second_step(&self) -> bool {
-        self.set_off && !self.is_office_day() && self.answer != Some(Answer::Skip)
-    }
-
-    /// The Later that the first step goes by, or that it waits for.
+    /// The Later that says when it is time, or that this waits for.
     fn current_later(&self, now: &Zoned) -> Option<LaterShown> {
         let is_over = |it: &LaterShown| it.is_early && it.up_until <= now.timestamp();
         self.later.filter(|it| !is_over(it))
@@ -228,17 +213,17 @@ impl Screen {
         }
     }
 
-    /// Whether the slot of the first step has come. Until then it is almost time. If a Later
-    /// interrupted an early start, the owner wants to go long before the slot.
+    /// Whether the slot has come for which it is time. Until then it is almost time. If a Later
+    /// ended before that, the owner wants to go long before the slot.
     pub fn slot_came(&self, now: &Zoned) -> bool {
         let Situation::GetUp(slot) = self.situation(now) else {
             return false;
         };
-        let started_early = self.current_later(now).is_some_and(|later| {
+        let goes_early = self.current_later(now).is_some_and(|later| {
             let back_at = later.back_at.to_zoned(now.time_zone().clone());
             self.is_ahead(slot, &back_at)
         });
-        started_early || !self.is_ahead(slot, now)
+        goes_early || !self.is_ahead(slot, now)
     }
 
     /// Whether the question is how Mavie and the owner meet in the morning.

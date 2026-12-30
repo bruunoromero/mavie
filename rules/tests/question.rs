@@ -11,7 +11,7 @@ use mavie_rules::{
     DayKind::{Home, Office},
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
-    Situation::{GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started},
+    Situation::{GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped},
 };
 
 // The 25th is a Friday, a Home Day.
@@ -218,7 +218,7 @@ fn a_check_in_wins_over_every_answer_and_leaves_it_as_it_was() {
         }
 
         mavie.owner("2026-12-25 10:00", CheckIn(Movement));
-        assert_eq!(mavie.situation("2026-12-25 10:00"), Started);
+        assert_eq!(mavie.situation("2026-12-25 10:00"), Moved);
 
         mavie.owner("2026-12-25 10:01", UndoCheckIn(Movement));
         assert_eq!(mavie.situation("2026-12-25 10:01"), then);

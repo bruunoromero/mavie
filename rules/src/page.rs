@@ -17,9 +17,17 @@ pub enum Page {
     WriteFuel,
     /// Where the owner sets the times of all pushes, those of the Movement Slots first.
     Times,
+    /// The owner's Workout Plan.
+    WorkoutPlan,
+    /// One of its Routines. The app knows which.
+    Routine,
+    /// The numbers of one exercise in it.
+    RoutineExercise,
     /// The home, where Mavie asks how the owner ate today. [`Screen::meals`] says whether it can
     /// be shown.
     Meals,
+    /// What the owner sees while a Workout runs. Without one it is the home.
+    Workout,
 }
 
 /// What follows the path of a [`Page`] in an address that a tapped push opened. Without it, the
@@ -37,7 +45,11 @@ impl Page {
             Self::DeletedFuel => "/deleted_fuel",
             Self::WriteFuel => "/write_fuel",
             Self::Times => "/times",
+            Self::WorkoutPlan => "/workout_plan",
+            Self::Routine => "/routine",
+            Self::RoutineExercise => "/routine_exercise",
             Self::Meals => "/meals",
+            Self::Workout => "/workout",
         }
     }
 
@@ -49,7 +61,11 @@ impl Page {
             Self::DeletedFuel,
             Self::WriteFuel,
             Self::Times,
+            Self::WorkoutPlan,
+            Self::Routine,
+            Self::RoutineExercise,
             Self::Meals,
+            Self::Workout,
         ];
         let page = pages
             .into_iter()

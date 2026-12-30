@@ -38,11 +38,14 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
             field.set_value(&shown);
         }
     };
-    // Also from another device.
-    Effect::new(move |_| {
-        is_running.track();
+    // Also from another device, but then not over what the owner is typing.
+    Effect::new(move |was_running: Option<bool>| {
+        let is_running = is_running.get();
         day_back.track();
-        reset();
+        if was_running != Some(is_running) || !changes.is_day_open() {
+            reset();
+        }
+        is_running
     });
     on_cleanup(move || changes.set_day_open(false));
 
@@ -131,7 +134,7 @@ pub fn Vacation(backend: Backend, changes: Changes) -> impl IntoView {
                             aria-label=label
                             min=limit(|days| days.start())
                             max=limit(|days| days.end())
-                            prop:value=shown
+                            prop:value=untrack(shown)
                             on:input=on_input
                             on:blur=leave
                         />

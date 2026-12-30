@@ -24,8 +24,13 @@ pub struct Celebrations {
 }
 
 impl Celebrations {
-    /// Plays what comes up in `next`, and takes it out.
-    pub fn new(next: RwSignal<Option<Celebration>>, is_covered: Memo<bool>) -> Self {
+    /// Plays what comes up in `next`, and takes it out. It waits for as long as `is_finishing`,
+    /// when what covers the scene is about to go by itself.
+    pub fn new(
+        next: RwSignal<Option<Celebration>>,
+        is_covered: Memo<bool>,
+        is_finishing: Memo<bool>,
+    ) -> Self {
         let (playing, set_playing) = signal(None);
         let celebrations = Self {
             is_covered,
@@ -36,7 +41,7 @@ impl Celebrations {
             ended_by_touch: StoredValue::new(false),
         };
         Effect::new(move |_| {
-            if let Some(celebration) = next.get() {
+            if let Some(celebration) = next.get().filter(|_| !is_finishing.get()) {
                 next.set(None);
                 celebrations.play(celebration);
             }
@@ -113,6 +118,7 @@ pub fn Shower(celebration: Celebration) -> impl IntoView {
     };
     view! {
         <div
+            data-celebration=""
             class="pointer-events-none @container-size absolute inset-0 z-10"
             aria-hidden="true"
         >

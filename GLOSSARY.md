@@ -17,8 +17,20 @@ The **Habit** of moving the body regularly. The gym is one way to do it, not the
 _Avoid_: Gym, workout, exercise (as the name of the habit)
 
 **Check-in**:
-The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on starting, not on finishing, for Water it is a **Bottle**, and for Meals the answer to the **Meal Question**. Where nothing else is said, a Check-in is one for **Movement**.
+The owner's own one-tap statement that they did something for a **Habit**. For **Movement** it is made on finishing a **Workout**, or afterwards for moving that the app wasn't there for. For Water it is a **Bottle**, and for Meals the answer to the **Meal Question**. Where nothing else is said, a Check-in is one for **Movement**.
 _Avoid_: Log, entry, tracking
+
+**Workout**:
+One thing the owner did for **Movement** from start to finish, with what they tracked along the way, if anything. Finishing it is the **Check-in**, however little was done or tracked. It starts from a **Routine**, or from none, and then there is nothing to track. One that the owner forgot to finish ends by itself, and is a Check-in if anything was tracked. The app calls it "Treino".
+_Avoid_: Training, activity, session
+
+**Workout Plan**:
+All **Routines** of the owner. It has no weekdays, so nothing in it can be missed. The app calls it "Plano de treino".
+_Avoid_: Program, schedule
+
+**Routine**:
+One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise has sets of repetitions, with or without weight, sets of seconds, or minutes alone. It never holds a weight: that comes from the last **Workout**. Only the owner changes it, never what they did in a Workout. Mavie suggests the next one in turn, apart from those marked as a **Tiny Version**, and the owner can pick any. Picking one is enough to move the turn on. The app calls it "Ficha".
+_Avoid_: Template, workout (for the list), training day
 
 **Bottle**:
 The water that the owner's bottle holds, which they say with one tap that they drank. It is 890 ml, and two a day are the target, unless the owner changes either; more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
@@ -32,8 +44,12 @@ _Avoid_: Late, missed, deficit
 The short, happy moment that follows a **Check-in** for **Movement**, in another way each time. Undoing one stays quiet.
 _Avoid_: Reward, confetti, animation
 
+**Suggestion**:
+What Mavie leads with when the owner is about to start a **Workout**: the next **Routine**, or in a **Comeback** a **Tiny Version**. The owner asked to start, so it is no **Proposal**, and they can start with anything else.
+_Avoid_: Recommendation, today's workout
+
 **Nudge**:
-A prompt to act on a **Habit** now. It stays open until the owner does it, shrinks it to a **Tiny Version**, or makes a **Conscious Skip**. One for Water is different: it comes only while the owner is **Behind**, and nothing follows it up.
+A prompt to act on a **Habit** now. It stays open until the owner does it or makes a **Conscious Skip**, and none for **Movement** comes during a **Workout**. One for Water is different: it comes only while the owner is **Behind**, and nothing follows it up.
 _Avoid_: Reminder, alert, notification
 
 **Wording**:
@@ -41,7 +57,7 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**. For **Movement** Mavie suggests it in one sentence, with nothing to choose: ten minutes, on the treadmill with an episode if that is ticked. It names only the **Movement Places**. It counts as a full success, and nobody asks or remembers what it was.
+A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns. The first is there from the start: ten minutes on the treadmill. Without one that fits the **Movement Places**, it is ten minutes in one sentence. It counts as a full success, and tracks nothing unless the owner wants to.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
@@ -69,7 +85,7 @@ The rough part of a **Home Day** the owner picks that morning for **Movement**: 
 _Avoid_: Schedule, appointment, workout time
 
 **Different Day**:
-What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already started. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
+What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already moved. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
 _Avoid_: Exception, special day, more options
 
 **Movement Place**:
@@ -79,14 +95,6 @@ _Avoid_: Place (alone), location, venue
 **Usual Slot**:
 The **Movement Slot** the owner picked on most days, or after work until they picked one. It stands when Mavie's question gets no answer.
 _Avoid_: Default slot, silent slot, fallback
-
-**Launch Sequence**:
-The two tiny steps that carry the owner from what they are absorbed in to actually moving, shown one at a time: get up, then say when they arrive. A **Tiny Version** can take the place of the second.
-_Avoid_: Checklist, routine, warm-up
-
-**Setting Off**:
-The owner's one tap that they are on their way. It leads to the second step of the **Launch Sequence**, also before its time, and is not a **Check-in**.
-_Avoid_: Start, departure, leaving
 
 **Later**:
 The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** still to come wait until then. Mavie never asks why, and it is not a **Conscious Skip**.
@@ -105,19 +113,15 @@ The one **Fuel** note the home shows today. It is another one tomorrow when ther
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
-Something small that Mavie suggests by themselves on a calm home. The only one is that of the **Target Review**. There is at most one a day, never by a push, and no answer is fine too.
-_Avoid_: Suggestion, tip, offer (as its name)
+Something small that Mavie suggests by themselves on a calm home. There are two: that of the **Target Review**, and once ever that of making a **Workout Plan**, while there is no **Routine** but those marked as a **Tiny Version**. There is at most one a day, never by a push, and no answer is fine too.
+_Avoid_: Suggestion (which leads a **Workout**), tip, offer (as its name)
 
 **Target Review**:
 The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
 _Avoid_: Assessment, evaluation, progress
 
-**Company**:
-Something to enjoy along the way, such as music, an episode, a podcast or an audiobook. Mavie names one in a single line once the owner is on their way, another one each day, and only what fits the **Movement Places**. There is nothing to answer, and Mavie never asks what the owner likes, or whether they did it.
-_Avoid_: Theme, motivation, reward, challenge
-
 **Comeback**:
-What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**. It takes the place of the question on each **Home Day** until a **Check-in**.
+What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**, which then comes before the next **Routine**. It takes the place of the question on each **Home Day** until a **Check-in**.
 _Avoid_: Restart, reset, penalty
 
 **Absence**:

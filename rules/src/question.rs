@@ -1,7 +1,10 @@
 //! "Moving today? When?", which Mavie asks on every Home Day, and what the owner answered.
 
-use crate::{SlotTimes, on_day};
-use jiff::civil::{Date, DateTime};
+use crate::{SlotTimes, State, day_of, on_day, unanswered_slot};
+use jiff::{
+    Zoned,
+    civil::{Date, DateTime},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -33,9 +36,21 @@ pub enum Answer {
 #[serde(transparent)]
 pub(crate) struct Answers(BTreeMap<Date, Answer>);
 
+/// A skip or another slot ends a Later, but not the slot that the day already
+/// goes by.
+pub(crate) fn answer(state: &mut State, answer: Answer, now: &Zoned) {
+    let today = day_of(now);
+    let standing = || unanswered_slot(state, today).map(Answer::Slot);
+    if state.answers.on(today).or_else(standing) != Some(answer) || answer == Answer::Skip {
+        state.later = None;
+        state.set_aside.forget_laters();
+    }
+    state.answers.set(today, answer);
+}
+
 impl Answers {
     /// Also takes a slot that is already past: it was still ahead when the owner tapped it.
-    pub(crate) fn set(&mut self, day: Date, answer: Answer) {
+    fn set(&mut self, day: Date, answer: Answer) {
         self.0.insert(day, answer);
     }
 

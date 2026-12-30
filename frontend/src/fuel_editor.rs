@@ -1,11 +1,12 @@
 //! Where the owner writes a note.
 
 use crate::{
-    action_sheet::{ActionSheet, ActionSheetButton},
     app::Backend,
-    components::{Icon, IconButton, MainAction, QuietAction},
+    components::{BarButton, Icon, IconButton, MainAction, QuietAction},
+    confirmation::{Confirmation, ConfirmationButton},
     fuel_drafts::Drafts,
     i18n::*,
+    input::TEXT_FIELDS,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
     page_gestures::PageGestures,
     pages::Pages,
@@ -39,7 +40,7 @@ pub fn edit(fuel: &Fuel, drafts: Drafts, pages: Pages) {
 /// while the screen is loaded again.
 #[component]
 pub fn FuelEditor(
-    title: Signal<&'static str>,
+    title: Signal<String>,
     is_covered: Memo<bool>,
     has_screen: Memo<bool>,
     retry: Callback<()>,
@@ -70,6 +71,7 @@ pub fn FuelEditor(
     });
 
     let confirm_discard = RwSignal::new(false);
+    let cancel_button = NodeRef::<html::Button>::new();
     Effect::new(move |_| {
         if is_covered.get() {
             confirm_discard.set(false);
@@ -124,42 +126,44 @@ pub fn FuelEditor(
         }
     });
 
-    let save_class = move || {
+    // Only while it waits does it dim after a moment.
+    let save_class = Signal::derive(move || {
         if busy.get() {
-            "pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint disabled:opacity-40"
+            "shrink-0 font-semibold text-tint"
         } else {
-            "min-h-11.5 min-w-11 shrink-0 px-1.5 text-right font-semibold text-tint transition duration-press active:opacity-60 disabled:opacity-40"
+            "shrink-0 font-semibold text-tint disabled:delay-0!"
         }
-    };
+    });
 
     view! {
-        <PageHeader class="flex items-center gap-1 px-3 pt-1 pb-1.5">
-            <button
-                class="pressable min-h-11.5 min-w-11 shrink-0 px-1.5 text-left font-medium"
+        // Large text leaves no room for the title between the buttons, so it goes below them.
+        <PageHeader class="flex items-center justify-between gap-2 px-5 @max-[19rem]:flex-wrap @max-[19rem]:px-4">
+            <BarButton
                 disabled=busy
-                on:click=cancel
-            >
-                {t_string!(i18n, fuel.cancel)}
-            </button>
+                on_tap=cancel
+                label=t_string!(i18n, fuel.cancel)
+                {..}
+                node_ref=cancel_button
+            />
             <h1
                 id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
-                class="min-w-0 flex-1 text-center text-lead font-semibold wrap-anywhere hyphens-auto"
+                class="min-w-0 flex-1 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:order-last @max-[19rem]:basis-full"
             >
                 {title}
             </h1>
             // Prevent mousedown from stealing focus from `#fuel` when a save fails.
-            <button
+            <BarButton
+                label=t_string!(i18n, fuel.save)
                 class=save_class
                 disabled=Signal::derive(cannot_save)
+                on_tap=save
                 on:mousedown=move |event| event.prevent_default()
-                on:click=save
-            >
-                {t_string!(i18n, fuel.save)}
-            </button>
-            // What pulling the page down does, for VoiceOver and the keyboard.
+            />
+            // What pulling the page down does, for VoiceOver and the keyboard. With large text
+            // there is only room below the bar, where it moves nothing.
             <IconButton
                 attr:data-unseen="true"
-                class="shrink-0 not-focus-visible:sr-only"
+                class="glass not-focus-visible:sr-only @max-[19rem]:absolute @max-[19rem]:top-full @max-[19rem]:right-4"
                 icon=Icon::Close
                 label=t_string!(i18n, close)
                 on_tap=move |_| gestures.close_all()
@@ -213,22 +217,23 @@ pub fn FuelEditor(
                 </div>
             </Show>
         </PageBody>
-        <ActionSheet
+        <Confirmation
             open=confirm_discard
+            source=cancel_button
             title=t_string!(i18n, fuel.discard)
-            cancel_label=t_string!(i18n, fuel.keep_editing)
-            on_cancel=keep_editing
+            go_on_label=t_string!(i18n, fuel.keep_editing)
+            on_go_on=keep_editing
         >
-            <ActionSheetButton
+            <ConfirmationButton
                 label=t_string!(i18n, fuel.discard_action)
                 is_destructive=true
                 on_tap=discard
             />
-            <ActionSheetButton
+            <ConfirmationButton
                 label=t_string!(i18n, fuel.keep_draft)
                 on_tap=keep_draft
             />
-        </ActionSheet>
+        </Confirmation>
     }
 }
 
@@ -263,4 +268,13 @@ pub fn focus(field: &HtmlElement) {
     let options = FocusOptions::new();
     options.set_prevent_scroll(true);
     _ = field.focus_with_options(&options);
+}
+
+/// For a frame after a tap, which may come late: by then the owner may be in a field already, and
+/// what they type would go nowhere.
+pub fn focus_unless_typing(button: &HtmlElement) {
+    let active = document().active_element();
+    if !active.is_some_and(|it| it.matches(TEXT_FIELDS).unwrap_or(false)) {
+        focus(button);
+    }
 }

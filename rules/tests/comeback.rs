@@ -12,7 +12,7 @@ use mavie_rules::{
     FuelId,
     Habit::Movement,
     Message, Page,
-    Situation::{Comeback, Night, OfficeDay, Question, Skipped, Started},
+    Situation::{Comeback, Moved, Night, OfficeDay, Question, Skipped},
 };
 
 // Three Home Days, from Friday the 25th to Sunday the 27th. The 28th is an Office Day and the
@@ -107,7 +107,7 @@ fn it_returns_on_each_home_day_until_a_check_in() {
     assert_eq!(mavie.situation("2027-01-01 09:00"), Comeback);
 
     mavie.owner("2027-01-01 09:00", CheckIn(Movement));
-    assert_eq!(mavie.situation("2027-01-01 09:00"), Started);
+    assert_eq!(mavie.situation("2027-01-01 09:00"), Moved);
     mavie.owner("2027-01-01 09:01", UndoCheckIn(Movement));
     assert_eq!(mavie.situation("2027-01-01 09:01"), Comeback);
     mavie.owner("2027-01-01 09:02", CheckIn(Movement));

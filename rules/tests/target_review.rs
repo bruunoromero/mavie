@@ -5,7 +5,7 @@ use crate::common;
 use common::{Mavie, TOKYO, answer, go_until, pick, set_day};
 use jiff::ToSpan;
 use mavie_rules::{
-    Action::{self, CheckIn, EndVacation, Later, SetOff, Shrink, UndoCheckIn},
+    Action::{self, CheckIn, EndVacation, Later, UndoCheckIn},
     Answer::Skip,
     DayKind::Office,
     Event::{AlarmFired, AppOpened},
@@ -275,13 +275,11 @@ fn it_needs_a_calm_home_and_the_owner() {
         mavie.event(&at, AppOpened);
         proposed(&mavie, &at)
     };
-    let busy: [(&str, &[Action]); 7] = [
+    let busy: [(&str, &[Action]); 5] = [
         ("04:30", &[]),
         ("18:45", &[]),
         ("20:00", &[]),
         ("20:01", &[CheckIn(Movement)]),
-        ("12:00", &[SetOff]),
-        ("12:00", &[Shrink]),
         ("12:00", &[Later]),
     ];
     for (time, actions) in busy {

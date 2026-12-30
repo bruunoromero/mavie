@@ -11,14 +11,14 @@ mod celebration;
 mod chance;
 mod clock;
 mod comeback;
-mod company;
+mod counted;
 mod days;
 mod different_day;
+mod exercise;
 mod fuel;
 mod giving_way;
 mod in_bloom;
 mod later;
-mod launch_sequence;
 mod meal_push;
 mod meals;
 mod morning_push;
@@ -27,11 +27,13 @@ mod movement_place;
 mod note_of_day;
 mod nudge_notes;
 mod nudges;
+mod own_exercises;
 mod page;
 mod proposal;
 mod push;
 mod push_permission;
 mod question;
+mod routine;
 mod screen;
 mod settings;
 mod situation;
@@ -44,7 +46,9 @@ mod turns;
 mod vacation;
 mod water;
 mod water_nudges;
+mod weight;
 mod wordings;
+mod workout;
 
 use absence::Absences;
 pub use celebration::Celebration;
@@ -52,19 +56,18 @@ pub use clock::Silence;
 pub use clock::day_of;
 use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
-pub use company::Company;
+pub use counted::Undo;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
-pub use different_day::DifferentDay;
+pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
 use jiff::{
-    Timestamp, Zoned,
+    Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime},
 };
 use later::Later;
-use launch_sequence::SetOff;
 use meal_push::MealPush;
 use meals::Meals;
 pub use meals::{MealAnswer, MealView, WayToMeals};
@@ -74,26 +77,34 @@ pub use movement_place::{MovementPlace, MovementPlaces};
 use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
 use nudges::Nudges;
+use own_exercises::OwnExercises;
+pub use own_exercises::{ExerciseSearch, NewExercise};
 pub use page::{FROM_PUSH, Page};
 pub use proposal::Proposal;
-use proposal::Proposed;
+use proposal::{PlanProposal, Proposed};
 pub use push::{Message, Push};
 pub use push_permission::{Permission, PushInvitation, PushRepair, PushTrouble};
 use question::Answers;
 pub use question::{Answer, MovementSlot};
+use routine::WorkoutPlan;
+pub use routine::{Routine, RoutineChange, RoutineDraft, RoutineExercise, RoutineId};
 pub use screen::{BOTTLE_UNDO_OFFERED_FOR, Screen, screen};
 use serde::{Deserialize, Serialize};
 pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
 pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
-pub use tiny_version::TinyVersion;
+use tiny_version::LastTiny;
+pub use tiny_version::TenMinutes;
 use vacation::Vacations;
 pub use water::BottleResponse;
 use water::Bottles;
 use water_nudges::WaterNudges;
 pub use water_nudges::WaterTime;
+pub use weight::{NotAWeight, Weight};
 use wordings::Wordings;
+use workout::Workouts;
+pub use workout::{RunningWorkout, Suggestion, TrackedSet, WorkoutExercise, WorkoutId};
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,9 +117,37 @@ pub enum Habit {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
+    /// Says that the owner moved without the app.
     CheckIn(Habit),
-    /// Takes back today's check-in.
+    /// Takes back what [`Action::CheckIn`] said today. A Workout still makes the day count.
     UndoCheckIn(Habit),
+    /// Takes back one that made its day count, with all that was tracked in it. The app sends what
+    /// [`Screen::undo`] says.
+    UndoWorkout(WorkoutId),
+    /// Starts a Workout, which counts only once it is finished. It changes nothing while another
+    /// one runs.
+    StartWorkout {
+        id: WorkoutId,
+        /// The Routine that it follows, as the owner saw it. Another device may have changed or
+        /// deleted it since.
+        routine: Option<Routine>,
+    },
+    /// Says what was tracked so far in one, which may have ended since. It names all of it and when
+    /// each set was done, so that it can be repeated and be late, and what got lost is made good
+    /// by the next.
+    SaveWorkout(RunningWorkout),
+    /// The check-in for `day`, on which it started.
+    FinishWorkout {
+        id: WorkoutId,
+        day: Date,
+    },
+    /// Leaves nothing of one that runs. The app sends what [`RunningWorkout::discard`] says.
+    DiscardWorkout {
+        id: WorkoutId,
+        /// When something was last tracked in it, as far as the phone knows, whose clock can be
+        /// ahead.
+        last_change: Timestamp,
+    },
     /// Says what one day is, and nothing about the same day of other weeks. It names the
     /// wanted kind instead of switching it, so that a repeated request changes nothing.
     SetDay {
@@ -120,16 +159,8 @@ pub enum Action {
     Answer(Answer),
     /// Takes back today's skip. After "not today", the day has no answer again.
     TakeBackSkip,
-    /// Says that the owner is on their way, which is the second step of the Launch Sequence.
-    /// It also starts the sequence before its time.
-    SetOff,
-    /// Says that it is to be something smaller today: a Tiny Version, which takes the place of the
-    /// second step, and stands and ends as that does.
-    Shrink,
-    /// Takes that back, which leads to the step where the owner was before.
-    TakeBackShrink,
     /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
-    /// wait for half an hour, and the Launch Sequence is then at its first step.
+    /// wait for half an hour, and then it is time.
     Later,
     /// Says how the owner ate today. It does nothing if `day` is over, and it is no check-in for
     /// Movement.
@@ -164,6 +195,17 @@ pub enum Action {
     /// Changes one of the settings from now on. It changes nothing if there is a
     /// [`Settings::conflict`].
     Set(Setting),
+    /// Adds a Routine to the Workout Plan, or changes one that is still as it was before. It
+    /// changes nothing if that would leave it without exercises or without a name.
+    WriteRoutine(RoutineChange),
+    /// Deletes a Routine for good, as long as it is still like this one.
+    DeleteRoutine(Routine),
+    /// Adds an exercise of the owner's own to the list, under the name that they typed. It changes
+    /// nothing if one is called that already, but for accents, capitals and spaces.
+    CreateExercise(String),
+    /// Answers [`Proposal::WorkoutPlan`], whether or not the owner wants to make one now: it only
+    /// ends it.
+    AnswerPlanProposal,
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -198,7 +240,10 @@ pub struct State {
     remembers_since: Option<Date>,
     /// The last day on which the owner used the app in any way, or that of the first event.
     last_used: Option<Date>,
+    /// Only those that the owner made without the app. Finished Workouts count by themselves.
     check_ins: Vec<CheckIn>,
+    workouts: Workouts,
+    deleted_workouts: workout::Deleted,
     settings: Settings,
     home_weekdays_before: HomeWeekdaysBefore,
     days: Days,
@@ -207,7 +252,7 @@ pub struct State {
     /// When the owner last took back "not today", by the phone's clock.
     skip_taken_back: Option<DateTime>,
     answers: Answers,
-    set_off: Option<SetOff>,
+    last_tiny: Option<LastTiny>,
     later: Option<Later>,
     /// What a slot that the owner moved today left behind.
     set_aside: SetAside,
@@ -222,6 +267,8 @@ pub struct State {
     nudge_notes: NudgeNotes,
     comeback_notes: ComebackNotes,
     fuel: Notes,
+    workout_plan: WorkoutPlan,
+    own_exercises: OwnExercises,
     notes_of_days: NotesOfDays,
     bottles: Bottles,
     water_nudges: WaterNudges,
@@ -230,6 +277,7 @@ pub struct State {
     absences: Absences,
     /// On how many days Mavie proposed to move on two days a week.
     days_proposing_two: u8,
+    plan_proposal: PlanProposal,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
@@ -249,15 +297,6 @@ struct CheckIn {
     habit: Habit,
     /// The day it counts for, fixed when made so that travelling can't move it.
     day: Date,
-}
-
-impl CheckIn {
-    fn today(habit: Habit, now: &Zoned) -> Self {
-        Self {
-            habit,
-            day: day_of(now),
-        }
-    }
 }
 
 /// What the caller must do after an event: store the state, send the pushes and
@@ -281,35 +320,36 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     if is_use {
         absence::note_use(&mut state, now);
     }
+    workout::end_forgotten(&mut state, now);
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
-    comeback::remember_note(&mut state, now);
+    comeback::remember(&mut state, now);
     let welcoming = vacation::situation_to_welcome(&state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
-            let check_in = CheckIn::today(habit, now);
-            later::end(&mut state, now);
-            if !state.check_ins.contains(&check_in) {
-                state.check_ins.push(check_in);
-                let celebration = Celebration::draw(now, state.last_celebration);
-                state.last_celebration = Some(celebration);
-            }
+            check_in(&mut state, habit, now);
         }
         Event::Owner(Action::UndoCheckIn(habit)) => {
-            let undone = CheckIn::today(habit, now);
+            let day = day_of(now);
+            let undone = CheckIn { habit, day };
             state.check_ins.retain(|check_in| *check_in != undone);
+        }
+        Event::Owner(Action::UndoWorkout(id)) => workout::undo(&mut state, id, now),
+        Event::Owner(Action::StartWorkout { id, routine }) => {
+            workout::start(&mut state, id, routine, now);
+        }
+        Event::Owner(Action::SaveWorkout(workout)) => workout::save(&mut state, workout, now),
+        Event::Owner(Action::FinishWorkout { id, day }) => {
+            workout::finish(&mut state, id, day, now);
+        }
+        Event::Owner(Action::DiscardWorkout { id, last_change }) => {
+            workout::discard(&mut state, id, last_change, now);
         }
         Event::Owner(Action::SetDay { day, kind }) => {
             days::set(&mut state, day, kind, now);
         }
         Event::Owner(Action::Answer(answer)) => {
-            launch_sequence::answered(&mut state, answer, now);
-            state.answers.set(day_of(now), answer);
-        }
-        Event::Owner(Action::SetOff) => launch_sequence::set_off(&mut state, now),
-        Event::Owner(Action::Shrink) => launch_sequence::shrink(&mut state, now),
-        Event::Owner(Action::TakeBackShrink) => {
-            launch_sequence::take_back_shrink(&mut state, now);
+            question::answer(&mut state, answer, now);
         }
         Event::Owner(Action::Later) => later::start(&mut state, now),
         Event::Owner(Action::TakeBackSkip) => skip::take_back(&mut state, now),
@@ -323,6 +363,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
         Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
+        Event::Owner(Action::WriteRoutine(change)) => state.workout_plan.write(change),
+        Event::Owner(Action::DeleteRoutine(routine)) => state.workout_plan.delete(&routine),
+        Event::Owner(Action::CreateExercise(name)) => state.own_exercises.create(&name),
+        Event::Owner(Action::AnswerPlanProposal) => state.plan_proposal = PlanProposal::Over,
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {
@@ -331,9 +375,10 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             // After those for Movement, which both stay away from.
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
+            let tiny = tiny_version::Named::on(&state, day_of(now));
             for push in &mut pushes {
                 let places = state.settings.movement_places;
-                state.wordings.take_next(push, places);
+                state.wordings.take_next(push, places, tiny);
             }
         }
         Event::PhoneSaved(subscription) => {
@@ -369,6 +414,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         state.nudges.next_wake(),
         state.meal_push.next_wake(),
         state.water_nudges.next_wake(),
+        state.workouts.next_wake(),
     ];
     Outcome {
         next_wake: wakes.into_iter().flatten().min(),
@@ -377,14 +423,29 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     }
 }
 
+/// Changes nothing about a day that counts already.
+fn check_in(state: &mut State, habit: Habit, now: &Zoned) {
+    let day = day_of(now);
+    later::end(state, now);
+    if !has_moved(state, day) {
+        state.check_ins.push(CheckIn { habit, day });
+        celebrate(state, now);
+    }
+}
+
+/// For the first thing that the owner did to make a day count.
+fn celebrate(state: &mut State, now: &Zoned) {
+    let celebration = Celebration::draw(now, state.last_celebration);
+    state.last_celebration = Some(celebration);
+}
+
 /// Whether that day has a check-in for Movement.
 fn has_moved(state: &State, day: Date) -> bool {
-    let habit = Habit::Movement;
-    state.check_ins.contains(&CheckIn { habit, day })
+    !counted::on(state, day).is_empty()
 }
 
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
-/// neither started nor skipped, and neither in a Vacation nor in an Absence.
+/// neither moved nor skipped, and neither in a Vacation nor in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
     days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)
@@ -412,9 +473,7 @@ fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
 
 /// In the week of `day`, from Monday to Sunday, by the days the check-ins count for.
 fn days_moved(state: &State, day: Date) -> usize {
-    let week = |day: Date| (day.iso_week_date().year(), day.iso_week_date().week());
-    let of_day = week(day);
-    // `handle` keeps no more than one check-in for a habit and day.
-    let moved = |made: &&CheckIn| made.habit == Habit::Movement && week(made.day) == of_day;
-    state.check_ins.iter().filter(moved).count()
+    let monday = day.saturating_sub(i64::from(day.weekday().to_monday_zero_offset()).days());
+    let week = (0..7_i64).map(|after| monday.saturating_add(after.days()));
+    week.filter(|day| has_moved(state, *day)).count()
 }

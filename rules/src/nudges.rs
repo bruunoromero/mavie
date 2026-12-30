@@ -4,7 +4,6 @@
 use crate::{
     Answer, Message, MovementSlot, Page, Push, Settings, State, comeback, day_of,
     later::{Later, later_on, slot_on},
-    launch_sequence::{is_at_second_step, is_tiny, set_off_at},
     on_day, timestamp, unanswered_slot, vacation, wants_movement, wordings,
 };
 use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Date, tz::TimeZone};
@@ -18,8 +17,7 @@ pub(crate) const SERIES: usize = 4;
 const WITH_NOTE: [usize; 2] = [1, 3];
 /// Each one is worth sending until the next one's time, but no longer than this.
 pub(crate) const LAST_USEFUL_FOR: SignedDuration = SignedDuration::from_mins(30);
-/// The least time from setting off to the next nudge, and between those after it. Those after
-/// a Later are as far apart.
+/// The time from one nudge after a Later to the next.
 const APART: SignedDuration = SignedDuration::from_mins(10);
 /// How far to look for the next one. The question comes first on every Home Day, and every
 /// event plans anew, so this only matters if that day has none left.
@@ -140,8 +138,7 @@ impl Nudges {
     }
 }
 
-/// When each nudge goes out, in minutes from the start of the slot, as long as the owner
-/// didn't set off.
+/// When each nudge goes out, in minutes from the start of the slot.
 pub(crate) fn from_slot(settings: &Settings) -> [i64; SERIES] {
     [-i64::from(settings.first_nudge), -5, 5, 15]
 }
@@ -201,7 +198,8 @@ pub(crate) fn times_around(state: &State, day: Date, now: &Zoned) -> Vec<Timesta
 }
 
 /// When the first and the last nudge for the slot of `day` have their time, whether or not they
-/// went out. The call at the end of an early Later isn't one of them.
+/// went out, but without those that a Workout keeps away. The call at the end of an early Later
+/// isn't one of them.
 pub(crate) fn calls_for_slot(
     state: &State,
     day: Date,
@@ -209,6 +207,7 @@ pub(crate) fn calls_for_slot(
 ) -> Option<(Timestamp, Timestamp)> {
     let mut series = series(state, day, zone);
     series.retain(|it| matches!(it.nudge.place, Place::InSeries(_)));
+    series.retain(|it| state.workouts.leave_free(it.at));
     Some((series.first()?.at, series.last()?.at))
 }
 
@@ -291,10 +290,10 @@ pub(crate) fn after_sent(state: &State, day: Date, slot: MovementSlot) -> usize 
 }
 
 /// The nudges of `day` that didn't go out and wouldn't come after a later one that did, in
-/// order. Their time can be over.
+/// order. Their time can be over. None comes during a Workout.
 fn left(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
     let mut left = series(state, day, zone);
-    left.retain(|it| !state.nudges.is_over(it.nudge));
+    left.retain(|it| !state.nudges.is_over(it.nudge) && state.workouts.leave_free(it.at));
     left
 }
 
@@ -307,15 +306,6 @@ fn series(state: &State, day: Date, zone: &TimeZone) -> Vec<Planned> {
         Some(later) => after_later(state, day, later, zone),
         None => around_slot(state, day, slot, zone),
     };
-    if let Some(set_off) = set_off_at(state, day) {
-        // Those that were still to come leave time to arrive, and then stay apart.
-        series.retain(|it| it.at > set_off);
-        let mut before = set_off;
-        for it in &mut series {
-            it.at = it.at.max(before + APART);
-            before = it.at;
-        }
-    }
     let silence = state.settings.silence;
     series.retain(|it| !silence.is_at(&it.at.to_zoned(zone.clone())));
     series
@@ -373,12 +363,6 @@ fn message(state: &State, nudge: Nudge) -> Message {
     let sent = &state.nudges.sent;
     let is_first_today = sent.iter().all(|sent| sent.day != nudge.day);
     let later = later_on(state, nudge.day, nudge.slot);
-    if is_tiny(state, nudge.day) {
-        return Message::NudgeTinyVersion;
-    }
-    if is_at_second_step(state, nudge.day) {
-        return Message::NudgeOnTheWay;
-    }
     if comeback::is_due(state, nudge.day) {
         return Message::NudgeComeback;
     }
