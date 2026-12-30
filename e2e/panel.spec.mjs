@@ -290,7 +290,7 @@ test("Mavie stays in the place and sits down, and only another place fades in", 
   await mavie.says("Está quase na hora!");
   await expect(places).toHaveCount(1);
   await mark();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(700); // real time
   const stood = await head();
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema.");

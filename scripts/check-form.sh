@@ -81,3 +81,18 @@ if [ "$pw_pkg" != "$pw_ci" ]; then
   echo "Playwright version in package.json ($pw_pkg) does not match .github/workflows/ci.yml ($pw_ci)." >&2
   exit 1
 fi
+
+echo "== Browser checks don't wait in real time"
+if grep -rn 'waitForTimeout' e2e --include='*.spec.mjs' --include=finger.mjs --include=mavie.mjs | grep -v '// real time$'; then
+  echo "Use page.clock (docs/agents/browser-checks.md), or end the line with \"// real time\" if only that works." >&2
+  exit 1
+fi
+
+echo "== What the documents name is in the code"
+gone=$(grep -ohE '`[A-Z][A-Za-z]+::[a-z_]+[`(]' AGENTS.md DESIGN.md CODING_STANDARDS.md docs/*.md docs/agents/*.md |
+  sed 's/.*:://; s/.$//' | sort -u |
+  while read -r name; do git grep -qw "$name" -- '*.rs' || echo "$name"; done)
+if [ -n "$gone" ]; then
+  echo "Documents name these, but no Rust file has them:" $gone >&2
+  exit 1
+fi
