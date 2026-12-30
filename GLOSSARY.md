@@ -29,7 +29,7 @@ All **Routines** of the owner. It has no weekdays, so nothing in it can be misse
 _Avoid_: Program, schedule
 
 **Routine**:
-One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise is either strength, with sets, repetitions and weight, or timed, with minutes only. Mavie suggests the next one in turn, and the owner can pick another. The app calls it "Ficha".
+One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise is either strength, with sets, repetitions and weight, or timed, with minutes only. It never holds a weight: that comes from the last **Workout**. Only the owner changes it, never what they did in a Workout. Mavie suggests the next one in turn, apart from those marked as a **Tiny Version**, and the owner can pick any. The app calls it "Ficha".
 _Avoid_: Template, workout (for the list), training day
 
 **Bottle**:
@@ -53,7 +53,7 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**. For **Movement** Mavie suggests it in one sentence, with nothing to choose: ten minutes, on the treadmill with an episode if that is ticked. It names only the **Movement Places**. It counts as a full success, and nobody asks or remembers what it was.
+A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns. The first is there from the start: ten minutes on the treadmill. Without one that fits the **Movement Places**, it is ten minutes in one sentence. It counts as a full success, and tracks nothing unless the owner wants to.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
