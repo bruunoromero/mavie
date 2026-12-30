@@ -230,7 +230,7 @@ From now on, every change merged to `main` goes online by itself.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example, or be on their way with you.
+You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example.
 
 9. Close the app completely: swipe it away in the app switcher.
 10. Open it again. You should still be signed in.

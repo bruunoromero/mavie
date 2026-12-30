@@ -291,7 +291,7 @@ impl Settings {
         self.movement_target.is_some()
     }
 
-    /// When the first Nudge of the slot comes, and the Launch Sequence with it.
+    /// When the first Nudge of the slot comes, and so when it is time.
     pub fn nudged_from(&self, slot: MovementSlot) -> Time {
         let before = SignedDuration::from_mins(i64::from(self.first_nudge));
         self.slot_times.of(slot).wrapping_sub(before)

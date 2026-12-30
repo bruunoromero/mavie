@@ -7,7 +7,7 @@ use common::{
 };
 use jiff::{Timestamp, ToSpan, civil::Date};
 use mavie_rules::{
-    Action::{self, AddBottle, CheckIn, EndVacation, Later, SetOff, Shrink, UndoCheckIn},
+    Action::{self, AddBottle, CheckIn, EndVacation, Later, Shrink, UndoCheckIn},
     Answer::Skip,
     BottleResponse::{First, More},
     DayKind::{Home, Office},
@@ -16,7 +16,7 @@ use mavie_rules::{
     InBloom, MealAnswer, Message, Mood,
     MovementSlot::{AfterWork, Lunch},
     Setting,
-    Situation::{self, GetUp, HomeDay, OfficeDay, OnTheWay, Planned, Question, Started, Vacation},
+    Situation::{self, GetUp, HomeDay, OfficeDay, Planned, Question, Started, Vacation},
 };
 
 // The 24th of December is a Thursday, and so an Office Day. Fridays, Saturdays, Sundays and
@@ -414,10 +414,9 @@ fn another_one_can_follow_also_on_the_same_day() {
 #[test]
 fn it_covers_whatever_the_day_was_and_ends_nothing() {
     let office = || set_day("2026-12-25", Office);
-    let days: [(&[Action], Situation); 6] = [
+    let days: [(&[Action], Situation); 5] = [
         (&[], Question),
         (&[pick(AfterWork)], Planned(AfterWork)),
-        (&[SetOff], OnTheWay),
         (&[Shrink], Situation::Tiny),
         (&[Later], Situation::Later),
         (&[answer(Skip)], Situation::Skipped),
@@ -568,7 +567,7 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     assert!(!lacks(&mavie, "2026-12-29 12:00", go_until("2026-12-29")));
 
     // What it covers was saved all the same.
-    for action in [pick(AfterWork), SetOff, Shrink, Later, answer(Skip)] {
+    for action in [pick(AfterWork), Shrink, Later, answer(Skip)] {
         mavie.owner(at, action.clone());
         assert!(!lacks(&mavie, at, action.clone()), "{action:?}");
     }

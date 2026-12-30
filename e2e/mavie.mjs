@@ -21,7 +21,7 @@ export const notes = (count) =>
 /** Friday goes by the slot after work, at 19:00. */
 export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };
 
-/** The ways out of the Launch Sequence, where no phone gets pushes and where one does. */
+/** The ways out once it is time, where no phone gets pushes and where one does. */
 export const LATER = "Mais tarde sem pressa";
 export const LATER_CALLED = "Mais tarde em 30 min";
 export const SMALLER = "Algo menor vale igual";
@@ -218,7 +218,7 @@ class Mavie {
     await this.says("Horários");
   }
 
-  /** From a step of the Launch Sequence to something smaller, with this suggestion. */
+  /** From when it is time to something smaller, with this suggestion. */
   async shrink(suggestion = EPISODE_OR_AT_HOME) {
     await this.tap("Não dá agora");
     await this.tap(SMALLER);

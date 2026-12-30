@@ -66,10 +66,7 @@ test("a walk outside goes from the suggestion to the check-in, with its own pict
   await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("outside") });
   const page = await mavie.open();
   const trail = page.locator("main .fill-trail");
-  await mavie.tap("Tô indo");
-  await mavie.says("Me avisa quando chegar.");
-  await mavie.offers(["Cheguei", "Não dá agora"]);
-  await expect(trail).toHaveCount(1);
+  await expect(trail).toHaveCount(0);
   await mavie.shrink("Na rua, no seu passo.");
   await expect(trail).toHaveCount(1);
   await mavie.tap("Comecei");

@@ -4,7 +4,7 @@ use crate::common;
 
 use common::{Mavie, all_choices, pick, with_notes};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, Later, SetOff, Shrink},
+    Action::{CheckIn, DeleteFuel, Later, Shrink},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
@@ -259,8 +259,8 @@ fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
     in_time.extend(sent(&mut mavie, &["2027-01-05", "2027-01-08"]));
     for day in ["2027-01-09", "2027-01-10"] {
         mavie.owner(&format!("{day} 09:00"), pick(Lunch));
-        let set_off = mavie.owner(&format!("{day} 12:44"), SetOff);
-        let of_day = mavie.alarms_until(&format!("{day} 13:30"), set_off.next_wake);
+        let shrunk = mavie.owner(&format!("{day} 12:44"), Shrink);
+        let of_day = mavie.alarms_until(&format!("{day} 13:30"), shrunk.next_wake);
         in_time.extend(of_day.into_iter().map(|(_, push)| push));
         mavie.owner(&format!("{day} 13:31"), CheckIn(Movement));
     }

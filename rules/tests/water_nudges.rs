@@ -5,7 +5,7 @@ use crate::common;
 
 use common::{Mavie, is_about_water, pick, sent_on, set_day};
 use mavie_rules::{
-    Action::{self, AddBottle, CheckIn, SetOff},
+    Action::{self, AddBottle, CheckIn, Shrink},
     Answer::Skip,
     DayKind::Home,
     Event::{AlarmFired, AppOpened},
@@ -325,15 +325,15 @@ fn close_to_a_nudge_for_movement_it_is_dropped() {
 }
 
 #[test]
-fn while_the_owner_sets_off_it_is_dropped() {
-    let set_off = |at| times(FRIDAY, &[(at, SetOff)]);
-    assert_eq!(set_off("16:30"), ["13:00", "17:00", "21:00"]);
-    assert_eq!(set_off("16:31"), ["13:00", "21:00"]);
-    assert_eq!(set_off("16:59"), ["13:00", "21:00"]);
+fn choosing_something_smaller_long_before_the_slot_leaves_it_alone() {
+    assert_eq!(
+        times(FRIDAY, &[("16:45", Shrink)]),
+        ["13:00", "17:00", "21:00"]
+    );
 }
 
 #[test]
-fn during_the_launch_sequence_it_is_dropped_also_if_nothing_called_for_that() {
+fn around_a_slot_it_is_dropped_also_if_nothing_called_for_that() {
     // At lunch time the day becomes a Home Day, and lunch is picked just as its last call is over.
     let picked = |at| {
         let steps = [

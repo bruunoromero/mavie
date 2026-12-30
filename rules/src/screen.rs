@@ -3,8 +3,8 @@
 use crate::{
     Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
     MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings, State,
-    comeback, day_of, days, days_moved, fuel, later, later::LaterShown, launch_sequence, nudges,
-    proposal, sky::NIGHT_FROM, timestamp, unanswered_slot, vacation, water,
+    comeback, day_of, days, days_moved, fuel, later, later::LaterShown, nudges, proposal,
+    sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -56,11 +56,9 @@ pub struct Screen {
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
     pub(crate) last_nudge: Option<Timestamp>,
-    /// Whether the owner set off today, also while something else matters more.
-    pub(crate) set_off: bool,
-    /// Whether a Tiny Version took the place of the way there.
+    /// Whether it is to be something smaller today, also while something else matters more.
     pub(crate) is_tiny: bool,
-    /// The last Later, for as long as the Launch Sequence goes by it.
+    /// The last Later, for as long as it matters when it is time.
     pub(crate) later: Option<LaterShown>,
     /// Whether today is a Home Day in a Lapse.
     pub(crate) comeback: bool,
@@ -205,7 +203,6 @@ impl Screen {
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
             Action::Answer(answer) => self.answer != Some(*answer),
             Action::TakeBackSkip => self.answer == Some(Answer::Skip),
-            Action::SetOff => !self.set_off || self.is_tiny,
             Action::Shrink => !self.is_tiny,
             // It does nothing after a check-in, which the screen shows.
             Action::TakeBackShrink => self.is_tiny && !self.checked_in,
@@ -255,8 +252,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
-        set_off: launch_sequence::is_at_second_step(state, day_of(now)),
-        is_tiny: launch_sequence::is_tiny(state, day_of(now)),
+        is_tiny: tiny_version::shrunk_at(state, day_of(now)).is_some(),
         later: later::shown(state, gets_pushes, now),
         comeback: comeback::is_due(state, day_of(now)),
         note_of_comeback: comeback::note(state, day_of(now)),

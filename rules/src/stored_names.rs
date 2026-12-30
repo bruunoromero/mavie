@@ -1,13 +1,13 @@
-//! Reads what was stored before Milestones 11 and 12, under the names that things have now.
+//! Reads what was stored before Milestones 11, 12 and 13, under the names that things have now.
 //!
-//! It can go once Milestone 12 was online for two weeks, and no sooner. What is stored only gets
+//! It can go once Milestone 13 was online for two weeks, and no sooner. What is stored only gets
 //! the new names when an event stores it, and loading a screen is none. In an Absence, the only
 //! event may be the push of the Weekly Message.
 //!
 //! With it go the line about it in `skip.rs`, `remote` at [`State`], `serde_json` among the
 //! dependencies of this crate, `rules/tests/stored_before.rs` with its folder and
-//! `stored_before_12.json`, and what `rules/examples/simulate.rs` marks as "before Milestone 11"
-//! and "before Milestone 12".
+//! the files `stored_before_12.json` and `stored_before_13.json`, and what
+//! `rules/examples/simulate.rs` marks as "before Milestone 11", "12" or "13".
 
 use crate::State;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
@@ -64,11 +64,17 @@ fn move_changed(state: &mut Map<String, Value>) {
             .into_iter()
             .for_each(|it| it.push(day.clone()));
     }
-    // There were several Tiny Versions.
-    if let Some(Value::Object(set_off)) = state.get_mut("set_off")
-        && let Some(tiny) = set_off.remove("tiny")
+    // Before Milestone 13 the owner could set off, and a Tiny Version was one way to do that.
+    // Before Milestone 11 there were several.
+    if let Some(set_off) = state.remove("set_off")
+        && (set_off["is_tiny"] == true || set_off["tiny"].is_string())
     {
-        set_off.insert("is_tiny".to_owned(), json!(!tiny.is_null()));
+        state.insert("tiny".to_owned(), set_off);
+    }
+    // Whose turn it was among the wordings of a push that is gone.
+    let own = state.get_mut("wordings").and_then(|it| it.get_mut("own"));
+    if let Some(own) = own.and_then(Value::as_object_mut) {
+        own.remove("nudge_on_the_way");
     }
     // Mavie proposed more than this.
     let is_gone = |proposed: &Value| proposed["proposal"] != "two_days";

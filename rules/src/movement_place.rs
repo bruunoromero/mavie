@@ -1,7 +1,6 @@
 //! Where the owner moves. Mavie only suggests what they can do there. Where Mavie stands in the
 //! picture is something else, and up to the app.
 
-use crate::Screen;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,20 +60,5 @@ impl MovementPlaces {
             MovementPlace::Home => &mut self.home,
             MovementPlace::Outside => &mut self.outside,
         } = is_on;
-    }
-}
-
-impl Screen {
-    /// Where the owner goes when they set off, as far as Mavie knows. The gym stands for the
-    /// treadmill too.
-    pub fn way_leads_to(&self) -> MovementPlace {
-        let places = self.settings.movement_places;
-        if places.gym || places.treadmill {
-            MovementPlace::Gym
-        } else if places.outside {
-            MovementPlace::Outside
-        } else {
-            MovementPlace::Home
-        }
     }
 }

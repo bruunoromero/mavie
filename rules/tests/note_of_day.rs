@@ -5,7 +5,7 @@ use crate::common;
 use common::{Mavie, SAO_PAULO, with_notes, write_fuel};
 use jiff::{ToSpan, civil::date};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, RestoreFuel, SetOff, WriteFuel},
+    Action::{CheckIn, DeleteFuel, RestoreFuel, Shrink, WriteFuel},
     Fuel, FuelDraft, FuelId,
     Habit::Movement,
     Screen,
@@ -62,7 +62,7 @@ fn the_only_note_is_there_every_day() {
 }
 
 #[test]
-fn the_first_step_shows_it_and_the_second_does_not() {
+fn it_is_there_when_it_is_time_but_not_with_something_smaller() {
     let mut mavie = with_notes(&["Subir a serra"]);
     let is_shown = |mavie: &Mavie, at: &str| {
         let screen = mavie.screen(at);
@@ -70,7 +70,7 @@ fn the_first_step_shows_it_and_the_second_does_not() {
     };
     assert!(is_shown(&mavie, "2026-12-25 18:50"));
 
-    mavie.owner("2026-12-25 18:50", SetOff);
+    mavie.owner("2026-12-25 18:50", Shrink);
     assert!(!is_shown(&mavie, "2026-12-25 18:50"));
 
     mavie.owner("2026-12-25 19:00", CheckIn(Movement));

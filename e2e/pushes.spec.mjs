@@ -86,7 +86,7 @@ test("the question comes at 10:30, once, and only without an answer", async ({ m
   expect(pushService.pushes).toEqual([]);
   await mavie.setUp(`${FRIDAY} 10:30`);
   expect(pushService.pushes).toMatchObject([{ ...QUESTION, ttl: expect.any(Number) }]);
-  // Until 18:45, when the Launch Sequence of the Usual Slot begins.
+  // Until 18:45, when the first nudge for the Usual Slot comes.
   expect(pushService.pushes[0].ttl).toBeGreaterThan(8.15 * 3600);
   expect(pushService.pushes[0].ttl).toBeLessThanOrEqual(8.25 * 3600);
   await mavie.setUp(`${FRIDAY} 10:31`);
@@ -122,7 +122,7 @@ test("nudges follow up around the slot, until a check-in", async ({ mavie, pushS
   // Representative nudges have words of their own, and lead to the home.
   for (const [message, title] of [
     ["nudge_first", "Daqui a pouco, a gente vai."],
-    ["nudge_on_the_way", "E aí, chegou?"],
+    ["nudge_tiny_version", "E aí, começou?"],
   ]) {
     await deliver(mavie, { message, opens: "home" });
     await expect.poll(() => shown(mavie)).toContain(title);
@@ -167,7 +167,7 @@ test("each push has other words than the last", async ({ mavie, pushService }) =
   ]);
 });
 
-test("a Later moves the nudges, and a late one still leads to its step", async ({ mavie, pushService }) => {
+test("a Later moves the nudges, and it is still time for whoever taps a late one", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 19:04`, { answers: { [FRIDAY]: { slot: "after_work" } } });
   await openSubscribed(mavie, pushService);
   await mavie.setUp(`${FRIDAY} 19:05`);
@@ -195,8 +195,8 @@ test("a Later moves the nudges, and a late one still leads to its step", async (
   await expect.poll(() => shown(mavie)).toEqual(["E agora, dá?"]);
   await tapNotification(mavie);
   await mavie.says("Chegou a nossa hora!");
-  await mavie.tap("Tô indo");
-  await mavie.says("Me avisa quando chegar.");
+  await mavie.tap("Comecei");
+  await expect(mavie.button("Desfazer")).toBeVisible();
 });
 
 test("Mavie promises to call only while pushes arrive", async ({ mavie, pushService }) => {
@@ -415,7 +415,7 @@ test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ ma
   await mavie.passUntil(`${FRIDAY} 18:45`);
   const [nudge] = pushService.texts;
 
-  // The first step, also from its way out.
+  // Also from the way out.
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema.");
   await tapOnPhone(mavie, nudge);
@@ -592,7 +592,7 @@ test("a tapped question opens the home over any page, and keeps a draft", async 
   await expect(mavie.page.locator("#fuel")).toHaveValue("Quero subir a serra");
 });
 
-test("a tapped nudge leads to the first step, also from its way out", async ({ mavie, pushService }) => {
+test("a tapped nudge leads to what it is about, also from the way out", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 18:44`, { answers: { [FRIDAY]: { slot: "after_work" } } });
   await openSubscribed(mavie, pushService);
   await mavie.passUntil(`${FRIDAY} 18:45`);
@@ -604,13 +604,12 @@ test("a tapped nudge leads to the first step, also from its way out", async ({ m
   await tapNotification(mavie);
   await mavie.says("Está quase na hora!");
 
-  // Whoever set off is asked whether they arrived, and later.
-  await mavie.tap("Tô indo");
-  await mavie.says("Me avisa quando chegar.");
+  // Whoever chose something smaller is asked whether they began, and later.
+  await mavie.shrink();
   await mavie.setUp(`${FRIDAY} 18:54`);
   expect(pushService.pushes).toHaveLength(1);
   await mavie.setUp(`${FRIDAY} 18:56`);
-  expect(pushService.pushes[1]).toMatchObject({ message: "nudge_on_the_way", opens: "home" });
+  expect(pushService.pushes[1]).toMatchObject({ message: "nudge_tiny_version", opens: "home" });
 });
 
 test("a push that can't be read still shows something", async ({ mavie, pushService }) => {
