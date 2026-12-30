@@ -339,7 +339,7 @@ pub fn ActionPair(children: Children) -> impl IntoView {
 pub fn SettingsSection(title: &'static str, children: Children) -> impl IntoView {
     view! {
         <section class="grid grid-cols-1 gap-2">
-            <h2 class="mt-2 px-4 text-lead font-semibold">{title}</h2>
+            <h2 class="mt-4 px-inset text-lead font-semibold">{title}</h2>
             {children()}
         </section>
     }
@@ -348,14 +348,14 @@ pub fn SettingsSection(title: &'static str, children: Children) -> impl IntoView
 /// Rows that belong together, with leading-inset dividers flush to the trailing edge.
 #[component]
 pub fn SettingsGroup(children: Children) -> impl IntoView {
-    view! { <div class="grouped-list overflow-hidden rounded-card bg-card">{children()}</div> }
+    view! { <div class="grouped-list overflow-hidden rounded-group bg-card">{children()}</div> }
 }
 
 /// What is set, and to what. Nothing to tap.
 #[component]
 pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
     view! {
-        <p class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">
+        <p class="list-row flex flex-wrap items-center justify-between gap-x-3">
             <span class="wrap-anywhere">{label}</span>
             <span class="wrap-anywhere opacity-80">{children()}</span>
         </p>
@@ -365,7 +365,7 @@ pub fn SettingsRow(label: &'static str, children: Children) -> impl IntoView {
 /// Explains the group above it, outside the card in secondary text.
 #[component]
 pub fn SettingsFooter(text: impl IntoView + 'static) -> impl IntoView {
-    view! { <p class="px-4 text-small text-pretty opacity-80">{text}</p> }
+    view! { <p class="px-inset text-small text-pretty opacity-80">{text}</p> }
 }
 
 /// A row that runs a command when tapped.
@@ -382,7 +382,7 @@ pub fn SettingsAction(
     view! {
         <button
             class=format!(
-                "pressable-row flex min-h-14 w-full flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left font-medium first:rounded-t-card last:rounded-b-card -outline-offset-3 {color}"
+                "pressable-row list-row flex w-full flex-wrap items-center justify-between gap-x-3 text-left font-medium first:rounded-t-group last:rounded-b-group -outline-offset-3 {color}"
             )
             disabled=disabled
             on:click=on_tap
@@ -402,7 +402,7 @@ pub fn SettingsNav(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable-row flex min-h-15 w-full items-center justify-between gap-3 px-4 py-2.5 text-left first:rounded-t-card last:rounded-b-card -outline-offset-3"
+            class="pressable-row list-row flex w-full items-center justify-between gap-3 py-2.5 text-left first:rounded-t-group last:rounded-b-group -outline-offset-3"
             on:click=on_tap
         >
             <span class="min-w-0">
