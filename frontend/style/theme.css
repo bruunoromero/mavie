@@ -55,18 +55,15 @@
 
   /* The lowest height of the home's panel: a title and a lead of one line each, a main and a quiet
      action, and the habit dock. */
-  --spacing-panel: calc(18.625rem + max(1.25rem, env(safe-area-inset-bottom)));
+  --spacing-panel: calc(18.0625rem + max(1.25rem, env(safe-area-inset-bottom)));
   /* The picture is as high as that leaves, with what the round corners show. */
   --spacing-picture: calc(100dvh - var(--spacing-panel) + 1.75rem);
   /* The lower part of it, with all of Mavie. */
   --spacing-mavie: max(13rem, 0.53 * var(--spacing-picture));
 
   --radius-sheet: 30px;
-  --radius-action: 20px;
   --radius-card: 18px;
 
-  /* The edge that a main action stands on, and sinks into when pressed. */
-  --shadow-action: 0 5px 0 var(--color-action-edge);
   /* The edge of a page, whose colour is that of the home's sheet below it. */
   --shadow-page: 0 0 0 1.5px var(--color-line), 0 0 30px rgb(0 0 0 / 0.22);
   /* What lies above the rest for a moment. */
@@ -172,7 +169,6 @@
 
   /* The same in every sky. */
   --color-action: #ff7f50;
-  --color-action-edge: #d95a2e;
   --color-on-action: #3a1206;
   --color-mavie-head: #ff9166;
   --color-mavie-body: #fff4e0;

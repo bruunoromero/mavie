@@ -187,7 +187,7 @@ pub fn BannerAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable min-h-11 min-w-0 rounded-card bg-card px-4 py-1.5 font-semibold text-tint wrap-anywhere hyphens-auto"
+            class="pressable min-h-11 min-w-0 rounded-full bg-card px-4 py-1.5 font-semibold text-tint wrap-anywhere hyphens-auto"
             disabled=disabled
             on:click=on_tap
         >
@@ -196,7 +196,7 @@ pub fn BannerAction(
     }
 }
 
-const MAIN_ACTION: &str = "mb-1.25 grid min-h-15.5 w-full place-items-center rounded-action bg-action px-4.5 py-2 text-center text-button text-on-action shadow-action transition duration-press active:translate-y-1.25 active:shadow-none disabled:opacity-60 disabled:delay-300";
+const MAIN_ACTION: &str = "pressable grid min-h-14.5 w-full place-items-center rounded-full bg-action px-6 py-2 text-center text-button text-on-action";
 
 /// The one thing a screen is for. At most one per screen.
 #[component]
@@ -233,19 +233,19 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap. A row
-/// of them takes as much room as a [`MainAction`], so that what is below stays in place.
+/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap.
 #[component]
 pub fn ShortChoices(children: Children) -> impl IntoView {
     view! {
         // A hair less than a third each, so that rounding never parts them.
-        <div class="mb-1.25 flex flex-wrap gap-2.5 *:min-h-15.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
+        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
             {children()}
         </div>
     }
 }
 
-/// One of the answers. None of them is the loud one.
+/// One of the answers. None of them is the loud one. It is as high as a [`MainAction`], so that
+/// what is below stays in place.
 #[component]
 pub fn Choice(
     /// Of a word or two, in smaller letters, so that three fit side by side.
@@ -263,9 +263,9 @@ pub fn Choice(
     view! {
         <button
             class=if is_short {
-                "pressable min-h-14.5 grow rounded-action bg-card px-1 py-2 text-center text-small font-medium"
+                "pressable min-h-14.5 grow rounded-full bg-card px-1 py-2 text-center text-small font-medium"
             } else {
-                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-action bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere aria-[current]:inset-ring-2 aria-[current]:inset-ring-ink"
+                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-full bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere aria-[current]:inset-ring-2 aria-[current]:inset-ring-ink"
             }
             aria-current=is_current.then_some("true")
             disabled=disabled
@@ -311,7 +311,7 @@ pub fn QuietAction(
 ) -> impl IntoView {
     view! {
         <button
-            class="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-action px-2.5 font-medium"
+            class="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2.5 font-medium"
             disabled=disabled
             on:click=on_tap
         >

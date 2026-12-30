@@ -58,8 +58,7 @@
   }
 }
 
-/* How everything to tap answers a finger, and looks while it can't be tapped. Only the main
-   action sinks instead. */
+/* How everything to tap answers a finger, and looks while it can't be tapped. */
 @utility pressable {
   @apply transition duration-press active:opacity-60 disabled:opacity-60 disabled:delay-300 aria-disabled:opacity-60 aria-disabled:delay-300;
 }
