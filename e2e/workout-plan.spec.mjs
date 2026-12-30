@@ -229,7 +229,7 @@ test("the name of a new exercise is not lost, whatever goes wrong", async ({ mav
   await expect(search(mavie)).toHaveValue("");
 });
 
-test("the search stays above the keyboard, and nothing moves under a finger", async ({ mavie }) => {
+test("the search stays above the keyboard, and the bar where it is", async ({ mavie }) => {
   // An iPhone lays its keyboard over the app, and only says how much of it is still seen.
   await mavie.context.addInitScript(() => {
     const seen = Object.assign(new EventTarget(), { offsetTop: 0, height: innerHeight, width: innerWidth });
