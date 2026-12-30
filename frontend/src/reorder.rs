@@ -426,7 +426,7 @@ fn ExerciseRow(
                     <path d="M7.5 12h9" />
                 </svg>
             </button>
-            <span class="min-w-0 grow font-medium wrap-anywhere">{name}</span>
+            <span class="min-w-0 grow font-medium wrap-anywhere hyphens-auto">{name}</span>
             <span class="relative -mr-2.5 size-11 shrink-0">
                 <span
                     data-drags=""

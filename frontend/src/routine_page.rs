@@ -558,25 +558,25 @@ fn StepButton(
 ) -> impl IntoView {
     let gestures = expect_context::<PageGestures>();
     let is_at_end = Memo::new(move |_| amount.get().is_none_or(|it| it.step(part, step).is_none()));
-    let timer = StoredValue::new(None::<TimeoutHandle>);
+    // Another one for each finger that comes or goes, so that a count knows when its own is over.
+    let press = StoredValue::new(0_u32);
     // The click that follows then is no further step.
     let has_counted = StoredValue::new(false);
-    let stop = move || {
-        if let Some(timer) = timer.try_update_value(Option::take).flatten() {
-            timer.clear();
-        }
-    };
-    let count_on = Callback::new(move |()| {
-        // The finger may be moving the page.
-        if !gestures.has_touch() {
-            has_counted.set_value(true);
-            open_routine.step(part, step);
-        }
-    });
+    let stop = move || press.update_value(|press| *press += 1);
     let on_press = move |_| {
         stop();
         has_counted.set_value(false);
-        timer.set_value(wait_to_count(timer, count_on, COUNTS_ON_AFTER));
+        let this = press.get_value();
+        let count = Callback::new(move |()| {
+            let goes_on = press.try_get_value() == Some(this);
+            // The finger may be moving the page.
+            if goes_on && !gestures.has_touch() {
+                has_counted.set_value(true);
+                open_routine.step(part, step);
+            }
+            goes_on
+        });
+        count_on(count, COUNTS_ON_AFTER);
     };
     let on_tap = move |event: MouseEvent| {
         // A key or VoiceOver makes a click without a finger, which always counts.
@@ -584,7 +584,6 @@ fn StepButton(
             open_routine.step(part, step);
         }
     };
-    on_cleanup(stop);
     let lines = match step {
         Step::Less => "M6 12h12",
         Step::More => "M12 6v12M6 12h12",
@@ -613,15 +612,12 @@ fn StepButton(
     }
 }
 
-fn wait_to_count(
-    timer: StoredValue<Option<TimeoutHandle>>,
-    count_on: Callback<()>,
-    after: Duration,
-) -> Option<TimeoutHandle> {
-    let count = move || {
-        count_on.run(());
-        let next = wait_to_count(timer, count_on, COUNTS_ON_EVERY);
-        _ = timer.try_set_value(next);
+/// Calls `count` after a while, and then again and again for as long as it says so.
+fn count_on(count: Callback<(), bool>, after: Duration) {
+    let next = move || {
+        if count.try_run(()) == Some(true) {
+            count_on(count, COUNTS_ON_EVERY);
+        }
     };
-    set_timeout_with_handle(count, after).ok()
+    set_timeout(next, after);
 }
