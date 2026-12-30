@@ -8,12 +8,13 @@ use mavie_rules::{
     Amount::{self, Minutes, Repetitions, Seconds},
     AmountPart,
     Event::AlarmFired,
-    Exercise::{self, LegPress, Plank, Treadmill},
+    Exercise::{self, LegPress, Plank, PushUp, Treadmill},
     Habit::Movement,
-    Outcome, Routine, RoutineChange, RoutineExercise, RoutineId, RunningWorkout,
+    NotAWeight, Outcome, Routine, RoutineChange, RoutineExercise, RoutineId, RunningWorkout,
     Step::{Less, More},
-    TrackedSet, WorkoutId,
+    TrackedSet, Weight, WorkoutId,
 };
+use serde_json::{Value, json};
 
 // The 25th is a Friday.
 const AT: &str = "2026-12-25 11:00";
@@ -81,6 +82,33 @@ fn do_set(mavie: &mut Mavie, at: &str) -> Outcome {
     let workout = running(mavie, at);
     let set = workout.current().unwrap().next_set().unwrap();
     mavie.owner(at, SaveWorkout(workout.with_set(set)))
+}
+
+/// A set without weight.
+fn count(count: u16) -> TrackedSet {
+    let weight = None;
+    TrackedSet { count, weight }
+}
+
+/// One with as much as the owner typed.
+fn with_weight(typed: &str, count: u16) -> TrackedSet {
+    let weight = Weight::typed(typed).unwrap();
+    TrackedSet { count, weight }
+}
+
+/// Starts a Workout and tracks these sets.
+fn track(mavie: &mut Mavie, at: &str, id: u64, routine: &Routine, sets: &[TrackedSet]) {
+    mavie.owner(at, start_with(id, routine));
+    let workout = running(mavie, at);
+    let workout = sets.iter().fold(workout, |it, set| it.with_set(*set));
+    mavie.owner(at, SaveWorkout(workout));
+}
+
+/// What the exercise that comes next shows of last time, and what is filled in for its next set.
+fn shown(mavie: &Mavie, at: &str) -> (Option<TrackedSet>, Option<TrackedSet>) {
+    let workout = running(mavie, at);
+    let current = workout.current().unwrap();
+    (current.last_time, current.next_set())
 }
 
 /// What was tracked of each exercise, in the units it is counted in.
@@ -254,8 +282,8 @@ fn a_number_changes_only_for_its_set_and_within_limits() {
 fn a_set_that_was_not_saved_is_made_good_by_the_next() {
     let mut mavie = Mavie::new();
     mavie.owner(AT, start_with(1, &routine(1)));
-    let lost = running(&mavie, AT).with_set(TrackedSet { count: 12 });
-    let next = lost.with_set(TrackedSet { count: 9 });
+    let lost = running(&mavie, AT).with_set(count(12));
+    let next = lost.with_set(count(9));
 
     mavie.owner(AT, SaveWorkout(next.clone()));
     assert_eq!(
@@ -277,7 +305,7 @@ fn the_routine_and_the_workout_leave_each_other_alone() {
     let plan = mavie.screen(AT).routines;
 
     let workout = running(&mavie, AT);
-    mavie.owner(AT, SaveWorkout(workout.with_set(TrackedSet { count: 30 })));
+    mavie.owner(AT, SaveWorkout(workout.with_set(count(30))));
     assert_eq!(mavie.screen(AT).routines, plan);
 
     let after = running(&mavie, AT);
@@ -310,6 +338,211 @@ fn without_a_routine_there_is_nothing_to_track() {
     assert_eq!(workout.current(), None);
     assert_eq!(workout.exercises, []);
     assert_eq!(workout.routine_name(), None);
+}
+
+// Last time
+
+#[test]
+fn an_exercise_is_filled_in_with_its_last_set_from_whatever_routine() {
+    let mut mavie = Mavie::new();
+    let first = with(1, &[(LegPress, FOUR_BY_TWELVE), (Plank, TWICE_40_SECONDS)]);
+    let sets = [with_weight("80", 12), with_weight("82,5", 10)];
+    track(&mut mavie, "2026-12-20 11:00", 1, &first, &sets);
+    // The first time.
+    assert_eq!(
+        shown(&mavie, "2026-12-20 11:00"),
+        (None, Some(with_weight("82,5", 12)))
+    );
+    mavie.owner("2026-12-20 12:00", finish(1, "2026-12-20"));
+
+    // One without that exercise, and one in which it was skipped, change nothing.
+    track(
+        &mut mavie,
+        "2026-12-21 11:00",
+        2,
+        &with(2, &[(Plank, TWICE_40_SECONDS)]),
+        &[count(55)],
+    );
+    assert_eq!(shown(&mavie, "2026-12-21 11:00"), (None, Some(count(40))));
+    mavie.owner("2026-12-21 12:00", finish(2, "2026-12-21"));
+    track(&mut mavie, "2026-12-22 11:00", 3, &first, &[]);
+    mavie.owner("2026-12-22 12:00", finish(3, "2026-12-22"));
+    // Nor does one that was discarded.
+    track(
+        &mut mavie,
+        "2026-12-23 11:00",
+        4,
+        &first,
+        &[with_weight("20", 5)],
+    );
+    mavie.owner("2026-12-23 12:00", DiscardWorkout(WorkoutId(4)));
+
+    let last = Some(with_weight("82,5", 10));
+    mavie.owner(AT, start_with(5, &routine(3)));
+    assert_eq!(shown(&mavie, AT), (last, last));
+    // What is done now is no last time yet.
+    mavie.owner(AT, SaveWorkout(running(&mavie, AT).with_set(count(7))));
+    assert_eq!(shown(&mavie, AT).0, last);
+}
+
+// Weight
+
+#[test]
+fn a_changed_weight_holds_for_the_sets_still_to_do() {
+    let mut mavie = Mavie::new();
+    track(
+        &mut mavie,
+        "2026-12-20 11:00",
+        1,
+        &routine(1),
+        &[with_weight("80", 12)],
+    );
+    mavie.owner("2026-12-20 12:00", finish(1, "2026-12-20"));
+
+    let next = |mavie: &Mavie| shown(mavie, AT).1.unwrap();
+    let mark = |mavie: &mut Mavie, set| {
+        let workout = running(mavie, AT);
+        mavie.owner(AT, SaveWorkout(workout.with_set(set)));
+    };
+    mavie.owner(AT, start_with(2, &routine(1)));
+    let filled_in = next(&mavie);
+    mark(&mut mavie, filled_in);
+    mark(&mut mavie, with_weight("85", 9));
+    // The repetitions were for that set alone.
+    assert_eq!(next(&mavie), with_weight("85", 12));
+    // Also once there is none.
+    mark(&mut mavie, count(12));
+    assert_eq!(next(&mavie), count(12));
+
+    let sets = running(&mavie, AT).exercises[0].sets.clone();
+    let done = [with_weight("80", 12), with_weight("85", 9), count(12)];
+    assert_eq!(sets[..3], done.map(Some));
+}
+
+#[test]
+fn the_first_time_there_is_no_weight_and_it_can_stay_so() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &routine(1)));
+    assert_eq!(shown(&mavie, AT), (None, Some(count(12))));
+    do_set(&mut mavie, AT);
+    mavie.owner("2026-12-25 12:00", finish(1, "2026-12-25"));
+    mavie.owner("2026-12-26 11:00", start_with(2, &routine(1)));
+    let last = Some(count(12));
+    assert_eq!(shown(&mavie, "2026-12-26 11:00"), (last, last));
+}
+
+#[test]
+fn one_tap_moves_the_weight_by_two_and_a_half() {
+    let mut mavie = Mavie::new();
+    mavie.owner(AT, start_with(1, &routine(1)));
+    let workout = running(&mavie, AT);
+    let step = |typed, step| {
+        let set = with_weight(typed, 12);
+        workout.current().unwrap().step_weight(set, step)
+    };
+    let to = |typed| Some(with_weight(typed, 12));
+    assert_eq!(step("80", More), to("82,5"));
+    assert_eq!(step("80", Less), to("77,5"));
+    assert_eq!(step("7,25", More), to("9,75"));
+    assert_eq!(step("", More), to("2,5"));
+    assert_eq!(step("2,5", Less), to(""));
+    assert_eq!(step("1", Less), to(""));
+    assert_eq!(step("", Less), None);
+    assert_eq!(step("997", More), to("999,5"));
+    assert_eq!(step("998", More), None);
+}
+
+#[test]
+fn any_weight_can_be_typed_with_a_comma_or_a_point() {
+    let kilograms = |typed: &str| Weight::typed(typed).map(|it| it.map(Weight::kilograms));
+    for (typed, weight) in [
+        ("80", (80, 0)),
+        ("7,5", (7, 50)),
+        ("7.5", (7, 50)),
+        ("1,25", (1, 25)),
+        ("12,05", (12, 5)),
+        (" 07 ", (7, 0)),
+        // Halfway through.
+        ("7,", (7, 0)),
+        (",5", (0, 50)),
+        ("999,99", (999, 99)),
+    ] {
+        assert_eq!(kilograms(typed), Ok(Some(weight)), "{typed}");
+    }
+    for typed in ["", " ", "0", "0,", "0,0", ","] {
+        assert_eq!(kilograms(typed), Ok(None), "{typed}");
+    }
+    for typed in ["1000", "1,255", "1,5,", "-5", "+5", "8o", "1.000,5", "7 5"] {
+        assert_eq!(kilograms(typed), Err(NotAWeight), "{typed}");
+    }
+}
+
+#[test]
+fn with_body_weight_a_weight_shows_only_once_the_owner_added_one() {
+    /// Whether it shows a weight, and whether it can have one.
+    fn weight(mavie: &Mavie, at: &str) -> (bool, bool) {
+        let workout = running(mavie, at);
+        let current = workout.current().unwrap();
+        (current.shows_weight(), current.can_have_weight())
+    }
+    let first = |exercise, amount| {
+        let mut mavie = Mavie::new();
+        mavie.owner(AT, start_with(1, &with(1, &[(exercise, amount)])));
+        weight(&mavie, AT)
+    };
+    assert_eq!(first(LegPress, FOUR_BY_TWELVE), (true, true));
+    let own = Exercise::Own("Remada cavalinho".to_owned());
+    assert_eq!(first(own, FOUR_BY_TWELVE), (true, true));
+    assert_eq!(first(PushUp, FOUR_BY_TWELVE), (false, true));
+    assert_eq!(first(Plank, TWICE_40_SECONDS), (false, false));
+    assert_eq!(first(Treadmill, Minutes(10)), (false, false));
+
+    let mut mavie = Mavie::new();
+    let push_ups = with(1, &[(PushUp, FOUR_BY_TWELVE)]);
+    track(
+        &mut mavie,
+        "2026-12-20 11:00",
+        1,
+        &push_ups,
+        &[with_weight("5", 12)],
+    );
+    assert_eq!(weight(&mavie, "2026-12-20 11:00"), (true, true));
+    mavie.owner("2026-12-20 12:00", finish(1, "2026-12-20"));
+    mavie.owner(AT, start_with(2, &push_ups));
+    assert_eq!(weight(&mavie, AT), (true, true));
+    assert_eq!(shown(&mavie, AT).1, Some(with_weight("5", 12)));
+}
+
+#[test]
+fn a_workout_stored_before_there_was_weight_still_loads() {
+    let mut mavie = Mavie::new();
+    let exercise = json!({
+        "exercise": "leg_press",
+        "amount": { "repetitions": { "sets": 2, "repetitions": 12 } },
+        "sets": [{ "count": 11 }, null],
+    });
+    let workout = |id: u64, day: &str, finished: Value| {
+        json!({
+            "id": id,
+            "day": day,
+            "started": format!("{day}T13:00:00Z"),
+            "day_ends": "2026-12-26T07:00:00Z",
+            "finished": finished,
+            "routine": { "id": 1, "name": "1" },
+            "exercises": [exercise],
+        })
+    };
+    let finished = workout(1, "2026-12-24", json!("2026-12-24T14:00:00Z"));
+    mavie.store(
+        "workouts",
+        json!([finished, workout(2, "2026-12-25", Value::Null)]),
+    );
+    assert_eq!(tracked(&running(&mavie, AT)), [[Some(11), None]]);
+    // That one began without a last time.
+    assert_eq!(shown(&mavie, AT), (None, Some(count(12))));
+    mavie.owner(AT, finish(2, "2026-12-25"));
+    mavie.owner("2026-12-25 12:00", start_with(3, &routine(1)));
+    assert_eq!(shown(&mavie, "2026-12-25 12:00").0, Some(count(11)));
 }
 
 // Forgotten
@@ -355,7 +588,7 @@ fn a_fresh_screen_tells_whether_a_set_was_saved() {
     let mut mavie = Mavie::new();
     mavie.owner(AT, start_with(1, &routine(1)));
     let tapped = mavie.now(AT);
-    let save = SaveWorkout(running(&mavie, AT).with_set(TrackedSet { count: 12 }));
+    let save = SaveWorkout(running(&mavie, AT).with_set(count(12)));
     let lacks = |mavie: &Mavie| mavie.screen(AT).lacks(&save, &tapped);
     assert!(lacks(&mavie));
 

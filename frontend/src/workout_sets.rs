@@ -3,30 +3,40 @@
 use crate::{
     app::Backend,
     clock::now,
-    components::{Dock, Icon, IconButton, MainAction},
-    exercises::{exercise_name, unit},
+    components::{Dock, Icon, IconButton, MainAction, QuietAction},
+    exercises::{exercise_name, kilograms, set_words, unit},
+    fuel_editor::focus,
     i18n::*,
     page_frame::PAGE_TITLE_ID,
 };
-use leptos::prelude::*;
-use mavie_rules::{Action, RunningWorkout, Screen, Step, TrackedSet, WorkoutExercise, WorkoutId};
+use leptos::{html, prelude::*, wasm_bindgen::JsCast};
+use mavie_rules::{
+    Action, RunningWorkout, Screen, Step, TrackedSet, Weight, WorkoutExercise, WorkoutId,
+};
 
 /// The numbers of the set that the owner is at, once they changed any. It outlives the page, so
 /// that a look at the home loses nothing.
 #[derive(Clone, Copy)]
-pub struct ChangedSet(RwSignal<Option<(SetPlace, TrackedSet)>>);
+pub struct ChangedSet {
+    set: RwSignal<Option<(SetPlace, TrackedSet)>>,
+    /// Where they asked for a weight with body weight: in which Workout, for which exercise.
+    adds_weight: RwSignal<Option<(WorkoutId, usize)>>,
+}
 
 /// Which Workout, which of its exercises and which set of that.
 type SetPlace = (WorkoutId, usize, usize);
 
 impl ChangedSet {
     pub fn new() -> Self {
-        Self(RwSignal::new(None))
+        Self {
+            set: RwSignal::new(None),
+            adds_weight: RwSignal::new(None),
+        }
     }
 
     /// Whether a reload would lose a number, because its set isn't done yet.
     pub fn is_waiting(self, screen: Option<&Screen>) -> bool {
-        let changed = self.0.get().map(|(place, _)| place);
+        let changed = self.set.get().map(|(place, _)| place);
         let workout = screen.and_then(|screen| screen.workout(&now()));
         let next = workout.and_then(|it| Shown::new(it, self)?.next);
         changed.is_some() && next.map(|(place, _)| place) == changed
@@ -34,8 +44,24 @@ impl ChangedSet {
 
     /// What was changed for `place`, and for no other.
     fn of(self, place: SetPlace) -> Option<TrackedSet> {
-        let (changed, set) = self.0.get()?;
+        let (changed, set) = self.set.get()?;
         (changed == place).then_some(set)
+    }
+
+    /// The numbers of the next set in `shown`, once `change` has changed them.
+    fn change(
+        self,
+        shown: Memo<Option<Shown>>,
+        change: impl FnOnce(&WorkoutExercise, TrackedSet) -> Option<TrackedSet>,
+    ) {
+        let next = shown.with_untracked(|it| {
+            let shown = it.as_ref()?;
+            let (place, set) = shown.next?;
+            Some((place, change(&shown.exercise, set)?))
+        });
+        if next.is_some() {
+            self.set.set(next);
+        }
     }
 }
 
@@ -83,6 +109,18 @@ pub fn WorkoutSets(
     let position = move || {
         let (at, count) = shown.with(|it| it.as_ref().map(|it| (it.at + 1, it.count)))?;
         Some(t_string!(i18n, workout.position, at, count))
+    };
+    let last_time = move || {
+        shown.with(|it| {
+            let WorkoutExercise { last_time, .. } = it.as_ref()?.exercise;
+            Some(match last_time {
+                Some(set) => {
+                    let set = set_words(i18n, it.as_ref()?.exercise.part(), set);
+                    t_string!(i18n, workout.last_time, set).to_owned()
+                }
+                None => t_string!(i18n, workout.first_time).to_owned(),
+            })
+        })
     };
     // The button for a set keeps the focus, so VoiceOver would say nothing about what comes next.
     let in_words = move || {
@@ -139,6 +177,7 @@ pub fn WorkoutSets(
                 <h1 id=PAGE_TITLE_ID class="mt-1 text-exercise text-balance wrap-anywhere hyphens-auto">
                     {name}
                 </h1>
+                <p class="mt-1.25 text-lead text-pretty opacity-85">{last_time}</p>
             </div>
             <div class="flex flex-wrap justify-center gap-2 empty:hidden" aria-hidden="true">
                 {circles}
@@ -154,7 +193,10 @@ pub fn WorkoutSets(
                     }
                 }
             >
-                <Number shown changed />
+                <div class="grid grid-cols-1 gap-3">
+                    <WeightOf shown changed />
+                    <Count shown changed />
+                </div>
             </Show>
         </div>
         <Dock>
@@ -191,7 +233,7 @@ fn Circle(is_done: bool) -> impl IntoView {
 
 /// How many repetitions, seconds or minutes, for this set alone.
 #[component]
-fn Number(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
+fn Count(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
     let i18n = use_i18n();
     let count = Memo::new(move |_| shown.with(|it| Some(it.as_ref()?.next?.1.count)));
     let words = move |count| {
@@ -199,20 +241,141 @@ fn Number(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
             .with(|it| Some(unit(i18n, it.as_ref()?.exercise.part(), count)))
             .unwrap_or_default()
     };
-    let stepped = move |step| {
+    view! {
+        <Number
+            shown
+            changed
+            step=WorkoutExercise::step
+            part=Signal::derive(move || words(0))
+        >
+            <output class="block min-w-0">
+                <span class="block text-number tabular-nums">{count}</span>
+                " "
+                <span class="block text-body opacity-80">{move || count.get().map(words)}</span>
+            </output>
+        </Number>
+    }
+}
+
+/// How much weight, for this set and those that follow. With body weight it is only offered.
+#[component]
+fn WeightOf(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
+    let i18n = use_i18n();
+    let exercise = Memo::new(move |_| {
         shown.with(|it| {
-            let shown = it.as_ref()?;
-            let (place, set) = shown.next?;
-            Some((place, shown.exercise.step(set, step)?))
+            let (workout, at, _) = it.as_ref()?.next?.0;
+            Some((workout, at))
         })
-    };
-    let button = move |icon, step, label: Signal<String>| {
-        let is_at_end = Memo::new(move |_| stepped(step).is_none());
-        let on_tap = move |_| {
-            if let Some(next) = untrack(|| stepped(step)) {
-                changed.0.set(Some(next));
+    });
+    let is_shown = Memo::new(move |_| {
+        let shows_one = shown.with(|it| it.as_ref().is_some_and(|it| it.exercise.shows_weight()));
+        let adds_one = changed.adds_weight.get();
+        shows_one || adds_one.is_some() && adds_one == exercise.get()
+    });
+    let is_offered = Memo::new(move |_| {
+        !is_shown.get()
+            && shown.with(|it| it.as_ref().is_some_and(|it| it.exercise.can_have_weight()))
+    });
+    let card = NodeRef::<html::Div>::new();
+    let add = move |_| {
+        changed.adds_weight.set(exercise.get_untracked());
+        // The button that had the focus is gone. The field would bring no keyboard by now.
+        request_animation_frame(move || {
+            let more = card.get_untracked();
+            let more = more.and_then(|it| it.query_selector("span > button").ok()?);
+            if let Some(more) = more {
+                focus(more.unchecked_ref());
             }
-        };
+        });
+    };
+    view! {
+        <Show when=move || is_offered.get()>
+            <div class="text-tint">
+                <QuietAction label=t_string!(i18n, workout.add_weight) on_tap=add />
+            </div>
+        </Show>
+        <Show when=move || is_shown.get()>
+            <div node_ref=card>
+                <Number
+                    shown
+                    changed
+                    step=WorkoutExercise::step_weight
+                    part=Signal::derive(move || t_string!(i18n, workout.weight))
+                >
+                    <WeightField shown changed />
+                </Number>
+            </div>
+        </Show>
+    }
+}
+
+/// Any weight, or none while it is empty. What stands in it is always what counts.
+#[component]
+fn WeightField(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
+    let i18n = use_i18n();
+    let field = NodeRef::<html::Input>::new();
+    let weight = Memo::new(move |_| shown.with(|it| it.as_ref()?.next?.1.weight));
+    let is_long = Memo::new(move |_| weight.get().is_some_and(|it| kilograms(it).len() > 5));
+    let show = move || {
+        // Chromium also tells a field that it is left while the rest is gone already.
+        if let Some(weight) = weight.try_get_untracked()
+            && let Some(field) = field.get_untracked()
+        {
+            field.set_value(&weight.map(kilograms).unwrap_or_default());
+        }
+    };
+    // Not what it says already: "7," stays while the owner types on.
+    Effect::new(move |_| {
+        let weight = weight.get();
+        if field
+            .get()
+            .is_some_and(|it| Weight::typed(&it.value()) != Ok(weight))
+        {
+            show();
+        }
+    });
+    let on_input = move |event| match Weight::typed(&event_target_value(&event)) {
+        Ok(weight) => changed.change(shown, |_, set| Some(TrackedSet { weight, ..set })),
+        Err(_) => show(),
+    };
+    view! {
+        <label class="block min-w-0">
+            <input
+                node_ref=field
+                type="text"
+                inputmode="decimal"
+                class="block w-full min-w-0 scroll-mt-4 bg-transparent text-center text-number tabular-nums placeholder:text-ink/75 data-[is-long=true]:text-exercise"
+                // More than "112,5" has no room between the buttons.
+                data-is-long=move || is_long.get().to_string()
+                aria-label=t_string!(i18n, workout.weight_label)
+                placeholder="–"
+                autocomplete="off"
+                on:input=on_input
+                on:blur=move |_| show()
+            />
+            <span class="block text-body opacity-80">{t_string!(i18n, workout.kilograms)}</span>
+        </label>
+    }
+}
+
+/// A large number between a minus and a plus.
+#[component]
+fn Number(
+    shown: Memo<Option<Shown>>,
+    changed: ChangedSet,
+    step: fn(&WorkoutExercise, TrackedSet, Step) -> Option<TrackedSet>,
+    /// What the buttons are heard to change.
+    part: Signal<&'static str>,
+    children: Children,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let button = move |icon, by, label: Signal<String>| {
+        let is_at_end = Memo::new(move |_| {
+            shown.with(|it| {
+                let next = it.as_ref().and_then(|it| Some((&it.exercise, it.next?.1)));
+                next.is_none_or(|(exercise, set)| step(exercise, set, by).is_none())
+            })
+        });
         view! {
             // It can be tapped again after the next one, so it keeps the focus at its end.
             <IconButton
@@ -220,24 +383,20 @@ fn Number(shown: Memo<Option<Shown>>, changed: ChangedSet) -> impl IntoView {
                 class="min-h-14 min-w-14 bg-sheet aria-disabled:delay-0!"
                 icon
                 label
-                on_tap
+                on_tap=move |_| changed.change(shown, |exercise, set| step(exercise, set, by))
             />
         }
     };
-    let less = Signal::derive(move || t_string!(i18n, workout.less, part = words(0)));
-    let more = Signal::derive(move || t_string!(i18n, workout.more, part = words(0)));
+    let less = Signal::derive(move || t_string!(i18n, workout.less, part = part.get()));
+    let more = Signal::derive(move || t_string!(i18n, workout.more, part = part.get()));
     view! {
         <div class="@container rounded-half-sheet bg-card px-4 py-2">
             // With large text the number stands above the buttons.
             <div class="grid min-h-27 grid-cols-[auto_1fr_auto] items-center gap-2">
                 {button(Icon::Minus, Step::Less, less)}
-                <output class="min-w-0 @max-[17rem]:order-first @max-[17rem]:col-span-3">
-                    <span class="block text-number tabular-nums">{count}</span>
-                    " "
-                    <span class="block text-body opacity-80">
-                        {move || count.get().map(words)}
-                    </span>
-                </output>
+                <div class="min-w-0 @max-[17rem]:order-first @max-[17rem]:col-span-3">
+                    {children()}
+                </div>
                 <span class="col-start-3">{button(Icon::Plus, Step::More, more)}</span>
             </div>
         </div>

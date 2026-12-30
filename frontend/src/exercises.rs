@@ -3,7 +3,7 @@
 use crate::i18n::*;
 use leptos::prelude::Oco;
 use leptos_i18n::I18nContext;
-use mavie_rules::{Amount, AmountPart, Exercise, ExerciseGroup};
+use mavie_rules::{Amount, AmountPart, Exercise, ExerciseGroup, TrackedSet, Weight};
 
 pub fn group_name(i18n: I18nContext<Locale>, group: ExerciseGroup) -> &'static str {
     match group {
@@ -50,6 +50,25 @@ pub fn unit(i18n: I18nContext<Locale>, part: AmountPart, count: u16) -> &'static
         (AmountPart::Seconds, _) => t_string!(i18n, workout.seconds),
         (AmountPart::Minutes, 1) => t_string!(i18n, workout.one_minute),
         (AmountPart::Minutes, _) => t_string!(i18n, workout.minutes),
+    }
+}
+
+/// Such as "82,5", with the comma that Portuguese has.
+pub fn kilograms(weight: Weight) -> String {
+    match weight.kilograms() {
+        (whole, 0) => whole.to_string(),
+        (whole, hundredths) => format!("{whole},{hundredths:02}")
+            .trim_end_matches('0')
+            .to_owned(),
+    }
+}
+
+/// What the owner did in one set, such as "82,5 kg × 10" or "10 repetições".
+pub fn set_words(i18n: I18nContext<Locale>, part: AmountPart, set: TrackedSet) -> String {
+    let TrackedSet { count, weight } = set;
+    match weight.map(kilograms) {
+        Some(weight) => t_string!(i18n, workout.with_weight, weight, count),
+        None => format!("{count} {}", unit(i18n, part, count)),
     }
 }
 

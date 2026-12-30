@@ -45,6 +45,7 @@ mod turns;
 mod vacation;
 mod water;
 mod water_nudges;
+mod weight;
 mod wordings;
 mod workout;
 
@@ -98,6 +99,7 @@ pub use water::BottleResponse;
 use water::Bottles;
 use water_nudges::WaterNudges;
 pub use water_nudges::WaterTime;
+pub use weight::{NotAWeight, Weight};
 use wordings::Wordings;
 use workout::Workouts;
 pub use workout::{RunningWorkout, TrackedSet, WorkoutExercise, WorkoutId, WorkoutRoutine};

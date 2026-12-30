@@ -255,15 +255,7 @@ test("the name of a new exercise is not lost, whatever goes wrong", async ({ mav
 });
 
 test("the search stays above the keyboard, and the bar where it is", async ({ mavie }) => {
-  // An iPhone lays its keyboard over the app, and only says how much of it is still seen.
-  await mavie.context.addInitScript(() => {
-    const seen = Object.assign(new EventTarget(), { offsetTop: 0, height: innerHeight, width: innerWidth });
-    Object.defineProperty(window, "visualViewport", { configurable: true, value: seen });
-    window.showKeyboard = (height, offsetTop = 0) => {
-      Object.assign(seen, { offsetTop, height: document.documentElement.clientHeight - height });
-      seen.dispatchEvent(new Event("resize"));
-    };
-  });
+  await mavie.fakeKeyboard();
   const page = await openPlan(mavie);
   await mavie.useSmallestPhone("100%");
   await mavie.tap("Montar uma ficha");
