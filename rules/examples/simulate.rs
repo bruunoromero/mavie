@@ -942,6 +942,8 @@ struct Life<'a> {
     vacations: BTreeMap<Date, Date>,
     /// The Workout that runs, as the owner knows it, and when it ends if they forget it.
     workout: Option<Training>,
+    /// The last one that counts though they forgot it, with its day.
+    forgotten: Option<(u64, Date)>,
     /// Days that something other than an alarm happened on, or that travelling touched.
     eventful: BTreeSet<Date>,
     /// The bottles and the answer about meals, as the owner knows them.
@@ -1020,6 +1022,7 @@ impl<'a> Life<'a> {
             set: BTreeMap::new(),
             vacations: BTreeMap::new(),
             workout,
+            forgotten: None,
             eventful: BTreeSet::new(),
             bottles: BTreeMap::new(),
             ate: BTreeSet::new(),
@@ -1096,6 +1099,7 @@ impl<'a> Life<'a> {
         let is_today = over.day == day_of(&self.now);
         if over.has_sets {
             self.totals.count("forgotten Workouts that count");
+            self.forgotten = Some((over.id, over.day));
             if let Some(review) = &mut self.review {
                 review.moved.insert(over.day);
             }
@@ -1447,11 +1451,34 @@ impl<'a> Life<'a> {
         if ended.is_some() && self.workout.as_ref().map(|it| it.id) == ended {
             self.workout = None;
         }
+        if let Some(id) = action["discard_workout"]["id"].as_u64() {
+            self.discard_forgotten(id);
+        }
         if finished.is_u64()
             && let Some(review) = &mut self.review
         {
             let day = action["finish_workout"]["day"].as_str().unwrap();
             review.moved.insert(day.parse().unwrap());
+        }
+    }
+
+    /// One that had ended by itself no longer counts for its day, unless something else does.
+    fn discard_forgotten(&mut self, id: u64) {
+        let Some((_, day)) = self.forgotten.take_if(|it| it.0 == id) else {
+            return;
+        };
+        self.totals.count("forgotten Workouts that were discarded");
+        let state = serde_json::to_value(&self.state).unwrap();
+        let has = |what: &str, is_it: &dyn Fn(&Value) -> bool| {
+            let mut all = state[what].as_array().into_iter().flatten();
+            all.any(|it| it["day"] == day.to_string() && is_it(it))
+        };
+        let counts = has("check_ins", &|it| it["habit"] == "movement")
+            || has("workouts", &|it| {
+                it["id"] != id && !it["finished"].is_null()
+            });
+        if let Some(review) = self.review.as_mut().filter(|_| !counts) {
+            review.moved.remove(&day);
         }
     }
 

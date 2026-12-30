@@ -338,11 +338,12 @@ fn undoing_one_before_its_sets_arrive_deletes_them_too() {
 
 #[test]
 fn a_set_before_that_brings_nothing_back_also_if_the_clock_of_the_phone_is_ahead() {
-    let deleted: [&dyn Fn(&mut Mavie, &RunningWorkout); 2] = [
-        &|mavie, phone| {
+    type Delete = fn(&mut Mavie, &RunningWorkout);
+    let deleted: [Delete; 2] = [
+        |mavie, phone| {
             mavie.owner("2026-12-25 14:11", phone.discard());
         },
-        &|mavie, phone| {
+        |mavie, phone| {
             mavie.owner("2026-12-25 14:11", SaveWorkout(phone.clone()));
             mavie.owner("2026-12-25 14:11", finish(1, "2026-12-25"));
             mavie.owner("2026-12-25 14:11", UndoWorkout(WorkoutId(1)));
