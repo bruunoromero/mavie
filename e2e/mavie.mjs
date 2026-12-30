@@ -229,8 +229,24 @@ class Mavie {
   async suggests(suggestion) {
     await this.says(ENOUGH);
     await expect(this.main.getByText(suggestion, { exact: true })).toBeVisible();
-    await this.offers(["Comecei"]);
+    await this.offers(["Começar"]);
     await expect(this.button("Voltar")).toBeVisible();
+  }
+
+  /** From a home that offers `start` to the check-in of whoever moved without the app. */
+  async checkIn(start = "Começar") {
+    await this.tap(start);
+    await this.says("Treino de hoje");
+    await this.tap("Já me mexi");
+  }
+
+  /** From the home into a Workout. */
+  async startWorkout(start = "Começar") {
+    await this.tap(start);
+    await this.says("Treino de hoje");
+    await this.tap("Começar");
+    await this.says("Vai no seu ritmo");
+    await this.pageRests();
   }
 
   /** What the owner does from now on takes a moment to be saved. */

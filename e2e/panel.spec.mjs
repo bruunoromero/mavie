@@ -177,7 +177,8 @@ test("the panel glides for a Comeback's note, and for a save that failed", async
   await glides(mavie, () => mavie.tap("Hoje é diferente"), "Como é hoje?");
   await glides(mavie, () => mavie.tap("Voltar"), "Que bom te ver!");
   await page.route("**/api/actions", (route) => route.abort());
-  await glides(mavie, () => mavie.tap("Comecei"), "Não consegui salvar.");
+  await mavie.tap("Começar");
+  await glides(mavie, () => mavie.tap("Já me mexi"), "Não consegui salvar.");
 });
 
 test("the meals half sheet opens over the home without moving the panel beneath", async ({ mavie }) => {
@@ -189,7 +190,7 @@ test("the meals half sheet opens over the home without moving the panel beneath"
   await mavie.tap("Comida hoje? Toca para contar");
   await mavie.says("Você comeu de um jeito que te fez bem hoje?");
   await mavie.tap("Fechar");
-  await mavie.says("Você começou!");
+  await mavie.says("Você se mexeu!");
   await isStill(page);
   expect((await measure(page)).panel).toBeCloseTo(before.panel, 1);
 });
@@ -394,7 +395,7 @@ test("a check-in, a bottle, their undo and loading again move nothing else", asy
   await mavie.says("Está quase na hora!");
   await isStill(page);
   const itIsTime = await measure(page);
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
   await isAsBefore(itIsTime);
   await mavie.page.touchscreen.tap(200, 200);

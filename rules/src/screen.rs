@@ -3,8 +3,9 @@
 use crate::{
     Action, Answer, Celebration, CheckIn, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
     MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Settings, State,
-    comeback, day_of, days, days_moved, fuel, later, later::LaterShown, nudges, proposal,
-    sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water,
+    WorkoutId, comeback, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
+    proposal, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot, vacation, water, workout,
+    workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,8 @@ pub struct Screen {
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
+    /// When to show it is up to [`Screen::workout`].
+    pub(crate) workout: Option<RunningWorkout>,
     /// Whether pushes no longer reach the phone that last asked for them.
     pushes_broken: bool,
     /// The owner's live notes to themselves, newest first.
@@ -117,6 +120,7 @@ impl Screen {
     pub fn celebration(&self, action: &Action, at: &Zoned, now: &Zoned) -> Option<Celebration> {
         let is_celebrated = match action {
             Action::CheckIn(habit) => *habit == self.habit && self.is_for(at),
+            Action::FinishWorkout { day, .. } => *day == self.day && self.is_for(at),
             _ => false,
         };
         let is_in_time = now.duration_since(at) <= CELEBRATED_WITHIN;
@@ -198,7 +202,14 @@ impl Screen {
             // Only a day that is still ahead can be shown as the day back.
             Action::GoOnVacation { back } => *back > self.day && self.back_on != Some(*back),
             Action::EndVacation => self.is_on_vacation(),
+            // The day of its start can be over.
+            Action::FinishWorkout { id, day } => {
+                self.shows_workout(*id) || (*day == self.day && !self.checked_in)
+            }
+            Action::DiscardWorkout(id) => self.shows_workout(*id),
             _ if !self.is_for(at) => false,
+            // Another one that runs, or a check-in, says why this one doesn't.
+            Action::StartWorkout(_) => self.workout.is_none() && !self.checked_in,
             Action::CheckIn(habit) => *habit == self.habit && !self.checked_in,
             Action::UndoCheckIn(habit) => *habit == self.habit && self.checked_in,
             Action::Answer(answer) => self.answer != Some(*answer),
@@ -212,6 +223,10 @@ impl Screen {
             }
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
         }
+    }
+
+    fn shows_workout(&self, id: WorkoutId) -> bool {
+        self.workout.is_some_and(|it| it.id == id)
     }
 
     /// Whether `action` came too late to do anything, and trying again won't help: the note
@@ -239,6 +254,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         day: day_of(now),
         habit,
         checked_in: state.check_ins.contains(&CheckIn::today(habit, now)),
+        workout: workout::shown(state),
         pushes_broken: state.phone.is_some_and(|phone| phone.gone),
         fuel: state.fuel.notes(),
         deleted_fuel: state.fuel.deleted(now),

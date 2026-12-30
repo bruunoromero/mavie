@@ -27,7 +27,7 @@ test("it is turned on in the settings and ended on the home", async ({ mavie }) 
   await mavie.tap("Fechar");
   await mavie.says(TITLE);
   await meetsAgain(mavie, "1º de janeiro");
-  await mavie.offers(["Já voltei", "Já comecei"]);
+  await mavie.offers(["Já voltei", "Começar agora"]);
   await expect(mavie.bottle("0 hoje")).toBeVisible();
 
   await mavie.tap("Já voltei");
@@ -108,7 +108,7 @@ test("a check-in is celebrated on the hill, and its undo leads back to the beach
   await expect(beach).toHaveCount(1);
   await expect(sunglasses).toHaveCount(1);
   await expect(page.locator("main .fill-flower")).toHaveCount(0);
-  await mavie.tap("Já comecei");
+  await mavie.checkIn("Começar agora");
   await expect(flower).toBeVisible();
   await expect(beach).toHaveCount(0);
   await expect(sunglasses).toHaveCount(0);
@@ -155,5 +155,5 @@ test("an Office Day and one without a slot left welcome the owner too", async ({
   await page.reload();
   await mavie.tap("Já voltei");
   await mavie.says(WELCOME);
-  await expect(mavie.main.getByText("Do jeito que der. Começar já vale.", { exact: true })).toBeVisible();
+  await expect(mavie.main.getByText("Do jeito que der. Pouquinho já vale.", { exact: true })).toBeVisible();
 });

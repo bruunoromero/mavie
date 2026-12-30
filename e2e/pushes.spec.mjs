@@ -195,7 +195,7 @@ test("a Later moves the nudges, and it is still time for whoever taps a late one
   await expect.poll(() => shown(mavie)).toEqual(["E agora, dá?"]);
   await tapNotification(mavie);
   await mavie.says("Chegou a nossa hora!");
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
 });
 

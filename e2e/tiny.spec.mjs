@@ -21,7 +21,7 @@ test("something smaller is one tap, saved at once, and ends in a check-in", asyn
   await mavie.suggests(EPISODE_OR_AT_HOME);
   await mavie.passUntil(`${FRIDAY} 22:00`);
   await mavie.suggests(EPISODE_OR_AT_HOME);
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect(await mavie.screen()).toMatchObject({ checked_in: true, days_moved: 1 });
   // Without the celebration, whose end takes the next tap.
@@ -37,7 +37,7 @@ test("it can be taken back", async ({ mavie }) => {
   await page.reload();
   await mavie.tap("Voltar");
   await mavie.says("Está quase na hora!");
-  await mavie.offers(["Comecei", "Não dá agora"]);
+  await mavie.offers(["Começar", "Não dá agora"]);
   await expect.poll(async () => (await mavie.state()).tiny).toBeNull();
 });
 
@@ -55,7 +55,7 @@ test("neither way is shown as taken if it isn't saved", async ({ mavie }) => {
   await page.route("**/api/actions", (route) => route.abort());
   await mavie.tap("Voltar");
   await mavie.says("Não consegui salvar.");
-  await mavie.offers(["Comecei"]);
+  await mavie.offers(["Começar"]);
   await expect(mavie.button("Voltar")).toBeVisible();
   await page.unroute("**/api/actions");
   await mavie.tap("Voltar");

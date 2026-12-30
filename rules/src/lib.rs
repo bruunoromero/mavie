@@ -43,6 +43,7 @@ mod vacation;
 mod water;
 mod water_nudges;
 mod wordings;
+mod workout;
 
 use absence::Absences;
 pub use celebration::Celebration;
@@ -52,7 +53,6 @@ use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
-pub use different_day::DifferentDay;
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
@@ -91,6 +91,8 @@ use water::Bottles;
 use water_nudges::WaterNudges;
 pub use water_nudges::WaterTime;
 use wordings::Wordings;
+use workout::Workouts;
+pub use workout::{RunningWorkout, WorkoutId};
 
 /// One area of healthy living the app helps with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,9 +105,19 @@ pub enum Habit {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
+    /// Says that the owner moved without the app.
     CheckIn(Habit),
-    /// Takes back today's check-in.
+    /// Takes back today's check-in, and with it the Workouts of the day.
     UndoCheckIn(Habit),
+    /// Starts a Workout, which counts only once it is finished. It changes nothing while another
+    /// one runs.
+    StartWorkout(WorkoutId),
+    /// The check-in for `day`, on which it started.
+    FinishWorkout {
+        id: WorkoutId,
+        day: Date,
+    },
+    DiscardWorkout(WorkoutId),
     /// Says what one day is, and nothing about the same day of other weeks. It names the
     /// wanted kind instead of switching it, so that a repeated request changes nothing.
     SetDay {
@@ -193,6 +205,7 @@ pub struct State {
     /// The last day on which the owner used the app in any way, or that of the first event.
     last_used: Option<Date>,
     check_ins: Vec<CheckIn>,
+    workouts: Workouts,
     settings: Settings,
     home_weekdays_before: HomeWeekdaysBefore,
     days: Days,
@@ -275,24 +288,28 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     if is_use {
         absence::note_use(&mut state, now);
     }
+    workout::remove_forgotten(&mut state, now);
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
     comeback::remember_note(&mut state, now);
     let welcoming = vacation::situation_to_welcome(&state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
-            let check_in = CheckIn::today(habit, now);
-            later::end(&mut state, now);
-            if !state.check_ins.contains(&check_in) {
-                state.check_ins.push(check_in);
-                let celebration = Celebration::draw(now, state.last_celebration);
-                state.last_celebration = Some(celebration);
-            }
+            check_in(&mut state, CheckIn::today(habit, now), now);
         }
         Event::Owner(Action::UndoCheckIn(habit)) => {
             let undone = CheckIn::today(habit, now);
             state.check_ins.retain(|check_in| *check_in != undone);
+            state.workouts.remove_finished(undone.day);
         }
+        Event::Owner(Action::StartWorkout(id)) => workout::start(&mut state, id, now),
+        Event::Owner(Action::FinishWorkout { id, day }) => {
+            if let Some(day) = workout::finish(&mut state, id, day, now) {
+                let habit = Habit::Movement;
+                check_in(&mut state, CheckIn { habit, day }, now);
+            }
+        }
+        Event::Owner(Action::DiscardWorkout(id)) => workout::discard(&mut state, id),
         Event::Owner(Action::SetDay { day, kind }) => {
             days::set(&mut state, day, kind, now);
         }
@@ -359,11 +376,22 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         state.nudges.next_wake(),
         state.meal_push.next_wake(),
         state.water_nudges.next_wake(),
+        state.workouts.next_wake(),
     ];
     Outcome {
         next_wake: wakes.into_iter().flatten().min(),
         state,
         pushes,
+    }
+}
+
+/// Making the same one again changes nothing.
+fn check_in(state: &mut State, check_in: CheckIn, now: &Zoned) {
+    later::end(state, now);
+    if !state.check_ins.contains(&check_in) {
+        state.check_ins.push(check_in);
+        let celebration = Celebration::draw(now, state.last_celebration);
+        state.last_celebration = Some(celebration);
     }
 }
 
@@ -374,7 +402,7 @@ fn has_moved(state: &State, day: Date) -> bool {
 }
 
 /// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
-/// neither started nor skipped, and neither in a Vacation nor in an Absence.
+/// neither moved nor skipped, and neither in a Vacation nor in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
     days::kind(state, day) == DayKind::Home
         && !has_moved(state, day)

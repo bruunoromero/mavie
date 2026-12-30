@@ -22,6 +22,7 @@ use crate::{
     storage::{reload_by_itself, take_reloaded_by_itself},
     times::Times,
     updates::watch_for_updates,
+    workout::WorkoutPage,
 };
 use jiff::Zoned;
 use leptos::{ev, prelude::*, task::spawn_local};
@@ -229,7 +230,7 @@ fn Root() -> impl IntoView {
     };
     let page_content = move |page| match page {
         _ if !has_screen.get() => no_screen_view().into_any(),
-        Page::Home | Page::Meals | Page::WriteFuel => ().into_any(),
+        Page::Home | Page::Meals | Page::WriteFuel | Page::Workout => ().into_any(),
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::DeletedFuel => view! { <DeletedFuelList backend /> }.into_any(),
         Page::Settings => view! {
@@ -257,6 +258,7 @@ fn Root() -> impl IntoView {
             Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
             Page::WriteFuel => t_string!(i18n, fuel.edit_title),
             Page::Times => t_string!(i18n, times.title),
+            Page::Workout => t_string!(i18n, workout.title),
         })
     };
     let page_view = move |page, is_covered| {
@@ -270,6 +272,21 @@ fn Root() -> impl IntoView {
                     retry
                     trouble=page_trouble_view
                     drafts
+                    backend
+                    pages
+                />
+            }
+            .into_any();
+        }
+        if page == Page::Workout {
+            return view! {
+                <WorkoutPage
+                    time
+                    is_covered
+                    has_screen
+                    retry
+                    trouble=page_trouble_view
+                    no_screen=no_screen_view
                     backend
                     pages
                 />

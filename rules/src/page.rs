@@ -20,6 +20,8 @@ pub enum Page {
     /// The home, where Mavie asks how the owner ate today. [`Screen::meals`] says whether it can
     /// be shown.
     Meals,
+    /// What the owner sees while a Workout runs. Without one it is the home.
+    Workout,
 }
 
 /// What follows the path of a [`Page`] in an address that a tapped push opened. Without it, the
@@ -38,6 +40,7 @@ impl Page {
             Self::WriteFuel => "/write_fuel",
             Self::Times => "/times",
             Self::Meals => "/meals",
+            Self::Workout => "/workout",
         }
     }
 
@@ -50,6 +53,7 @@ impl Page {
             Self::WriteFuel,
             Self::Times,
             Self::Meals,
+            Self::Workout,
         ];
         let page = pages
             .into_iter()

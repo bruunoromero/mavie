@@ -53,7 +53,7 @@ impl Drafts {
                 None => draft.is_changed(),
             })
         });
-        self.start(unfinished.unwrap_or_else(|| FuelDraft::new(random_id())));
+        self.start(unfinished.unwrap_or_else(|| FuelDraft::new(FuelId(random_id()))));
     }
 
     /// Opens a saved note, with the changes to it that were left unfinished.
@@ -81,8 +81,9 @@ impl Drafts {
     /// Lets the draft replace what is saved now, whatever that is.
     pub fn overrule(self) {
         let anyway = self.open.get_untracked().and_then(|draft| {
-            self.screen
-                .with_untracked(|screen| Some(screen.as_ref()?.overrule_fuel(&draft, random_id())))
+            self.screen.with_untracked(|screen| {
+                Some(screen.as_ref()?.overrule_fuel(&draft, FuelId(random_id())))
+            })
         });
         if let Some(anyway) = anyway {
             self.discard();
@@ -204,7 +205,7 @@ fn remove(key: &str, value: &str) {
     }
 }
 
-/// Up to 53 bits, which is all that [`FuelId`] may have.
-fn random_id() -> FuelId {
-    FuelId((js_sys::Math::random() * (1_u64 << 53) as f64) as u64)
+/// Up to 53 bits, which is all that an id may have.
+pub fn random_id() -> u64 {
+    (js_sys::Math::random() * (1_u64 << 53) as f64) as u64
 }

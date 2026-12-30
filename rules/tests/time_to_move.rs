@@ -7,7 +7,7 @@ use mavie_rules::{
     Action::{CheckIn, UndoCheckIn},
     Habit::Movement,
     MovementSlot::{self, AfterWork, BeforeWork, Lunch},
-    Situation::{GetUp, Planned, Question, Started},
+    Situation::{GetUp, Moved, Planned, Question},
 };
 
 // The 25th is a Friday, a Home Day.
@@ -65,7 +65,7 @@ fn one_tap_is_the_check_in_and_undoing_it_leads_back() {
     assert_eq!(mavie.situation("2026-12-25 18:45"), GetUp(AfterWork));
 
     mavie.owner("2026-12-25 18:50", CheckIn(Movement));
-    assert_eq!(mavie.situation("2026-12-25 18:50"), Started);
+    assert_eq!(mavie.situation("2026-12-25 18:50"), Moved);
 
     mavie.owner("2026-12-25 18:51", UndoCheckIn(Movement));
     assert_eq!(mavie.situation("2026-12-25 18:51"), GetUp(AfterWork));

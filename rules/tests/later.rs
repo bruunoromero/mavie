@@ -15,9 +15,7 @@ use mavie_rules::{
     Mood,
     MovementSlot::{AfterWork, BeforeWork, Lunch},
     PushTrouble, Setting,
-    Situation::{
-        self, GetUp, HomeDay, Night, OfficeDay, Planned, Question, Skipped, Started, Tiny,
-    },
+    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped, Tiny},
     SubscriptionFingerprint, next_moment,
 };
 use std::time::Duration;
@@ -407,7 +405,7 @@ fn a_skip_or_a_check_in_ends_later_and_its_nudges() {
 
     let mut mavie = lunch_later("12:46");
     mavie.owner(&on("12:50"), CheckIn(Movement));
-    assert_eq!(mavie.situation(&on("12:50")), Started);
+    assert_eq!(mavie.situation(&on("12:50")), Moved);
     assert!(rest(&mavie, "12:50").is_empty());
     // Undoing it brings back what is still ahead, but no Later.
     mavie.owner(&on("13:20"), UndoCheckIn(Movement));

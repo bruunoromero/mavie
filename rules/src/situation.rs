@@ -11,8 +11,10 @@ use jiff::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Situation {
-    /// The owner checked in today, which comes before everything else.
-    Started,
+    /// The owner is moving, which comes before everything else.
+    Workout,
+    /// The owner checked in today, which comes before all that follows.
+    Moved,
     /// Until the day back that it names, Mavie only wishes the owner a good vacation. It covers all
     /// that follows, also the night, in which Mavie sleeps.
     Vacation(Date),
@@ -54,7 +56,8 @@ impl Screen {
     /// again.
     pub fn situation(&self, now: &Zoned) -> Situation {
         match self.mood(now) {
-            Mood::Happy => Situation::Started,
+            _ if self.workout(now).is_some() => Situation::Workout,
+            Mood::Happy => Situation::Moved,
             Mood::Asleep | Mood::Ready if let Some(back) = self.back_on => {
                 Situation::Vacation(back)
             }
@@ -68,6 +71,8 @@ impl Screen {
     /// How Mavie is doing, now that it is known what the owner said today.
     pub fn mood(&self, now: &Zoned) -> Mood {
         match mood(sky(now), self.checked_in) {
+            // Not even a check-in ends it.
+            _ if self.workout(now).is_some() => Mood::Ready,
             // The slot can be late, and so can nudges after a Later.
             Mood::Asleep if self.is_up_late(now) => Mood::Ready,
             mood => mood,
@@ -87,6 +92,7 @@ impl Screen {
         });
         let moments = of_later.into_iter().flatten().chain(of_offer);
         let moments = moments.chain(of_slots).chain(self.up_until);
+        let moments = moments.chain(self.workout.map(|it| it.ends_at));
         let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
         ahead.fold(next_moment(now), Timestamp::min)

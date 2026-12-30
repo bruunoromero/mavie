@@ -12,7 +12,7 @@ use mavie_rules::{
     Habit::Movement,
     Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast, NudgeTinyVersion},
     MovementSlot::{AfterWork, Lunch},
-    Situation::{self, GetUp, OfficeDay, Planned, Question, Skipped, Started, Tiny},
+    Situation::{self, GetUp, Moved, OfficeDay, Planned, Question, Skipped, Tiny},
 };
 
 // The 25th is a Friday, a Home Day.
@@ -43,7 +43,7 @@ fn it_only_needs_the_check_in() {
     assert!(!mavie.screen("2026-12-25 13:00").checked_in);
 
     mavie.owner("2026-12-25 13:05", CheckIn(Movement));
-    assert_eq!(mavie.situation("2026-12-25 13:05"), Started);
+    assert_eq!(mavie.situation("2026-12-25 13:05"), Moved);
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn taking_it_back_does_nothing_after_a_check_in_or_without_one() {
     let mut mavie = shrunk();
     mavie.owner("2026-12-25 12:55", CheckIn(Movement));
     mavie.owner("2026-12-25 12:56", TakeBackShrink);
-    assert_eq!(mavie.situation("2026-12-25 12:56"), Started);
+    assert_eq!(mavie.situation("2026-12-25 12:56"), Moved);
     mavie.owner("2026-12-25 12:57", UndoCheckIn(Movement));
     assert_eq!(mavie.situation("2026-12-25 12:57"), Tiny);
 

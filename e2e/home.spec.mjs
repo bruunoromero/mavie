@@ -3,22 +3,24 @@ import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
 
 const slot = (slot) => ({ answers: { [FRIDAY]: { slot } } });
 const tiny = { ...slot("lunch"), tiny: { day: FRIDAY, at: "2026-12-25T16:00:00Z" } };
-const start = { check_ins: [{ habit: "movement", day: FRIDAY }] };
+const running = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T16:00:00Z", day_ends: "2026-12-26T07:00:00Z" }] };
+const moved = { check_ins: [{ habit: "movement", day: FRIDAY }] };
 
 const SITUATIONS = [
-  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"], ["Hoje é diferente", "Já comecei"]],
+  ["question in the morning", `${FRIDAY} 09:00`, {}, "Bom dia! Quando a gente se mexe hoje?", ["11:00 Antes", "13:00 Almoço", "19:00 Depois", "Hoje é diferente"], ["Hoje é diferente", "Já me mexi"]],
   ["question with a slot gone", `${FRIDAY} 12:00`, {}, "Quando a gente se mexe hoje?", ["13:00 Almoço", "19:00 Depois", "Hoje é diferente"]],
-  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Já comecei"], ["Já comecei"]],
-  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Comecei", "Não dá agora"], ["Comecei"]],
-  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Comecei", "Não dá agora"]],
-  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Comecei"], ["Comecei"]],
-  ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Comecei", "Hoje é diferente"], ["Comecei"]],
-  ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Comecei", "Vou ao escritório"], ["Comecei"]],
-  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Já comecei"], ["Já comecei"]],
-  ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Já comecei"], ["Já comecei"]],
-  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Já comecei"], ["Já comecei"]],
-  ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Comecei"], ["Comecei"]],
-  ["started", `${FRIDAY} 14:00`, start, "Você começou!", ["Desfazer"]],
+  ["slot ahead", `${FRIDAY} 09:00`, slot("lunch"), "Combinado: às 13:00", ["Mudar o horário", "Começar agora"], ["Começar agora", "Já me mexi"]],
+  ["slot about to come", `${FRIDAY} 12:50`, slot("lunch"), "Está quase na hora!", ["Começar", "Não dá agora"], ["Começar", "Já me mexi"]],
+  ["slot come", `${FRIDAY} 14:00`, slot("lunch"), "Chegou a nossa hora!", ["Começar", "Não dá agora"]],
+  ["something smaller", `${FRIDAY} 14:00`, tiny, "10 minutos bastam.", ["Começar"], ["Começar", "Já me mexi"]],
+  ["Comeback", `${FRIDAY} 09:00`, { remembers_since: "2026-12-18" }, "Que bom te ver!", ["Começar", "Hoje é diferente"], ["Começar", "Já me mexi"]],
+  ["Home Day without a slot", `${THURSDAY} 19:20`, { days: { [THURSDAY]: "home" }, home_since: `${THURSDAY}T19:10:00` }, "Bora se mexer hoje?", ["Começar", "Vou ao escritório"], ["Começar", "Já me mexi"]],
+  ["skipped", `${FRIDAY} 14:00`, { answers: { [FRIDAY]: "skip" } }, "Tudo bem, hoje não.", ["Mudei de ideia", "Começar agora"], ["Começar agora", "Já me mexi"]],
+  ["Office Day", `${THURSDAY} 14:00`, {}, "Hoje é dia de escritório.", ["Hoje estou em casa", "Começar agora"], ["Começar agora", "Já me mexi"]],
+  ["later", `${FRIDAY} 14:00`, { ...slot("lunch"), later: { day: FRIDAY, slot: "lunch", told_at: "2026-12-25T16:50:00Z" } }, "Combinado!", ["Mudar o horário", "Começar agora"], ["Começar agora", "Já me mexi"]],
+  ["night", `${FRIDAY} 21:00`, slot("lunch"), "Boa noite!", ["Começar"], ["Começar", "Já me mexi"]],
+  ["Workout", `${FRIDAY} 14:00`, running, "Treino rolando", ["Continuar"]],
+  ["moved", `${FRIDAY} 14:00`, moved, "Você se mexeu!", ["Desfazer"]],
 ];
 
 const half = Math.ceil(SITUATIONS.length / 2);
@@ -65,7 +67,7 @@ test("a different day sends nothing by itself, and leads back or to an answer", 
   await page.route("**/api/actions", (route) => ((sent += 1), route.continue()));
   await mavie.tap("Hoje é diferente");
   await mavie.says("Como é hoje?");
-  await mavie.offers(["Hoje não", "Escritório", "Já comecei"]);
+  await mavie.offers(["Hoje não", "Escritório", "Já me mexi", "Começar agora"]);
   await expect(mavie.button("Voltar")).toBeVisible();
   for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
@@ -117,7 +119,7 @@ test("VoiceOver hears what takes the place of a tapped answer", async ({ mavie }
   await hears("Tudo bem, hoje não. Amanhã é outro dia.");
 });
 
-test("a day is planned, changed, skipped and started", async ({ mavie }) => {
+test("a day is planned, changed, skipped and moved on", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();
   await mavie.tap("13:00 Almoço");
@@ -156,7 +158,7 @@ test("a day is planned, changed, skipped and started", async ({ mavie }) => {
   await mavie.tap("Hoje é diferente");
   await mavie.tap("Hoje não");
   await mavie.says("Tudo bem, hoje não.");
-  await mavie.tap("Já comecei");
+  await mavie.checkIn("Começar agora");
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect((await mavie.screen()).checked_in).toBe(true);
   await page.reload();
@@ -166,7 +168,7 @@ test("a day is planned, changed, skipped and started", async ({ mavie }) => {
   await mavie.says("Bom dia! Quando a gente se mexe hoje?");
 });
 
-test("a start counts before the question has an answer, and opens a flower of the week", async ({ mavie }) => {
+test("a check-in counts before the question has an answer, and opens a flower of the week", async ({ mavie }) => {
   // On Monday and Wednesday.
   const before = ["2026-12-21", "2026-12-23"].map((day) => ({ habit: "movement", day }));
   await mavie.setUp(`${FRIDAY} 09:00`, { check_ins: before });
@@ -174,7 +176,7 @@ test("a start counts before the question has an answer, and opens a flower of th
   const flowers = (name) => expect(mavie.main.getByRole("img", { name, exact: true })).toBeVisible();
   await flowers("Duas flores abertas nesta semana");
   await mavie.tap("Hoje é diferente");
-  await mavie.tap("Já comecei");
+  await mavie.tap("Já me mexi");
   await expect(mavie.main.getByText("A terceira flor abriu. Semana feita!", { exact: true })).toBeVisible();
   await flowers("Três flores abertas nesta semana. Semana feita!");
   expect((await mavie.screen()).checked_in).toBe(true);

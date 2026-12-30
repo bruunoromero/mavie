@@ -1,9 +1,9 @@
-// When it is time: one tap from a chosen slot to the check-in, and the ways out.
+// When it is time: from a chosen slot to the check-in, and the ways out.
 import { AFTER_WORK, FRIDAY, LATER, LATER_CALLED, SKIP, SMALLER, expect, test } from "./mavie.mjs";
 
 const NOTE = "Quero subir a escada brincando.";
 
-test("it gets time in an open app, and one tap is the check-in", async ({ mavie }) => {
+test("it gets time in an open app, and leads to the check-in", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:44`, AFTER_WORK);
   await mavie.act({ write_fuel: { id: 1, text: NOTE, original: "" } });
   const page = await mavie.open();
@@ -14,7 +14,7 @@ test("it gets time in an open app, and one tap is the check-in", async ({ mavie 
   await mavie.says("Chegou a nossa hora!");
   await expect(mavie.main.getByText(NOTE)).toBeVisible();
 
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect((await mavie.screen()).checked_in).toBe(true);
   await page.reload();
@@ -49,7 +49,7 @@ test("Mavie stays where they are while an answer that got lost is looked up", as
     await new Promise((resolve) => (answer = resolve));
     await route.continue();
   });
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect.poll(() => answer).toBeDefined();
   await expect(mavie.actions).toHaveCount(0);
   await expect(gym).toBeVisible();
@@ -59,7 +59,7 @@ test("Mavie stays where they are while an answer that got lost is looked up", as
   // It is still there to try again.
   await page.unroute("**/api/actions");
   await page.unroute("**/api/screen");
-  await mavie.tap("Comecei");
+  await mavie.checkIn();
   await expect(mavie.button("Desfazer")).toBeVisible();
 });
 
@@ -85,7 +85,7 @@ test("another slot can be picked after later, but not the one that waits", async
   await expect(mavie.button("Voltar")).toBeVisible();
   await mavie.tap(LATER);
   await mavie.says("Combinado!");
-  await mavie.offers(["Mudar o horário", "Já comecei"]);
+  await mavie.offers(["Mudar o horário", "Começar agora"]);
   await mavie.tap("Mudar o horário");
   await mavie.says("Qual horário fica melhor?");
   const times = ["13:00 Almoço", "19:00 Depois"];
@@ -109,11 +109,11 @@ test("another slot can be picked after later, but not the one that waits", async
   await mavie.passUntil(`${FRIDAY} 18:59`);
   await mavie.tap("Não dá agora");
   await mavie.tap(LATER);
-  await mavie.offers(["Mudar o horário", "Já comecei"]);
+  await mavie.offers(["Mudar o horário", "Começar agora"]);
   await mavie.tap("Mudar o horário");
   await mavie.passInApp(`${FRIDAY} 19:00`);
-  await mavie.offers(["Já comecei"]);
-  await mavie.tap("Já comecei");
+  await mavie.offers(["Começar agora"]);
+  await mavie.checkIn("Começar agora");
   await expect(mavie.button("Desfazer")).toBeVisible();
   expect((await mavie.state()).later.ended).toBe(true);
 });
