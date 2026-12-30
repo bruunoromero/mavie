@@ -331,7 +331,7 @@ test("a typed weight is what counts, holds for the sets that follow and is there
 
   await mavie.setUp(`${FRIDAY} 18:55`, { ...AFTER_WORK, workout_plan: PLAN, workouts });
   await page.goto(mavie.url);
-  await mavie.tap("Começar");
+  await mavie.tap("Começar agora");
   await mavie.tap("Ficha A");
   await expect(mavie.main.getByText("Última vez: 14,5 kg × 10", { exact: true })).toBeVisible();
   await expect(field).toHaveValue("14,5");

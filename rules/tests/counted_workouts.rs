@@ -29,6 +29,7 @@ fn routine(id: u64) -> Routine {
         id: RoutineId(id),
         name: id.to_string(),
         exercises: vec![RoutineExercise { exercise, amount }],
+        is_tiny: false,
     }
 }
 
@@ -91,6 +92,20 @@ fn a_forgotten_one_with_a_set_counts_without_a_word() {
     let late = mavie.event("2026-12-25 23:30", AlarmFired);
     assert!(late.pushes.iter().all(is_about_another_habit));
     assert_eq!(seen(&mavie, "2026-12-25 23:30", &kept), after);
+}
+
+#[test]
+fn a_set_that_was_taken_back_makes_nothing_count() {
+    let mut mavie = Mavie::new();
+    train(&mut mavie, 1, "2026-12-25 14:00");
+    let now = mavie.now("2026-12-25 14:30");
+    let mut workout = mavie.screen_at(&now).workout(&now).unwrap().clone();
+    workout.exercises[0].sets[0] = None;
+    mavie.owner("2026-12-25 14:30", SaveWorkout(workout));
+    let kept = mavie.screen("2026-12-25 14:30");
+
+    let after = (Question, NO_FLOWER.to_vec());
+    assert_eq!(seen(&mavie, "2026-12-25 17:30", &kept), after);
 }
 
 #[test]

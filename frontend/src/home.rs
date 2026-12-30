@@ -48,7 +48,7 @@ enum Subject {
     Welcome,
     /// Still loading, if there is no problem.
     NoScreen(Option<Problem>),
-    Today(Today),
+    Today(Box<Today>),
 }
 
 /// What the owner asked the panel for, in place of what the situation says. Any other
@@ -239,7 +239,7 @@ pub fn Home(
                     _ => Topic::Now(situation),
                 };
                 let is_asked = situation == Situation::Question;
-                Subject::Today(Today {
+                Subject::Today(Box::new(Today {
                     habit: screen.habit,
                     day: screen.day,
                     topic,
@@ -266,7 +266,7 @@ pub fn Home(
                     undo: screen.undo(),
                     opened: screen.opened_today(),
                     problem,
-                })
+                }))
             }
             None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::Welcome,
             None => Subject::NoScreen(problem),
@@ -412,7 +412,7 @@ pub fn Home(
             let quote = today.comeback_note.clone().filter(|_| has_quote);
             let lead = lead.map(IntoAny::into_any);
             let trailing = header_action(i18n, &today, backend, detour, undoing);
-            let actions = actions(i18n, today, backend, detour, wants_start, pages);
+            let actions = actions(i18n, *today, backend, detour, wants_start, pages);
             view! {
                 <Message title trailing quote lead is_alert>
                     {actions}
