@@ -4,12 +4,11 @@ use crate::common;
 
 use common::{Mavie, finish, start, start_with};
 use mavie_rules::{
-    Action::{DiscardWorkout, SaveWorkout, UndoCheckIn, WriteRoutine},
+    Action::{DiscardWorkout, SaveWorkout, UndoWorkout, WriteRoutine},
     Amount::{self, Minutes, Repetitions, Seconds},
     AmountPart,
     Event::AlarmFired,
     Exercise::{self, LegPress, Plank, Treadmill},
-    Habit::Movement,
     Outcome, Routine, RoutineExercise, RoutineId, RunningWorkout,
     Step::{Less, More},
     TrackedSet, WorkoutId,
@@ -91,7 +90,8 @@ fn picking_a_routine_is_enough_for_the_one_after_it_to_be_next() {
 
     let first = mavie.screen(AT).next_routine().unwrap().clone();
     mavie.owner("2026-12-25 12:00", start_with(1, &first));
-    assert_eq!(next(&mavie).as_deref(), Some("2"));
+    let running = mavie.screen("2026-12-25 12:00");
+    assert_eq!(running.next_routine().unwrap().name, "2");
     mavie.owner("2026-12-25 12:01", finish(1, "2026-12-25"));
     assert_eq!(next(&mavie).as_deref(), Some("2"));
 
@@ -119,7 +119,7 @@ fn one_that_leaves_nothing_behind_gives_the_turn_back() {
     assert_eq!(next(&forgotten).as_deref(), Some("1"));
 
     mavie.owner("2026-12-25 12:01", finish(1, "2026-12-25"));
-    mavie.owner("2026-12-25 12:02", UndoCheckIn(Movement));
+    mavie.owner("2026-12-25 12:02", UndoWorkout(WorkoutId(1)));
     assert_eq!(next(&mavie).as_deref(), Some("1"));
 }
 
