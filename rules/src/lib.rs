@@ -143,7 +143,13 @@ pub enum Action {
         id: WorkoutId,
         day: Date,
     },
-    DiscardWorkout(WorkoutId),
+    /// Leaves nothing of one that runs. The app sends what [`RunningWorkout::discard`] says.
+    DiscardWorkout {
+        id: WorkoutId,
+        /// When something was last tracked in it, as far as the phone knows, whose clock can be
+        /// ahead.
+        last_change: Timestamp,
+    },
     /// Says what one day is, and nothing about the same day of other weeks. It names the
     /// wanted kind instead of switching it, so that a repeated request changes nothing.
     SetDay {
@@ -338,7 +344,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::FinishWorkout { id, day }) => {
             workout::finish(&mut state, id, day, now);
         }
-        Event::Owner(Action::DiscardWorkout(id)) => workout::discard(&mut state, id, now),
+        Event::Owner(Action::DiscardWorkout { id, last_change }) => {
+            workout::discard(&mut state, id, last_change, now);
+        }
         Event::Owner(Action::SetDay { day, kind }) => {
             days::set(&mut state, day, kind, now);
         }

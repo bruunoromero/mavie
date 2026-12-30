@@ -2,7 +2,7 @@
 //! ends by itself, and counts only if something was tracked.
 
 use crate::{
-    Amount, AmountPart, Exercise,
+    Action, Amount, AmountPart, Exercise,
     MovementPlace::{self, Gym, Home, Outside, Treadmill},
     Routine, RoutineExercise, RoutineId, Screen, State, Step, TenMinutes, Weight, celebrate, clock,
     counted::Counted,
@@ -268,21 +268,23 @@ impl Deleted {
     }
 }
 
-/// Leaves nothing of one that `is_it`. It needn't be there: what was tracked in it may still be on
-/// its way.
-fn delete(state: &mut State, id: WorkoutId, now: &Zoned, is_it: fn(&Workout) -> bool) {
+/// Leaves nothing of one that `is_it`, at `at` or after the last change in it, because the clock of
+/// a phone can be ahead. It needn't be there: what was tracked in it may still be on its way.
+fn delete(state: &mut State, id: WorkoutId, at: Timestamp, is_it: fn(&Workout) -> bool) {
     let workouts = &mut state.workouts;
+    let stored = workouts.0.iter().find(|it| it.it.id == id);
+    let at = stored.map_or(at, |it| at.max(it.it.last_changed_at()));
     workouts.0.retain(|it| it.it.id != id || !is_it(it));
     if !workouts.has(id) {
         let deleted = &mut state.deleted_workouts.0;
         deleted.retain(|(it, _)| *it != id);
-        deleted.push((id, now.timestamp()));
+        deleted.push((id, at));
     }
 }
 
 /// Takes back one that made its day count. One that runs stays.
 pub(crate) fn undo(state: &mut State, id: WorkoutId, now: &Zoned) {
-    delete(state, id, now, |it| it.finished.is_some());
+    delete(state, id, now.timestamp(), |it| it.finished.is_some());
 }
 
 /// The owner moves now, whatever a skip or a Later said before.
@@ -387,10 +389,10 @@ pub(crate) fn finish(state: &mut State, id: WorkoutId, day: Date, now: &Zoned) {
 
 /// Leaves nothing of it. One that the owner finished stays. One that ended by itself doesn't: where
 /// they discarded it, it still ran.
-pub(crate) fn discard(state: &mut State, id: WorkoutId, now: &Zoned) {
-    delete(state, id, now, |it| {
-        it.finished.is_none() || it.was_forgotten
-    });
+pub(crate) fn discard(state: &mut State, id: WorkoutId, last_change: Timestamp, now: &Zoned) {
+    let at = now.timestamp().max(last_change);
+    let is_it = |it: &Workout| it.finished.is_none() || it.was_forgotten;
+    delete(state, id, at, is_it);
 }
 
 /// Ends the running one if its time has come: with a set it counts for its day, and without one it
@@ -450,16 +452,28 @@ impl RunningWorkout {
         changed.copied().max().unwrap_or_default()
     }
 
+    /// The same, or when it began.
+    fn last_changed_at(&self) -> Timestamp {
+        let last = Timestamp::from_millisecond(self.last_change());
+        last.map_or(self.started, |it| it.max(self.started))
+    }
+
     /// When it ends by itself, unless the owner finishes it.
     pub(crate) fn ends_at(&self) -> Timestamp {
-        let last = Timestamp::from_millisecond(self.last_change());
-        let last = last.map_or(self.started, |it| it.max(self.started));
-        self.day_ends.min(last + FORGOTTEN_AFTER)
+        self.day_ends.min(self.last_changed_at() + FORGOTTEN_AFTER)
     }
 
     /// For a tap at `now`, after all that this one knows of.
     fn moment(&self, now: &Zoned) -> Moment {
         now.timestamp().as_millisecond().max(self.last_change() + 1)
+    }
+
+    /// What discards it.
+    pub fn discard(&self) -> Action {
+        Action::DiscardWorkout {
+            id: self.id,
+            last_change: self.last_changed_at(),
+        }
     }
 
     /// Takes every set that was changed later in `other`, with where the owner was then, and tells

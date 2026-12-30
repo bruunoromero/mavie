@@ -3,9 +3,9 @@
 
 use crate::common;
 
-use common::{Mavie, finish, is_about_another_habit, start_with};
+use common::{Mavie, discard, finish, is_about_another_habit, start_with};
 use mavie_rules::{
-    Action::{self, AnswerPlanProposal, CheckIn, DiscardWorkout, Later, SaveWorkout, UndoWorkout},
+    Action::{self, AnswerPlanProposal, CheckIn, Later, SaveWorkout, UndoWorkout},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::{LegPress, Plank},
@@ -313,7 +313,7 @@ fn a_set_for_one_that_another_device_finished_is_kept_in_it() {
 fn a_late_set_brings_back_nothing_that_the_owner_deleted_after_it() {
     let deleted: [&dyn Fn(&mut Mavie); 2] = [
         &|mavie| {
-            mavie.owner("2026-12-25 14:20", DiscardWorkout(WorkoutId(1)));
+            mavie.owner("2026-12-25 14:20", discard(1));
         },
         &|mavie| {
             mavie.owner("2026-12-25 14:15", finish(1, "2026-12-25"));
@@ -346,6 +346,28 @@ fn undoing_one_before_its_sets_arrive_deletes_them_too() {
     assert!(!mavie.screen("2026-12-25 18:01").checked_in);
 }
 
+#[test]
+fn a_set_before_that_brings_nothing_back_also_if_the_clock_of_the_phone_is_ahead() {
+    let deleted: [&dyn Fn(&mut Mavie, &RunningWorkout); 2] = [
+        &|mavie, phone| {
+            mavie.owner("2026-12-25 14:11", phone.discard());
+        },
+        &|mavie, phone| {
+            mavie.owner("2026-12-25 14:11", SaveWorkout(phone.clone()));
+            mavie.owner("2026-12-25 14:11", finish(1, "2026-12-25"));
+            mavie.owner("2026-12-25 14:11", UndoWorkout(WorkoutId(1)));
+        },
+    ];
+    for delete in deleted {
+        // It is ten minutes ahead.
+        let (mut mavie, mut phone) = training();
+        does(&mut phone, &mavie, "2026-12-25 14:20", 10);
+        delete(&mut mavie, &phone);
+        mavie.owner("2026-12-25 14:12", SaveWorkout(phone));
+        assert_eq!(mavie.situation("2026-12-25 14:12"), Question);
+    }
+}
+
 // What the phone shows meanwhile
 
 #[test]
@@ -372,7 +394,7 @@ fn a_new_screen_goes_on_with_what_the_phone_has() {
     assert_eq!(shown(&seen(&later, at, &there, false), at), Some(other));
 
     // Another device ended it. What isn't saved goes on until the backend has heard of it.
-    mavie.owner(at, DiscardWorkout(WorkoutId(1)));
+    mavie.owner(at, discard(1));
     let shown = |is_unsaved| running(&seen(&mavie, at, &phone, is_unsaved), &mavie, at);
     assert_eq!(shown(false), None);
     assert_eq!(shown(true), Some(phone.clone()));
@@ -438,7 +460,7 @@ fn one_that_the_backend_took_as_ended_goes_on_with_what_is_unsaved() {
 fn discarding_one_that_the_backend_took_as_ended_leaves_nothing_of_it() {
     let (mut mavie, phone) = wrongly_ended();
     let at = "2026-12-25 17:20";
-    let discard = DiscardWorkout(WorkoutId(1));
+    let discard = phone.discard();
     // If the request is lost, the app must say so.
     assert!(mavie.screen(at).lacks(&discard, &mavie.now(at)));
 

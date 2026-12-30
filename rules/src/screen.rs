@@ -253,7 +253,7 @@ impl Screen {
             Action::FinishWorkout { id, day } => {
                 self.shows_workout(*id) || (*day == self.day && !self.counts_workout(*id))
             }
-            Action::DiscardWorkout(id) => self.shows_workout(*id) || self.has_forgotten(*id),
+            Action::DiscardWorkout { id, .. } => self.shows_workout(*id) || self.has_forgotten(*id),
             // Nothing tells what is in one that is over, or whether it ended on another day.
             Action::SaveWorkout(saved) => match &self.workout {
                 Some(it) if it.id == saved.id => saved.is_ahead_of(it),

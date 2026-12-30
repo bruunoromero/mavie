@@ -56,6 +56,13 @@ pub fn finish(id: u64, day: &str) -> Action {
     Action::FinishWorkout { id, day }
 }
 
+/// Discards one, on a phone that knows of nothing tracked in it.
+pub fn discard(id: u64) -> Action {
+    let id = WorkoutId(id);
+    let last_change = Timestamp::UNIX_EPOCH;
+    Action::DiscardWorkout { id, last_change }
+}
+
 /// Writes a new Fuel note.
 pub fn write_fuel(id: u64, text: &str) -> Action {
     let mut draft = FuelDraft::new(FuelId(id));

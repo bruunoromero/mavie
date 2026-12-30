@@ -3,11 +3,11 @@
 use crate::common;
 
 use common::{
-    Mavie, SAO_PAULO, TOKYO, all_choices, answer, day, finish, go_until, is_about_another_habit,
-    moving_at, pick, set_day, start,
+    Mavie, SAO_PAULO, TOKYO, all_choices, answer, day, discard, finish, go_until,
+    is_about_another_habit, moving_at, pick, set_day, start,
 };
 use mavie_rules::{
-    Action::{self, CheckIn, DiscardWorkout, Later, UndoWorkout},
+    Action::{self, CheckIn, Later, UndoWorkout},
     Answer::Skip,
     DayKind::Office,
     Event::AlarmFired,
@@ -22,8 +22,6 @@ use mavie_rules::{
 };
 
 // The 25th is a Friday, a Home Day.
-
-const DISCARD: Action = DiscardWorkout(WorkoutId(1));
 
 /// Mavie at lunch on that day, with a Workout that began at 12:50, before the slot.
 fn at_lunch() -> Mavie {
@@ -92,7 +90,7 @@ fn a_running_one_comes_before_every_other_situation_and_ends_none() {
         let now = mavie.now(&at);
         assert_eq!(mavie.screen(&at).proposal(&now), None, "{name}");
 
-        mavie.owner(&at, DISCARD);
+        mavie.owner(&at, discard(1));
         assert_eq!(mavie.situation(&at), situation, "{name}");
     }
 }
@@ -127,14 +125,14 @@ fn starting_takes_back_a_skip_and_ends_a_later() {
     mavie.owner("2026-12-25 11:00", answer(Skip));
     assert_eq!(mavie.situation("2026-12-25 11:00"), Skipped);
     mavie.owner("2026-12-25 11:01", start(1));
-    mavie.owner("2026-12-25 11:02", DISCARD);
+    mavie.owner("2026-12-25 11:02", discard(1));
     assert_eq!(mavie.situation("2026-12-25 11:02"), Question);
 
     mavie.owner("2026-12-25 11:03", pick(Lunch));
     mavie.owner("2026-12-25 12:50", Later);
     assert_eq!(mavie.situation("2026-12-25 12:51"), Situation::Later);
     mavie.owner("2026-12-25 12:52", start(2));
-    mavie.owner("2026-12-25 12:53", DiscardWorkout(WorkoutId(2)));
+    mavie.owner("2026-12-25 12:53", discard(2));
     assert_eq!(mavie.situation("2026-12-25 12:53"), GetUp(Lunch));
 }
 
@@ -168,7 +166,7 @@ fn after_discarding_only_the_nudges_still_to_come_do() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-25 09:00", pick(Lunch));
     mavie.owner("2026-12-25 12:40", start(1));
-    let discarded = mavie.owner("2026-12-25 13:00", DISCARD);
+    let discarded = mavie.owner("2026-12-25 13:00", discard(1));
 
     let sent = mavie.nudges_of("2026-12-25", discarded);
 
@@ -222,7 +220,7 @@ fn mavie_does_not_ask_when_the_owner_moves_while_they_do() {
     assert_eq!(sent(mavie.clone(), started), []);
 
     // The question comes at 10:30.
-    let discarded = mavie.owner("2026-12-25 10:00", DISCARD);
+    let discarded = mavie.owner("2026-12-25 10:00", discard(1));
     assert_eq!(sent(mavie, discarded), [Message::Question]);
 }
 
@@ -414,14 +412,14 @@ fn doing_any_of_it_twice_changes_nothing_more() {
     assert_eq!(same(&mavie, "2026-12-25 13:00"), once);
 
     let mut discarded = mavie.clone();
-    discarded.owner("2026-12-25 13:02", DISCARD);
+    discarded.owner("2026-12-25 13:02", discard(1));
     let once = same(&discarded, "2026-12-25 13:02");
-    discarded.owner("2026-12-25 13:02", DISCARD);
+    discarded.owner("2026-12-25 13:02", discard(1));
     assert_eq!(same(&discarded, "2026-12-25 13:02"), once);
 
     mavie.owner("2026-12-25 13:03", finish(1, "2026-12-25"));
     let once = same(&mavie, "2026-12-25 13:03");
-    for again in [finish(1, "2026-12-25"), start(1), DISCARD] {
+    for again in [finish(1, "2026-12-25"), start(1), discard(1)] {
         mavie.owner("2026-12-25 13:04", again);
         assert_eq!(same(&mavie, "2026-12-25 13:03"), once);
     }
@@ -437,16 +435,16 @@ fn a_fresh_screen_tells_which_of_it_was_saved() {
     };
     let finish = finish(1, "2026-12-25");
     assert!(lacks(&mavie, start(1)));
-    assert!(!lacks(&mavie, DISCARD));
+    assert!(!lacks(&mavie, discard(1)));
 
     mavie.owner("2026-12-25 11:00", start(1));
     assert!(!lacks(&mavie, start(1)));
     assert!(lacks(&mavie, finish.clone()));
-    assert!(lacks(&mavie, DISCARD));
+    assert!(lacks(&mavie, discard(1)));
 
     let mut discarded = mavie.clone();
-    discarded.owner("2026-12-25 11:00", DISCARD);
-    assert!(!lacks(&discarded, DISCARD));
+    discarded.owner("2026-12-25 11:00", discard(1));
+    assert!(!lacks(&discarded, discard(1)));
 
     mavie.owner("2026-12-25 11:00", finish.clone());
     assert!(!lacks(&mavie, finish));

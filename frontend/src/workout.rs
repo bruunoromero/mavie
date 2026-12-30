@@ -293,7 +293,7 @@ pub fn WorkoutPage(
     let discard = move |_| {
         confirm_discard.set(false);
         wants_whole.set(false);
-        act(|running| Action::DiscardWorkout(running.id));
+        act(|running| running.discard());
     };
     let keep_going = Callback::new(move |()| {
         confirm_discard.set(false);

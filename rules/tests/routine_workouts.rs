@@ -2,10 +2,10 @@
 
 use crate::common;
 
-use common::{Mavie, finish, start, start_with};
+use common::{Mavie, discard, finish, start, start_with};
 use jiff::Zoned;
 use mavie_rules::{
-    Action::{DiscardWorkout, SaveWorkout, UndoWorkout, WriteRoutine},
+    Action::{SaveWorkout, UndoWorkout, WriteRoutine},
     Amount::{self, Minutes, Repetitions, Seconds},
     AmountPart,
     Event::AlarmFired,
@@ -155,7 +155,7 @@ fn one_that_leaves_nothing_behind_gives_the_turn_back() {
     mavie.owner("2026-12-25 12:00", start_with(1, &routine(1)));
 
     let mut discarded = mavie.clone();
-    discarded.owner("2026-12-25 12:01", DiscardWorkout(WorkoutId(1)));
+    discarded.owner("2026-12-25 12:01", discard(1));
     assert_eq!(next(&discarded).as_deref(), Some("1"));
 
     let mut forgotten = mavie.clone();
@@ -438,7 +438,7 @@ fn one_that_is_done_leads_on_to_what_is_open() {
 
     // There is no further than the last, and nothing to go to without a Routine.
     assert_eq!(all.go_to(3), all);
-    mavie.owner(AT, DiscardWorkout(WorkoutId(1)));
+    mavie.owner(AT, discard(1));
     mavie.owner(AT, start(2));
     assert_eq!(running(&mavie, AT).next_open(), None);
 }
@@ -581,7 +581,7 @@ fn an_exercise_shows_its_last_set_from_whatever_routine_and_takes_the_weight() {
         &first,
         &[with_weight("20", 5)],
     );
-    mavie.owner("2026-12-23 12:00", DiscardWorkout(WorkoutId(4)));
+    mavie.owner("2026-12-23 12:00", discard(4));
 
     let last = Some(with_weight("82,5", 10));
     mavie.owner(AT, start_with(5, &routine(3)));
@@ -845,7 +845,7 @@ fn a_fresh_screen_tells_whether_a_set_was_saved() {
     assert!(!mavie.screen("2026-12-25 12:00").lacks(&save, &tapped));
 
     // It was discarded on another device, so the set is kept nowhere.
-    other.owner(AT, DiscardWorkout(WorkoutId(1)));
+    other.owner(AT, discard(1));
     other.owner(AT, save.clone());
     assert!(lacks(&other));
     // Another one stays as it is.

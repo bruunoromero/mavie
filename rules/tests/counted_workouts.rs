@@ -4,10 +4,11 @@
 use crate::common;
 
 use common::{
-    Mavie, SAO_PAULO, TOKYO, finish, go_until, is_about_another_habit, pick, start, start_with,
+    Mavie, SAO_PAULO, TOKYO, discard, finish, go_until, is_about_another_habit, pick, start,
+    start_with,
 };
 use mavie_rules::{
-    Action::{CheckIn, DiscardWorkout, SaveWorkout, UndoCheckIn, UndoWorkout, WriteRoutine},
+    Action::{CheckIn, SaveWorkout, UndoCheckIn, UndoWorkout, WriteRoutine},
     Amount::Repetitions,
     Event::AlarmFired,
     Exercise::LegPress,
@@ -338,7 +339,7 @@ fn undoing_a_workout_leaves_one_that_runs_and_those_of_other_days() {
     // Nothing of today counts yet.
     assert_eq!(mavie.screen("2026-12-26 10:01").undo(), None);
     mavie.owner("2026-12-26 10:01", UndoCheckIn(Movement));
-    mavie.owner("2026-12-26 10:02", DiscardWorkout(WorkoutId(2)));
+    mavie.owner("2026-12-26 10:02", discard(2));
     assert_eq!(mavie.screen("2026-12-26 10:02").flowers(), ONE_FLOWER);
 }
 

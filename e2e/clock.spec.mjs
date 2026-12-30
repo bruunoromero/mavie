@@ -110,7 +110,7 @@ test("the strip behind the clock goes on with every place and with a page", asyn
     await expect(async () => stripFits(mavie, place)).toPass();
   }
 
-  await mavie.act({ discard_workout: 1 });
+  await mavie.act({ discard_workout: { id: 1, last_change: "2026-12-25T21:30:00Z" } });
   await mavie.act({ go_on_vacation: { back: "2026-12-29" } });
   await page.reload();
   await expect(page.locator("main .fill-parasol")).toBeVisible();

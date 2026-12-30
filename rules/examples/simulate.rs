@@ -401,7 +401,7 @@ fn end_workout(dice: &mut Dice, id: usize, day: Date) -> Doing {
     Doing::Action(if dice.percent(70) {
         json!({ "finish_workout": { "id": id, "day": day.to_string() } })
     } else {
-        json!({ "discard_workout": id })
+        json!({ "discard_workout": { "id": id, "last_change": Timestamp::UNIX_EPOCH } })
     })
 }
 
@@ -1441,7 +1441,9 @@ impl<'a> Life<'a> {
             self.totals.count("Workouts");
         }
         let finished = &action["finish_workout"]["id"];
-        let ended = finished.as_u64().or(action["discard_workout"].as_u64());
+        let ended = finished
+            .as_u64()
+            .or(action["discard_workout"]["id"].as_u64());
         if ended.is_some() && self.workout.as_ref().map(|it| it.id) == ended {
             self.workout = None;
         }

@@ -576,7 +576,7 @@ impl Backend {
             Err(ApiError::Offline | ApiError::Failed) => {
                 let ends_workout = matches!(
                     action,
-                    Action::FinishWorkout { .. } | Action::DiscardWorkout(_)
+                    Action::FinishWorkout { .. } | Action::DiscardWorkout { .. }
                 );
                 self.unsure.set_value(Some((action, asked.clone())));
                 if !ends_workout {
@@ -612,7 +612,9 @@ impl Backend {
                     Some((action @ Action::UndoBottle { .. }, at)) if !fresh.lacks(action, at) => {
                         self.bottle_response.set(None);
                     }
-                    Some((action @ Action::DiscardWorkout(id), at)) if !fresh.lacks(action, at) => {
+                    Some((action @ Action::DiscardWorkout { id, .. }, at))
+                        if !fresh.lacks(action, at) =>
+                    {
                         self.unsaved.forget(*id);
                     }
                     _ => {}
