@@ -207,6 +207,122 @@ test("a whole one goes by its Ficha, set by set, also over the home and a reload
   expect(workout_plan).toEqual(PLAN);
 });
 
+test("a typed weight is what counts, holds for the sets that follow and is there next time", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.says("Primeira vez com este");
+  await mavie.pageRests();
+  const field = mavie.main.getByRole("textbox", { name: "Peso em kg" });
+  await expect(field).toHaveValue("");
+  await expect(mavie.button("Menos peso")).toHaveAttribute("aria-disabled", "true");
+
+  await field.tap();
+  for (const [typed, shown] of [["7", "7"], [".", "7."], ["5", "7.5"], ["x", "7,5"], [",", "7,5"]]) {
+    await page.keyboard.type(typed);
+    await expect(field).toHaveValue(shown);
+  }
+  await field.fill("20,");
+  await mavie.tap("Mais peso");
+  await expect(field).toHaveValue("22,5");
+  await field.fill("");
+  await mavie.tap("Mais repetições");
+  await expect(field).toHaveValue("");
+  await field.fill("17,");
+  // Straight from typing, and what is halfway through is whole then.
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.main.getByRole("alert").filter({ hasText: "Não consegui salvar." })).toBeVisible();
+  await expect(field).toHaveValue("17");
+  await page.unroute("**/api/actions");
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  await expect(field).toHaveValue("17");
+  await mavie.tap("Menos peso");
+  await mavie.tap("Série 2 feita");
+  await mavie.says("Prancha");
+  await expect(field).toHaveCount(0);
+  await expect(mavie.button("Adicionar peso")).toHaveCount(0);
+  await mavie.tap("Terminar");
+  await mavie.isHome();
+  const { workouts } = await mavie.state();
+  expect(workouts[0].exercises[0].sets).toEqual([
+    { count: 11, weight: 17000 },
+    { count: 10, weight: 14500 },
+  ]);
+
+  await mavie.setUp("2026-12-27 18:50", { ...AFTER_WORK, workout_plan: PLAN, workouts });
+  await page.goto(mavie.url);
+  await mavie.tap("Começar");
+  await mavie.tap("Ficha A");
+  await mavie.says("Última vez: 14,5 kg × 10");
+  await expect(field).toHaveValue("14,5");
+});
+
+test("with body weight, one can be added", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Ficha B");
+  await mavie.says("Flexão de braço");
+  await mavie.pageRests();
+  const field = mavie.main.getByRole("textbox", { name: "Peso em kg" });
+  await expect(field).toHaveCount(0);
+  await mavie.tap("Adicionar peso");
+  await expect(mavie.button("Mais peso")).toBeFocused();
+  await expect(mavie.button("Adicionar peso")).toHaveCount(0);
+  await field.fill("5");
+  // Emptied to type another one, it stays.
+  await field.fill("");
+  await field.fill("4");
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  await expect(field).toHaveValue("4");
+});
+
+test("the button for a set stays above the keyboard, and the weight in sight", async ({ mavie }) => {
+  await mavie.fakeKeyboard();
+  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  const page = await mavie.open();
+  await mavie.tap("Começar");
+  await mavie.tap("Começar Ficha A");
+  await mavie.says("Desenvolvimento na máquina");
+  await mavie.pageRests();
+  const field = mavie.main.getByRole("textbox", { name: "Peso em kg" });
+  const edges = async (it) => {
+    const { y, height } = await it.boundingBox();
+    return { top: y, bottom: y + height };
+  };
+  const button = () => mavie.main.getByRole("button", { name: /^Série . feita$/ });
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    const before = await edges(button());
+    for (const pushedUp of [0, 40]) {
+      await field.tap();
+      await page.evaluate((offset) => window.showKeyboard(300, offset), pushedUp);
+      const seen = 667 - 300 + pushedUp;
+      await expect.poll(async () => (await edges(button())).bottom, textSize).toBeLessThanOrEqual(seen);
+      await expect.poll(async () => (await edges(field)).bottom, textSize).toBeLessThan((await edges(button())).top);
+      const bar = await edges(mavie.button("Terminar"));
+      expect(bar.top, textSize).toBeGreaterThanOrEqual(pushedUp);
+      expect((await edges(field)).top, textSize).toBeGreaterThan(bar.bottom);
+      await field.blur();
+      // Also if the phone forgets to say that the keyboard is gone.
+      await expect.poll(async () => (await edges(button())).top, textSize).toBe(before.top);
+    }
+  }
+  await field.tap();
+  await page.evaluate(() => window.showKeyboard(300));
+  await expect.poll(async () => (await edges(button())).bottom).toBeLessThanOrEqual(367);
+  await page.keyboard.type("60");
+  await mavie.tap("Série 1 feita");
+  await expect(mavie.button("Série 2 feita")).toBeEnabled();
+  const { workouts } = await mavie.state();
+  expect(workouts[0].exercises[0].sets[0].weight).toBe(60000);
+});
+
 test("a set that isn't saved is not shown as done, and can be tapped again", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
   const page = await mavie.open();

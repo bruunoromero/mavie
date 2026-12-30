@@ -11,6 +11,7 @@ use crate::{
     exercises::exercise_name,
     fuel_editor::focus,
     i18n::*,
+    keyboard::covered_by_keyboard,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
     page_gestures::PageGestures,
     pages::Pages,
@@ -236,6 +237,18 @@ pub fn WorkoutPage(
         }
     });
 
+    let covered = covered_by_keyboard();
+    Effect::new(move |_| {
+        if covered.get().below > 0. {
+            // Once the page has made room for the keyboard.
+            request_animation_frame(|| {
+                if let Some(field) = document().active_element() {
+                    field.scroll_into_view();
+                }
+            });
+        }
+    });
+
     let shown_problem = Signal::derive(move || problem.get().filter(|_| has_screen.get()));
     let content = move || {
         if !has_screen.get() {
@@ -271,7 +284,9 @@ pub fn WorkoutPage(
         }
         .into_any()
     };
+    let room = |covered: f64| format!("{covered}px");
     view! {
+        <div class="shrink-0" style:height=move || room(covered.get().above)></div>
         <PageHeader class="flex items-center justify-between gap-2 px-5">
             <IconButton
                 class="glass"
@@ -307,6 +322,8 @@ pub fn WorkoutPage(
             {move || trouble.run()}
             {content}
         </PageBody>
+        // The bar and the button for a set stay in reach while the owner types a weight.
+        <div class="shrink-0" style:height=move || room(covered.get().below)></div>
         <Confirmation
             open=confirm_discard
             source=discard_button
