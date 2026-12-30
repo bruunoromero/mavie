@@ -40,7 +40,7 @@ pub fn Message(
             <div class="flex flex-wrap items-start gap-2.5">
                 <h1
                     role=is_alert.then_some("alert")
-                    class="min-w-0 grow basis-20 text-title text-balance wrap-anywhere hyphens-auto"
+                    class="min-w-0 grow basis-28 text-title text-balance wrap-anywhere hyphens-auto"
                 >
                     {title}
                 </h1>

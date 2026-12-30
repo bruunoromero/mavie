@@ -536,7 +536,7 @@ fn ExerciseRow(picking: Picking, exercise: Exercise) -> impl IntoView {
             aria-pressed=move || is_picked.get().to_string()
             on:click=toggle
         >
-            <span class="min-w-0 wrap-anywhere">{name}</span>
+            <span class="min-w-0 wrap-anywhere hyphens-auto">{name}</span>
             <span
                 class="grid size-6.5 shrink-0 place-items-center rounded-full border-2 border-ink group-aria-pressed:bg-ink group-aria-pressed:text-sheet"
                 aria-hidden="true"

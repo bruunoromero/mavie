@@ -536,7 +536,7 @@ fn Stepper(
     };
     view! {
         <div class="list-row flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="min-w-0 grow font-medium wrap-anywhere">{label}</span>
+            <span class="min-w-0 grow font-medium wrap-anywhere hyphens-auto">{label}</span>
             <span class="ml-auto flex items-center gap-3">
                 <output class="min-w-8 text-right tabular-nums" aria-label=label>
                     {value}
