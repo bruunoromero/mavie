@@ -97,7 +97,7 @@ where
             Some(LargeTitle { is_gone, .. }) => view! {
                 <span
                     aria-hidden="true"
-                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto opacity-0 transition-opacity data-[is-seen=true]:opacity-100"
+                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:text-small opacity-0 transition-opacity data-[is-seen=true]:opacity-100"
                     data-is-seen=move || is_gone.get().to_string()
                 >
                     {title}
@@ -107,7 +107,7 @@ where
             None => view! {
                 <h1
                     id=move || (!is_covered.get()).then_some(PAGE_TITLE_ID)
-                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto"
+                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere hyphens-auto @max-[19rem]:text-small"
                 >
                     {title}
                 </h1>

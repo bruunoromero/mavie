@@ -36,6 +36,12 @@ test("a note is saved, edited, deleted and brought back from toast or archive", 
   await expect(mavie.main.getByText("Nota apagada.")).toHaveCount(0);
   await mavie.tap("Apagadas recentemente 1");
   await mavie.says("Apagadas recentemente");
+  // A word for each line, also with large text.
+  for (const textSize of TEXT_SIZES) {
+    await mavie.useSmallestPhone(textSize);
+    const lines = await mavie.main.locator("h1").evaluate((it) => it.offsetHeight / parseFloat(getComputedStyle(it).lineHeight));
+    expect(Math.round(lines), textSize).toBeLessThanOrEqual(2);
+  }
   await expect(mavie.main.getByText(`${LINE} Com vento. 💚`)).toBeVisible();
   await mavie.tap("Restaurar");
   await expect(mavie.main.getByText("Nenhuma nota apagada por aqui.")).toBeVisible();

@@ -33,6 +33,11 @@
 
   /* One step of every size and distance: `p-4` is 16px. */
   --spacing: 0.25rem;
+  /* A row of a list, by the lowest it may be, and how far its text stands from the sides. Headers,
+     footers and dividers go by that too. */
+  --spacing-row: 3.75rem;
+  --spacing-inset: 1.125rem;
+
   /* The app is one column, also on a wide window. */
   --container-app: 26.875rem;
   --container-half-sheet: 25.875rem;
@@ -67,6 +72,8 @@
 
   --radius-sheet: 30px;
   --radius-card: 18px;
+  /* A group of rows in a list, and a note. */
+  --radius-group: 26px;
   /* Clear of the edges, along the corners of the screen. */
   --radius-half-sheet: 38px;
   --radius-menu: 30px;

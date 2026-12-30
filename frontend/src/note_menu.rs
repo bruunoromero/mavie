@@ -303,7 +303,7 @@ pub fn NoteMenuView(
                     Toast::Copied(is_copied) => view! {
                         <p
                             role="status"
-                            class="rounded-card border border-line bg-sheet px-4 py-2.5 text-center font-medium text-balance shadow-lifted"
+                            class="rounded-menu border border-line bg-sheet px-4 py-2.5 text-center font-medium text-balance shadow-lifted"
                         >
                             {if is_copied {
                                 t_string!(i18n, fuel.copied)
@@ -314,7 +314,7 @@ pub fn NoteMenuView(
                     }
                     .into_any(),
                     Toast::Deleted(id) => view! {
-                        <div class="pointer-events-auto flex w-full animate-rise flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-sheet py-1 pr-1.5 pl-4 shadow-lifted">
+                        <div class="pointer-events-auto flex w-full animate-rise flex-wrap items-center justify-between gap-2 rounded-menu border border-line bg-sheet py-1 pr-1.5 pl-4 shadow-lifted">
                             <span role="status" class="min-w-0 font-medium">
                                 {t!(i18n, fuel.deleted)}
                             </span>
@@ -403,7 +403,7 @@ fn Opened(menu: NoteMenu, open: Open, children: Children) -> impl IntoView {
             ></div>
             <div
                 node_ref=card
-                class="pointer-events-none relative min-h-0 scale-lifted animate-lift overflow-hidden rounded-card shadow-lifted"
+                class="pointer-events-none relative min-h-0 scale-lifted animate-lift overflow-hidden rounded-group shadow-lifted"
                 style:margin-left=px(left)
                 style:width=px(width)
                 style=("--lift-scale", if open.is_lifted { "var(--scale-lifted)" } else { "1" })
