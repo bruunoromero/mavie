@@ -96,6 +96,8 @@ class Mavie {
   constructor(context, url) {
     this.context = context;
     this.url = url;
+    /** Stays, while `url` can become the door of the browser. */
+    this.server = url;
   }
 
   async signIn() {
@@ -158,13 +160,13 @@ class Mavie {
     await this.context.grantPermissions(this.door ? names.slice(0, 1) : names);
   }
 
-  /** Asks the backend directly, without the app. */
+  /** Asks the backend directly, without the app and also while that is offline. */
   async ask(path, body) {
-    const answer = await fetch(this.url + path, {
+    const answer = await fetch(this.server + path, {
       method: body === undefined ? "GET" : "POST",
       headers: {
         Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
-        Origin: this.url,
+        Origin: this.server,
         "Time-Zone": "America/Sao_Paulo",
         "Content-Type": "application/json",
       },
