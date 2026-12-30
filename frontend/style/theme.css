@@ -55,7 +55,7 @@
 
   /* The lowest height of the home's panel: a title and a lead of one line each, a main and a quiet
      action, and the habit dock. */
-  --spacing-panel: calc(18.0625rem + max(1.25rem, env(safe-area-inset-bottom)));
+  --spacing-panel: calc(18.625rem + max(1.25rem, env(safe-area-inset-bottom)));
   /* The picture is as high as that leaves, with what the round corners show. */
   --spacing-picture: calc(100dvh - var(--spacing-panel) + 1.75rem);
   /* The lower part of it, with all of Mavie. */
@@ -66,6 +66,10 @@
 
   --radius-sheet: 30px;
   --radius-card: 18px;
+  /* Half as high as a choice of two lines, and as a half of a pair, with the usual text. So they
+     are capsules in a row, and rounded rectangles once larger text makes them stand in a stack. */
+  --radius-choice: 33px;
+  --radius-half: 25px;
 
   /* The edge of a page, whose colour is that of the home's sheet below it. */
   --shadow-page: 0 0 0 1.5px var(--color-line), 0 0 30px rgb(0 0 0 / 0.22);

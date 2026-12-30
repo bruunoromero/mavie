@@ -233,7 +233,8 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap.
+/// Three short [`Choice`]s, each a third as wide. Once one is too long for that, they wrap. A row
+/// of them takes as much room as a [`MainAction`], so that what is below stays in place.
 #[component]
 pub fn ShortChoices(children: Children) -> impl IntoView {
     view! {
@@ -244,8 +245,7 @@ pub fn ShortChoices(children: Children) -> impl IntoView {
     }
 }
 
-/// One of the answers. None of them is the loud one. It is as high as a [`MainAction`], so that
-/// what is below stays in place.
+/// One of the answers. None of them is the loud one.
 #[component]
 pub fn Choice(
     /// Of a word or two, in smaller letters, so that three fit side by side.
@@ -263,9 +263,9 @@ pub fn Choice(
     view! {
         <button
             class=if is_short {
-                "pressable min-h-14.5 grow rounded-full bg-card px-1 py-2 text-center text-small font-medium"
+                "pressable min-h-14.5 grow rounded-choice bg-card px-1 py-1.5 text-center text-small font-medium"
             } else {
-                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-full bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere aria-[current]:inset-ring-2 aria-[current]:inset-ring-ink"
+                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-choice bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere aria-[current]:inset-ring-2 aria-[current]:inset-ring-ink"
             }
             aria-current=is_current.then_some("true")
             disabled=disabled
@@ -327,7 +327,7 @@ pub fn QuietAction(
 pub fn ActionPair(children: Children) -> impl IntoView {
     view! {
         // A hair less than half each, so that rounding never parts them.
-        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:min-w-max *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
+        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:rounded-half *:min-w-max *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
             {children()}
         </div>
     }
