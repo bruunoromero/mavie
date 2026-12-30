@@ -53,6 +53,7 @@ test("the last slot comes", async ({ mavie }) => {
 - In WebKit, each owner has an address of their own (`goThroughDoor`), because it sends no secure cookies to http://localhost. So load `mavie.url + path`, never just a path, and go offline with `mavie.setOffline`.
 - Service workers are blocked unless a file or group allows them with `test.use({ serviceWorkers: "allow" })`.
 - Only `Date` and timers of the page follow the set clock. The service worker, the login and push signatures keep the real time.
+- `fill` focuses a field first and types only then. What takes the focus in between, such as a frame that comes late, can lose the text without a word, which failed only in WebKit in CI. Chromium hides it, unless real keys type (`page.keyboard.type`).
 - Prove a new check: break what it guards, and see it fail.
 - Look at a movement from inside the page: start to record it in the `evaluate` that begins it, as "the X slides the page away" in `e2e/gestures.spec.mjs` does. A look from outside can come after it is over, which has failed only in CI. Prove it with a wait of a second before the look.
 

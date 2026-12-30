@@ -8,7 +8,7 @@ use crate::{
     },
     confirmation::{Confirmation, ConfirmationButton},
     exercises::{amount_words, exercise_name, part_name},
-    fuel_editor::focus,
+    fuel_editor::{focus, focus_unless_typing},
     i18n::*,
     page_gestures::PageGestures,
     pages::{Pages, leave_field},
@@ -193,7 +193,7 @@ pub fn EditRoutine(open_routine: OpenRoutine) -> impl IntoView {
         is_editing.update(|is| *is = !*is);
         request_animation_frame(move || {
             if let Some(button) = button.try_get_untracked().flatten() {
-                focus(&button);
+                focus_unless_typing(&button);
             }
         });
     };
