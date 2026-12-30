@@ -1,11 +1,13 @@
 //! The words for the exercises of the list.
 
 use crate::i18n::*;
+use leptos::prelude::Oco;
 use leptos_i18n::I18nContext;
 use mavie_rules::{Amount, AmountPart, Exercise, ExerciseGroup};
 
 pub fn group_name(i18n: I18nContext<Locale>, group: ExerciseGroup) -> &'static str {
     match group {
+        ExerciseGroup::Own => t_string!(i18n, exercise_groups.own),
         ExerciseGroup::Legs => t_string!(i18n, exercise_groups.legs),
         ExerciseGroup::Glutes => t_string!(i18n, exercise_groups.glutes),
         ExerciseGroup::Chest => t_string!(i18n, exercise_groups.chest),
@@ -39,8 +41,9 @@ pub fn amount_words(i18n: I18nContext<Locale>, amount: Amount) -> String {
     }
 }
 
-pub fn exercise_name(i18n: I18nContext<Locale>, exercise: Exercise) -> &'static str {
-    match exercise {
+pub fn exercise_name(i18n: I18nContext<Locale>, exercise: &Exercise) -> Oco<'static, str> {
+    let words = match exercise {
+        Exercise::Own(name) => return name.clone().into(),
         Exercise::LegPress => t_string!(i18n, exercises.leg_press),
         Exercise::LegExtension => t_string!(i18n, exercises.leg_extension),
         Exercise::SeatedLegCurl => t_string!(i18n, exercises.seated_leg_curl),
@@ -100,5 +103,6 @@ pub fn exercise_name(i18n: I18nContext<Locale>, exercise: Exercise) -> &'static 
         Exercise::StairClimber => t_string!(i18n, exercises.stair_climber),
         Exercise::RowingMachine => t_string!(i18n, exercises.rowing_machine),
         Exercise::Walk => t_string!(i18n, exercises.walk),
-    }
+    };
+    words.into()
 }

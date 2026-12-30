@@ -32,7 +32,6 @@ const KEPT_KEY: &str = "open_routine";
 pub struct OpenRoutine {
     kept: RwSignal<Kept>,
     is_editing: RwSignal<bool>,
-    backend: Backend,
     changes: Changes,
     pages: Pages,
 }
@@ -57,7 +56,6 @@ impl OpenRoutine {
         let open = Self {
             kept: RwSignal::new(kept),
             is_editing: RwSignal::new(is_editing),
-            backend,
             changes,
             pages,
         };
@@ -123,14 +121,18 @@ impl OpenRoutine {
         self.routine().map(|it| it.name).unwrap_or_default()
     }
 
-    pub fn exercise_name(self, i18n: I18nContext<Locale>) -> &'static str {
-        let exercise = self.kept.with(|kept| kept.exercise);
-        exercise.map_or("", |exercise| exercise_name(i18n, exercise))
+    pub fn exercise_name(self, i18n: I18nContext<Locale>) -> String {
+        let exercise = self.exercise();
+        exercise.map_or(String::new(), |it| exercise_name(i18n, &it).to_string())
+    }
+
+    fn exercise(self) -> Option<Exercise> {
+        self.kept.with(|kept| kept.exercise.clone())
     }
 
     /// Of the exercise whose page is open.
     fn amount(self) -> Option<Amount> {
-        let exercise = self.kept.with(|kept| kept.exercise)?;
+        let exercise = self.exercise()?;
         let all = self.routine()?.exercises;
         let exercise = all.into_iter().find(|it| it.exercise == exercise)?;
         Some(exercise.amount)
@@ -153,10 +155,10 @@ impl OpenRoutine {
     }
 
     fn step(self, part: AmountPart, step: Step) {
-        let exercise = self.kept.with_untracked(|kept| kept.exercise);
+        let exercise = untrack(|| self.exercise());
         let next = untrack(|| self.amount()).and_then(|it| it.step(part, step));
         if let (Some(exercise), Some(next)) = (exercise, next) {
-            self.change(|routine| routine.with_amount(exercise, next));
+            self.change(|routine| routine.with_amount(&exercise, next));
         }
     }
 
@@ -201,8 +203,8 @@ pub fn EditRoutine(open_routine: OpenRoutine) -> impl IntoView {
                 <IconButton
                     class="bg-action text-on-action"
                     icon=Icon::Done
-                    label=t_string!(i18n, routine.done)
                     on_tap=switch
+                    label=t_string!(i18n, routine.done)
                     {..}
                     node_ref=button
                 />
@@ -232,8 +234,8 @@ pub fn RoutinePage(open_routine: OpenRoutine, picking: Picking) -> impl IntoView
         let row = move |RoutineExercise { exercise, amount }| {
             view! {
                 <SettingsNav
-                    label=exercise_name(i18n, exercise)
-                    on_tap=move |_| open_routine.open_exercise(exercise)
+                    label=exercise_name(i18n, &exercise)
+                    on_tap=move |_| open_routine.open_exercise(exercise.clone())
                 >
                     {amount_words(i18n, amount)}
                 </SettingsNav>
@@ -456,9 +458,9 @@ pub fn RoutineExercisePage(open_routine: OpenRoutine) -> impl IntoView {
     let remove = NodeRef::<html::Button>::new();
     let asks = RwSignal::new(false);
     let on_remove = move |_| {
-        let exercise = open_routine.kept.with_untracked(|kept| kept.exercise);
+        let exercise = untrack(|| open_routine.exercise());
         if let Some(exercise) = exercise {
-            open_routine.remove(exercise, asks);
+            open_routine.remove(&exercise, asks);
         }
     };
     view! {
@@ -468,8 +470,8 @@ pub fn RoutineExercisePage(open_routine: OpenRoutine) -> impl IntoView {
                 <SettingsGroup>
                     <SettingsAction
                         label=t_string!(i18n, routine.remove_this)
-                        is_destructive=true
                         on_tap=on_remove
+                        is_destructive=true
                         {..}
                         node_ref=remove
                     />
@@ -488,7 +490,7 @@ pub fn RoutineExercisePage(open_routine: OpenRoutine) -> impl IntoView {
 impl OpenRoutine {
     /// Takes an exercise out, or `asks` first if the Routine would go with it. Tells whether it
     /// did.
-    pub fn remove(self, exercise: Exercise, asks: RwSignal<bool>) -> bool {
+    pub fn remove(self, exercise: &Exercise, asks: RwSignal<bool>) -> bool {
         let is_last = untrack(|| self.routine()).is_none_or(|it| it.exercises.len() < 2);
         if is_last {
             asks.set(true);

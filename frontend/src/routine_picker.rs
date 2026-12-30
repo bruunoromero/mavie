@@ -215,12 +215,16 @@ fn ExerciseList(picking: Picking) -> impl IntoView {
             </button>
         }
     };
-    let groups = move || {
+    let listed = || {
         let all = ExerciseGroup::ALL.iter().copied();
+        all.filter(|group| *group != ExerciseGroup::Own)
+    };
+    let groups = move || {
+        let all = listed();
         let shown = all.filter(|group| only.get().is_none_or(|only| only == *group));
         let section = move |group| {
-            let all = Exercise::ALL.iter().copied();
-            let exercises = all.filter(move |it| it.group() == group);
+            let all = Exercise::ALL.iter();
+            let exercises = all.filter(move |it| it.group() == group).cloned();
             let row = move |exercise| view! { <ExerciseRow picking exercise /> };
             view! {
                 <SettingsSection title=group_name(i18n, group)>
@@ -234,9 +238,8 @@ fn ExerciseList(picking: Picking) -> impl IntoView {
         // To the edges of the sheet, where what goes on is cut off.
         <div class="-mx-4 flex scrollbar-none touch-pan-x touch-pan-y gap-2 overflow-x-auto px-4">
             {filter(t_string!(i18n, workout_plan.all), None)}
-            {ExerciseGroup::ALL
-                .iter()
-                .map(|&group| filter(group_name(i18n, group), Some(group)))
+            {listed()
+                .map(|group| filter(group_name(i18n, group), Some(group)))
                 .collect_view()}
         </div>
         <div class="grid grid-cols-1 gap-3">{groups}</div>
@@ -247,15 +250,16 @@ fn ExerciseList(picking: Picking) -> impl IntoView {
 #[component]
 fn ExerciseRow(picking: Picking, exercise: Exercise) -> impl IntoView {
     let i18n = use_i18n();
+    let name = exercise_name(i18n, &exercise);
+    let exercise = StoredValue::new(exercise);
     let is_picked = Memo::new(move |_| {
-        picking
-            .draft
-            .with(|draft| draft.as_ref().is_some_and(|draft| draft.has(exercise)))
+        let has = |draft: &RoutineDraft| exercise.with_value(|exercise| draft.has(exercise));
+        picking.draft.with(|draft| draft.as_ref().is_some_and(has))
     });
     let toggle = move |_| {
         picking.draft.update(|draft| {
             if let Some(draft) = draft {
-                draft.toggle(exercise);
+                exercise.with_value(|exercise| draft.toggle(exercise));
             }
         });
     };
@@ -265,7 +269,7 @@ fn ExerciseRow(picking: Picking, exercise: Exercise) -> impl IntoView {
             aria-pressed=move || is_picked.get().to_string()
             on:click=toggle
         >
-            <span class="min-w-0 wrap-anywhere">{exercise_name(i18n, exercise)}</span>
+            <span class="min-w-0 wrap-anywhere">{name}</span>
             <span
                 class="grid size-6.5 shrink-0 place-items-center rounded-full border-2 border-ink group-aria-pressed:bg-ink group-aria-pressed:text-sheet"
                 aria-hidden="true"

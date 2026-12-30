@@ -23,7 +23,7 @@ fn name(letters: &str) -> String {
 fn pick(screen: &Screen, id: RoutineId, exercises: &[Exercise]) -> RoutineDraft {
     let mut draft = screen.new_routine(id, name);
     for exercise in exercises {
-        draft.toggle(*exercise);
+        draft.toggle(exercise);
     }
     draft
 }
@@ -50,12 +50,12 @@ fn numbers(amount: Amount) -> Vec<(AmountPart, u16)> {
 
 #[test]
 fn numbers_change_one_step_at_a_time_within_their_limits() {
-    let changed = |exercise: Exercise, part, step, times| {
+    let changed = |exercise: &Exercise, part, step, times| {
         let step = |amount: Amount, _| amount.step(part, step).unwrap_or(amount);
         numbers((0..times).fold(exercise.amount(), step))
     };
     use AmountPart::*;
-    let press = Exercise::LegPress;
+    let press = &Exercise::LegPress;
     assert_eq!(
         changed(press, Sets, Step::More, 1),
         [(Sets, 4), (Repetitions, 10)]
@@ -64,18 +64,18 @@ fn numbers_change_one_step_at_a_time_within_their_limits() {
         changed(press, Repetitions, Step::Less, 2),
         [(Sets, 3), (Repetitions, 8)]
     );
-    let plank = Exercise::Plank;
+    let plank = &Exercise::Plank;
     assert_eq!(
         changed(plank, Seconds, Step::More, 3),
         [(Sets, 3), (Seconds, 45)]
     );
     assert_eq!(
-        changed(Exercise::Treadmill, Minutes, Step::More, 5),
+        changed(&Exercise::Treadmill, Minutes, Step::More, 5),
         [(Minutes, 15)]
     );
 
     // As far as each goes.
-    let ends = |exercise, part| {
+    let ends = |exercise: &Exercise, part| {
         let end = |step| {
             let all = changed(exercise, part, step, 1_000);
             all.into_iter().find(|it| it.0 == part).unwrap().1
@@ -86,7 +86,7 @@ fn numbers_change_one_step_at_a_time_within_their_limits() {
     assert_eq!(ends(press, Repetitions), (1, 50));
     assert_eq!(ends(plank, Sets), (1, 10));
     assert_eq!(ends(plank, Seconds), (5, 300));
-    assert_eq!(ends(Exercise::Treadmill, Minutes), (1, 180));
+    assert_eq!(ends(&Exercise::Treadmill, Minutes), (1, 180));
     // Nothing changes in what an exercise isn't counted in.
     assert_eq!(press.amount().step(Minutes, Step::More), None);
 }
@@ -102,10 +102,10 @@ fn the_owner_changes_numbers_order_exercises_and_name_of_one() {
     let other = make(&mut mavie, RoutineId(2), &[Exercise::Walk]);
     let four_sets = Exercise::PushUp.amount().step(AmountPart::Sets, Step::More);
     let changes: [&dyn Fn(&Routine) -> Routine; 5] = [
-        &|it| it.with_amount(Exercise::PushUp, four_sets.unwrap()),
-        &|it| it.with_moved(Exercise::PushUp, 2),
-        &|it| it.with_moved(Exercise::Walk, 0),
-        &|it| it.without(Exercise::Plank),
+        &|it| it.with_amount(&Exercise::PushUp, four_sets.unwrap()),
+        &|it| it.with_moved(&Exercise::PushUp, 2),
+        &|it| it.with_moved(&Exercise::Walk, 0),
+        &|it| it.without(&Exercise::Plank),
         &|it| it.renamed("  Dia de casa ").unwrap(),
     ];
     let mut now = made;
@@ -124,7 +124,10 @@ fn the_owner_changes_numbers_order_exercises_and_name_of_one() {
     assert_eq!(screen.routines[1], other);
     let routine = &screen.routines[0];
     assert_eq!(routine.name, "Dia de casa");
-    let exercises = routine.exercises.iter().map(|it| (it.exercise, it.amount));
+    let exercises = routine
+        .exercises
+        .iter()
+        .map(|it| (it.exercise.clone(), it.amount));
     assert_eq!(
         exercises.collect::<Vec<_>>(),
         [
@@ -151,7 +154,7 @@ fn one_always_has_a_name() {
 fn a_change_from_another_device_is_kept_and_the_screen_says_so() {
     let mut mavie = Mavie::new();
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
-    let elsewhere = made.without(Exercise::Plank);
+    let elsewhere = made.without(&Exercise::Plank);
     mavie.owner(AT, change(&made, &elsewhere));
 
     // Here it still looks as before.
@@ -200,9 +203,9 @@ fn what_is_picked_joins_what_another_device_changed() {
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
     let mut draft = RoutineDraft::extend(&made);
     let unchanged = draft.clone();
-    draft.toggle(Exercise::Plank);
-    draft.toggle(Exercise::Superman);
-    draft.toggle(Exercise::Walk);
+    draft.toggle(&Exercise::Plank);
+    draft.toggle(&Exercise::Superman);
+    draft.toggle(&Exercise::Walk);
     // Nothing happened yet.
     assert_eq!(
         mavie.screen(AT).go_on_with(draft.clone()),
@@ -217,8 +220,13 @@ fn what_is_picked_joins_what_another_device_changed() {
     assert_eq!(screen.routines, [elsewhere.clone()]);
 
     let joined = screen.go_on_with(draft).unwrap();
-    let names =
-        |routine: &Routine| -> Vec<_> { routine.exercises.iter().map(|it| it.exercise).collect() };
+    let names = |routine: &Routine| -> Vec<_> {
+        routine
+            .exercises
+            .iter()
+            .map(|it| it.exercise.clone())
+            .collect()
+    };
     assert_eq!(
         names(&joined.wanted()),
         [
@@ -240,7 +248,7 @@ fn what_is_picked_joins_what_another_device_changed() {
 
     // Once the Routine is gone, what was picked makes one anew.
     let mut draft = RoutineDraft::extend(&joined.wanted());
-    draft.toggle(Exercise::Plank);
+    draft.toggle(&Exercise::Plank);
     mavie.owner(AT, DeleteRoutine(joined.wanted()));
     let screen = mavie.screen(AT);
     assert_eq!(screen.go_on_with(unchanged), None);
@@ -252,7 +260,7 @@ fn what_is_picked_joins_what_another_device_changed() {
 fn pick_more(routine: &Routine, exercises: &[Exercise]) -> Routine {
     let mut draft = RoutineDraft::extend(routine);
     for exercise in exercises {
-        draft.toggle(*exercise);
+        draft.toggle(exercise);
     }
     draft.wanted()
 }
@@ -272,7 +280,9 @@ fn each_exercise_arrives_counted_as_what_it_is() {
     };
     assert_eq!(routine.name, "Ficha A");
     let exercises = routine.exercises.iter();
-    let exercises: Vec<_> = exercises.map(|it| (it.exercise, it.amount)).collect();
+    let exercises: Vec<_> = exercises
+        .map(|it| (it.exercise.clone(), it.amount))
+        .collect();
     let (sets, repetitions, seconds) = (3, 10, 30);
     assert_eq!(
         exercises,
@@ -349,17 +359,17 @@ fn more_can_be_picked_for_one_and_what_was_there_keeps_its_place_and_numbers() {
     let made = make(&mut mavie, FIRST, &[Exercise::PushUp, Exercise::Plank]);
     let other = make(&mut mavie, RoutineId(2), &[Exercise::Walk]);
     let (sets, repetitions) = (4, 12);
-    let routine = made.with_amount(Exercise::PushUp, Repetitions { sets, repetitions });
+    let routine = made.with_amount(&Exercise::PushUp, Repetitions { sets, repetitions });
     mavie.owner(AT, change(&made, &routine));
 
     let mut draft = RoutineDraft::extend(&routine);
-    assert!(draft.has(Exercise::PushUp));
-    assert!(!draft.has(Exercise::Superman));
-    draft.toggle(Exercise::Superman);
+    assert!(draft.has(&Exercise::PushUp));
+    assert!(!draft.has(&Exercise::Superman));
+    draft.toggle(&Exercise::Superman);
     // A tap by mistake, taken back.
-    draft.toggle(Exercise::PushUp);
-    draft.toggle(Exercise::PushUp);
-    draft.toggle(Exercise::Plank);
+    draft.toggle(&Exercise::PushUp);
+    draft.toggle(&Exercise::PushUp);
+    draft.toggle(&Exercise::Plank);
     assert_eq!(draft.count(), 2);
     mavie.owner(AT, WriteRoutine(draft.change()));
 
@@ -378,19 +388,37 @@ fn what_is_picked_is_only_given_up_once_it_is_saved_or_changes_nothing() {
     let before = mavie.screen(AT);
     let mut draft = before.new_routine(FIRST, name);
     assert!(!draft.is_changed());
-    draft.toggle(Exercise::PushUp);
+    draft.toggle(&Exercise::PushUp);
     assert!(draft.is_changed());
-    draft.toggle(Exercise::PushUp);
+    draft.toggle(&Exercise::PushUp);
     assert!(!draft.is_changed());
 
-    draft.toggle(Exercise::PushUp);
+    draft.toggle(&Exercise::PushUp);
     mavie.owner(AT, WriteRoutine(draft.change()));
     let after = mavie.screen(AT);
 
     let mut draft = RoutineDraft::extend(&after.routines[0]);
     assert!(!draft.is_changed());
-    draft.toggle(Exercise::Plank);
+    draft.toggle(&Exercise::Plank);
     assert!(draft.is_changed());
+}
+
+#[test]
+fn one_of_the_owners_own_is_counted_in_repetitions_takes_a_weight_and_fits_every_place() {
+    let own = Exercise::Own("Remada cavalinho".to_owned());
+    let mut mavie = Mavie::new();
+    make(&mut mavie, FIRST, &[own.clone(), Exercise::Plank]);
+
+    let screen = mavie.screen("2027-03-01 11:00");
+    let kept = &screen.routines[0].exercises[0];
+    let (sets, repetitions) = (3, 10);
+    assert_eq!(kept.exercise, own);
+    assert_eq!(kept.amount, Repetitions { sets, repetitions });
+    assert_eq!(own.group(), ExerciseGroup::Own);
+    assert!(!own.is_bodyweight());
+    for place in MovementPlace::ALL {
+        assert!(own.is_possible_at(place));
+    }
 }
 
 #[test]
@@ -400,15 +428,15 @@ fn the_list_has_what_is_common_for_each_muscle_and_cardio() {
         all.filter(move |it| it.group() == group).count()
     };
     let counts: Vec<_> = ExerciseGroup::ALL.iter().map(|it| of(*it)).collect();
-    // Legs, glutes, chest, back, shoulders, arms, abs, cardio.
-    assert_eq!(counts, [12, 6, 7, 8, 6, 8, 6, 6]);
+    // Those of the owner's own, legs, glutes, chest, back, shoulders, arms, abs, cardio.
+    assert_eq!(counts, [0, 12, 6, 7, 8, 6, 8, 6, 6]);
 }
 
 #[test]
 fn the_list_knows_what_is_done_with_body_weight_and_where() {
-    let all = |is: &dyn Fn(Exercise) -> bool| -> Vec<Exercise> {
-        let all = Exercise::ALL.iter().copied();
-        all.filter(|it| is(*it)).collect()
+    let all = |is: &dyn Fn(&Exercise) -> bool| -> Vec<Exercise> {
+        let all = Exercise::ALL.iter();
+        all.filter(|it| is(it)).cloned().collect()
     };
     use Exercise::*;
     assert_eq!(
@@ -431,7 +459,7 @@ fn the_list_knows_what_is_done_with_body_weight_and_where() {
             LegRaise,
         ]
     );
-    let at = |place| all(&|it: Exercise| it.is_possible_at(place));
+    let at = |place| all(&|it: &Exercise| it.is_possible_at(place));
     assert_eq!(at(MovementPlace::Treadmill), [Treadmill]);
     assert_eq!(at(MovementPlace::Outside), [Bicycle, Walk]);
     let at_home = at(MovementPlace::Home);
@@ -445,8 +473,8 @@ fn the_list_knows_what_is_done_with_body_weight_and_where() {
         OverheadTricepsExtension,
         Walk,
     ];
-    let expected = |it: Exercise| it.is_bodyweight() || with_dumbbells.contains(&it);
+    let expected = |it: &Exercise| it.is_bodyweight() || with_dumbbells.contains(it);
     assert_eq!(at_home, all(&expected));
-    let not_at_gym = all(&|it: Exercise| !it.is_possible_at(MovementPlace::Gym));
+    let not_at_gym = all(&|it: &Exercise| !it.is_possible_at(MovementPlace::Gym));
     assert_eq!(not_at_gym, [Treadmill, Walk]);
 }

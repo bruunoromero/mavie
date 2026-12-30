@@ -43,7 +43,7 @@ pub fn WorkoutPlan(backend: Backend, picking: Picking, open_routine: OpenRoutine
                             name,
                             exercises,
                         }: Routine| {
-            let names = exercises.iter().map(|it| exercise_name(i18n, it.exercise));
+            let names = exercises.iter().map(|it| exercise_name(i18n, &it.exercise));
             let names = names.collect::<Vec<_>>().join(", ");
             view! {
                 <SettingsNav label=name on_tap=move |_| open_routine.open(id)>

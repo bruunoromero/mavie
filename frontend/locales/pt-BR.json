@@ -290,6 +290,7 @@
     "more": "Mais: {{ part }}"
   },
   "exercise_groups": {
+    "own": "Meus",
     "legs": "Pernas",
     "glutes": "Glúteos",
     "chest": "Peito",

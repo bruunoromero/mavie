@@ -111,12 +111,12 @@ impl Dragging {
         self.scroller().map_or(0., |it| it.scroll_top().into())
     }
 
-    fn begin(self, event: &PointerEvent, exercise: Exercise) {
+    fn begin(self, event: &PointerEvent, exercise: &Exercise) {
         let is_plain = event.is_primary() && event.button() == 0;
         let is_free = self.drag.with_untracked(Option::is_none) && !self.gestures.has_touch();
         let routine = untrack(|| self.open_routine.routine());
         let from =
-            routine.and_then(|it| it.exercises.iter().position(|it| it.exercise == exercise));
+            routine.and_then(|it| it.exercises.iter().position(|it| it.exercise == *exercise));
         let (Some(from), Some(list)) = (from, self.list.get_untracked()) else {
             return;
         };
@@ -142,7 +142,7 @@ impl Dragging {
         let finger = f64::from(event.client_y());
         self.settling.set(None);
         self.drag.set(Some(Drag {
-            exercise,
+            exercise: exercise.clone(),
             pointer: event.pointer_id(),
             from,
             to: from,
@@ -225,9 +225,10 @@ impl Dragging {
         if !counts || !is_same {
             drag.to = drag.from;
         }
-        self.settling.set(Some((drag.exercise, drag.left())));
+        self.settling
+            .set(Some((drag.exercise.clone(), drag.left())));
         self.open_routine
-            .change(|routine| routine.with_moved(drag.exercise, drag.to));
+            .change(|routine| routine.with_moved(&drag.exercise, drag.to));
         request_animation_frame(move || {
             // Where it was let go must have been drawn, or nothing slides.
             if let Some(list) = self.list.try_get_untracked().flatten() {
@@ -257,11 +258,12 @@ pub fn ExerciseOrder(open_routine: OpenRoutine, routine: Memo<Option<Routine>>) 
     // Only for VoiceOver.
     let said = RwSignal::new(String::new());
     let move_to = Callback::new(move |(exercise, to, is_up): (Exercise, usize, bool)| {
-        open_routine.change(|routine| routine.with_moved(exercise, to));
+        open_routine.change(|routine| routine.with_moved(&exercise, to));
+        let name = exercise_name(i18n, &exercise);
         said.set(t_string!(
             i18n,
             routine.moved,
-            exercise = exercise_name(i18n, exercise),
+            exercise = name.as_str(),
             place = to + 1,
             count = exercises.with_untracked(Vec::len)
         ));
@@ -321,40 +323,40 @@ fn ExerciseRow(
         open_routine,
         ..
     } = dragging;
-    let name = exercise_name(i18n, exercise);
+    let name = exercise_name(i18n, &exercise);
+    let exercise = StoredValue::new(exercise);
+    let is_it = move |it: &Exercise| exercise.with_value(|exercise| exercise == it);
     let index = Memo::new(move |was: Option<&usize>| {
-        let index = exercises.with(|all| all.iter().position(|it| *it == exercise));
+        let index = exercises.with(|all| all.iter().position(is_it));
         index.or(was.copied()).unwrap_or_default()
     });
-    let is_dragged = move || drag.with(|it| it.as_ref().is_some_and(|it| it.exercise == exercise));
+    let is_dragged = move || drag.with(|it| it.as_ref().is_some_and(|it| is_it(&it.exercise)));
+    // How far it still is from the place where it was let go.
+    let left = move || settling.with(|it| it.as_ref().filter(|it| is_it(&it.0)).map(|it| it.1));
     let offset = move || {
-        let left = settling.get().filter(|it| it.0 == exercise);
-        drag.with(|drag| drag.as_ref().map(|drag| drag.shift(index.get())))
-            .or(left.map(|it| it.1))
-            .filter(|offset| *offset != 0.)
+        let shift = drag.with(|drag| drag.as_ref().map(|drag| drag.shift(index.get())));
+        shift.or(left()).filter(|offset| *offset != 0.)
     };
     // The others give way, and the one that was let go slides into its place.
-    let slides = move || {
-        let is_let_go = settling
-            .get()
-            .is_some_and(|it| it.0 == exercise && it.1 == 0.);
-        drag.with(Option::is_some) && !is_dragged() || is_let_go
-    };
+    let slides =
+        move || drag.with(Option::is_some) && !is_dragged() || left().is_some_and(|it| it == 0.);
 
     let remove = NodeRef::<html::Button>::new();
     let asks = RwSignal::new(false);
     let on_remove = move |_| {
         let at = index.get_untracked();
-        if open_routine.remove(exercise, asks) {
+        if open_routine.remove(&exercise.get_value(), asks) {
             let left = exercises.with_untracked(Vec::len);
             focus_in(list, at.min(left - 1), &["[data-removes]".to_owned()]);
         }
     };
+    let label = name.clone();
     let way = move |is_up: bool| {
+        let name = &label;
         let label = if is_up {
-            t_string!(i18n, routine.move_up, exercise = name)
+            t_string!(i18n, routine.move_up, exercise = name.as_str())
         } else {
-            t_string!(i18n, routine.move_down, exercise = name)
+            t_string!(i18n, routine.move_down, exercise = name.as_str())
         };
         let can = move || {
             if is_up {
@@ -365,7 +367,11 @@ fn ExerciseRow(
         };
         let on_tap = move |_| {
             let at = index.get_untracked();
-            move_to.run((exercise, if is_up { at - 1 } else { at + 1 }, is_up));
+            move_to.run((
+                exercise.get_value(),
+                if is_up { at - 1 } else { at + 1 },
+                is_up,
+            ));
         };
         view! {
             <Show when=can>
@@ -407,7 +413,7 @@ fn ExerciseRow(
                 node_ref=remove
                 data-removes=""
                 class="pressable -ml-2.5 grid size-11 shrink-0 place-items-center rounded-full -outline-offset-3"
-                aria-label=t_string!(i18n, routine.remove, exercise = name)
+                aria-label=t_string!(i18n, routine.remove, exercise = name.as_str())
                 on:click=on_remove
             >
                 <svg
@@ -426,7 +432,7 @@ fn ExerciseRow(
                     data-drags=""
                     class="grid size-11 cursor-grab touch-none place-items-center"
                     aria-hidden="true"
-                    on:pointerdown=move |event| dragging.begin(&event, exercise)
+                    on:pointerdown=move |event| exercise.with_value(|it| dragging.begin(&event, it))
                     on:pointermove=move |event| dragging.follow(&event)
                     on:pointerup=move |event| dragging.end(&event, true)
                     on:pointercancel=move |event| dragging.end(&event, false)

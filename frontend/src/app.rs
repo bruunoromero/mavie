@@ -285,7 +285,7 @@ fn Root() -> impl IntoView {
                 Page::Times => t_string!(i18n, times.title),
                 Page::WorkoutPlan => t_string!(i18n, workout_plan.title),
                 Page::Routine => return open_routine.name(),
-                Page::RoutineExercise => open_routine.exercise_name(i18n),
+                Page::RoutineExercise => return open_routine.exercise_name(i18n),
             };
             title.to_owned()
         })

@@ -36,27 +36,27 @@ impl Routine {
         })
     }
 
-    pub fn with_amount(&self, exercise: Exercise, amount: Amount) -> Self {
+    pub fn with_amount(&self, exercise: &Exercise, amount: Amount) -> Self {
         let mut routine = self.clone();
         let mut all = routine.exercises.iter_mut();
-        if let Some(it) = all.find(|it| it.exercise == exercise) {
+        if let Some(it) = all.find(|it| it.exercise == *exercise) {
             it.amount = amount;
         }
         routine
     }
 
     /// The same without `exercise`. If that was the last one, the Routine can only be deleted.
-    pub fn without(&self, exercise: Exercise) -> Self {
+    pub fn without(&self, exercise: &Exercise) -> Self {
         let mut routine = self.clone();
-        routine.exercises.retain(|it| it.exercise != exercise);
+        routine.exercises.retain(|it| it.exercise != *exercise);
         routine
     }
 
     /// The same with `exercise` in another place, counted from 0.
-    pub fn with_moved(&self, exercise: Exercise, to: usize) -> Self {
+    pub fn with_moved(&self, exercise: &Exercise, to: usize) -> Self {
         let mut routine = self.clone();
         let all = &mut routine.exercises;
-        if let Some(from) = all.iter().position(|it| it.exercise == exercise) {
+        if let Some(from) = all.iter().position(|it| it.exercise == *exercise) {
             let moved = all.remove(from);
             all.insert(to.min(all.len()), moved);
         }
@@ -98,7 +98,11 @@ impl RoutineDraft {
     pub fn extend(routine: &Routine) -> Self {
         Self {
             original: routine.clone(),
-            picked: routine.exercises.iter().map(|it| it.exercise).collect(),
+            picked: routine
+                .exercises
+                .iter()
+                .map(|it| it.exercise.clone())
+                .collect(),
         }
     }
 
@@ -106,8 +110,8 @@ impl RoutineDraft {
         self.original.id
     }
 
-    pub fn has(&self, exercise: Exercise) -> bool {
-        self.picked.contains(&exercise)
+    pub fn has(&self, exercise: &Exercise) -> bool {
+        self.picked.contains(exercise)
     }
 
     /// How many exercises are picked.
@@ -116,11 +120,11 @@ impl RoutineDraft {
     }
 
     /// Picks an exercise, or no longer does.
-    pub fn toggle(&mut self, exercise: Exercise) {
+    pub fn toggle(&mut self, exercise: &Exercise) {
         if self.has(exercise) {
-            self.picked.retain(|picked| *picked != exercise);
+            self.picked.retain(|picked| picked != exercise);
         } else {
-            self.picked.push(exercise);
+            self.picked.push(exercise.clone());
         }
     }
 
@@ -128,11 +132,11 @@ impl RoutineDraft {
     /// numbers.
     pub fn wanted(&self) -> Routine {
         let before = &self.original.exercises;
-        let kept = before.iter().filter(|it| self.has(it.exercise)).cloned();
+        let kept = before.iter().filter(|it| self.has(&it.exercise)).cloned();
         let is_new = |it: &&Exercise| !before.iter().any(|had| had.exercise == **it);
         let added = self.picked.iter().filter(is_new);
-        let added = added.map(|&exercise| RoutineExercise {
-            exercise,
+        let added = added.map(|exercise| RoutineExercise {
+            exercise: exercise.clone(),
             amount: exercise.amount(),
         });
         Routine {
@@ -174,17 +178,17 @@ impl RoutineDraft {
         if is_changed && *stored == self.wanted() {
             return None;
         }
-        let had = |exercise| {
+        let had = |exercise: &Exercise| {
             self.original
                 .exercises
                 .iter()
-                .any(|it| it.exercise == exercise)
+                .any(|it| it.exercise == *exercise)
         };
         let mut draft = Self::extend(stored);
-        draft.picked.retain(|it| self.has(*it) || !had(*it));
-        for &exercise in &self.picked {
+        draft.picked.retain(|it| self.has(it) || !had(it));
+        for exercise in &self.picked {
             if !had(exercise) && !draft.has(exercise) {
-                draft.picked.push(exercise);
+                draft.picked.push(exercise.clone());
             }
         }
         Some(draft)
