@@ -10,6 +10,7 @@ mod clock;
 mod components;
 mod confirmation;
 mod days;
+mod exercises;
 mod flowers;
 mod foot;
 mod fuel_drafts;
@@ -35,6 +36,8 @@ mod panel;
 mod places;
 mod problem;
 mod proposal;
+mod random_id;
+mod routine_picker;
 mod scene;
 mod service_worker;
 mod setting_fields;
@@ -50,6 +53,7 @@ mod updates;
 mod vacation;
 mod water;
 mod workout;
+mod workout_plan;
 
 use std::time::Duration;
 

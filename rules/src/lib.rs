@@ -13,6 +13,7 @@ mod clock;
 mod comeback;
 mod days;
 mod different_day;
+mod exercise;
 mod fuel;
 mod giving_way;
 mod in_bloom;
@@ -30,6 +31,7 @@ mod proposal;
 mod push;
 mod push_permission;
 mod question;
+mod routine;
 mod screen;
 mod settings;
 mod situation;
@@ -53,6 +55,7 @@ use clock::{day_at, next_of, on_day, timestamp};
 use comeback::ComebackNotes;
 pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
 use days::{Days, HomeWeekdaysBefore};
+pub use exercise::{Amount, Exercise, ExerciseGroup};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
@@ -77,6 +80,8 @@ pub use push::{Message, Push};
 pub use push_permission::{Permission, PushInvitation, PushRepair, PushTrouble};
 use question::Answers;
 pub use question::{Answer, MovementSlot};
+use routine::WorkoutPlan;
+pub use routine::{Routine, RoutineDraft, RoutineExercise, RoutineId};
 pub use screen::{BOTTLE_UNDO_OFFERED_FOR, Screen, screen};
 use serde::{Deserialize, Serialize};
 pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
@@ -170,6 +175,9 @@ pub enum Action {
     /// Changes one of the settings from now on. It changes nothing if there is a
     /// [`Settings::conflict`].
     Set(Setting),
+    /// Adds a Routine to the Workout Plan, or gives the one with the same id all that this one has.
+    /// It changes nothing if there are no exercises in it.
+    WriteRoutine(Routine),
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -229,6 +237,7 @@ pub struct State {
     nudge_notes: NudgeNotes,
     comeback_notes: ComebackNotes,
     fuel: Notes,
+    workout_plan: WorkoutPlan,
     notes_of_days: NotesOfDays,
     bottles: Bottles,
     water_nudges: WaterNudges,
@@ -330,6 +339,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
         Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
+        Event::Owner(Action::WriteRoutine(routine)) => state.workout_plan.write(routine),
         // Counted above.
         Event::AppOpened => {}
         Event::AlarmFired => {

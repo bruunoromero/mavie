@@ -2,7 +2,6 @@
 
 use crate::{
     fuel_editor::focus,
-    page_frame::FRAME_ID,
     sheet::{Elsewhere, keep_focus},
 };
 use leptos::{
@@ -12,13 +11,15 @@ use leptos::{
     web_sys::{DomRect, Element, MouseEvent},
 };
 
+/// What a confirmation can be about: a page or a sheet.
+const BEHIND: &str = "#pages, [data-sheet]";
 const TITLE_ID: &str = "confirmation-title";
 
 /// How a confirmation and the menu of a note look. Where one comes from is up to it.
 pub const MENU: &str = "menu-glass pointer-events-auto w-67.5 max-w-full shrink-0 animate-pop touch-pan-y overflow-y-auto rounded-menu p-2";
 
-/// Comes out of the button `source` in a page: what would be lost, the answers, and last the one
-/// that changes nothing. That gets the focus. A tap elsewhere and Escape do the same as it.
+/// Comes out of the button `source` in a page or a sheet: what would be lost, the answers, and last
+/// the one that changes nothing. That gets the focus. A tap elsewhere and Escape do the same as it.
 #[component]
 pub fn Confirmation(
     open: RwSignal<bool>,
@@ -29,18 +30,20 @@ pub fn Confirmation(
     children: ChildrenFn,
 ) -> impl IntoView {
     // Out of reach meanwhile.
-    let page = StoredValue::new_local(None::<Element>);
+    let behind = StoredValue::new_local(None::<Element>);
     let restore = move || {
-        if let Some(page) = page.try_update_value(Option::take).flatten() {
-            _ = page.remove_attribute("inert");
+        if let Some(behind) = behind.try_update_value(Option::take).flatten() {
+            _ = behind.remove_attribute("inert");
         }
     };
     Effect::new(move |_| {
         if !open.get() {
             restore();
-        } else if let Some(frame) = document().get_element_by_id(FRAME_ID) {
-            _ = frame.set_attribute("inert", "");
-            page.set_value(Some(frame));
+        } else if let Some(source) = source.get_untracked()
+            && let Ok(Some(it)) = source.closest(BEHIND)
+        {
+            _ = it.set_attribute("inert", "");
+            behind.set_value(Some(it));
         }
     });
     on_cleanup(restore);

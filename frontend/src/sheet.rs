@@ -25,6 +25,21 @@ pub fn Sheet(
     is_open: Memo<bool>,
     /// Of the title in it, which names it.
     title_id: &'static str,
+    /// In its bar, for one whose content doesn't begin with a title.
+    #[prop(optional, into)]
+    title: Option<Signal<String>>,
+    /// Whether it always reaches up as far as it can, because what is in it comes and goes.
+    #[prop(optional)]
+    is_tall: bool,
+    /// The X, for a [`Confirmation`](crate::confirmation::Confirmation) that comes out of it.
+    #[prop(optional)]
+    cross: NodeRef<html::Button>,
+    /// What completes it, across from the X.
+    #[prop(optional, into)]
+    trailing: ViewFn,
+    /// What went wrong, in view above what scrolls.
+    #[prop(optional, into)]
+    notice: ViewFn,
     dialog: NodeRef<html::Div>,
     is_busy: RwSignal<bool>,
     on_close: Callback<()>,
@@ -58,10 +73,19 @@ pub fn Sheet(
         }
     });
     let children = StoredValue::new(children);
+    let (trailing, notice) = (StoredValue::new(trailing), StoredValue::new(notice));
     let sheet = move || {
         is_open.get().then(|| {
             let content = children.with_value(|children| children());
-            view! { <Opened title_id dialog is_busy on_close=close>{content}</Opened> }
+            let (trailing, notice) = (
+                trailing.with_value(ViewFn::run),
+                notice.with_value(ViewFn::run),
+            );
+            view! {
+                <Opened title_id title is_tall cross trailing notice dialog is_busy on_close=close>
+                    {content}
+                </Opened>
+            }
         })
     };
     view! { <Portal>{sheet}</Portal> }
@@ -70,6 +94,11 @@ pub fn Sheet(
 #[component]
 fn Opened(
     title_id: &'static str,
+    #[prop(optional_no_strip)] title: Option<Signal<String>>,
+    is_tall: bool,
+    cross: NodeRef<html::Button>,
+    trailing: AnyView,
+    notice: AnyView,
     dialog: NodeRef<html::Div>,
     is_busy: RwSignal<bool>,
     on_close: Callback<()>,
@@ -95,9 +124,10 @@ fn Opened(
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby=title_id
-                class="relative isolate flex max-h-[90dvh] w-full max-w-half-sheet animate-slide-up flex-col overflow-hidden rounded-half-sheet bg-sheet shadow-lifted"
+                data-is-tall=is_tall.to_string()
+                class="relative isolate flex max-h-[90dvh] data-[is-tall=true]:h-[90dvh] w-full max-w-half-sheet animate-slide-up flex-col overflow-hidden rounded-half-sheet bg-sheet shadow-lifted"
             >
-                <div class="relative z-10 shrink-0 px-4 pt-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-4 before:-z-10 before:bg-linear-to-b before:from-sheet before:from-70% before:to-transparent">
+                <div class="@container relative z-10 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-4 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-2 before:-z-10 before:bg-linear-to-b before:from-sheet before:from-70% before:to-transparent">
                     <IconButton
                         attr:data-dismiss=""
                         attr:disabled=is_busy
@@ -105,9 +135,24 @@ fn Opened(
                         icon=Icon::Close
                         label=t_string!(i18n, close)
                         on_tap=move |_| on_close.run(())
+                        {..}
+                        node_ref=cross
                     />
+                    {title
+                        .map(|title| {
+                            view! {
+                                <h1
+                                    id=title_id
+                                    class="min-w-0 text-center text-lead font-semibold wrap-anywhere @max-[19rem]:text-small"
+                                >
+                                    {title}
+                                </h1>
+                            }
+                        })}
+                    <div class="col-start-3 justify-self-end">{trailing}</div>
                 </div>
-                <div class="min-h-0 touch-pan-y overflow-y-auto px-4 pt-4 pb-[max(--spacing(5),env(safe-area-inset-bottom))]">
+                {notice}
+                <div class="min-h-0 touch-pan-y overflow-y-auto px-4 pt-2 pb-[max(--spacing(5),env(safe-area-inset-bottom))]">
                     {children()}
                 </div>
             </div>
@@ -138,16 +183,21 @@ pub fn focus_first(dialog: HtmlDivElement) {
     });
 }
 
-/// Escape closes what is in `dialog`, and Tab goes around in it, for as long as it is there.
+/// Escape closes what is in `dialog`, and Tab goes around in it, for as long as it is there and
+/// nothing else lies over it.
 pub fn keep_focus(dialog: NodeRef<html::Div>, on_close: Callback<()>) {
     let key = window_event_listener(ev::keydown, move |event| {
+        let dialog = dialog.get_untracked();
+        if dialog.as_ref().is_some_and(|it| it.has_attribute("inert")) {
+            return;
+        }
         if event.key() == "Escape" {
             event.prevent_default();
             on_close.run(());
             return;
         }
         if event.key() == "Tab"
-            && let Some(dialog) = dialog.get_untracked()
+            && let Some(dialog) = dialog
             && let Ok(buttons) = dialog.query_selector_all("button:not([disabled])")
         {
             let count = buttons.length();

@@ -336,7 +336,7 @@ pub fn ActionPair(children: Children) -> impl IntoView {
 /// One subject on the page of settings: a heading, its [`SettingsGroup`]s, and an optional
 /// [`SettingsFooter`].
 #[component]
-pub fn SettingsSection(title: &'static str, children: Children) -> impl IntoView {
+pub fn SettingsSection(title: impl IntoView + 'static, children: Children) -> impl IntoView {
     view! {
         <section class="grid grid-cols-1 gap-2">
             <h2 class="mt-4 px-inset text-lead font-semibold">{title}</h2>
@@ -451,6 +451,8 @@ pub enum Icon {
     /// Goes back down to the home, where something goes on.
     Down,
     Discard,
+    /// Completes what a sheet is for.
+    Done,
     /// What else can be done, such as with a note.
     More,
 }
@@ -477,6 +479,7 @@ pub fn IconButton(
         Icon::Back => "M13 5l-7 7 7 7",
         Icon::Down => "M5 9l7 7 7-7",
         Icon::Discard => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        Icon::Done => "M5 13l5 5L19 7",
         Icon::More => {
             "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\
              M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0\

@@ -5,13 +5,13 @@ use crate::{
     clock::now,
     components::{Dock, Icon, IconButton, MainAction, Message, QuietAction},
     confirmation::{Confirmation, ConfirmationButton},
-    fuel_drafts::random_id,
     fuel_editor::focus,
     i18n::*,
     page_frame::{PAGE_TITLE_ID, PageBody, PageHeader},
     page_gestures::PageGestures,
     pages::Pages,
     problem::ProblemCard,
+    random_id::random_id,
     sheet::Sheet,
 };
 use jiff::Zoned;

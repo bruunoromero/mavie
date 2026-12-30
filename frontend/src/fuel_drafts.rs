@@ -4,7 +4,7 @@
 //! Each draft has its own key, and is read again whenever it is needed, so that two windows
 //! of the app don't undo each other's work.
 
-use crate::storage::storage;
+use crate::{random_id::random_id, storage::storage};
 use leptos::prelude::*;
 use mavie_rules::{Fuel, FuelDraft, FuelId, Screen};
 
@@ -203,9 +203,4 @@ fn remove(key: &str, value: &str) {
     {
         _ = storage.remove_item(key);
     }
-}
-
-/// Up to 53 bits, which is all that an id may have.
-pub fn random_id() -> u64 {
-    (js_sys::Math::random() * (1_u64 << 53) as f64) as u64
 }

@@ -23,7 +23,13 @@ pub const PAGE_TITLE_ID: &str = "page-title";
 /// and what must stay in view above it. What takes a finger for itself there tells the
 /// [`PageGestures`], which are in the context.
 #[component]
-pub fn PageFrame<T, V>(pages: Pages, title: T, view: V) -> impl IntoView
+pub fn PageFrame<T, V>(
+    pages: Pages,
+    /// Whether a sheet lies over it, which takes it out of reach.
+    is_below_sheet: Memo<bool>,
+    title: T,
+    view: V,
+) -> impl IntoView
 where
     T: Fn(Page) -> Signal<&'static str> + Copy + Send + 'static,
     V: Fn(Page, Memo<bool>) -> AnyView + Copy + Send + 'static,
@@ -38,6 +44,7 @@ where
         <div
             id=FRAME_ID
             node_ref=frame
+            inert=is_below_sheet
             data-is-away=move || edge.shows_home.get().to_string()
             class="fixed z-10 inset-x-0 top-[env(safe-area-inset-top)] bottom-0 mx-auto max-w-app animate-slide-up overflow-clip bg-sheet shadow-page data-[is-away=true]:rounded-t-sheet"
             on:touchstart=move |event| gestures.began(&event)
