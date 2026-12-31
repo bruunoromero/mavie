@@ -105,7 +105,8 @@ impl Screen {
             | Situation::Moved
             | Situation::Skipped
             | Situation::HomeDay => true,
-            Situation::Workout
+            Situation::Welcome(_)
+            | Situation::Workout
             | Situation::Vacation(_)
             | Situation::Night
             | Situation::Comeback

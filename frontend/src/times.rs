@@ -32,11 +32,6 @@ pub fn Times(changes: Changes) -> impl IntoView {
             }
         });
     });
-    let slot = move |label, slot| {
-        let saved = changes.saved(move |settings| settings.slot_times.of(slot));
-        let setting = move |at| Setting::SlotTime { slot, at };
-        view! { <TimeField label changes saved setting /> }
-    };
     let water = move |label, which| {
         let saved = changes.saved(move |settings| settings.water_times.of(which));
         let setting = move |at| Setting::WaterTime { which, at };
@@ -51,9 +46,7 @@ pub fn Times(changes: Changes) -> impl IntoView {
             <div id="times-movement" class="scroll-mt-2">
                 <SettingsSection title=t_string!(i18n, times.movement)>
                     <SettingsGroup>
-                        {slot(t_string!(i18n, times.before_work), MovementSlot::BeforeWork)}
-                        {slot(t_string!(i18n, times.lunch), MovementSlot::Lunch)}
-                        {slot(t_string!(i18n, times.after_work), MovementSlot::AfterWork)}
+                        <SlotFields changes />
                         <PickField
                             label=t_string!(i18n, times.first_nudge)
                             changes
@@ -68,18 +61,7 @@ pub fn Times(changes: Changes) -> impl IntoView {
             <div id="times-silence" class="scroll-mt-2">
                 <SettingsSection title=t_string!(i18n, times.silence)>
                     <SettingsGroup>
-                        <TimeField
-                            label=t_string!(i18n, times.from)
-                            changes
-                            saved=changes.saved(|settings| settings.silence.from)
-                            setting=Setting::SilentFrom
-                        />
-                        <TimeField
-                            label=t_string!(i18n, times.until)
-                            changes
-                            saved=changes.saved(|settings| settings.silence.until)
-                            setting=Setting::SilentUntil
-                        />
+                        <SilenceFields changes />
                     </SettingsGroup>
                     <SettingsFooter text=t_string!(i18n, times.silence_intro) />
                 </SettingsSection>
@@ -139,10 +121,6 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
         1 => (days, t_string!(i18n, targets.one_day).to_owned()),
         _ => (days, t_string!(i18n, targets.days, days)),
     });
-    let water_targets = Settings::water_targets().map(move |bottles| match bottles {
-        1 => (bottles, t_string!(i18n, targets.one_bottle).to_owned()),
-        _ => (bottles, t_string!(i18n, targets.bottles, bottles)),
-    });
     let total = changes.saved(move |settings| {
         let litres = litres(i18n, settings.water_target_ml());
         match settings.water_target {
@@ -168,23 +146,72 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
                     choices=movement_targets.collect()
                     setting=Setting::MovementTarget
                 />
-                <PickField
-                    label=t_string!(i18n, targets.water)
-                    changes
-                    saved=changes.saved(|settings| settings.water_target)
-                    choices=water_targets.collect()
-                    setting=Setting::WaterTarget
-                />
-                <NumberField
-                    label=t_string!(i18n, targets.bottle_size)
-                    unit=t_string!(i18n, targets.ml)
-                    changes
-                    saved=changes.saved(|settings| settings.bottle_ml)
-                    setting=Setting::BottleMl
-                />
+                <WaterTargetFields changes />
             </SettingsGroup>
             <SettingsFooter text=total />
         </SettingsSection>
+    }
+}
+
+/// When the slots start, for inside a [`SettingsGroup`].
+#[component]
+pub fn SlotFields(changes: Changes) -> impl IntoView {
+    let i18n = use_i18n();
+    let slot = move |label, slot| {
+        let saved = changes.saved(move |settings| settings.slot_times.of(slot));
+        let setting = move |at| Setting::SlotTime { slot, at };
+        view! { <TimeField label changes saved setting /> }
+    };
+    view! {
+        {slot(t_string!(i18n, times.before_work), MovementSlot::BeforeWork)}
+        {slot(t_string!(i18n, times.lunch), MovementSlot::Lunch)}
+        {slot(t_string!(i18n, times.after_work), MovementSlot::AfterWork)}
+    }
+}
+
+/// The silent hours, for inside a [`SettingsGroup`].
+#[component]
+pub fn SilenceFields(changes: Changes) -> impl IntoView {
+    let i18n = use_i18n();
+    view! {
+        <TimeField
+            label=t_string!(i18n, times.from)
+            changes
+            saved=changes.saved(|settings| settings.silence.from)
+            setting=Setting::SilentFrom
+        />
+        <TimeField
+            label=t_string!(i18n, times.until)
+            changes
+            saved=changes.saved(|settings| settings.silence.until)
+            setting=Setting::SilentUntil
+        />
+    }
+}
+
+/// How many bottles a day, and how large one is, for inside a [`SettingsGroup`].
+#[component]
+pub fn WaterTargetFields(changes: Changes) -> impl IntoView {
+    let i18n = use_i18n();
+    let water_targets = Settings::water_targets().map(move |bottles| match bottles {
+        1 => (bottles, t_string!(i18n, targets.one_bottle).to_owned()),
+        _ => (bottles, t_string!(i18n, targets.bottles, bottles)),
+    });
+    view! {
+        <PickField
+            label=t_string!(i18n, targets.water)
+            changes
+            saved=changes.saved(|settings| settings.water_target)
+            choices=water_targets.collect()
+            setting=Setting::WaterTarget
+        />
+        <NumberField
+            label=t_string!(i18n, targets.bottle_size)
+            unit=t_string!(i18n, targets.ml)
+            changes
+            saved=changes.saved(|settings| settings.bottle_ml)
+            setting=Setting::BottleMl
+        />
     }
 }
 

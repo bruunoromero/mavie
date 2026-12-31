@@ -66,7 +66,8 @@ impl Screen {
     /// Vacation: then the page of the question leads to the home.
     pub fn meals(&self, now: &Zoned) -> Option<MealView> {
         let asked_from = on_day(self.day, asked_from(&self.settings));
-        if self.is_on_vacation() || !self.is_for(now) || now.datetime() < asked_from {
+        let is_quiet = self.welcome.is_some() || self.is_on_vacation();
+        if is_quiet || !self.is_for(now) || now.datetime() < asked_from {
             return None;
         }
         let is_late = now.datetime() >= on_day(self.day, LATE_FROM);

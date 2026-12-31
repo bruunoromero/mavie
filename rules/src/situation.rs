@@ -1,8 +1,9 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, RunningWorkout, Screen, Sky, later,
-    later::LaterShown, mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
+    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, RunningWorkout, Screen, Sky,
+    WelcomeStep, later, later::LaterShown, mood, next_moment, next_of, on_day, sky,
+    sky::NIGHT_FROM, timestamp,
 };
 use jiff::{
     Timestamp, Zoned,
@@ -11,7 +12,9 @@ use jiff::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Situation {
-    /// The owner is moving, which comes before everything else.
+    /// A new owner isn't through this step of the welcome, which comes before everything else.
+    Welcome(WelcomeStep),
+    /// The owner is moving, which comes before all that follows.
     Workout,
     /// The owner checked in today, which comes before all that follows.
     Moved,
@@ -53,6 +56,9 @@ impl Screen {
     /// situation without asking the backend. [`Screen::next_moment`] says when to look
     /// again.
     pub fn situation(&self, now: &Zoned) -> Situation {
+        if let Some(step) = self.welcome {
+            return Situation::Welcome(step);
+        }
         match self.mood(now) {
             _ if self.workout(now).is_some() => Situation::Workout,
             Mood::Happy => Situation::Moved,
@@ -68,6 +74,8 @@ impl Screen {
     /// How Mavie is doing, now that it is known what the owner said today.
     pub fn mood(&self, now: &Zoned) -> Mood {
         match mood(sky(now), self.checked_in) {
+            // Not even at night does Mavie leave a new owner alone.
+            _ if self.welcome.is_some() => Mood::Ready,
             // Not even a check-in ends it.
             _ if self.workout(now).is_some() => Mood::Ready,
             // The slot can be late, and so can nudges after a Later.

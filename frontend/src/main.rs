@@ -58,6 +58,7 @@ mod unsaved;
 mod updates;
 mod vacation;
 mod water;
+mod welcome;
 mod workout;
 mod workout_plan;
 mod workout_sets;

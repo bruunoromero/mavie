@@ -198,9 +198,9 @@ impl Pages {
     }
 }
 
-/// Leaves the field that has the focus, if it is in a page. Call it before a page goes: what was
-/// typed into a setting is saved once its field is left, and iPhones don't tell a field so that is
-/// taken out of the document, or when a button is tapped.
+/// Leaves the field that has the focus, if it is in a page or on the home. Call it before that
+/// goes: what was typed into a setting is saved once its field is left, and iPhones don't tell a
+/// field so that is taken out of the document, or when a button is tapped.
 pub fn leave_field() {
     leave("input, select, textarea");
 }
@@ -213,7 +213,7 @@ pub fn leave_setting() {
 
 fn leave(kinds: &str) {
     let is_left = |field: &Element| {
-        let page = field.closest(&format!("#{FRAME_ID}"));
+        let page = field.closest(&format!("#{FRAME_ID}, #home"));
         page.is_ok_and(|page| page.is_some()) && field.matches(kinds) == Ok(true)
     };
     if let Some(field) = document().active_element().filter(is_left) {

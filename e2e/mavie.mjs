@@ -113,6 +113,7 @@ class Mavie {
    * (backend/src/auth/local.rs). From then on, the browser and `ask` have that session.
    */
   async signIn(query) {
+    this.isSetUp = false;
     const [session] = (await this.login(query)).headers.getSetCookie();
     this.cookies = [session.split(";")[0], this.list].map((it) => {
       const [name, value] = it.split(/=(.*)/);
@@ -201,11 +202,14 @@ class Mavie {
   /**
    * Sets the backend's time, and what is stored if `state` is given: any part of the rules'
    * `State`, as JSON. What is due by then happens, such as a push. Mavie proposes no Workout Plan
-   * unless `plan_proposal` is "to_come", or that would stand on almost every home.
+   * unless `plan_proposal` is "to_come", or that would stand on almost every home. Whoever has no
+   * state yet gets an empty one, which is through the welcome. For a new owner, set `isNew`.
    */
   async setUp(time, state) {
     this.now = at(time);
-    const stored = state && { plan_proposal: "over", ...state };
+    const isFirst = !this.isNew && !this.isSetUp;
+    const stored = state ? { plan_proposal: "over", ...state } : isFirst ? {} : undefined;
+    this.isSetUp = true;
     return this.ask("/api/debug/setup", { now: this.now, state: stored });
   }
 
