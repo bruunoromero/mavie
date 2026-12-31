@@ -89,7 +89,7 @@ What the owner can say in place of picking a **Movement Slot**: that they won't 
 _Avoid_: Exception, special day, more options
 
 **Movement Place**:
-Where a **Routine** is done: at the gym, at home or outside. Each has exactly one, the gym until the owner chooses another. It says which exercises they are offered for it, and what the picture and the pushes about it show and name. The treadmill is an exercise and not a place. Where Mavie stands in the picture is something else.
+Where a **Routine** is done: at the gym, at home or outside. Each has exactly one, the gym until the owner chooses another. It says which exercises they are offered for it, and what the picture and the pushes about it show and name. The treadmill is an exercise and not a place. Where Mavie stands while no **Workout** runs is something else.
 _Avoid_: Place (alone), location, venue
 
 **Usual Slot**:

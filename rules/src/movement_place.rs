@@ -1,4 +1,5 @@
-//! Where a Routine is done. Where Mavie stands in the picture is something else, and up to the app.
+//! Where a Routine is done. Where Mavie stands while no Workout runs is something else, and up to
+//! the app.
 
 use serde::{Deserialize, Serialize};
 
