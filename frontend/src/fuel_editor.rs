@@ -129,9 +129,9 @@ pub fn FuelEditor(
     // Only while it waits does it dim after a moment.
     let save_class = Signal::derive(move || {
         if busy.get() {
-            "shrink-0 font-semibold text-tint"
+            "shrink-0 font-semibold"
         } else {
-            "shrink-0 font-semibold text-tint disabled:delay-0!"
+            "shrink-0 font-semibold disabled:delay-0!"
         }
     });
 
@@ -155,6 +155,7 @@ pub fn FuelEditor(
             <BarButton
                 label=t_string!(i18n, fuel.save)
                 class=save_class
+                is_main=true
                 disabled=Signal::derive(cannot_save)
                 on_tap=save
                 on:mousedown=move |event| event.prevent_default()

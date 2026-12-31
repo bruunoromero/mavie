@@ -2,6 +2,7 @@
 
 use crate::{
     components::{Icon, IconButton},
+    drags::Drags,
     fuel_editor::{focus, focus_unless_typing},
     i18n::*,
     keyboard::covered_by_keyboard,
@@ -17,8 +18,8 @@ use leptos::{
 
 /// Rises from the lower edge and stays clear of all of them, with what is behind it dimmed and
 /// seen around it. What is in it scrolls below its bar, and all of it stays above the keyboard. A
-/// tap on the X or elsewhere and Escape close it, except while `is_busy`, and give the focus back
-/// to what had it.
+/// tap on the X or elsewhere, Escape and pulling it down close it, except while `is_busy`, and give
+/// the focus back to what had it.
 ///
 /// `is_open` is a memo, so that a change of what is in it never makes it rise again. Whoever opens
 /// it takes what is behind it out of reach.
@@ -47,6 +48,9 @@ pub fn Sheet(
     foot: Option<ViewFn>,
     dialog: NodeRef<html::Div>,
     is_busy: RwSignal<bool>,
+    /// Whether `on_close` asks before it closes. Pulled down, the sheet then goes back first.
+    #[prop(optional, into)]
+    asks_first: Signal<bool>,
     on_close: Callback<()>,
     children: ChildrenFn,
 ) -> impl IntoView {
@@ -77,6 +81,7 @@ pub fn Sheet(
             on_close.run(());
         }
     });
+    let stays = Signal::derive(move || is_busy.get() || asks_first.get());
     let children = StoredValue::new(children);
     let (trailing, notice) = (StoredValue::new(trailing), StoredValue::new(notice));
     let foot = StoredValue::new(foot);
@@ -89,7 +94,7 @@ pub fn Sheet(
             );
             let foot = foot.with_value(|foot| foot.as_ref().map(ViewFn::run));
             view! {
-                <Opened title_id title is_tall cross trailing notice foot dialog is_busy on_close=close>
+                <Opened title_id title is_tall cross trailing notice foot dialog is_busy stays on_close=close>
                     {content}
                 </Opened>
             }
@@ -109,11 +114,13 @@ fn Opened(
     #[prop(optional_no_strip)] foot: Option<AnyView>,
     dialog: NodeRef<html::Div>,
     is_busy: RwSignal<bool>,
+    stays: Signal<bool>,
     on_close: Callback<()>,
     children: Children,
 ) -> impl IntoView {
     let i18n = use_i18n();
     keep_focus(dialog, on_close);
+    let drags = Drags::new(dialog, None, RwSignal::new(false), stays, on_close);
     Effect::new(move |_| {
         if let Some(dialog) = dialog.get() {
             focus_first(dialog);
@@ -133,7 +140,8 @@ fn Opened(
             style:padding-bottom=move || clear_of(covered.get().below)
         >
             <div
-                class="pointer-events-none absolute inset-0 animate-appear bg-dim"
+                class="pointer-events-none absolute inset-0 animate-appear bg-dim data-[is-leaving=true]:animate-vanish"
+                data-is-leaving=move || drags.is_leaving().to_string()
                 aria-hidden="true"
             ></div>
             <Elsewhere on_tap=on_close />
@@ -145,8 +153,15 @@ fn Opened(
                 aria-labelledby=title_id
                 data-is-tall=is_tall.to_string()
                 class="relative isolate flex max-h-[calc(100%-10dvh+--spacing(4))] data-[is-tall=true]:h-[90dvh] w-full max-w-half-sheet animate-slide-up flex-col overflow-hidden rounded-half-sheet bg-sheet shadow-lifted"
+                on:touchstart=move |event| drags.began(&event)
+                on:touchmove=move |event| drags.moved(&event)
+                on:touchend=move |event| drags.ended(&event)
+                on:touchcancel=move |_| drags.give_up()
             >
-                <div class="@container relative z-10 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-4 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-2 before:-z-10 before:bg-linear-to-b before:from-sheet before:from-70% before:to-transparent">
+                <div
+                    data-bar=""
+                    class="@container relative z-10 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-4 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-2 before:-z-10 before:bg-linear-to-b before:from-sheet before:from-70% before:to-transparent"
+                >
                     <IconButton
                         attr:data-dismiss=""
                         attr:disabled=is_busy

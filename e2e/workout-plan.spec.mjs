@@ -135,6 +135,79 @@ test("the cross asks before it loses something, and only then", async ({ mavie }
   expect(await plan(mavie)).toEqual([]);
 });
 
+test("the sheet is pulled down like a page, and loses nothing that was picked", async ({ mavie }) => {
+  const page = await openPlan(mavie);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const cross = sheet(mavie).getByRole("button", { name: "Fechar" });
+  const isInPlace = () => expect.poll(() => sheet(mavie).evaluate((it) => getComputedStyle(it).transform)).toBe("none");
+  const open = async () => {
+    await mavie.tap("Montar uma ficha");
+    await sheet(mavie).evaluate((it) => Promise.all(it.getAnimations().map((animation) => animation.finished)));
+  };
+  /** The title in the bar, or a heading in what scrolls. */
+  const pull = async (it, ...moves) => {
+    const finger = await putFinger(page, ...(await middle(it)));
+    for (const [across, down] of moves) await finger.move(across, down, 300);
+    const offset = await sheet(mavie).evaluate((it) => new DOMMatrix(getComputedStyle(it).transform).m42);
+    await finger.rest(200);
+    await finger.lift();
+    return offset;
+  };
+  const bar = sheet(mavie).locator("h1");
+  const content = sheet(mavie).locator("h2").first();
+  /** One of the capsules that narrow the list. */
+  const group = sheet(mavie).locator("button[aria-pressed]:not([data-exercise])").nth(1);
+
+  await open();
+  for (const from of [bar, content]) {
+    expect(await pull(from, [0, 100])).toBeGreaterThan(70);
+    await isInPlace();
+    await isPicking(mavie, "Exercícios");
+  }
+  // Sideways, as over the groups, and in a list that isn't at its top.
+  expect(await pull(group, [-60, 10], [0, 400])).toBe(0);
+  await sheet(mavie).evaluate((it) => (it.querySelector("h2").closest(".overflow-y-auto").scrollTop = 40));
+  expect(await pull(sheet(mavie).locator("[data-exercise]").nth(3), [0, 400])).toBe(0);
+  await sheet(mavie).evaluate((it) => (it.querySelector("h2").closest(".overflow-y-auto").scrollTop = 0));
+  // Until the browser's own scroll is over.
+  await page.waitForTimeout(500); // real time
+  await isPicking(mavie, "Exercícios");
+  for (const from of [bar, content]) {
+    await pull(from, [0, 450]);
+    await isClosed(mavie);
+    await expect(mavie.button("Montar uma ficha")).toBeFocused();
+    await open();
+  }
+
+  // While it is being saved, nothing takes it away.
+  await pick(mavie, "Leg press", "1 exercício");
+  let answer;
+  await page.route("**/api/actions", (route) => (answer = () => route.abort()));
+  await mavie.tap("Pronto");
+  await expect(cross).toBeDisabled();
+  expect(await pull(bar, [0, 450])).toBeGreaterThan(350);
+  await isInPlace();
+  await expect.poll(() => Boolean(answer)).toBe(true);
+  await answer();
+  await expect(sheet(mavie).getByRole("alert")).toContainText(NOT_SAVED);
+
+  const question = page.getByRole("dialog", { name: DISCARD });
+  await pull(bar, [0, 450]);
+  await expect(question.getByRole("button", { name: "Continuar escolhendo" })).toBeFocused();
+  await isInPlace();
+  // It comes out of the cross, where that belongs.
+  await question.evaluate((it) => Promise.all(it.getAnimations().map((animation) => animation.finished)));
+  const [asked, from] = [await question.boundingBox(), await cross.boundingBox()];
+  expect(Math.abs(asked.y - (from.y + from.height))).toBeLessThan(12);
+  await question.getByRole("button", { name: "Continuar escolhendo" }).tap();
+  await isPicking(mavie, "1 exercício");
+  // With reduced motion it is gone or back at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await pull(bar, [0, 450]);
+  await question.getByRole("button", { name: "Descartar" }).tap();
+  await isClosed(mavie);
+});
+
 test("a save that fails loses nothing that was picked", async ({ mavie }) => {
   const page = await openPlan(mavie);
   await mavie.tap("Montar uma ficha");

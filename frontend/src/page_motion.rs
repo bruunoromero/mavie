@@ -74,6 +74,13 @@ pub fn place(it: &HtmlElement, axis: Axis, offset: f64) {
     set(it, "transform", &axis.translate(&format!("{offset}px")));
 }
 
+/// Puts `it` in its place at once, whatever still moves it.
+pub fn rest(it: &HtmlElement) {
+    _ = it.remove_attribute(SLIDE);
+    set(it, "transition", "none");
+    set(it, "transform", "none");
+}
+
 /// Moves `it` by itself, to where `to` says, or to its place. `start` is how fast it begins: 1 is
 /// as fast as it is on average. With reduced motion it is there at once.
 pub fn slide(it: &HtmlElement, axis: Axis, lasts: f64, start: f64, to: Option<&str>) {
