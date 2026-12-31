@@ -74,8 +74,8 @@
   /* The lower part of it, with all of Mavie. */
   --spacing-mavie: max(13rem, 0.53 * var(--spacing-picture));
 
-  /* The bar of a page: the pill to pull it by and one row of buttons, with the room around them. */
-  --spacing-bar: 4.4375rem;
+  /* The bar of a page: one row of buttons, with the room around them. */
+  --spacing-bar: 3.75rem;
 
   --radius-sheet: 30px;
   --radius-card: 18px;

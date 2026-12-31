@@ -3,7 +3,7 @@
 //!
 //! An inner page opens and closes at once, whatever did it. Only the picture of the page that was
 //! left stays until it is out of sight, so that nothing can stop half open. When all pages leave
-//! together, they close only once they are out of sight (`PageGestures::leave`), with nothing in
+//! together, they close only once they are out of sight (`Drags::leave`), with nothing in
 //! them within reach until then.
 
 use crate::{
@@ -55,6 +55,7 @@ struct Stack {
 
 #[derive(Clone, Copy)]
 pub struct Layers {
+    pages: Pages,
     stack: Memo<Stack>,
     /// The id of the last one that is out of sight by now.
     out_of_sight: RwSignal<Option<u32>>,
@@ -78,6 +79,7 @@ impl Layers {
             stack
         });
         Self {
+            pages,
             stack,
             out_of_sight,
             speed,
@@ -108,9 +110,10 @@ impl Layers {
             .with_untracked(|stack| stack.open.len() > 1 && stack.leaving.is_none())
     }
 
-    /// Say so before closing the page.
-    pub fn was_let_go(self, speed: f64) {
+    /// Closes the upper page, at first as fast as the finger was that let it go.
+    pub fn go_back(self, speed: f64) {
         self.speed.set_value(Some(speed));
+        self.pages.close();
     }
 
     /// Moves the page of `layer` to where its new role belongs.

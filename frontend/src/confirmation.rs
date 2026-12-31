@@ -110,7 +110,7 @@ fn Opened(
                     {children()}
                     <button
                         node_ref=go_on
-                        class=format!("{ANSWER} text-tint")
+                        class=ANSWER
                         on:click=move |_| on_go_on.run(())
                     >
                         {go_on_label}
@@ -133,7 +133,7 @@ pub fn ConfirmationButton(
     let color = if is_destructive {
         "text-destructive"
     } else {
-        "text-tint"
+        ""
     };
     view! {
         <button class=format!("{ANSWER} {color}") on:click=on_tap>

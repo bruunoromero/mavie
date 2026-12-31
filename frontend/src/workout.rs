@@ -108,7 +108,7 @@ pub fn StartSheet(
             let row = |routine: Routine| {
                 let label = routine.name.clone();
                 let on_tap = move |_| start(Some(routine.clone()));
-                view! { <SettingsNav attr:disabled=busy label on_tap /> }
+                view! { <SettingsAction label disabled=busy on_tap /> }
             };
             let rows = others.into_iter().map(row).collect_view();
             view! {
@@ -118,9 +118,9 @@ pub fn StartSheet(
                         {is_routine
                             .then(|| {
                                 view! {
-                                    <SettingsNav
-                                        attr:disabled=busy
+                                    <SettingsAction
                                         label=t_string!(i18n, workout.without_routine)
+                                        disabled=busy
                                         on_tap=move |_| start(None)
                                     />
                                 }

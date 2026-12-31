@@ -263,6 +263,7 @@ pub fn RoutinePicker(
             foot=move || view! { <SearchField picking /> }
             dialog
             is_busy=busy
+            asks_first=Signal::derive(move || picking.is_changed())
             on_close
         >
             <ExerciseList picking must_wait />

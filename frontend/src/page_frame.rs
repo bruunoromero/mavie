@@ -42,6 +42,7 @@ where
     let edge = expect_context::<TopEdge>();
     let gestures = PageGestures::new(frame, layers, pages, edge.shows_home);
     provide_context(gestures);
+    let drags = gestures.drags();
     view! {
         // Clipped rather than hidden: typing can't scroll what is clipped.
         <div
@@ -50,10 +51,10 @@ where
             inert=is_below_sheet
             data-is-away=move || edge.shows_home.get().to_string()
             class="fixed z-10 inset-x-0 top-[env(safe-area-inset-top)] bottom-0 mx-auto max-w-app animate-slide-up overflow-clip bg-sheet shadow-page data-[is-away=true]:rounded-t-sheet"
-            on:touchstart=move |event| gestures.began(&event)
-            on:touchmove=move |event| gestures.moved(&event)
-            on:touchend=move |event| gestures.ended(&event)
-            on:touchcancel=move |_| gestures.give_up()
+            on:touchstart=move |event| drags.began(&event)
+            on:touchmove=move |event| drags.moved(&event)
+            on:touchend=move |event| drags.ended(&event)
+            on:touchcancel=move |_| drags.give_up()
         >
             <For each=move || layers.seen() key=|layer| layer.id let:layer>
                 <PageLayer layer layers gestures title=title(layer.page) action=action(layer.page) view />
@@ -90,7 +91,7 @@ where
     Effect::new(move |was: Option<Role>| {
         let is = role.get();
         if let Some(page) = page.get_untracked().filter(|_| was != Some(is)) {
-            gestures.forget_swipe();
+            gestures.drags().forget_swipe();
             layers.change(layer, &page, was, is);
         }
         is
@@ -191,10 +192,7 @@ fn has_own_header(page: Page) -> bool {
 pub fn PageHeader(class: &'static str, children: Children) -> impl IntoView {
     view! {
         <header class="@container relative z-10 shrink-0 touch-none before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-4 before:-z-10 before:bg-linear-to-b before:from-sheet before:from-70% before:to-transparent">
-            <div class="flex justify-center pt-2 pb-0.5" aria-hidden="true">
-                <span class="h-1.25 w-9 rounded-full bg-ink/20"></span>
-            </div>
-            <div class=format!("pt-1 pb-1.5 {class}")>{children()}</div>
+            <div class=format!("pt-2 pb-1.5 {class}")>{children()}</div>
         </header>
     }
 }

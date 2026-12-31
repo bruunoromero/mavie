@@ -92,12 +92,22 @@ pub fn Message(
 pub fn BarButton(
     label: impl IntoView + 'static,
     #[prop(default = "shrink-0 font-medium".into(), into)] class: Signal<&'static str>,
+    /// For the one that completes what the page is for.
+    #[prop(optional)]
+    is_main: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
     on_tap: impl FnMut(MouseEvent) + 'static,
 ) -> impl IntoView {
+    let fill = if is_main {
+        "bg-action text-on-action"
+    } else {
+        "glass"
+    };
     view! {
         <button
-            class=move || format!("pressable glass min-h-11.5 rounded-full px-3.5 {}", class.get())
+            class=move || {
+                format!("pressable min-h-11.5 rounded-full px-3.5 {fill} {}", class.get())
+            }
             disabled=disabled
             on:click=on_tap
         >
