@@ -466,7 +466,13 @@ impl Drags {
         self.is_away.set(true);
         let close = move || {
             // Unless it came back, or is gone already.
-            if self.is_leaving.try_get_untracked() == Some(true) {
+            if self.is_leaving.try_get_untracked() != Some(true) {
+                return;
+            }
+            // A new screen may have begun to load meanwhile, and nothing closes then.
+            if self.stays.get_untracked() {
+                self.come_back();
+            } else {
                 self.close.run(());
             }
         };
@@ -530,7 +536,5 @@ fn has_text(element: &Element) -> bool {
         return !area.value().is_empty();
     }
     let input = element.dyn_ref::<HtmlInputElement>();
-    input.is_some_and(|input| {
-        matches!(input.type_().as_str(), "text" | "search") && !input.value().is_empty()
-    })
+    input.is_some_and(|input| input.type_() == "text" && !input.value().is_empty())
 }

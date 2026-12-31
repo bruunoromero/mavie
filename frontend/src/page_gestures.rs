@@ -1,7 +1,7 @@
 //! What a finger does with whole pages ([`Drags`]), and the buttons that do the same.
 
 use crate::{drags::Drags, page_layers::Layers, pages::Pages};
-use leptos::{ev::TouchEvent, html, prelude::*};
+use leptos::{html, prelude::*};
 
 #[derive(Clone, Copy)]
 pub struct PageGestures {
