@@ -193,7 +193,7 @@ You should see a window with a **Client ID** and a **Client secret**. **Keep it 
    HOST_EMAIL
    ```
 
-Write it as Google shows it. This account can always sign in. Any other needs an Invitation.
+Write it as Google shows it. This account can always sign in. Any other needs an Invitation, which you make in the app: Ajustes, then Convites.
 
 ### 3B. A random password
 

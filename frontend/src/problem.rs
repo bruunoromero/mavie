@@ -10,6 +10,8 @@ pub enum Problem {
     NoScreen(ApiError),
     /// The screen shows that the last action was not saved.
     NotSaved,
+    /// The account is still there.
+    NotDeleted,
     /// There is no signal to finish the Workout with, so it goes on.
     CannotFinish,
     /// The last action no longer makes sense, and trying again won't help.
@@ -35,6 +37,10 @@ impl Problem {
             Self::NotSaved => (
                 t_string!(i18n, save_failed.title),
                 t_string!(i18n, save_failed.lead),
+            ),
+            Self::NotDeleted => (
+                t_string!(i18n, account.not_deleted.title),
+                t_string!(i18n, account.not_deleted.lead),
             ),
             Self::CannotFinish => (
                 t_string!(i18n, workout.cannot_finish.title),

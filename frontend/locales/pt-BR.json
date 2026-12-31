@@ -457,6 +457,41 @@
     "measures_use": "Anotar o uso",
     "usage_intro": "Para quem cuida do app ver se ele ajuda, eu anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim. Nunca o que você escreve ou responde."
   },
+  "account": {
+    "delete": "Apagar minha conta",
+    "what_goes": "Tudo o que você guardou comigo é apagado para sempre: notas, fichas, treinos e ajustes.",
+    "coming_back": "Se um dia quiser voltar, você vai precisar de um convite novo.",
+    "host_comes_back": "Depois, você ainda pode entrar e começar do zero. Os convites das outras pessoas continuam valendo.",
+    "events": "Os eventos de uso que já foram enviados somem sozinhos em até três meses.",
+    "delete_all": "Apagar tudo",
+    "question": "Apagar tudo para sempre? Depois, não dá para trazer nada de volta.",
+    "delete_for_good": "Apagar para sempre",
+    "not_deleted": {
+      "title": "Não consegui apagar a sua conta.",
+      "lead": "Não foi você. Vamos tentar de novo?"
+    },
+    "deleted": {
+      "title": "Pronto, apaguei tudo.",
+      "lead": "Valeu pela companhia! Se um dia quiser voltar, é por aqui."
+    }
+  },
+  "invitations": {
+    "title": "Convites",
+    "invite_somebody": "Convidar alguém",
+    "address": "Endereço do Google",
+    "invite": "Convidar",
+    "intro": "É o endereço da conta com que a pessoa vai entrar. O link é o mesmo para todo mundo, mas só abre para quem está na lista.",
+    "invited": "Quem eu conheço",
+    "waiting": "Ainda não entrou",
+    "joined": "Já entrou",
+    "copy": "Copiar convite",
+    "copied": "Pronto, copiei o convite.",
+    "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
+    "message": "Oi, eu sou Mavie! Te convidaram para passar os dias comigo: a gente se mexe um pouquinho, bebe água e vai com calma. Abre este link no iPhone, e eu te mostro como entrar com a conta {{ address }}: {{ link }}",
+    "cancel": "Cancelar convite",
+    "take_access": "Tirar o acesso",
+    "take_access_question": "Tirar o acesso apaga para sempre tudo o que essa pessoa guardou aqui. Para voltar, ela vai precisar de outro convite."
+  },
   "times": {
     "title": "Horários",
     "and_targets": "Horários e metas",

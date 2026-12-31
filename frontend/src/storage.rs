@@ -32,6 +32,13 @@ pub fn remove(key: &str) {
     }
 }
 
+/// Leaves nothing of the owner on this device, also not what is kept only until the app is closed.
+pub fn clear() {
+    for storage in [storage(), until_closed()].into_iter().flatten() {
+        _ = storage.clear();
+    }
+}
+
 /// Removes a value unless another window has written a different one.
 pub fn remove_same(key: &str, value: &str) {
     if read(key).as_deref() == Some(value) {

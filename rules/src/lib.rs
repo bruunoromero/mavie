@@ -18,6 +18,7 @@ mod exercise;
 mod fuel;
 mod giving_way;
 mod in_bloom;
+mod invitation;
 mod later;
 mod meal_push;
 mod meals;
@@ -65,6 +66,7 @@ pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
+pub use invitation::{HostAction, Invitation, address_to_invite};
 use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime},

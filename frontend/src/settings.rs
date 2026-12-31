@@ -1,11 +1,13 @@
 //! Everything the owner can set, on one page.
 
 use crate::{
+    account::AccountNav,
     app::Backend,
     components::{SettingsFooter, SettingsGroup, SettingsSection},
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
     i18n::*,
+    invitations::{Invitations, InvitationsNav},
     notifications::Notifications,
     notifications_view::NotificationsView,
     pages::Pages,
@@ -22,6 +24,7 @@ pub fn Settings(
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
     backend: Backend,
     changes: Changes,
+    invitations: Invitations,
     pages: Pages,
 ) -> impl IntoView {
     view! {
@@ -33,6 +36,8 @@ pub fn Settings(
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
             <UsageSetting backend changes />
+            <InvitationsNav invitations />
+            <AccountNav pages />
         </div>
     }
 }

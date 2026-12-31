@@ -4,7 +4,7 @@
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Promise;
 use leptos::prelude::window;
-use mavie_rules::{Action, Screen};
+use mavie_rules::{Action, HostAction, Invitation, Screen};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortSignal, PushSubscription};
 
@@ -84,6 +84,30 @@ pub async fn save_subscription(subscription: &PushSubscription) -> Result<(), Ap
     };
     accept(send(request).await?)?;
     Ok(())
+}
+
+/// Erases all that the owner stored, and signs them out.
+pub async fn delete_account() -> Result<(), ApiError> {
+    accept(send(|| prepare(Request::delete("/api/account")).build()).await?)?;
+    Ok(())
+}
+
+/// Whom the Host invited. `None` if the owner isn't the Host.
+pub async fn fetch_invitations() -> Result<Option<Vec<Invitation>>, ApiError> {
+    read_invitations(send(|| prepare(Request::get("/api/invitations")).build()).await?).await
+}
+
+/// The same, after `action`.
+pub async fn send_host_action(action: &HostAction) -> Result<Option<Vec<Invitation>>, ApiError> {
+    let request = || prepare(Request::post("/api/invitations")).json(action);
+    read_invitations(send(request).await?).await
+}
+
+async fn read_invitations(response: Response) -> Result<Option<Vec<Invitation>>, ApiError> {
+    if response.status() == 403 {
+        return Ok(None);
+    }
+    Ok(Some(accept(response)?.json().await?))
 }
 
 /// Sends a request that may arrive twice.

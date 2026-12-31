@@ -39,6 +39,8 @@ const SCREENS = {
   meals: { path: "/meals" },
   notes: { state: { fuel }, path: "/fuel" },
   settings: { path: "/settings" },
+  "delete account": { path: "/delete_account" },
+  invitations: { path: "/invitations", invited: ["ana@example.com", "um.endereco.bem.comprido.do.bruno+mavie@example.com"] },
   times: { path: "/times" },
   "workout plan": { state: { workout_plan }, path: "/workout_plan" },
   routine: { state: { workout_plan }, path: "/workout_plan", tap: /^Pernas e glúteos/ },
@@ -54,7 +56,7 @@ const SCREENS = {
   },
 };
 
-for (const [name, { state = {}, path = "/", tap = [], signedOutOn }] of Object.entries(SCREENS))
+for (const [name, { state = {}, path = "/", tap = [], signedOutOn, invited = [] }] of Object.entries(SCREENS))
   test(name, async ({ mavie }) => {
     test.setTimeout(90_000);
     const pictures = [];
@@ -62,6 +64,9 @@ for (const [name, { state = {}, path = "/", tap = [], signedOutOn }] of Object.e
       await mavie.context.clearCookies();
       await mavie.context.addInitScript((it) => Object.defineProperty(navigator, "userAgent", { value: it }), signedOutOn);
     }
+    for (const invite of invited) await mavie.ask("/api/invitations", { invite });
+    // The first has joined.
+    if (invited.length) await mavie.login(`as=${invited[0]}`);
     for (const time of SKIES) {
       await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
       const page = await mavie.open(path);

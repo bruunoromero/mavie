@@ -21,11 +21,20 @@ use worker::{
 const LOGIN_PATH: &str = "/api/auth/login";
 const CALLBACK_PATH: &str = "/api/auth/callback";
 
+/// Whose session a request carries.
+pub struct Caller {
+    /// The name of the owner's object.
+    pub object: String,
+    /// The address of the Host at this moment, to tell whether that is who asks. The session
+    /// doesn't say.
+    pub host_address: String,
+}
+
 /// Handles the login, and passes any other request to `app` only with a valid session, together
-/// with the name of the owner's object.
+/// with whose it is.
 pub async fn protect<App, Answer>(req: Request, env: Env, app: App) -> Result<Response>
 where
-    App: FnOnce(Request, Env, String) -> Answer,
+    App: FnOnce(Request, Env, Caller) -> Answer,
     Answer: Future<Output = Result<Response>>,
 {
     let settings = Settings::from_env(&env);
@@ -53,7 +62,7 @@ where
             let (url, attempt) = google::begin(&settings, &origin(&req)?)?;
             redirect(url.as_str(), &[&attempt])
         }
-        // `Welcome` in frontend/src/no_screen.rs reads `?login=`; keep both ends the same.
+        // `SignIn` in frontend/src/no_screen.rs reads `?login=`; keep both ends the same.
         (Method::Get, CALLBACK_PATH) => {
             let entered = async {
                 let account = google::finish(&settings, &req).await?;
@@ -69,7 +78,11 @@ where
                 return refuse(401);
             };
             let session = cookies::new_session(&settings.signer, &object);
-            let response = app(req, env, object).await?;
+            let caller = Caller {
+                object,
+                host_address: settings.host_email,
+            };
+            let response = app(req, env, caller).await?;
             // The owner is gone, and so their session isn't renewed.
             if response.status_code() == 401 {
                 return refuse(401);
@@ -77,10 +90,20 @@ where
             // A copy, because headers of a response from a Durable Object are read-only.
             let headers = response.headers().clone();
             headers.set("Cache-Control", "no-store")?;
-            headers.append("Set-Cookie", &session)?;
+            // Unless it is over by now (`signed_out`).
+            if !headers.has("Set-Cookie")? {
+                headers.append("Set-Cookie", &session)?;
+            }
             Ok(response.with_headers(headers))
         }
     }
+}
+
+/// The answer to whoever just deleted their account.
+pub fn signed_out() -> Result<Response> {
+    Ok(ResponseBuilder::new()
+        .with_header("Set-Cookie", &cookies::clear_session())?
+        .empty())
 }
 
 /// Signs the account in if it may, and otherwise tells the app which one it was.
