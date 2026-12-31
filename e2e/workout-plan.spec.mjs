@@ -52,8 +52,7 @@ const isClosed = (mavie) => expect(sheet(mavie)).toHaveCount(0);
 test("a Routine takes a tap for each exercise, and more can be made and extended", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 15:00`);
   const page = await mavie.open();
-  await mavie.tap("Ajustes");
-  await mavie.tap("Plano de treino 10 min de esteira");
+  await mavie.tap("Plano de treino");
   await mavie.says("Plano de treino");
   await mavie.pageRests();
   await mavie.tap("Montar uma ficha");
@@ -94,8 +93,9 @@ test("a Routine takes a tap for each exercise, and more can be made and extended
   await mavie.says("Plano de treino");
   await expect(mavie.button("Ficha A Leg press, Prancha, Esteira")).toBeVisible();
   await mavie.pageRests();
-  await mavie.tap("Voltar");
-  await expect(mavie.main.getByRole("button", { name: "Plano de treino Ficha A, Ficha B, 10 min de esteira" })).toBeVisible();
+  await mavie.tap("Fechar");
+  await mavie.isHome();
+  await expect(page).toHaveURL(`${mavie.url}/`);
 });
 
 test("the cross asks before it loses something, and only then", async ({ mavie }) => {

@@ -149,7 +149,7 @@ test("a long note leaves everything in its place across phone sizes", async ({ m
     const waving = page.evaluate(seeWaving);
     await page.clock.runFor(1600);
     const waves = await waving;
-    const icons = await Promise.all(["Suas notas", "Ajustes"].map((name) => mavie.button(name).boundingBox()));
+    const icons = await Promise.all(["Suas notas", "Plano de treino", "Ajustes"].map((name) => mavie.button(name).boundingBox()));
     // Above that, the picture fades into the colour behind the clock.
     expect(Math.min(waves.head, waves.arm)).toBeGreaterThan(24);
     for (const icon of icons) {

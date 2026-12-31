@@ -14,7 +14,7 @@ test("one answer leads to the plan, and nothing proposes it again", async ({ mav
   await expect(mavie.button("Montar uma ficha")).toBeVisible();
 
   await mavie.tap("Fechar");
-  await expect(mavie.proposal).toContainText("Combinado! O plano fica em Ajustes.");
+  await expect(mavie.proposal).toContainText("Combinado! O plano fica no halter, lá em cima.");
   await expect(mavie.proposal.getByRole("button")).toHaveCount(0);
   await page.reload();
   await expect(mavie.foot).toBeVisible();
@@ -37,7 +37,7 @@ test("the other is as fine, is only said once it is saved, and moves nothing", a
   // Without the words about the trouble, which would make room for others.
   await page.reload();
   await expect(mavie.proposal).toContainText(TITLE);
-  await mavie.answersInPlace("Tô bem assim", "Combinado! Se der vontade, é em Ajustes.");
+  await mavie.answersInPlace("Tô bem assim", "Combinado! Se der vontade, é no halter, lá em cima.");
 
   await mavie.setUp("2026-12-28 09:00");
   await page.reload();

@@ -488,6 +488,8 @@ pub const TICK: &str = "M5 13l5 5L19 7";
 #[derive(Clone, Copy)]
 pub enum Icon {
     Notes,
+    /// A dumbbell.
+    WorkoutPlan,
     Settings,
     Close,
     Back,
@@ -518,6 +520,7 @@ pub fn IconButton(
 ) -> impl IntoView {
     let lines = match icon {
         Icon::Notes => "M5 4h14v11l-5 5H5zM14 20v-5h5M9 9h6M9 13h3",
+        Icon::WorkoutPlan => "M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10",
         Icon::Settings => {
             "M4 8h8.4M17.6 8H20M4 16h2.4M11.6 16H20\
              M12.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0\

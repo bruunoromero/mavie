@@ -4,6 +4,7 @@ What binds changes to the Workout Plan, its Routines and the list of exercises.
 
 - The list is `Exercise` in `rules/src/exercise.rs`, in the order in which the owner sees it, with all that is known about each. Its words are in the locale file, and `frontend/src/exercises.rs` leads from one to the other. The names of the enum are stored: one that goes or changes needs a step (`docs/stored.md`). An exercise with new facts, such as another place, changes no Routine that has it.
 - What tells an exercise from all others, for good, is its name in the enum or, for `Exercise::Own`, the owner's own words. So those words are never changed once they are stored, or whatever goes by the same exercise no longer finds it.
+- The page of the plan opens from the home, with the dumbbell between the notes and the settings. The Proposal's answers name that dumbbell, so they change if it moves.
 - The treadmill is a Movement Place of its own and not part of the gym, so that Mavie never names one that the owner doesn't use.
 - Picking is a `RoutineDraft` (`rules/src/routine.rs`). What the Routine had stays first, in its order and with its numbers, also when it was tapped away and back. A new exercise arrives with what `Exercise::amount` says.
 - `ExerciseSearch` (`rules/src/own_exercises.rs`) decides what is found, what is the same name, and what can be a new one. The backend doesn't know the words of the list, so only the app keeps the owner from adding "Leg press" again; among those of the owner's own, `handle` does.

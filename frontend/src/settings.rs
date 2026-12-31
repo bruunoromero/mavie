@@ -11,7 +11,6 @@ use crate::{
     setting_fields::Changes,
     times::TimesAndTargets,
     vacation::Vacation,
-    workout_plan::WorkoutPlanSetting,
 };
 use leptos::prelude::*;
 use mavie_rules::PushTrouble;
@@ -31,7 +30,6 @@ pub fn Settings(
             <Days backend changes />
             <Vacation backend changes />
             <MovementPlacesSetting changes />
-            <WorkoutPlanSetting backend pages />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
         </div>
