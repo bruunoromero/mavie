@@ -29,6 +29,10 @@ pub fn new_session(signer: &Signer, object: &str) -> String {
     set(SESSION, &format!("{message}.{signature}"), SESSION_SECONDS)
 }
 
+pub fn clear_session() -> String {
+    set(SESSION, "", 0)
+}
+
 /// The name of the owner's object, if the session is valid. Whether that owner is still there is
 /// up to the object.
 pub fn session_object(signer: &Signer, req: &Request) -> Result<Option<String>> {

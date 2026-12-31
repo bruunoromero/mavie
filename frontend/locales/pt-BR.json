@@ -438,6 +438,24 @@
   "settings": {
     "title": "Ajustes"
   },
+  "account": {
+    "delete": "Apagar minha conta",
+    "what_goes": "Tudo o que você guardou comigo é apagado para sempre: notas, fichas, treinos e ajustes.",
+    "coming_back": "Se um dia quiser voltar, você vai precisar de um convite novo.",
+    "host_comes_back": "Depois, você ainda pode entrar e começar do zero. Os convites das outras pessoas continuam valendo.",
+    "events": "Os eventos de uso que já foram enviados somem sozinhos em até três meses.",
+    "delete_all": "Apagar tudo",
+    "question": "Apagar tudo para sempre? Depois, não dá para trazer nada de volta.",
+    "delete_for_good": "Apagar para sempre",
+    "not_deleted": {
+      "title": "Não consegui apagar a sua conta.",
+      "lead": "Não foi você. Vamos tentar de novo?"
+    },
+    "deleted": {
+      "title": "Pronto, apaguei tudo.",
+      "lead": "Valeu pela companhia! Se um dia quiser voltar, é por aqui."
+    }
+  },
   "invitations": {
     "title": "Convites",
     "invite_somebody": "Convidar alguém",

@@ -1,6 +1,7 @@
 //! Everything the owner can set, on one page.
 
 use crate::{
+    account::AccountNav,
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
@@ -33,6 +34,7 @@ pub fn Settings(
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
             <InvitationsNav invitations />
+            <AccountNav pages />
         </div>
     }
 }

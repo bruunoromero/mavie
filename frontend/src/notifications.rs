@@ -3,6 +3,7 @@
 use crate::{
     api::{ApiError, fetch_push_key, save_subscription},
     device::is_installed,
+    service_worker::is_offered,
     storage::storage,
 };
 use js_sys::{Promise, Reflect};
@@ -172,6 +173,37 @@ fn is_noted(key: &str) -> bool {
 fn note(key: &str) {
     if let Some(storage) = storage() {
         _ = storage.set_item(key, "yes");
+    }
+}
+
+/// Ends the subscription and takes away the pushes that the phone still shows, which may have notes
+/// in them. What doesn't work is left: the backend has forgotten this phone already.
+pub async fn forget_phone() {
+    if !is_offered() {
+        return;
+    }
+    // Not `ready`, which waits for as long as there is no service worker.
+    let registration = window().navigator().service_worker().get_registration();
+    let Ok(registration) = within_timeout(registration).await else {
+        return;
+    };
+    let Ok(registration) = registration.dyn_into::<ServiceWorkerRegistration>() else {
+        return;
+    };
+    if let Ok(pushes) = registration.push_manager()
+        && let Ok(current) = pushes.get_subscription()
+        && let Ok(current) = within_timeout(current).await
+        && let Ok(current) = current.dyn_into::<PushSubscription>()
+        && let Ok(ending) = current.unsubscribe()
+    {
+        _ = within_timeout(ending).await;
+    }
+    if let Ok(shown) = registration.get_notifications()
+        && let Ok(shown) = within_timeout(shown).await
+    {
+        for notification in js_sys::Array::from(&shown) {
+            notification.unchecked_into::<Notification>().close();
+        }
     }
 }
 

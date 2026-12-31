@@ -90,10 +90,20 @@ where
             // A copy, because headers of a response from a Durable Object are read-only.
             let headers = response.headers().clone();
             headers.set("Cache-Control", "no-store")?;
-            headers.append("Set-Cookie", &session)?;
+            // Unless it is over by now (`signed_out`).
+            if !headers.has("Set-Cookie")? {
+                headers.append("Set-Cookie", &session)?;
+            }
             Ok(response.with_headers(headers))
         }
     }
+}
+
+/// The answer to whoever just deleted their account.
+pub fn signed_out() -> Result<Response> {
+    Ok(ResponseBuilder::new()
+        .with_header("Set-Cookie", &cookies::clear_session())?
+        .empty())
 }
 
 /// Signs the account in if it may, and otherwise tells the app which one it was.

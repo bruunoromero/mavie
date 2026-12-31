@@ -1,5 +1,6 @@
 use crate::{
-    api::{ApiError, fetch_screen, open_screen, send_action},
+    account::DeleteAccount,
+    api::{ApiError, delete_account, fetch_screen, open_screen, send_action},
     clock::{now, watch_clock},
     fuel_drafts::Drafts,
     fuel_editor::FuelEditor,
@@ -9,7 +10,7 @@ use crate::{
     input::watch_input,
     invitations::{Invitations, InvitationsPage},
     no_screen::{NoScreen, waiting_pose},
-    notifications::{Notifications, had_pushes},
+    notifications::{Notifications, forget_phone, had_pushes},
     notifications_view::PushTroubleView,
     page_frame::{PageBody, PageFrame},
     pages::{Pages, leave_setting},
@@ -22,7 +23,7 @@ use crate::{
     sign_in,
     sky::follow_sky,
     status_bar::{StatusBar, TopEdge},
-    storage::{reload_by_itself, take_reloaded_by_itself},
+    storage::{self, reload_by_itself, take_reloaded_by_itself},
     times::Times,
     unsaved::{Unsaved, forget_screen, keep_screen},
     updates::watch_for_updates,
@@ -39,6 +40,10 @@ use std::time::Duration;
 
 /// How often an open app checks whether it needs a new screen by itself.
 const LOOK_EVERY: Duration = Duration::from_secs(5);
+
+/// Kept on this device while nobody knows whether the account was deleted, also if the app is
+/// closed meanwhile.
+const DELETING: &str = "deleting_account";
 
 #[component]
 pub fn App() -> impl IntoView {
@@ -299,6 +304,7 @@ fn Root() -> impl IntoView {
         }
         .into_any(),
         Page::Invitations => view! { <InvitationsPage invitations /> }.into_any(),
+        Page::DeleteAccount => view! { <DeleteAccount backend invitations pages /> }.into_any(),
         Page::Times => view! { <Times changes /> }.into_any(),
         Page::WorkoutPlan => view! { <WorkoutPlan backend picking open_routine /> }.into_any(),
         Page::Routine => view! { <RoutinePage open_routine picking /> }.into_any(),
@@ -320,6 +326,7 @@ fn Root() -> impl IntoView {
                 Page::Home | Page::Meals => t_string!(i18n, app_name),
                 Page::Settings => t_string!(i18n, settings.title),
                 Page::Invitations => t_string!(i18n, invitations.title),
+                Page::DeleteAccount => t_string!(i18n, account.delete),
                 Page::Fuel => t_string!(i18n, fuel.title),
                 Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
                 Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
@@ -496,6 +503,43 @@ impl Backend {
         });
     }
 
+    /// Erases all that the owner stored. The next screen tells if the answer got lost.
+    pub fn delete_account(self) {
+        if self.busy.get_untracked() {
+            return;
+        }
+        self.busy.set(true);
+        self.asked.update_value(|asked| *asked += 1);
+        storage::write(DELETING, "yes");
+        spawn_local(async move {
+            let answer = delete_account().await;
+            if answer.is_ok() {
+                self.leave_phone().await;
+                return;
+            }
+            if answer == Err(ApiError::SignedOut) {
+                // It never got that far, so nothing is deleted.
+                storage::remove(DELETING);
+            }
+            self.drop_screen();
+            self.problem.set(None);
+            self.busy.set(false);
+            self.ask(None);
+        });
+    }
+
+    /// Whoever signs in next on this phone finds nothing of the owner whose account is gone.
+    async fn leave_phone(self) {
+        self.drop_screen();
+        self.problem.set(None);
+        storage::clear();
+        forget_phone().await;
+        // Again, because what the app holds may have been kept once more as the screen went.
+        storage::clear();
+        // Whatever the app still holds goes too. `Welcome` reads the address.
+        _ = window().location().replace("/?login=deleted");
+    }
+
     /// Shows and keeps what the owner tracked, and saves it as soon as that works.
     pub fn track(self, workout: RunningWorkout) {
         self.show_workout(&workout);
@@ -603,8 +647,13 @@ impl Backend {
 
     /// `taken` is the action that this is the answer to, if any, and when it was taken.
     fn show(self, answer: Result<Screen, ApiError>, taken: Option<(Action, Zoned)>) {
+        let is_deleting = storage::read(DELETING).is_some();
         match answer {
+            Err(ApiError::SignedOut) if is_deleting => {
+                spawn_local(self.leave_phone());
+            }
             Ok(mut fresh) => {
+                storage::remove(DELETING);
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
                 // Whoever left doesn't come back for a celebration.
                 let settled = unsure.as_ref().or(taken.as_ref());
@@ -634,6 +683,7 @@ impl Backend {
                     Some((action, _)) if fresh.is_too_late(&action) => Some(Problem::TooLate),
                     Some((action, _)) if fresh.is_overtaken(&action) => Some(Problem::Overtaken),
                     Some((action, at)) if fresh.lacks(&action, &at) => Some(Problem::NotSaved),
+                    _ if is_deleting => Some(Problem::NotDeleted),
                     _ => None,
                 });
                 self.screen.update(|screen| {
@@ -660,6 +710,7 @@ impl Backend {
                     Some((Action::FinishWorkout { .. }, _)) if error == ApiError::Offline => {
                         Some(Problem::CannotFinish)
                     }
+                    None if is_deleting => Some(Problem::NotDeleted),
                     unsure => unsure.map(|_| Problem::NotSaved),
                 });
             }

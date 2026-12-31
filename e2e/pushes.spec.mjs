@@ -16,6 +16,7 @@ const tapNotification = (mavie) =>
 /** Opens the app on a phone that `pushService` can reach. */
 async function openSubscribed(mavie, pushService) {
   await mavie.context.exposeFunction("subscription", () => pushService.subscribe());
+  await mavie.context.exposeFunction("letGo", () => (pushService.hasLetGo = true));
   await mavie.context.addInitScript(() => {
     let current = null;
     PushManager.prototype.getSubscription = async () => current;
@@ -24,7 +25,10 @@ async function openSubscribed(mavie, pushService) {
         const given = await window.subscription();
         current = Object.create(PushSubscription.prototype);
         current.toJSON = () => given;
-        current.unsubscribe = async () => ((current = null), true);
+        current.unsubscribe = async () => {
+          current = null;
+          return window.letGo();
+        };
       }
       return current;
     };
@@ -638,4 +642,24 @@ test("a dead subscription is told above the editor, and one tap repairs it", asy
   await expect(banner).toBeHidden();
   await mavie.setUp("2026-12-26 10:30");
   expect(pushService.pushes).toMatchObject([QUESTION]);
+});
+
+test("no push comes once the account is deleted, and the phone lets go of it", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  const { page } = mavie;
+  await deliver(mavie, QUESTION);
+  expect(await shown(mavie)).toHaveLength(1);
+  const saved = page.waitForResponse("**/api/push/subscription");
+  await page.goto(`${mavie.url}/delete_account`);
+  await saved;
+  await mavie.tap("Apagar tudo");
+  // One is due in a moment, by the backend's own alarm.
+  await mavie.setUp(`${FRIDAY} 10:29:56`);
+  await page.getByRole("button", { name: "Apagar para sempre" }).tap();
+  await mavie.says("Pronto, apaguei tudo.");
+  expect(pushService.hasLetGo).toBe(true);
+  expect(await shown(mavie)).toEqual([]);
+  await new Promise((resolve) => setTimeout(resolve, 4500));
+  expect(pushService.pushes).toEqual([]);
 });

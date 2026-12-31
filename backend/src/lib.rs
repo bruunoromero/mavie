@@ -19,6 +19,7 @@ use worker::{Context, Env, Method, Request, RequestInit, Response, Result, Stub,
 
 /// For the Host alone. Everything else is asked of the owner's own object.
 const INVITATIONS_PATH: &str = "/api/invitations";
+const ACCOUNT_PATH: &str = "/api/account";
 
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
@@ -31,6 +32,9 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             return invitations::answer(req, &env, caller).await;
         }
         let object = caller.object;
+        if req.path() == ACCOUNT_PATH && req.method() == Method::Delete {
+            return delete_account(&req, &env, &object).await;
+        }
         #[cfg(debug_assertions)]
         if req.path() == debug::ERASE_PATH {
             object::erase(&env, &object).await?;
@@ -39,6 +43,14 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         object::of(&env, &object)?.fetch_with_request(req).await
     })
     .await
+}
+
+/// Erases all that the owner stored, ends their Invitation and signs them out. Twice is as good as
+/// once, also if only the first half worked before.
+async fn delete_account(req: &Request, env: &Env, object: &str) -> Result<Response> {
+    object::erase(env, object).await?;
+    invitations::forget(&invitations::list(req, env)?, object).await?;
+    auth::signed_out()
 }
 
 /// Asks a Durable Object something, for the backend itself. What is asked stays out of the

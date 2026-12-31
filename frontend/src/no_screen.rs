@@ -90,6 +90,12 @@ pub fn Welcome() -> impl IntoView {
             t_string!(i18n, login.failed.lead).into(),
             true,
         ),
+        // From `leave_phone` in app.rs.
+        Ok("?login=deleted") => (
+            t_string!(i18n, account.deleted.title),
+            t_string!(i18n, account.deleted.lead).into(),
+            true,
+        ),
         _ => (
             t_string!(i18n, login.title),
             t_string!(i18n, login.lead).into(),

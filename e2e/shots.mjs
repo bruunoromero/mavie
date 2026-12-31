@@ -36,6 +36,7 @@ const SCREENS = {
   meals: { path: "/meals" },
   notes: { state: { fuel }, path: "/fuel" },
   settings: { path: "/settings" },
+  "delete account": { path: "/delete_account" },
   invitations: { path: "/invitations", invited: ["ana@example.com", "um.endereco.bem.comprido.do.bruno+mavie@example.com"] },
   times: { path: "/times" },
   "workout plan": { state: { workout_plan }, path: "/workout_plan" },
