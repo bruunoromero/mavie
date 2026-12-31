@@ -22,7 +22,8 @@
     "button": "Entrar com o Google",
     "refused": {
       "title": "Esta conta não tem acesso.",
-      "lead": "Se você tiver outra, dá para entrar com ela."
+      "lead": "Se você tiver outra, dá para entrar com ela.",
+      "lead_with_address": "Você escolheu {{ address }}. Se tiver outra conta, dá para entrar com ela. Se for esta mesmo, fala com quem te convidou."
     },
     "failed": {
       "title": "Não consegui concluir a entrada.",

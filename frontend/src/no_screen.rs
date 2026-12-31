@@ -8,6 +8,7 @@ use crate::{
     problem::Problem,
     sign_in,
 };
+use js_sys::{Reflect, decode_uri_component};
 use leptos::prelude::*;
 use mavie_rules::{Mood, Sky, mood};
 
@@ -67,17 +68,20 @@ pub fn Welcome() -> impl IntoView {
     let (title, lead, is_alert) = match window().location().search().as_deref() {
         Ok("?login=refused") => (
             t_string!(i18n, login.refused.title),
-            t_string!(i18n, login.refused.lead),
+            match refused_address() {
+                Some(address) => t_string!(i18n, login.refused.lead_with_address, address),
+                None => t_string!(i18n, login.refused.lead).into(),
+            },
             true,
         ),
         Ok("?login=failed") => (
             t_string!(i18n, login.failed.title),
-            t_string!(i18n, login.failed.lead),
+            t_string!(i18n, login.failed.lead).into(),
             true,
         ),
         _ => (
             t_string!(i18n, login.title),
-            t_string!(i18n, login.lead),
+            t_string!(i18n, login.lead).into(),
             false,
         ),
     };
@@ -86,4 +90,15 @@ pub fn Welcome() -> impl IntoView {
             <MainLink label=t_string!(i18n, login.button) href=LOGIN_URL on:click=sign_in::leave />
         </Message>
     }
+}
+
+/// The address of the account that was refused a moment ago. The backend gives it in a cookie, in
+/// `backend/src/auth/cookies.rs`; keep both ends the same.
+fn refused_address() -> Option<String> {
+    let cookies = Reflect::get(&document(), &"cookie".into()).ok()?;
+    let cookies = cookies.as_string()?;
+    let mut all = cookies.split("; ");
+    let address = all.find_map(|it| it.strip_prefix("__Host-mavie-refused="))?;
+    let address = String::from(decode_uri_component(address).ok()?);
+    (!address.is_empty()).then_some(address)
 }

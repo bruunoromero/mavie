@@ -1,7 +1,8 @@
 //! Login, and the guard in front of everything else.
 //!
-//! Requests are refused unless they carry the owner's session. The only exceptions are
-//! the two paths that make up the login itself.
+//! Requests are refused unless they carry a session. It names the owner's object, and nothing else
+//! in a request has a say in which one it reaches. The only exceptions are the two paths that make
+//! up the login itself.
 
 mod cookies;
 mod google;
@@ -10,20 +11,21 @@ mod local;
 mod settings;
 mod signing;
 
-use google::Outcome;
+use crate::invitations::{self, Account};
 use settings::Settings;
 use worker::{
-    Date, Env, Headers, Method, Request, Response, ResponseBuilder, Result, console_error,
+    Date, Env, Headers, Method, Request, Response, ResponseBuilder, Result, Stub, console_error,
     console_log,
 };
 
 const LOGIN_PATH: &str = "/api/auth/login";
 const CALLBACK_PATH: &str = "/api/auth/callback";
 
-/// Handles the login, and passes any other request to `app` only for the signed-in owner.
+/// Handles the login, and passes any other request to `app` only with a valid session, together
+/// with the name of the owner's object.
 pub async fn protect<App, Answer>(req: Request, env: Env, app: App) -> Result<Response>
 where
-    App: FnOnce(Request, Env) -> Answer,
+    App: FnOnce(Request, Env, String) -> Answer,
     Answer: Future<Output = Result<Response>>,
 {
     let settings = Settings::from_env(&env);
@@ -45,33 +47,55 @@ where
         (Method::Get, LOGIN_PATH) => {
             #[cfg(debug_assertions)]
             if local::is_active(&settings) {
-                return signed_in(&settings);
+                let account = local::account(&req, &env).await?;
+                return enter(&settings, &env, &invitations::list(&req, &env)?, account).await;
             }
             let (url, attempt) = google::begin(&settings, &origin(&req)?)?;
             redirect(url.as_str(), &[&attempt])
         }
         // `Welcome` in frontend/src/no_screen.rs reads `?login=`; keep both ends the same.
-        (Method::Get, CALLBACK_PATH) => match google::finish(&settings, &req).await {
-            Ok(Outcome::Owner) => signed_in(&settings),
-            Ok(Outcome::SomeoneElse) => {
-                console_log!("Login refused: not the owner's account");
-                redirect("/?login=refused", &[&cookies::clear_attempt()])
-            }
-            Err(reason) => {
+        (Method::Get, CALLBACK_PATH) => {
+            let entered = async {
+                let account = google::finish(&settings, &req).await?;
+                enter(&settings, &env, &invitations::list(&req, &env)?, account).await
+            };
+            entered.await.or_else(|reason| {
                 console_error!("Login failed: {reason}");
                 redirect("/?login=failed", &[&cookies::clear_attempt()])
-            }
-        },
+            })
+        }
         _ => {
-            if !cookies::has_session(&settings, &req)? {
+            let Some(object) = cookies::session_object(&settings.signer, &req)? else {
+                return refuse(401);
+            };
+            let session = cookies::new_session(&settings.signer, &object);
+            let response = app(req, env, object).await?;
+            // The owner is gone, and so their session isn't renewed.
+            if response.status_code() == 401 {
                 return refuse(401);
             }
-            let response = app(req, env).await?;
             // A copy, because headers of a response from a Durable Object are read-only.
             let headers = response.headers().clone();
             headers.set("Cache-Control", "no-store")?;
-            headers.append("Set-Cookie", &cookies::new_session(&settings))?;
+            headers.append("Set-Cookie", &session)?;
             Ok(response.with_headers(headers))
+        }
+    }
+}
+
+/// Signs the account in if it may, and otherwise tells the app which one it was.
+async fn enter(settings: &Settings, env: &Env, list: &Stub, account: Account) -> Result<Response> {
+    let attempt = cookies::clear_attempt();
+    let is_host = settings.is_host(&account);
+    let refused = cookies::refused(&account.address);
+    match invitations::admit(env, list, account, is_host).await? {
+        Some(object) => {
+            let session = cookies::new_session(&settings.signer, &object);
+            redirect("/", &[&session, &attempt])
+        }
+        None => {
+            console_log!("Login refused: the account has no Invitation");
+            redirect("/?login=refused", &[&refused, &attempt])
         }
     }
 }
@@ -85,13 +109,6 @@ fn is_same_origin_or_read(req: &Request) -> Result<bool> {
 
 fn origin(req: &Request) -> Result<String> {
     Ok(req.url()?.origin().ascii_serialization())
-}
-
-fn signed_in(settings: &Settings) -> Result<Response> {
-    redirect(
-        "/",
-        &[&cookies::new_session(settings), &cookies::clear_attempt()],
-    )
 }
 
 fn redirect(location: &str, cookies: &[&str]) -> Result<Response> {

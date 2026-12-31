@@ -69,7 +69,7 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns, whatever their **Movement Place**. The first is there from the start: ten minutes on the treadmill. Without any, it is ten minutes in one sentence that names no place. It counts as a full success, and tracks nothing unless the owner wants to.
+A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns, whatever their **Movement Place**. Without any, as for a new owner, it is ten minutes in one sentence that names no place. It counts as a full success, and tracks nothing unless the owner wants to.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:

@@ -26,8 +26,8 @@ export const LATER = "Mais tarde sem pressa";
 export const LATER_CALLED = "Mais tarde em 30 min";
 export const SKIP = "Hoje não tudo bem";
 
-/** What a Comeback suggests until the owner changes their plan. */
-export const TINY = "Pouquinho já vale: 10 min de esteira.";
+/** What a Comeback suggests without a tiny Routine. */
+export const TINY = "10 minutos bastam. Do jeito que for mais fácil.";
 
 /** A Workout that began on Friday at this time, such as "18:30": without a Routine, or with one for this place. */
 export const runningSince = (time, place) => ({
@@ -98,6 +98,8 @@ export const holdFrames = async (page) => {
 
 class Mavie {
   pageErrors = [];
+  /** This check's own list of Invitations, and so its own Host and owners (backend/src/debug.rs). */
+  list = `debug-list=${randomUUID()}`;
 
   constructor(context, url) {
     this.context = context;
@@ -106,18 +108,23 @@ class Mavie {
     this.server = url;
   }
 
-  async signIn() {
-    const answer = await fetch(`${this.url}/api/auth/login`, { redirect: "manual" });
-    const [name, value] = answer.headers.getSetCookie()[0].split(";")[0].split(/=(.*)/);
-    // Browsers send secure cookies to localhost, but only take them from an https address.
-    const cookie = { url: "https://localhost", secure: true, httpOnly: true, sameSite: "Lax" };
-    // The second one gives this check its own Durable Object (backend/src/debug.rs).
-    this.cookies = [
-      { name, value, ...cookie },
-      { name: "debug-object", value: randomUUID(), ...cookie },
-    ];
+  /**
+   * Without Google, as the Host or as whom `query` says, such as "as=ana@example.com&invited"
+   * (backend/src/auth/local.rs). From then on, the browser and `ask` have that session.
+   */
+  async signIn(query) {
+    const [session] = (await this.login(query)).headers.getSetCookie();
+    this.cookies = [session.split(";")[0], this.list].map((it) => {
+      const [name, value] = it.split(/=(.*)/);
+      // Browsers send secure cookies to localhost, but only take them from an https address.
+      return { name, value, url: "https://localhost", secure: true, httpOnly: true, sameSite: "Lax" };
+    });
     await this.context.addCookies(this.cookies);
   }
+
+  /** Gives the answer to a login, for `signIn` or to look at. */
+  login = (query = "") =>
+    fetch(`${this.server}/api/auth/login?${query}`, { redirect: "manual", headers: { Cookie: this.list } });
 
   /**
    * WebKit sends no secure cookies to http://localhost. So it gets an address of its own, from
@@ -166,16 +173,20 @@ class Mavie {
     await this.context.grantPermissions(this.door ? names.slice(0, 1) : names);
   }
 
+  get headers() {
+    return {
+      Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
+      Origin: this.server,
+      "Time-Zone": "America/Sao_Paulo",
+      "Content-Type": "application/json",
+    };
+  }
+
   /** Asks the backend directly, without the app and also while that is offline. */
   async ask(path, body) {
     const answer = await fetch(this.server + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: {
-        Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
-        Origin: this.server,
-        "Time-Zone": "America/Sao_Paulo",
-        "Content-Type": "application/json",
-      },
+      headers: this.headers,
       body: JSON.stringify(body),
     });
     if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);

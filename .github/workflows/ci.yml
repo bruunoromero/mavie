@@ -206,5 +206,5 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+          HOST_EMAIL: ${{ secrets.HOST_EMAIL }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}

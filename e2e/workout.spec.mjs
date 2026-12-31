@@ -23,7 +23,7 @@ test("one goes from the home to its celebration, also over a reload", async ({ m
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.says("Treino de hoje");
-  await mavie.offers(["Começar", "10 min de esteira", "Já me mexi"]);
+  await mavie.offers(["Começar", "Já me mexi"]);
   await mavie.tap("Começar");
   await mavie.says("Vai no seu ritmo");
   await expect(page).toHaveURL(/\/workout$/);
@@ -181,7 +181,7 @@ test("a second one is welcome without a celebration, and undoing takes back one 
   await mavie.tap("Começar agora");
   await mavie.says("Treino de hoje");
   // The day counts already.
-  await mavie.offers(["Começar", "10 min de esteira"]);
+  await mavie.offers(["Começar"]);
   await mavie.tap("Começar");
   await mavie.says("Vai no seu ritmo");
   await mavie.pageRests();

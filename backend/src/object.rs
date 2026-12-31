@@ -1,5 +1,11 @@
-//! The single Durable Object that holds all state and the alarm (ADR-0002).
+//! The Durable Object of one owner, with their state, alarm and push key (ADR-0003).
+//!
+//! It lives from the owner's first sign-in ([`begin`]) until it is erased ([`erase`]), and answers
+//! nothing before and after. What is stored under [`STORAGE_KEY`] is there exactly as long. So
+//! whatever writes must have loaded that first, and wait for nothing but storage in between:
+//! while an object waits for storage, no other request gets in, also not the one that erases it.
 
+use crate::ask;
 #[cfg(debug_assertions)]
 use crate::debug;
 use crate::push::{NotSent, public_key, save_subscription, send};
@@ -8,13 +14,18 @@ use mavie_rules::{Action, Event, Outcome, State, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
-    Date, DurableObject, Env, Error, Method, Request, Response, Result, console_error, console_log,
-    durable_object, wasm_bindgen,
+    Date, DurableObject, Env, Error, Method, Request, Response, Result, Stub, console_error,
+    console_log, durable_object, wasm_bindgen,
 };
 
 /// Carries the phone's time zone as an IANA name, on every request.
 const TIME_ZONE_HEADER: &str = "Time-Zone";
 const STORAGE_KEY: &str = "mavie";
+/// All that is left in an object that was erased, so that nothing brings it back to life.
+const GONE: &str = "gone";
+
+const BEGIN_PATH: &str = "/begin";
+const ERASE_PATH: &str = "/erase";
 
 /// What is stored, as JSON. It must stay readable, like [`State`].
 #[derive(Default, Serialize, Deserialize)]
@@ -24,88 +35,164 @@ struct Stored {
     state: State,
 }
 
+/// The object with this name, which must come from a verified session or the Invitations.
+pub fn of(env: &Env, name: &str) -> Result<Stub> {
+    env.durable_object("OWNERS")?.get_by_name(name)
+}
+
+/// Lets an owner in, also if they were there before. `false` if they are gone.
+pub async fn begin(env: &Env, name: &str) -> Result<bool> {
+    ask(&of(env, name)?, BEGIN_PATH, &()).await
+}
+
+/// Erases for good all that the owner stored, with their alarm and their phone. Every request with
+/// their session is refused from then on. If it fails, try again: twice is as good as once. Then
+/// end the Invitation, with `forget` in `invitations.rs`.
+#[cfg_attr(
+    not(debug_assertions),
+    expect(dead_code, reason = "nothing in the app erases yet")
+)]
+pub async fn erase(env: &Env, name: &str) -> Result<()> {
+    ask(&of(env, name)?, ERASE_PATH, &()).await
+}
+
 #[durable_object]
-pub struct Mavie {
+pub struct Owner {
     object: worker::State,
 }
 
-impl DurableObject for Mavie {
+impl DurableObject for Owner {
     fn new(object: worker::State, _env: Env) -> Self {
         Self { object }
     }
 
-    async fn fetch(&self, mut req: Request) -> Result<Response> {
+    async fn fetch(&self, req: Request) -> Result<Response> {
+        match req.path().as_str() {
+            BEGIN_PATH => Response::from_json(&self.begin().await?),
+            ERASE_PATH => Response::from_json(&self.erase().await?),
+            _ => match self.answer(req).await? {
+                Some(answer) => Ok(answer),
+                None => Response::error("No owner", 401),
+            },
+        }
+    }
+
+    async fn alarm(&self) -> Result<Response> {
+        if let Some(Stored { time_zone, state }) = self.load().await? {
+            self.apply(state, &self.now_in(&time_zone).await?, Event::AlarmFired)
+                .await?;
+        }
+        Response::empty()
+    }
+}
+
+impl Owner {
+    async fn begin(&self) -> Result<bool> {
+        let storage = self.object.storage();
+        if storage.get::<bool>(GONE).await?.is_some() {
+            return Ok(false);
+        }
+        if storage.get::<String>(STORAGE_KEY).await?.is_none() {
+            let json = serde_json::to_string(&Stored::default())?;
+            storage.put(STORAGE_KEY, json).await?;
+        }
+        Ok(true)
+    }
+
+    async fn erase(&self) -> Result<()> {
+        let storage = self.object.storage();
+        // The alarm goes with it.
+        storage.delete_all().await?;
+        storage.put(GONE, true).await
+    }
+
+    /// `None` if the object has no living owner.
+    async fn answer(&self, mut req: Request) -> Result<Option<Response>> {
         let time_zone = req.headers().get(TIME_ZONE_HEADER)?.unwrap_or_default();
         let Ok(now) = self.now_in(&time_zone).await else {
-            return Response::error("Missing or unknown time zone", 400);
+            return Response::error("Missing or unknown time zone", 400).map(Some);
         };
 
         let state = match (req.method(), req.path().as_str()) {
-            (Method::Get, "/api/screen") => self.load().await?.state,
-            // The same screen, for an owner who just opened the app.
-            (Method::Post, "/api/screen") => self.opened(&now).await?,
-            (Method::Post, "/api/actions") => {
-                let Ok(action) = req.json::<Action>().await else {
-                    return Response::error("Unknown action", 400);
+            (Method::Get, "/api/screen") => {
+                let Some(stored) = self.load().await? else {
+                    return Ok(None);
                 };
-                let state = self.load().await?.state;
-                self.apply(state, &now, Event::Owner(action)).await?
+                stored.state
+            }
+            // The same screen, for an owner who just opened the app.
+            (Method::Post, "/api/screen") => {
+                let Some(state) = self.opened(&now).await? else {
+                    return Ok(None);
+                };
+                state
+            }
+            (Method::Post, "/api/actions") => {
+                let action = req.json::<Action>().await;
+                let Some(stored) = self.load().await? else {
+                    return Ok(None);
+                };
+                let Ok(action) = action else {
+                    return Response::error("Unknown action", 400).map(Some);
+                };
+                self.apply(stored.state, &now, Event::Owner(action)).await?
             }
             // Not a `GET`, because the first request makes the key.
             (Method::Post, "/api/push/key") => {
-                return Response::ok(public_key(&self.object.storage()).await?);
+                if self.load().await?.is_none() {
+                    return Ok(None);
+                }
+                return Response::ok(public_key(&self.object.storage()).await?).map(Some);
             }
             (Method::Post, "/api/push/subscription") => {
                 let app = req.url()?.origin().ascii_serialization();
-                let saved = match req.json().await {
+                let subscription = req.json().await;
+                let Some(stored) = self.load().await? else {
+                    return Ok(None);
+                };
+                let saved = match subscription {
                     Ok(subscription) => {
                         save_subscription(&self.object.storage(), subscription, app).await?
                     }
                     Err(_) => None,
                 };
                 let Some(subscription) = saved else {
-                    return Response::error("Unusable subscription", 400);
+                    return Response::error("Unusable subscription", 400).map(Some);
                 };
-                let state = self.load().await?.state;
-                self.record(state, &now, Event::PhoneSaved(subscription))
+                self.record(stored.state, &now, Event::PhoneSaved(subscription))
                     .await?;
-                return Response::empty();
+                return Response::empty().map(Some);
             }
             #[cfg(debug_assertions)]
             (Method::Get, debug::STATE_PATH) => {
-                return Response::from_json(&self.load().await?.state);
+                let Some(stored) = self.load().await? else {
+                    return Ok(None);
+                };
+                return Response::from_json(&stored.state).map(Some);
             }
             #[cfg(debug_assertions)]
             (Method::Post, debug::SETUP_PATH) => {
-                let Ok(setup) = req.json::<debug::Setup>().await else {
-                    return Response::error(debug::UNREADABLE, 400);
+                let setup = req.json::<debug::Setup>().await;
+                let Some(stored) = self.load().await? else {
+                    return Ok(None);
+                };
+                let Ok(setup) = setup else {
+                    return Response::error(debug::UNREADABLE, 400).map(Some);
                 };
                 if let Some(now) = setup.now {
                     debug::set_clock(&self.object.storage(), now).await?;
                 }
-                let state = match setup.state {
-                    Some(state) => state,
-                    None => self.load().await?.state,
-                };
+                let state = setup.state.unwrap_or(stored.state);
                 // As if the time had passed: what is due by now happens.
                 let now = self.now_in(&time_zone).await?;
                 let state = self.apply(state, &now, Event::AlarmFired).await?;
-                return Response::from_json(&screen(&state, &now));
+                return Response::from_json(&screen(&state, &now)).map(Some);
             }
-            _ => return Response::error("Not found", 404),
+            _ => return Response::error("Not found", 404).map(Some),
         };
-        Response::from_json(&screen(&state, &now))
+        Response::from_json(&screen(&state, &now)).map(Some)
     }
 
-    async fn alarm(&self) -> Result<Response> {
-        let Stored { time_zone, state } = self.load().await?;
-        self.apply(state, &self.now_in(&time_zone).await?, Event::AlarmFired)
-            .await?;
-        Response::empty()
-    }
-}
-
-impl Mavie {
     async fn now_in(&self, time_zone: &str) -> Result<Zoned> {
         let error = |error: jiff::Error| Error::RustError(error.to_string());
         let now = Date::now().as_millis() as i64;
@@ -115,12 +202,10 @@ impl Mavie {
         Ok(now.to_zoned(TimeZone::get(time_zone).map_err(error)?))
     }
 
-    async fn load(&self) -> Result<Stored> {
+    /// `None` if the object has no living owner.
+    async fn load(&self) -> Result<Option<Stored>> {
         let stored: Option<String> = self.object.storage().get(STORAGE_KEY).await?;
-        match stored {
-            Some(json) => Ok(serde_json::from_str(&json)?),
-            None => Ok(Stored::default()),
-        }
+        Ok(stored.map(|json| serde_json::from_str(&json)).transpose()?)
     }
 
     /// Runs one event through the rules and carries out what they decide. The state is
@@ -140,8 +225,10 @@ impl Mavie {
                 _ => console_error!("Push not sent: {reason}"),
             }
             if let NotSent::Gone(subscription) = reason {
-                // Other requests may have changed the state while this waited.
-                let Stored { time_zone, state } = self.load().await?;
+                // Other requests may have changed the state while this waited, or erased it.
+                let Some(Stored { time_zone, state }) = self.load().await? else {
+                    break;
+                };
                 let now = self.now_in(&time_zone).await?;
                 self.record(state, &now, Event::PhoneGone(subscription))
                     .await?;
@@ -153,14 +240,16 @@ impl Mavie {
     /// Opening the app happens often and mostly changes nothing. Then nothing is written, and
     /// the alarm is still the right one, because it follows from the state. An opening never
     /// brings pushes, so there are none to send.
-    async fn opened(&self, now: &Zoned) -> Result<State> {
-        let before = self.load().await?;
+    async fn opened(&self, now: &Zoned) -> Result<Option<State>> {
+        let Some(before) = self.load().await? else {
+            return Ok(None);
+        };
         let json = serde_json::to_string(&before)?;
         let outcome = handle(before.state, now, Event::AppOpened);
         if to_store(&outcome, now)? != json {
             self.save(&outcome, now).await?;
         }
-        Ok(outcome.state)
+        Ok(Some(outcome.state))
     }
 
     /// Runs one event through the rules, saves the state and sets the alarm. Sending the

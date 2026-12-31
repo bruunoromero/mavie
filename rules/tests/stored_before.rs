@@ -171,15 +171,6 @@ fn what_has_another_name_keeps_what_it_says() {
     }
 }
 
-#[test]
-fn everyone_gets_the_first_tiny_routine() {
-    let new = Mavie::new().screen("2026-12-25 11:00").routines;
-    assert_eq!(new.len(), 1);
-    for owner in owners() {
-        assert_eq!(owner.mavie().screen(&owner.at).routines, new);
-    }
-}
-
 /// Live notes are now listed without deleted entries (which moved to `deleted_fuel`).
 fn notes_now(list: &Value) -> Value {
     let entry = |entry: &Value| {

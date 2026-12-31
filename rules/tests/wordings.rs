@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::{Mavie, pick, with_notes};
+use common::{Mavie, pick, with_notes, write};
 use mavie_rules::{
     Action::{CheckIn, DeleteFuel, Later},
     Amount::Minutes,
@@ -88,6 +88,12 @@ fn the_words_that_messages_share_with_a_note_take_turns_of_their_own() {
 #[test]
 fn a_message_with_a_title_of_its_own_above_a_note_has_one_turn_with_and_without() {
     let mut mavie = with_notes(&["Subir a serra"]);
+    // More of the words fit it than fit no Routine.
+    let tiny = Routine {
+        is_tiny: true,
+        ..routine(Gym, &[Treadmill])
+    };
+    mavie.owner("2026-12-25 09:00", write(tiny));
     // Nobody checks in, so every day from the 29th on is in a Lapse.
     let picked = mavie.owner("2026-12-25 09:00", pick(Lunch));
 

@@ -1,14 +1,15 @@
 use super::signing::Signer;
+use crate::invitations::Account;
 use worker::Env;
 
 /// Enough for a random secret of 32 bytes in any usual encoding.
 const MIN_SECRET_LENGTH: usize = 32;
 
-/// What the owner configures at deployment. README.md lists the names.
+/// What the Host configures at deployment. README.md lists the names.
 pub struct Settings {
     pub client_id: String,
     pub client_secret: String,
-    pub owner_email: String,
+    pub host_email: String,
     pub signer: Signer,
 }
 
@@ -29,14 +30,14 @@ impl Settings {
 
         let client_id = read("GOOGLE_CLIENT_ID", |value| !value.is_empty());
         let client_secret = read("GOOGLE_CLIENT_SECRET", |value| !value.is_empty());
-        let owner_email = read("OWNER_EMAIL", |value| value.contains('@'));
+        let host_email = read("HOST_EMAIL", |value| value.contains('@'));
         let session_secret = read("SESSION_SECRET", |value| value.len() >= MIN_SECRET_LENGTH);
 
         if unusable.is_empty() {
             Ok(Self {
                 client_id,
                 client_secret,
-                owner_email,
+                host_email,
                 signer: Signer::new(&session_secret),
             })
         } else {
@@ -44,7 +45,7 @@ impl Settings {
         }
     }
 
-    pub fn is_owner(&self, email: &str) -> bool {
-        self.owner_email.eq_ignore_ascii_case(email)
+    pub fn is_host(&self, account: &Account) -> bool {
+        account.has_address(&self.host_email)
     }
 }

@@ -17,8 +17,12 @@ pub const STATE_PATH: &str = "/api/debug/state";
 /// `scripts/build.sh` searches builds for the first word of this text.
 pub const UNREADABLE: &str = "mavie-debug-setup is unreadable";
 
-/// Each value of this cookie has a Durable Object of its own, so checks don't meet.
-const OBJECT_COOKIE: &str = "debug-object";
+/// Erases the owner's object. Answered in `backend/src/lib.rs`.
+pub const ERASE_PATH: &str = "/api/debug/erase";
+
+/// Each value of this cookie has a list of Invitations of its own, and so a Host and owners of its
+/// own, so checks don't meet.
+const LIST_COOKIE: &str = "debug-list";
 const CLOCK: &str = "debug_clock_ahead_ms";
 
 #[derive(Deserialize)]
@@ -29,12 +33,12 @@ pub struct Setup {
     pub state: Option<State>,
 }
 
-pub fn object_name(req: &Request) -> Result<Option<String>> {
+pub fn list_name(req: &Request) -> Result<Option<String>> {
     let cookies = req.headers().get("Cookie")?.unwrap_or_default();
     Ok(cookies
         .split("; ")
         .filter_map(|cookie| cookie.split_once('='))
-        .find(|(name, _)| *name == OBJECT_COOKIE)
+        .find(|(name, _)| *name == LIST_COOKIE)
         .map(|(_, value)| value.to_owned()))
 }
 
