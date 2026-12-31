@@ -6,3 +6,7 @@ All state and scheduling live in a single SQLite-backed Cloudflare Durable Objec
 
 - **D1 plus a cron trigger**: closer to an ordinary server and easier to move, but it has to poll every minute, and the free plan allows a cron run only 10 ms of CPU, which is tight for encrypting pushes.
 - **VPS with Coolify**: no such limits, but costs money and upkeep before the idea is proven.
+
+## Outcome
+
+ADR-0003 replaces the single object with one for each owner. The portable core stays.

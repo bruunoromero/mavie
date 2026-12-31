@@ -17,8 +17,8 @@ The one **Owner** who runs the app and makes the **Invitations**. The Host can t
 _Avoid_: Admin, administrator, operator
 
 **Invitation**:
-A link that the **Host** makes and sends themselves, with which one person becomes an **Owner**. It works once, for 14 days, unless the Host cancels it before. From then on that person's own sign-in is enough.
-_Avoid_: Sign-up, code, access request
+The **Host**'s word that one person may become an **Owner**, tied to the address of that person's Google account. The Host tells them about it themselves, with the same link for everyone, which lets nobody in by itself. It is accepted when that account first signs in, and until then the Host can cancel it. It ends when the Host takes the access away or the Owner deletes their account, and both erase everything that Owner stored.
+_Avoid_: Sign-up, invite code, access request
 
 **Habit**:
 One area of healthy living the app helps with. There are exactly three: **Movement**, Water and Meals.
