@@ -2,6 +2,7 @@
 
 use crate::{
     api::{ApiError, fetch_push_key, save_subscription},
+    device::is_installed,
     storage::storage,
 };
 use js_sys::{Promise, Reflect};
@@ -172,13 +173,6 @@ fn note(key: &str) {
     if let Some(storage) = storage() {
         _ = storage.set_item(key, "yes");
     }
-}
-
-/// Whether the app was opened from the Home Screen.
-fn is_installed() -> bool {
-    window()
-        .match_media("(display-mode: standalone)")
-        .is_ok_and(|query| query.is_some_and(|query| query.matches()))
 }
 
 /// Why this phone can't be subscribed now, if so.

@@ -20,6 +20,16 @@
     "title": "Oi, eu sou Mavie!",
     "lead": "Este app é particular. Para continuar, é só entrar com a sua conta.",
     "button": "Entrar com o Google",
+    "better_on_iphone": "No iPhone eu funciono melhor. Se você tiver um, é só abrir este link por lá.",
+    "only_on_iphone": "Por enquanto, só funciono no iPhone. Se você tiver um por perto, é só abrir este link por lá.",
+    "install": {
+      "lead": "Me leva para a sua Tela de Início? É rapidinho:",
+      "share": "Toca em Compartilhar, o quadrado com uma seta para cima. Se ele não aparecer, toca antes nos três pontinhos.",
+      "add": "Escolhe Adicionar à Tela de Início. Pode estar mais para baixo na lista.",
+      "confirm": "Se aparecer a opção de abrir como app, deixa ligada. Depois, toca em Adicionar.",
+      "open": "Me abre pelo ícone novo. É por lá que você entra com a sua conta.",
+      "elsewhere": "Não achou? Abre este mesmo link no Safari."
+    },
     "refused": {
       "title": "Esta conta não tem acesso.",
       "lead": "Se você tiver outra, dá para entrar com ela."

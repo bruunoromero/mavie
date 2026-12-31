@@ -10,6 +10,7 @@ mod clock;
 mod components;
 mod confirmation;
 mod days;
+mod device;
 mod drags;
 mod exercises;
 mod flowers;

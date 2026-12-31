@@ -23,7 +23,13 @@ const workout_plan = [
 ];
 const fuel = notes(3);
 
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Version/27.0 Mobile/15E148 Safari/604.1";
+const ANDROID = "Mozilla/5.0 (Linux; Android 10; K) Chrome/145.0.0.0 Mobile Safari/537.36";
+
 const SCREENS = {
+  install: { signedOutOn: IPHONE },
+  "only on iphone": { signedOutOn: ANDROID },
+  "sign in": { signedOutOn: "Macintosh" },
   home: { state: { fuel } },
   "home after moving": { state: { fuel, check_ins: [{ habit: "movement", day: FRIDAY }] } },
   proposal: { state: { plan_proposal: "to_come" } },
@@ -45,10 +51,14 @@ const SCREENS = {
   },
 };
 
-for (const [name, { state = {}, path = "/", tap = [] }] of Object.entries(SCREENS))
+for (const [name, { state = {}, path = "/", tap = [], signedOutOn }] of Object.entries(SCREENS))
   test(name, async ({ mavie }) => {
     test.setTimeout(90_000);
     const pictures = [];
+    if (signedOutOn) {
+      await mavie.context.clearCookies();
+      await mavie.context.addInitScript((it) => Object.defineProperty(navigator, "userAgent", { value: it }), signedOutOn);
+    }
     for (const time of SKIES) {
       await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
       const page = await mavie.open(path);

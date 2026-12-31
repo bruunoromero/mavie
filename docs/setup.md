@@ -221,12 +221,12 @@ From now on, every change merged to `main` goes online by itself.
 
 ## Part 5: On the iPhone
 
-1. Open your app's address in **Safari**.
+1. Open your app's address in **Safari**. Mavie shows the next steps there, and no button to sign in: that comes in step 7, in the app on the Home Screen. In another browser of the iPhone the same steps mostly work; if you can't find something, use Safari.
 2. Tap the **Share** button. If you don't see it, tap **•••** first.
 3. Tap **Add to Home Screen**. You may need to scroll down.
 4. If there is an **Open as Web App** switch, leave it on.
 5. Tap **Add**.
-6. Open **Mavie** from the Home Screen. Don't sign in from Safari: the two don't share the sign-in.
+6. Open **Mavie** from the Home Screen. Safari and the app don't share the sign-in.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
@@ -280,7 +280,7 @@ To get both, add Mavie again. It takes about five minutes. What you saved in Mav
 No pushes arrive meanwhile.
 
 1. Hold your finger on the **Mavie** icon, tap **Remover App**, then **Apagar App**, then **Apagar**. The words can be a little different for a web app. Don't choose **Remover da Tela de Início**: Mavie would stay on the phone.
-2. Open your app's address in **Safari**. Don't sign in there.
+2. Open your app's address in **Safari**. If you signed in there once, you see your home there and not the steps, which changes nothing here.
 3. Wait about ten seconds, then load the page again. Safari may first show an old copy of Mavie, and the iPhone would take the old settings from it.
 4. Do [part 5](#part-5-on-the-iphone) again from step 2 to the end. If Mavie doesn't ask about notifications, the button is under the right icon at the top (**Ajustes**).
 
@@ -310,6 +310,8 @@ If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts i
 | Google says `redirect_uri_mismatch` | Compare the address in 2D with your app's address, letter by letter. Changes at Google can take a few minutes |
 | Google says `access_denied`, or that the app is being tested | Add your address in 2C |
 | Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
+| Mavie shows how to add it to the Home Screen, but no **Entrar com o Google** | You are in a browser on the iPhone. Open Mavie from the Home Screen |
+| "Por enquanto, só funciono no iPhone" | You are on Android. Use the iPhone |
 | "Esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
 | "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
 | "As notificações estão bloqueadas" | On the iPhone, open **Settings**, then **Notifications**, choose **Mavie** and turn on **Allow Notifications**. Then go back to Mavie |

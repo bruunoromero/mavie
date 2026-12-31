@@ -3,6 +3,7 @@
 use crate::{
     api::{ApiError, LOGIN_URL},
     components::{MainAction, MainLink, Message, QuietAction, Spinner},
+    device::Device,
     i18n::*,
     motion::Pose,
     problem::Problem,
@@ -64,6 +65,16 @@ pub fn NoScreen(
 #[component]
 pub fn Welcome() -> impl IntoView {
     let i18n = use_i18n();
+    let device = Device::this();
+    match device {
+        Device::IPhone => return view! { <Install /> }.into_any(),
+        Device::Android => {
+            let title = t_string!(i18n, login.title);
+            let lead = t_string!(i18n, login.only_on_iphone).into_any();
+            return view! { <Message title lead /> }.into_any();
+        }
+        Device::Installed | Device::Computer => {}
+    }
     let (title, lead, is_alert) = match window().location().search().as_deref() {
         Ok("?login=refused") => (
             t_string!(i18n, login.refused.title),
@@ -84,6 +95,31 @@ pub fn Welcome() -> impl IntoView {
     view! {
         <Message title lead=lead.into_any() is_alert>
             <MainLink label=t_string!(i18n, login.button) href=LOGIN_URL on:click=sign_in::leave />
+            {(device == Device::Computer)
+                .then(|| view! { <p class="text-pretty">{t_string!(i18n, login.better_on_iphone)}</p> })}
+        </Message>
+    }
+    .into_any()
+}
+
+/// How to add Mavie to the Home Screen, in words that fit any browser of an iPhone.
+#[component]
+fn Install() -> impl IntoView {
+    let i18n = use_i18n();
+    let title = t_string!(i18n, login.title);
+    let lead = t_string!(i18n, login.install.lead).into_any();
+    let steps = [
+        t_string!(i18n, login.install.share),
+        t_string!(i18n, login.install.add),
+        t_string!(i18n, login.install.confirm),
+        t_string!(i18n, login.install.open),
+    ];
+    view! {
+        <Message title lead>
+            <ol class="grid list-decimal gap-2 pl-6 text-pretty">
+                {steps.map(|step| view! { <li>{step}</li> }).collect_view()}
+            </ol>
+            <p class="text-pretty">{t_string!(i18n, login.install.elsewhere)}</p>
         </Message>
     }
 }
