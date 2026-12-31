@@ -142,7 +142,7 @@ impl Notifications {
                         Status::On
                     }
                     // A new screen will show the login, which leads back here.
-                    Err(ApiError::SignedOut) => {
+                    Err(ApiError::SignedOut | ApiError::Gone | ApiError::AnotherOwner) => {
                         self.just_saved.set(true);
                         Status::Checking
                     }

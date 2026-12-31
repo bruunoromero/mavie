@@ -1,7 +1,7 @@
 // Who gets in, and that nobody ever reaches what another owner stored.
-import { FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
-const WELCOME = "Oi, eu sou Mavie!";
+const SIGN_IN = "Oi, eu sou Mavie!";
 const ANA = "as=ana@example.com";
 
 /** Where a login leads: the owner's object, or nothing for whoever is refused. */
@@ -27,6 +27,67 @@ test("two owners never see each other's data", async ({ mavie }) => {
   await page.reload();
   await expect(mavie.main.getByText("Subir a serra")).toBeVisible();
   await expect(mavie.main.getByText("Dançar com a Bia")).toHaveCount(0);
+});
+
+test("what an owner left on the phone never reaches the next one", async ({ mavie }) => {
+  const host = mavie.cookies;
+  const enter = async (query) => {
+    await mavie.signIn(query);
+    await mavie.setUp(`${FRIDAY} 15:00`);
+  };
+  /** A set that couldn't be saved, with a note that isn't finished, as the app keeps them. */
+  const leave = (page) =>
+    page.evaluate((day) => {
+      const changed = [Date.parse(`${day}T17:30:00Z`)];
+      const exercise = { exercise: "treadmill", amount: { minutes: 10 }, sets: [{ count: 10 }], changed };
+      const workout = { id: 5, day, started: `${day}T17:00:00Z`, day_ends: "2026-12-26T07:00:00Z", exercises: [exercise] };
+      localStorage.setItem("unsaved_workout_5", JSON.stringify(workout));
+      localStorage.setItem("fuel_draft_7", "mine");
+    }, FRIDAY);
+  const isKept = (page) => page.evaluate(() => ["unsaved_workout_5", "fuel_draft_7"].map((key) => localStorage.getItem(key) !== null));
+  const workouts = async () => (await mavie.state()).workouts;
+  const signOut = async (page) => {
+    await mavie.context.clearCookies({ name: "__Host-mavie-session" });
+    await page.goto(mavie.url);
+    await mavie.says(SIGN_IN);
+  };
+
+  // Ana's session is over, and Bia signs in.
+  await enter(`${ANA}&invited`);
+  const page = await mavie.open();
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await signOut(page);
+  await leave(page);
+  await enter("as=bia@example.com&invited");
+  const bia = mavie.cookies;
+  await page.reload();
+  await expect.poll(() => isKept(page)).toEqual([false, false]);
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  expect(await workouts()).toEqual([]);
+
+  // When it is Bia again, it is still there.
+  await signOut(page);
+  await leave(page);
+  await page.reload();
+  await mavie.says(SIGN_IN);
+  expect(await isKept(page)).toEqual([true, true]);
+  await mavie.signIn("as=bia@example.com");
+  await page.reload();
+  await expect.poll(async () => (await workouts()).length).toBe(1);
+  expect((await isKept(page))[1]).toBe(true);
+
+  // The Host takes the access away.
+  await leave(page);
+  mavie.cookies = host;
+  await mavie.ask("/api/invitations", { end: { address: "bia@example.com", has_joined: true } });
+  mavie.cookies = bia;
+  await page.reload();
+  await mavie.says(ERASED);
+  expect(await isKept(page)).toEqual([false, false]);
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    await mavie.fits();
+  }
 });
 
 test("an Invitation lets one account in, and from then on its ID counts", async ({ mavie }) => {
@@ -90,7 +151,7 @@ test("an owner who is gone is refused everywhere, and never comes back", async (
   await mavie.ask("/api/debug/erase", {});
   await writer.write('{"id":7,"text":"Oi","original":""}}');
   await writer.close();
-  expect((await late).status).toBe(401);
+  expect((await late).status).toBe(410);
 
   const refused = async () => {
     const asked = [
@@ -103,12 +164,12 @@ test("an owner who is gone is refused everywhere, and never comes back", async (
       ["/api/debug/setup", { now: new Date(), state: {} }],
       ["/api/debug/state"],
     ];
-    for (const [path, body] of asked) await expect(mavie.ask(path, body), path).rejects.toThrow(`${path}: 401`);
+    for (const [path, body] of asked) await expect(mavie.ask(path, body), path).rejects.toThrow(`${path}: 410`);
   };
   await refused();
   await refused();
   await page.reload();
-  await mavie.says(WELCOME);
+  await mavie.says(ERASED);
 
   expect(objectOf(await mavie.login(ANA))).toBeUndefined();
   await refused();

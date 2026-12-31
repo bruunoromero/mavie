@@ -66,7 +66,7 @@ pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
-pub use invitation::{HostAction, Invitation, address_to_invite};
+pub use invitation::{HostAction, Invitation, address_to_invite, is_same_address};
 use jiff::{
     Timestamp, ToSpan, Zoned,
     civil::{Date, DateTime},

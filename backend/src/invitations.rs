@@ -7,7 +7,7 @@
 #[cfg(debug_assertions)]
 use crate::debug;
 use crate::{ask, auth::Caller, object, random_text};
-use mavie_rules::{HostAction, address_to_invite};
+use mavie_rules::{HostAction, address_to_invite, is_same_address};
 use serde::{Deserialize, Serialize};
 use worker::{
     DurableObject, Env, Method, Request, Response, Result, Stub, durable_object, wasm_bindgen,
@@ -35,7 +35,7 @@ pub struct Account {
 
 impl Account {
     pub fn has_address(&self, address: &str) -> bool {
-        self.is_verified && self.address.eq_ignore_ascii_case(address)
+        self.is_verified && is_same_address(&self.address, address)
     }
 }
 
@@ -72,7 +72,7 @@ impl Look {
     /// `None` unless the owner who asks is the Host, which only the setting and this list tell. The
     /// Host's own line is left out.
     fn at(&self, all: &[Invitation]) -> Option<Vec<mavie_rules::Invitation>> {
-        let is_host = |it: &Invitation| it.address.eq_ignore_ascii_case(&self.host_address);
+        let is_host = |it: &Invitation| is_same_address(&it.address, &self.host_address);
         let is_asking = |it: &Invitation| {
             let joined = it.joined.as_ref();
             joined.is_some_and(|it| it.object == self.object)
@@ -137,15 +137,19 @@ pub async fn answer(mut req: Request, env: &Env, caller: Caller) -> Result<Respo
     let Some(shown) = shown(list, &look).await? else {
         return Response::error("Only for the Host", 403);
     };
+    // Erased, though the list doesn't know it yet (`forget`).
+    if !object::begin(env, &look.object).await? {
+        return Response::error("The Host is gone", 410);
+    }
     if req.method() == Method::Get {
         return Response::from_json(&shown);
     }
     match &req.json().await {
         Ok(HostAction::Invite(typed)) if let Some(address) = address_to_invite(typed) => {
-            invite(list, address).await?;
+            invite(env, list, address).await?;
         }
         // The Host erases their own data as any owner does, and stays in the list.
-        Ok(HostAction::End(ended)) if !ended.address.eq_ignore_ascii_case(&look.host_address) => {
+        Ok(HostAction::End(ended)) if !is_same_address(&ended.address, &look.host_address) => {
             let joined: Option<String> = ask(list, END_PATH, ended).await?;
             if let Some(object) = joined {
                 object::erase(env, &object).await?;
@@ -162,8 +166,19 @@ async fn shown(list: &Stub, look: &Look) -> Result<Option<Vec<mavie_rules::Invit
     ask(list, LIST_PATH, look).await
 }
 
-/// Twice is as good as once, also in other capitals.
-pub async fn invite(list: &Stub, address: &str) -> Result<()> {
+/// Twice is as good as once, also in other capitals. Whoever is gone but still in the list is
+/// invited anew.
+pub async fn invite(env: &Env, list: &Stub, address: &str) -> Result<()> {
+    let joined = mavie_rules::Invitation {
+        address: address.to_owned(),
+        has_joined: true,
+    };
+    let object: Option<String> = ask(list, END_PATH, &joined).await?;
+    if let Some(object) = object
+        && !object::begin(env, &object).await?
+    {
+        forget(list, &object).await?;
+    }
     ask(list, INVITE_PATH, &address).await
 }
 
@@ -200,10 +215,7 @@ impl DurableObject for Invitations {
             INVITE_PATH => {
                 let address: String = req.json().await?;
                 let mut all = self.load().await?;
-                if !all
-                    .iter()
-                    .any(|it| it.address.eq_ignore_ascii_case(&address))
-                {
+                if !all.iter().any(|it| is_same_address(&it.address, &address)) {
                     all.push(Invitation {
                         address,
                         joined: None,
@@ -264,8 +276,7 @@ impl Invitations {
     async fn end(&self, ended: &mavie_rules::Invitation) -> Result<Option<String>> {
         let mut all = self.load().await?;
         let at = all.iter().position(|it| {
-            it.joined.is_some() == ended.has_joined
-                && it.address.eq_ignore_ascii_case(&ended.address)
+            it.joined.is_some() == ended.has_joined && is_same_address(&it.address, &ended.address)
         });
         let Some(at) = at else {
             return Ok(None);

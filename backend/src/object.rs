@@ -71,6 +71,8 @@ impl DurableObject for Owner {
             ERASE_PATH => Response::from_json(&self.erase().await?),
             _ => match self.answer(req).await? {
                 Some(answer) => Ok(answer),
+                // Only a signed session gets here, so nobody else learns that somebody is gone.
+                None if self.is_gone().await? => Response::error("The owner is gone", 410),
                 None => Response::error("No owner", 401),
             },
         }
@@ -87,10 +89,10 @@ impl DurableObject for Owner {
 
 impl Owner {
     async fn begin(&self) -> Result<bool> {
-        let storage = self.object.storage();
-        if storage.get::<bool>(GONE).await?.is_some() {
+        if self.is_gone().await? {
             return Ok(false);
         }
+        let storage = self.object.storage();
         if storage.get::<String>(STORAGE_KEY).await?.is_none() {
             let json = serde_json::to_string(&Stored {
                 time_zone: UTC.to_owned(),
@@ -99,6 +101,10 @@ impl Owner {
             storage.put(STORAGE_KEY, json).await?;
         }
         Ok(true)
+    }
+
+    async fn is_gone(&self) -> Result<bool> {
+        Ok(self.object.storage().get::<bool>(GONE).await?.is_some())
     }
 
     async fn erase(&self) -> Result<()> {

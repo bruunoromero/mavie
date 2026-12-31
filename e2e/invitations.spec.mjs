@@ -1,5 +1,5 @@
 // The Host's page: inviting people and taking their access away, which nobody else can.
-import { FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
 
 const ANA = "ana@example.com";
 const waiting = (address) => ({ address, has_joined: false });
@@ -84,11 +84,11 @@ test("the Host invites somebody, and takes their access away", async ({ mavie })
   await expect(row).toHaveCount(0);
 
   mavie.cookies = ana;
-  await expect(mavie.screen()).rejects.toThrow(": 401");
+  await expect(mavie.screen()).rejects.toThrow(": 410");
   await mavie.context.addCookies(ana);
   await phone.bringToFront();
   await phone.reload();
-  await expect(phone.locator("h1").first()).toHaveText("Oi, eu sou Mavie!");
+  await expect(phone.locator("h1").first()).toHaveText(ERASED);
   expect((await mavie.login(`as=${ANA}`)).headers.get("location")).toBe("/?login=refused");
   await mavie.signIn(`as=${ANA}&invited`);
   expect(objectIn(mavie.cookies)).not.toBe(objectIn(ana));

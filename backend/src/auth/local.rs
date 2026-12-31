@@ -38,7 +38,7 @@ pub async fn account(req: &Request, env: &Env) -> Result<Account> {
     };
     let address = param("as").unwrap_or(HOST.to_owned());
     if param("invited").is_some() {
-        invitations::invite(&invitations::list(req, env)?, &address).await?;
+        invitations::invite(env, &invitations::list(req, env)?, &address).await?;
     }
     Ok(Account {
         id: param("id").unwrap_or(address.clone()),

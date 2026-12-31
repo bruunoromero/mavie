@@ -473,6 +473,10 @@
     "deleted": {
       "title": "Pronto, apaguei tudo.",
       "lead": "Valeu pela companhia! Se um dia quiser voltar, é por aqui."
+    },
+    "ended": {
+      "title": "O que você guardou comigo foi apagado.",
+      "lead": "Isso foi feito em outro aparelho, ou por quem cuida deste app. Aqui também não ficou nada. Se um dia quiser voltar, é por aqui."
     }
   },
   "invitations": {

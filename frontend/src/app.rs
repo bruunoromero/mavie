@@ -45,6 +45,11 @@ const LOOK_EVERY: Duration = Duration::from_secs(5);
 /// closed meanwhile.
 const DELETING: &str = "deleting_account";
 
+/// Where the app starts anew once an owner is gone, for `SignIn` in no_screen.rs to read: they
+/// deleted their account here, or it happened elsewhere.
+const DELETED: &str = "/?login=deleted";
+const ENDED: &str = "/?login=ended";
+
 #[component]
 pub fn App() -> impl IntoView {
     view! {
@@ -501,6 +506,9 @@ impl Backend {
             while self.opening.get_value() == Opening::New {
                 answer = self.load().await.or(answer);
             }
+            let Some(answer) = self.leave_if_over(answer).await else {
+                return;
+            };
             self.show(answer, action.map(|action| (action, asked)));
             self.busy.set(false);
             if self.may_be_old.try_update_value(std::mem::take) == Some(true) {
@@ -522,7 +530,7 @@ impl Backend {
         spawn_local(async move {
             let answer = delete_account().await;
             if answer.is_ok() {
-                self.leave_phone().await;
+                self.leave_phone(DELETED).await;
                 return;
             }
             if answer == Err(ApiError::SignedOut) {
@@ -536,16 +544,53 @@ impl Backend {
         });
     }
 
-    /// Whoever signs in next on this phone finds nothing of the owner whose account is gone.
-    async fn leave_phone(self) {
+    /// Empties the phone if what it keeps is of somebody who is gone, or isn't the one signed in,
+    /// and starts the app anew. Otherwise, `answer` is what to show.
+    async fn leave_if_over(
+        self,
+        answer: Result<Screen, ApiError>,
+    ) -> Option<Result<Screen, ApiError>> {
+        let is_deleting = storage::read(DELETING).is_some();
+        match answer {
+            Err(ApiError::AnotherOwner) => {
+                self.leave_phone(&location().pathname().unwrap_or_default())
+                    .await;
+                None
+            }
+            // It left already, or a session that can't be ended would lead here again and again.
+            Err(ApiError::Gone) if has_left() => Some(Err(ApiError::SignedOut)),
+            Err(error @ (ApiError::Gone | ApiError::SignedOut))
+                if is_deleting || error == ApiError::Gone =>
+            {
+                // Only the first half of it may have worked. This does the rest, and signs out.
+                match delete_account().await {
+                    Ok(()) | Err(ApiError::SignedOut) => {
+                        let address = if is_deleting { DELETED } else { ENDED };
+                        self.leave_phone(address).await;
+                        None
+                    }
+                    Err(error) => {
+                        // Not even a Workout goes on.
+                        forget_screen();
+                        self.drop_screen();
+                        Some(Err(error))
+                    }
+                }
+            }
+            answer => Some(answer),
+        }
+    }
+
+    /// Whoever signs in next on this phone, or already has, finds nothing of the owner before.
+    async fn leave_phone(self, address: &str) {
         self.drop_screen();
         self.problem.set(None);
         storage::clear();
         forget_phone().await;
         // Again, because what the app holds may have been kept once more as the screen went.
         storage::clear();
-        // Whatever the app still holds goes too. `SignIn` reads the address.
-        _ = window().location().replace("/?login=deleted");
+        // Whatever the app still holds goes too.
+        _ = window().location().replace(address);
     }
 
     /// Shows and keeps what the owner tracked, and saves it as soon as that works.
@@ -578,8 +623,11 @@ impl Backend {
         spawn_local(async move {
             let answer = send_action(&Action::SaveWorkout(workout.clone())).await;
             self.is_saving_tracked.set_value(false);
-            let Ok(fresh) = answer else {
-                return;
+            let fresh = match answer {
+                Ok(fresh) => fresh,
+                // It must not wait on this phone for whoever signs in next.
+                Err(ApiError::Gone | ApiError::AnotherOwner) => return self.ask(None),
+                Err(_) => return,
             };
             self.unsaved.settle(&workout);
             // Nobody knows which of two answers is newer.
@@ -657,9 +705,6 @@ impl Backend {
     fn show(self, answer: Result<Screen, ApiError>, taken: Option<(Action, Zoned)>) {
         let is_deleting = storage::read(DELETING).is_some();
         match answer {
-            Err(ApiError::SignedOut) if is_deleting => {
-                spawn_local(self.leave_phone());
-            }
             Ok(mut fresh) => {
                 storage::remove(DELETING);
                 let unsure = self.unsure.try_update_value(Option::take).flatten();
@@ -750,4 +795,10 @@ impl Backend {
         }
         is_old
     }
+}
+
+/// Whether the app started anew because an owner is gone.
+fn has_left() -> bool {
+    let search = location().search().unwrap_or_default();
+    [DELETED, ENDED].iter().any(|it| it[1..] == search)
 }

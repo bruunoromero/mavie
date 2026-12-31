@@ -13,6 +13,7 @@ mod signing;
 
 use crate::invitations::{self, Account};
 use settings::Settings;
+use signing::Purpose;
 use worker::{
     Date, Env, Headers, Method, Request, Response, ResponseBuilder, Result, Stub, console_error,
     console_log,
@@ -20,6 +21,11 @@ use worker::{
 
 const LOGIN_PATH: &str = "/api/auth/login";
 const CALLBACK_PATH: &str = "/api/auth/callback";
+
+/// Tells the app whose data it is given, and the backend whose data the phone keeps. It is worked
+/// out from the name of the owner's object and doesn't give that away. `prepare` and `accept` in
+/// frontend/src/api.rs have the other end; keep both the same.
+const OWNER_MARK_HEADER: &str = "Owner-Mark";
 
 /// Whose session a request carries.
 pub struct Caller {
@@ -77,19 +83,27 @@ where
             let Some(object) = cookies::session_object(&settings.signer, &req)? else {
                 return refuse(401);
             };
+            // Another owner signed in since. What the phone sends may be of the one before, so none
+            // of it gets any further, and the app empties the phone.
+            let mark = settings.signer.sign(Purpose::OwnerMark, &object);
+            let kept = req.headers().get(OWNER_MARK_HEADER)?;
+            if kept.is_some_and(|kept| kept != mark) {
+                return refuse(409);
+            }
             let session = cookies::new_session(&settings.signer, &object);
             let caller = Caller {
                 object,
                 host_address: settings.host_email,
             };
             let response = app(req, env, caller).await?;
-            // The owner is gone, and so their session isn't renewed.
-            if response.status_code() == 401 {
-                return refuse(401);
+            // There is no such owner, or no longer, and so their session isn't renewed.
+            if let status @ (401 | 410) = response.status_code() {
+                return refuse(status);
             }
             // A copy, because headers of a response from a Durable Object are read-only.
             let headers = response.headers().clone();
             headers.set("Cache-Control", "no-store")?;
+            headers.set(OWNER_MARK_HEADER, &mark)?;
             // Unless it is over by now (`signed_out`).
             if !headers.has("Set-Cookie")? {
                 headers.append("Set-Cookie", &session)?;

@@ -56,7 +56,7 @@ test("an owner deletes their account, and the phone keeps nothing", async ({ mav
   }
 
   mavie.cookies = ana;
-  await expect(mavie.screen()).rejects.toThrow(": 401");
+  await expect(mavie.screen()).rejects.toThrow(": 410");
   expect((await mavie.login(`as=${ANA}`)).headers.get("location")).toBe("/?login=refused");
   mavie.cookies = host;
   expect(await mavie.ask("/api/invitations")).toEqual([]);
@@ -101,8 +101,41 @@ test("a deletion that fails is said, and one whose answer got lost is found out"
   await expect(mavie.main).toContainText("Você está sem internet.");
   expect(await kept(page)).toContain("fuel_draft_7");
   // Even if the app is closed meanwhile.
+  await page.unroute("**/api/account");
   await mavie.context.unroute("**/api/screen");
   await page.goto(mavie.url);
   await mavie.says(DELETED);
   expect(await kept(page)).toEqual([]);
+});
+
+test("a deletion that stops halfway is brought to its end", async ({ mavie }) => {
+  const host = mavie.cookies;
+  await mavie.signIn(`as=${ANA}&invited`);
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  const page = await mavie.open("/settings");
+  await page.route(
+    "**/api/account",
+    async (route) => {
+      await mavie.ask("/api/debug/erase", {});
+      await route.fulfill({ status: 500 });
+    },
+    { times: 1 },
+  );
+  await confirm(mavie);
+  await mavie.says(DELETED);
+  mavie.cookies = host;
+  expect(await mavie.ask("/api/invitations")).toEqual([]);
+  // So the next Invitation isn't lost, and it isn't either if nothing ended the first one.
+  for (const _ of [1, 2]) {
+    mavie.cookies = host;
+    await mavie.ask("/api/invitations", { invite: ANA });
+    await mavie.signIn(`as=${ANA}`);
+    await mavie.screen();
+    await mavie.ask("/api/debug/erase", {});
+  }
+
+  mavie.cookies = host;
+  await mavie.ask("/api/debug/erase", {});
+  await expect(mavie.ask("/api/invitations")).rejects.toThrow(": 410");
+  await expect(mavie.ask("/api/invitations", { invite: ANA })).rejects.toThrow(": 410");
 });

@@ -26,6 +26,9 @@ export const LATER = "Mais tarde sem pressa";
 export const LATER_CALLED = "Mais tarde em 30 min";
 export const SKIP = "Hoje não tudo bem";
 
+/** What an owner is told whose data was erased, but not by themselves on this phone. */
+export const ERASED = "O que você guardou comigo foi apagado.";
+
 /** What a Comeback suggests without a tiny Routine. */
 export const TINY = "10 minutos bastam. Do jeito que for mais fácil.";
 

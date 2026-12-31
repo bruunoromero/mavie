@@ -30,13 +30,18 @@ impl HostAction {
     pub fn is_done_in(&self, invitations: &[Invitation]) -> bool {
         let is_there = |address: &str| {
             let mut all = invitations.iter();
-            all.any(|it| it.address.eq_ignore_ascii_case(address))
+            all.any(|it| is_same_address(&it.address, address))
         };
         match self {
             Self::Invite(address) => is_there(address),
             Self::End(ended) => !is_there(&ended.address),
         }
     }
+}
+
+/// Whether both are the address of the same person, whatever their capitals.
+pub fn is_same_address(one: &str, other: &str) -> bool {
+    one.eq_ignore_ascii_case(other)
 }
 
 /// What was typed as the address of a Google account, without the space around it, or `None` if it

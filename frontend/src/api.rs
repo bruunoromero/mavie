@@ -1,6 +1,7 @@
 //! Calls to the backend. Except for the push setup, every call answers with the screen to
 //! show.
 
+use crate::storage;
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Promise;
 use leptos::prelude::window;
@@ -15,14 +16,23 @@ pub const LOGIN_URL: &str = "/api/auth/login";
 /// On a bad connection a request can hang for a minute; the owner shouldn't wait that long.
 const TIMEOUT_MS: u32 = 15_000;
 
+/// Tells the backend whose data this phone keeps, and is kept under that name here too. Only that
+/// owner gets anything through. `protect` in backend/src/auth/mod.rs has the other end; keep both
+/// the same.
+const OWNER_MARK: &str = "Owner-Mark";
+
 /// How long to wait before the second try of [`send`]. The browser needs a few milliseconds.
 const PAUSE_MS: i32 = 300;
 
 /// Why the backend gave no usable answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ApiError {
-    /// Nobody is signed in.
+    /// Nobody is signed in. What the phone keeps waits until the same owner is back.
     SignedOut,
+    /// The owner who is signed in was erased.
+    Gone,
+    /// The phone keeps what an owner left who isn't the one that is signed in.
+    AnotherOwner,
     /// No answer came back. The request may still have arrived.
     Offline,
     /// The answer was unusable.
@@ -142,20 +152,32 @@ async fn read(response: Response) -> Result<Screen, ApiError> {
 
 fn accept(response: Response) -> Result<Response, ApiError> {
     match response.status() {
-        200 => Ok(response),
+        200 => {
+            if let Some(mark) = response.headers().get(OWNER_MARK) {
+                storage::write(OWNER_MARK, &mark);
+            }
+            Ok(response)
+        }
         401 => Err(ApiError::SignedOut),
+        409 => Err(ApiError::AnotherOwner),
+        410 => Err(ApiError::Gone),
         _ => Err(ApiError::Failed),
     }
 }
 
-/// Limits the wait, and tells the backend where the phone is, so that days follow it.
+/// Limits the wait, and tells the backend where the phone is, so that days follow it, and whose
+/// data it keeps.
 fn prepare(request: RequestBuilder) -> RequestBuilder {
     let options = js_sys::Intl::DateTimeFormat::default().resolved_options();
     let time_zone = js_sys::Reflect::get(&options, &"timeZone".into())
         .ok()
         .and_then(|name| name.as_string())
         .unwrap_or_default();
-    request
+    let request = request
         .abort_signal(Some(&AbortSignal::timeout_with_u32(TIMEOUT_MS)))
-        .header("Time-Zone", &time_zone)
+        .header("Time-Zone", &time_zone);
+    match storage::read(OWNER_MARK) {
+        Some(mark) => request.header(OWNER_MARK, &mark),
+        None => request,
+    }
 }

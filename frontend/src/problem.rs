@@ -22,10 +22,12 @@ pub enum Problem {
 
 impl Problem {
     /// What happened, and what comes next. Nothing about being signed out, because the
-    /// welcome takes the place of everything else then.
+    /// sign-in takes the place of everything else then.
     pub fn words(self, i18n: I18nContext<Locale>) -> Option<(&'static str, &'static str)> {
         let words = match self {
-            Self::NoScreen(ApiError::SignedOut) => return None,
+            Self::NoScreen(ApiError::SignedOut | ApiError::Gone | ApiError::AnotherOwner) => {
+                return None;
+            }
             Self::NoScreen(ApiError::Offline) => (
                 t_string!(i18n, offline.title),
                 t_string!(i18n, offline.lead),

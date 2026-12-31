@@ -98,7 +98,9 @@ impl Invitations {
                 }
             }
             // The next screen says so.
-            Err(ApiError::SignedOut) => self.backend.ask(None),
+            Err(ApiError::SignedOut | ApiError::Gone | ApiError::AnotherOwner) => {
+                self.backend.ask(None);
+            }
             Err(error) => {
                 self.all.set(None);
                 self.failed.set(Some(Problem::NoScreen(error)));
