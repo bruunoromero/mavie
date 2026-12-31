@@ -28,7 +28,7 @@ const BEGIN_PATH: &str = "/begin";
 const ERASE_PATH: &str = "/erase";
 
 /// What is stored, as JSON. It must stay readable, like [`State`].
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Stored {
     /// The time zone the phone last acted from, for when the alarm fires without it.
     time_zone: String,
@@ -89,7 +89,10 @@ impl Owner {
             return Ok(false);
         }
         if storage.get::<String>(STORAGE_KEY).await?.is_none() {
-            let json = serde_json::to_string(&Stored::default())?;
+            let json = serde_json::to_string(&Stored {
+                time_zone: String::new(),
+                state: State::of_new_owner(),
+            })?;
             storage.put(STORAGE_KEY, json).await?;
         }
         Ok(true)

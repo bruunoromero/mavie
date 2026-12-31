@@ -16,7 +16,7 @@ use crate::{
     i18n::*,
     meals::{self, MealsSheet},
     motion::Pose,
-    no_screen::{NoScreen, Welcome, waiting_pose},
+    no_screen::{NoScreen, SignIn, waiting_pose},
     notifications::Notifications,
     notifications_view::PushInvitationView,
     pages::Pages,
@@ -25,9 +25,11 @@ use crate::{
     problem::Problem,
     proposal::ProposalCard,
     scene::Scene,
+    setting_fields::Changes,
     slots::{Slots, clock_time},
     status_bar::TopEdge,
     vacation::day_in_words,
+    welcome::{self, WelcomeActions},
     workout::{StartSheet, suggestion_words},
 };
 use jiff::{
@@ -39,13 +41,14 @@ use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Answer, Celebration, DayKind, Habit, InBloom, MealView, Mood, MovementPlace,
     MovementSlot, Page, PushTrouble, RunningWorkout, Screen, Situation, Sky, SlotTimes, Suggestion,
-    Undo, day_of,
+    Undo, WelcomeStep, day_of,
 };
 
 /// What the panel is about.
 #[derive(Clone, PartialEq)]
 enum Subject {
-    Welcome,
+    /// Nobody is signed in.
+    SignIn,
     /// Still loading, if there is no problem.
     NoScreen(Option<Problem>),
     Today(Box<Today>),
@@ -132,6 +135,19 @@ struct Today {
     problem: Option<Problem>,
 }
 
+impl Today {
+    /// What the owner sets in the welcome must not build anew the fields that they set it in.
+    fn without_times(self) -> Self {
+        Self {
+            slot: None,
+            slots: Vec::new(),
+            can_call_later: false,
+            slot_times: SlotTimes::default(),
+            ..self
+        }
+    }
+}
+
 /// It stays below an open page, out of reach.
 ///
 /// `trouble` is the warning that every page shows when pushes stopped.
@@ -141,6 +157,7 @@ pub fn Home(
     #[prop(into)] sky: Signal<Sky>,
     backend: Backend,
     notifications: Notifications,
+    changes: Changes,
     pages: Pages,
     is_covered: Memo<bool>,
     #[prop(into)] trouble: ViewFn,
@@ -184,7 +201,12 @@ pub fn Home(
     // Its page is about to leave, once a Workout was finished there.
     let is_finishing = Memo::new(move |_| pages.current() == Page::Workout);
     let celebrations = Celebrations::new(backend.celebration, is_elsewhere, is_finishing);
-    let has_icons = Memo::new(move |_| has_screen.get() && !is_covered.get());
+    // The welcome comes before all that the home has besides.
+    let has_day =
+        Memo::new(move |_| screen.with(|it| it.as_ref().is_some_and(|it| it.welcome.is_none())));
+    let speaks_of_pushes =
+        Memo::new(move |_| screen.with(|it| it.as_ref().is_none_or(Screen::speaks_of_pushes)));
+    let has_icons = Memo::new(move |_| has_day.get() && !is_covered.get());
     let mood = Memo::new(move |_| {
         time.track();
         screen.with(|screen| Some(screen.as_ref()?.mood(&now())))
@@ -193,7 +215,8 @@ pub fn Home(
         let mood = mood.get();
         let is_on_vacation =
             screen.with(|screen| screen.as_ref().is_some_and(Screen::is_on_vacation));
-        mood.is_some_and(|mood| notifications.is_invitation_due(mood, is_on_vacation))
+        speaks_of_pushes.get()
+            && mood.is_some_and(|mood| notifications.is_invitation_due(mood, is_on_vacation))
     });
     let situation = Memo::new(move |_| {
         // It changes with nothing but the screen and this.
@@ -239,7 +262,7 @@ pub fn Home(
                     _ => Topic::Now(situation),
                 };
                 let is_asked = situation == Situation::Question;
-                Subject::Today(Box::new(Today {
+                let today = Today {
                     habit: screen.habit,
                     day: screen.day,
                     topic,
@@ -266,15 +289,19 @@ pub fn Home(
                     undo: screen.undo(),
                     opened: screen.opened_today(),
                     problem,
+                };
+                Subject::Today(Box::new(match situation {
+                    Situation::Welcome(_) => today.without_times(),
+                    _ => today,
                 }))
             }
-            None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::Welcome,
+            None if problem == Some(Problem::NoScreen(ApiError::SignedOut)) => Subject::SignIn,
             None => Subject::NoScreen(problem),
         })
     });
     let topic = Memo::new(move |_| match subject.get() {
         Subject::Today(today) => Some(today.topic),
-        Subject::Welcome | Subject::NoScreen(_) => None,
+        Subject::SignIn | Subject::NoScreen(_) => None,
     });
     let proposal = Memo::new(move |_| {
         time.track();
@@ -293,7 +320,7 @@ pub fn Home(
             return Place::Hill;
         }
         match subject.get() {
-            Subject::Welcome => Place::Hill,
+            Subject::SignIn => Place::Hill,
             // Mavie stays where they are while the screen is loaded again, but not into another
             // day.
             Subject::NoScreen(_) => {
@@ -336,7 +363,7 @@ pub fn Home(
             return meals::pose(shown);
         }
         let situation = match subject.get() {
-            Subject::Welcome => return Pose::Waving,
+            Subject::SignIn => return Pose::Waving,
             Subject::NoScreen(problem) => return waiting_pose(sky.get(), problem),
             Subject::Today(today) => match today.topic {
                 Topic::Now(situation)
@@ -349,7 +376,9 @@ pub fn Home(
             Situation::Vacation(_) if mood.get() == Some(Mood::Asleep) => Pose::Sleeping,
             Situation::Night => Pose::Sleeping,
             Situation::Moved => Pose::ArmsUp,
-            Situation::Comeback | Situation::GetUp(_) => Pose::Waving,
+            Situation::Welcome(WelcomeStep::About) | Situation::Comeback | Situation::GetUp(_) => {
+                Pose::Waving
+            }
             Situation::Workout => Pose::Standing,
             _ if is_inviting.get() => Pose::Waving,
             Situation::Vacation(_)
@@ -357,7 +386,7 @@ pub fn Home(
             | Situation::Question
             | Situation::Later
             | Situation::Skipped => Pose::Sitting,
-            Situation::Planned(_) | Situation::HomeDay => Pose::Standing,
+            Situation::Welcome(_) | Situation::Planned(_) | Situation::HomeDay => Pose::Standing,
         }
     });
     // The answers go away under the finger, so VoiceOver must say what comes in their place. The
@@ -378,7 +407,7 @@ pub fn Home(
                 words,
             }
         }
-        Subject::Welcome | Subject::NoScreen(_) => Spoken {
+        Subject::SignIn | Subject::NoScreen(_) => Spoken {
             words: None,
             ..before.cloned().unwrap_or_default()
         },
@@ -396,7 +425,7 @@ pub fn Home(
         undoing.asks.set(false);
     });
     let message = move || match subject.get() {
-        Subject::Welcome => view! { <Welcome /> }.into_any(),
+        Subject::SignIn => view! { <SignIn /> }.into_any(),
         Subject::NoScreen(problem) => view! { <NoScreen problem busy retry /> }.into_any(),
         Subject::Today(today) => {
             let trouble = today.problem.and_then(|problem| problem.words(i18n));
@@ -411,9 +440,11 @@ pub fn Home(
             let quote = today.comeback_note.clone().filter(|_| has_quote);
             let lead = lead.map(IntoAny::into_any);
             let trailing = header_action(i18n, &today, backend, detour, undoing);
-            let actions = actions(i18n, *today, backend, detour, wants_start, pages);
+            let is_welcome = matches!(today.topic, Topic::Now(Situation::Welcome(_)));
+            let said = is_welcome.then(|| title.clone());
+            let actions = actions(i18n, *today, backend, changes, detour, wants_start, pages);
             view! {
-                <Message title trailing quote lead is_alert>
+                <Message title trailing quote lead is_alert attr:data-said=said>
                     {actions}
                 </Message>
             }
@@ -469,7 +500,12 @@ pub fn Home(
                 // Below the icons, and leaves room for Mavie.
                 <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-mavie grid gap-2.5">
                     <div class="empty:hidden *:animate-rise">
-                        {move || trouble.run()}
+                        <Show when=move || speaks_of_pushes.get()>
+                            {
+                                let trouble = trouble.clone();
+                                move || trouble.run()
+                            }
+                        </Show>
                         <Show when=move || is_inviting.get()>
                             <PushInvitationView notifications />
                         </Show>
@@ -496,7 +532,7 @@ pub fn Home(
                 {move || spoken.get().words}
             </p>
             <Panel picture keeps_height=is_loading message=said.into_any()>
-                <Show when=move || has_screen.get()>
+                <Show when=move || has_day.get()>
                     <Foot backend way_to_meals is_changing_meals pages />
                 </Show>
             </Panel>
@@ -598,6 +634,7 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
         }
     };
     let (title, lead) = match situation {
+        Situation::Welcome(step) => welcome::words(i18n, step),
         Situation::Question => {
             let title = if today.is_good_morning {
                 t_string!(i18n, question.good_morning)
@@ -774,6 +811,7 @@ fn actions(
     i18n: I18nContext<Locale>,
     today: Today,
     backend: Backend,
+    changes: Changes,
     detour: RwSignal<Option<Detour>>,
     wants_start: RwSignal<Option<bool>>,
     pages: Pages,
@@ -880,6 +918,7 @@ fn actions(
         Topic::CannotNow(_) => return ways_out().into_any(),
     };
     match situation {
+        Situation::Welcome(step) => view! { <WelcomeActions step backend changes /> }.into_any(),
         Situation::Question => view! { {choices(slots, None)} {different()} }.into_any(),
         Situation::Comeback => view! { {begin()} {different()} }.into_any(),
         Situation::Workout => {

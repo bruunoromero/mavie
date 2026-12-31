@@ -1048,6 +1048,7 @@ impl<'a> Life<'a> {
         let state = from.as_ref().map_or_else(State::default, |from| {
             serde_json::from_str(&from.state).expect("a new version reads what an old one stored")
         });
+        let is_new = from.is_none();
         let workout = from.as_ref().and_then(|from| Training::stored(&from.state));
         let review = from.is_none().then(|| Review::new(day_of(start)));
         let mut life = Self {
@@ -1072,6 +1073,10 @@ impl<'a> Life<'a> {
             history: Vec::new(),
             totals,
         };
+        // Some are new owners. The others began before there was a welcome.
+        if is_new && owner.seed.is_multiple_of(10) {
+            life.go_through_welcome();
+        }
         let mut handover = life.handover();
         for (number, step) in owner.steps.iter().enumerate().skip(first) {
             life.alarms_until(step.at.timestamp());
@@ -1083,6 +1088,34 @@ impl<'a> Life<'a> {
         life.look_back(&owner.steps[first].at);
         life.count_review();
         (life.record, handover)
+    }
+
+    /// Weeks before the first step, in which nothing may come. What follows must hold as for
+    /// whoever just arrived. An older version may know of no welcome.
+    fn go_through_welcome(&mut self) {
+        let state: State = serde_json::from_value(json!({"welcome": {"at": "about"}})).unwrap();
+        if screen_json(&state, &self.now)["welcome"].is_null() {
+            return;
+        }
+        self.state = state;
+        let start = self.now.clone();
+        for days in (1..30).rev() {
+            self.now = &start - days.days();
+            let is_opened = days % 9 == 0;
+            for event in [Event::AlarmFired, Event::AppOpened] {
+                if (event == Event::AlarmFired || is_opened)
+                    && (!self.handle(event).is_empty() || self.wake.is_some())
+                {
+                    self.problem("something planned or sent before the welcome was over");
+                }
+            }
+        }
+        self.now = start;
+        let end = serde_json::from_value(json!("end_welcome")).unwrap();
+        if !self.handle(Event::Owner(end)).is_empty() {
+            self.problem("a push at the end of the welcome");
+        }
+        self.totals.count("welcomes");
     }
 
     fn handover(&self) -> Handover {

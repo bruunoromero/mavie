@@ -30,6 +30,9 @@ const SCREENS = {
   install: { signedOutOn: IPHONE },
   "only on iphone": { signedOutOn: ANDROID },
   "sign in": { signedOutOn: "Macintosh" },
+  ...Object.fromEntries(
+    ["about", "home_days", "silent_hours", "slots", "bottle", "pushes"].map((at) => [`welcome ${at}`, { state: { welcome: { at } } }]),
+  ),
   home: { state: { fuel } },
   "home after moving": { state: { fuel, check_ins: [{ habit: "movement", day: FRIDAY }] } },
   proposal: { state: { plan_proposal: "to_come" } },

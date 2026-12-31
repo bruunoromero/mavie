@@ -203,10 +203,18 @@ fn Root() -> impl IntoView {
         Some(PushRepair::Subscribe) | None => notifications.allow(),
     };
 
-    // The welcome of whoever isn't signed in is on the hill, whatever page they came for.
+    let is_in_welcome =
+        Memo::new(move |_| screen.with(|it| it.as_ref().is_some_and(|it| it.welcome.is_some())));
+    // It leads to the home, also if another page was asked for.
+    Effect::new(move |_| {
+        if is_in_welcome.get() && pages.current() != Page::Home {
+            pages.replace(Page::Home);
+        }
+    });
+    // It is on the hill, and so is what whoever isn't signed in sees, whatever page they came for.
     let is_covered = Memo::new(move |_| {
         let is_signed_out = problem.get() == Some(Problem::NoScreen(ApiError::SignedOut));
-        !pages.shows_home() && !is_signed_out
+        !pages.shows_home() && !is_signed_out && !is_in_welcome.get()
     });
     let is_writing = Memo::new(move |_| pages.current() == Page::WriteFuel && is_covered.get());
     // For a new Routine over the plan, and for one that is there over its own page.
@@ -396,7 +404,7 @@ fn Root() -> impl IntoView {
 
     view! {
         <StatusBar edge sky is_covered />
-        <Home time sky backend notifications pages is_covered trouble=trouble_view push_trouble retry />
+        <Home time sky backend notifications changes pages is_covered trouble=trouble_view push_trouble retry />
         <Show when=move || is_covered.get()>
             <PageFrame pages is_below_sheet title=page_title action=page_action view=page_view />
         </Show>
@@ -536,7 +544,7 @@ impl Backend {
         forget_phone().await;
         // Again, because what the app holds may have been kept once more as the screen went.
         storage::clear();
-        // Whatever the app still holds goes too. `Welcome` reads the address.
+        // Whatever the app still holds goes too. `SignIn` reads the address.
         _ = window().location().replace("/?login=deleted");
     }
 

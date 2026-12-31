@@ -23,7 +23,7 @@ pub fn waiting_pose(sky: Sky, problem: Option<Problem>) -> Pose {
 }
 
 /// Loading, or why that didn't work. `problem` is one that leaves no screen, but not that
-/// nobody is signed in: that is [`Welcome`].
+/// nobody is signed in: that is [`SignIn`].
 #[component]
 pub fn NoScreen(
     problem: Option<Problem>,
@@ -64,7 +64,7 @@ pub fn NoScreen(
 /// The backend adds the reason to the address, in `protect` in `backend/src/auth/mod.rs`;
 /// keep both ends the same.
 #[component]
-pub fn Welcome() -> impl IntoView {
+pub fn SignIn() -> impl IntoView {
     let i18n = use_i18n();
     let device = Device::this();
     match device {

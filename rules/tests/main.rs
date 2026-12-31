@@ -44,5 +44,6 @@ mod unanswered;
 mod unsaved_sets;
 mod vacation;
 mod water_nudges;
+mod welcome;
 mod wordings;
 mod workouts;

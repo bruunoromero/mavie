@@ -4,6 +4,7 @@
 
 use crate::{
     app::Backend,
+    clock::now,
     components::{ActionPair, QuietAction},
     i18n::*,
     slots::clock_time,
@@ -48,7 +49,14 @@ impl Changes {
             if backend.busy.get() {
                 return;
             }
-            changes.sent.set(None);
+            let is_lost = |sent: &Action| {
+                let screen = backend.screen;
+                screen.with_untracked(|it| it.as_ref().is_none_or(|it| it.lacks(sent, &now())))
+            };
+            let was_sent = changes.sent.try_update(Option::take).flatten();
+            if was_sent.is_some_and(|sent| is_lost(&sent)) {
+                changes.stay();
+            }
             if is_waiting {
                 changes.save_next();
             }
@@ -119,19 +127,33 @@ impl Changes {
             self.waiting.set(Vec::new());
             return;
         };
-        let next = self.waiting.try_update(|waiting| waiting.remove(0));
-        let Some(next) = next else {
+        let take_next =
+            |waiting: &mut Vec<Action>| (!waiting.is_empty()).then(|| waiting.remove(0));
+        let Some(next) = self.waiting.try_update(take_next).flatten() else {
             return;
         };
         match next {
             Action::Set(setting) if let Some(conflict) = settings.conflict(setting) => {
                 self.conflict.set(Some((setting, conflict)));
+                self.stay();
             }
             next => {
                 self.sent.set(Some(next.clone()));
                 self.backend.act(next);
             }
         }
+    }
+
+    /// The welcome doesn't go on after an answer that couldn't be, or wasn't saved.
+    fn stay(self) {
+        let is_step = |it: &Action| matches!(it, Action::Welcome(_) | Action::EndWelcome);
+        self.waiting
+            .update(|waiting| waiting.retain(|it| !is_step(it)));
+    }
+
+    /// Whether Mavie waits for an answer about something that can't be.
+    pub fn has_conflict(self) -> bool {
+        self.conflict.with(Option::is_some)
     }
 
     fn settings_now(self) -> Option<Settings> {
@@ -150,7 +172,7 @@ impl Changes {
     pub fn is_unfinished(self) -> bool {
         let is_waiting = self.waiting.with(|waiting| !waiting.is_empty());
         // All of them, so that each is followed.
-        let has_conflict = self.conflict.with(Option::is_some);
+        let has_conflict = self.has_conflict();
         self.is_typed.get() | self.is_day_open.get() | is_waiting | has_conflict
     }
 

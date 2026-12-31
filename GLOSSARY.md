@@ -20,6 +20,10 @@ _Avoid_: Admin, administrator, operator
 The **Host**'s word that one person may become an **Owner**, tied to the address of that person's Google account. The Host tells them about it themselves, with the same link for everyone, which lets nobody in by itself. It is accepted when that account first signs in, and until then the Host can cancel it. It ends when the Host takes the access away or the Owner deletes their account, and both erase everything that Owner stored.
 _Avoid_: Sign-up, invite code, access request
 
+**Welcome**:
+What a new **Owner**, the **Host** included, goes through once before anything else: what is stored and who could reach it, the **Home Days**, the **Silent Hours**, the times of the **Movement Slots**, the **Bottle**, and pushes. Until it is over, Mavie sends nothing, and no day counts.
+_Avoid_: Onboarding, setup, tutorial
+
 **Habit**:
 One area of healthy living the app helps with. There are exactly three: **Movement**, Water and Meals.
 _Avoid_: Goal, task, routine

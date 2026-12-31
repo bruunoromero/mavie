@@ -40,6 +40,22 @@
       "lead": "Vamos tentar de novo?"
     }
   },
+  "welcome": {
+    "about": "Que bom que você chegou!",
+    "about_lead": "Antes de começar: o que você me conta fica guardado na internet. Quem cuida deste app não vê nada disso por aqui, mas tecnicamente conseguiria chegar lá.",
+    "begin": "Vamos lá",
+    "home_days": "Em que dias você costuma ficar em casa?",
+    "home_days_lead": "É nesses dias que a gente se mexe.",
+    "silence": "Quando eu fico em silêncio?",
+    "slots": "Que horários são bons para se mexer?",
+    "slots_lead": "A cada dia em casa, a gente escolhe um deles.",
+    "bottle": "E a sua garrafa de água?",
+    "bottle_lead": "Me conta o tamanho dela e quantas são por dia.",
+    "use_this": "Usar assim",
+    "agreed": "Tudo combinado!",
+    "agreed_lead": "Para mudar alguma coisa depois, é só ir nos ajustes.",
+    "end": "Bora!"
+  },
   "check_in": {
     "invite": "Bora se mexer hoje?",
     "invite_lead": "Do jeito que der. Pouquinho já vale.",

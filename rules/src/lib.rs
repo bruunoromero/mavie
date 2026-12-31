@@ -48,6 +48,7 @@ mod vacation;
 mod water;
 mod water_nudges;
 mod weight;
+mod welcome;
 mod wordings;
 mod workout;
 
@@ -103,6 +104,8 @@ use water::Bottles;
 use water_nudges::WaterNudges;
 pub use water_nudges::WaterTime;
 pub use weight::{NotAWeight, Weight};
+use welcome::Welcome;
+pub use welcome::WelcomeStep;
 use wordings::Wordings;
 use workout::Workouts;
 pub use workout::{RunningWorkout, Suggestion, TrackedSet, WorkoutExercise, WorkoutId};
@@ -207,6 +210,10 @@ pub enum Action {
     /// Answers [`Proposal::WorkoutPlan`], whether or not the owner wants to make one now: it only
     /// ends it.
     AnswerPlanProposal,
+    /// Goes to that step of the welcome, onward or back. It changes nothing once that is over.
+    Welcome(WelcomeStep),
+    /// Ends the welcome for good.
+    EndWelcome,
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -237,6 +244,7 @@ pub enum Event {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, remote = "Self")]
 pub struct State {
+    welcome: Welcome,
     /// The first day of which everything is known that a Lapse goes by.
     remembers_since: Option<Date>,
     /// The last day on which the owner used the app in any way, or that of the first event.
@@ -314,6 +322,7 @@ pub struct Outcome {
 /// Repeating an event is harmless: requests are retried and alarms can fire twice.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let mut pushes = Vec::new();
+    welcome::arrive_anew(&mut state);
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
     state.absences.remember_from(day_of(now));
@@ -368,8 +377,11 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::DeleteRoutine(routine)) => state.workout_plan.delete(&routine),
         Event::Owner(Action::CreateExercise(name)) => state.own_exercises.create(&name),
         Event::Owner(Action::AnswerPlanProposal) => state.plan_proposal = PlanProposal::Over,
+        Event::Owner(Action::Welcome(step)) => state.welcome.go_to(step),
+        Event::Owner(Action::EndWelcome) => state.welcome.end(now),
         // Counted above.
         Event::AppOpened => {}
+        Event::AlarmFired if state.welcome.step().is_some() => {}
         Event::AlarmFired => {
             pushes.extend(morning_push::take_due(&mut state, now));
             pushes.extend(nudges::take_due(&mut state, now));
@@ -400,6 +412,14 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
                 current.gone = true;
             }
         }
+    }
+    if state.welcome.step().is_some() {
+        // Nothing is planned or proposed yet. The event that ends it does that.
+        return Outcome {
+            state,
+            pushes,
+            next_wake: None,
+        };
     }
     morning_push::plan(&mut state, now);
     nudges::plan(&mut state, now);
@@ -460,6 +480,7 @@ fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
         state.home_since,
         state.skip_taken_back,
         vacation::ended_at(state),
+        state.welcome.ended_at(),
     ];
     let of_today = reasons
         .into_iter()
