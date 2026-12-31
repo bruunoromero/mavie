@@ -438,6 +438,23 @@
   "settings": {
     "title": "Ajustes"
   },
+  "invitations": {
+    "title": "Convites",
+    "invite_somebody": "Convidar alguém",
+    "address": "Endereço do Google",
+    "invite": "Convidar",
+    "intro": "É o endereço da conta com que a pessoa vai entrar. O link é o mesmo para todo mundo, mas só abre para quem está na lista.",
+    "invited": "Quem eu conheço",
+    "waiting": "Ainda não entrou",
+    "joined": "Já entrou",
+    "copy": "Copiar convite",
+    "copied": "Pronto, copiei o convite.",
+    "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
+    "message": "Oi, eu sou Mavie! Te convidaram para passar os dias comigo: a gente se mexe um pouquinho, bebe água e vai com calma. Abre este link no iPhone, e eu te mostro como entrar com a conta {{ address }}: {{ link }}",
+    "cancel": "Cancelar convite",
+    "take_access": "Tirar o acesso",
+    "take_access_question": "Tirar o acesso apaga para sempre tudo o que essa pessoa guardou aqui. Para voltar, ela vai precisar de outro convite."
+  },
   "times": {
     "title": "Horários",
     "and_targets": "Horários e metas",

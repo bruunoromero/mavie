@@ -1,0 +1,132 @@
+// The Host's page: inviting people and taking their access away, which nobody else can.
+import { FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+
+const ANA = "ana@example.com";
+const waiting = (address) => ({ address, has_joined: false });
+const joined = (address) => ({ address, has_joined: true });
+const list = (mavie) => mavie.ask("/api/invitations");
+const change = (mavie, action) => mavie.ask("/api/invitations", action);
+const objectIn = ([{ value }]) => value.split(".")[0];
+
+test("only the Host may ask, and is told no more than addresses", async ({ mavie }) => {
+  const host = mavie.cookies;
+  expect(await list(mavie)).toEqual([]);
+  expect(await change(mavie, { invite: `  ${ANA} ` })).toEqual([waiting(ANA)]);
+  expect(await change(mavie, { invite: "ANA@Example.com" })).toEqual([waiting(ANA)]);
+  expect(await change(mavie, { invite: "bia@example.com" })).toEqual([waiting("bia@example.com"), waiting(ANA)]);
+  for (const wrong of [{ invite: "ana" }, { invite: `${"a".repeat(300)}@example.com` }, { end: joined("HOST@example.com") }, "no"])
+    await expect(change(mavie, wrong)).rejects.toThrow(": 400");
+
+  await mavie.signIn(`as=${ANA}`);
+  const ana = mavie.cookies;
+  for (const action of [undefined, { invite: "carla@example.com" }, { end: waiting("bia@example.com") }, { end: joined(ANA) }, "no"])
+    await expect(change(mavie, action)).rejects.toThrow(": 403");
+
+  // Ana joined since the Host saw the list, and so nothing of hers may go.
+  mavie.cookies = host;
+  expect(await change(mavie, { end: waiting(ANA) })).toEqual([waiting("bia@example.com"), joined(ANA)]);
+  expect(await change(mavie, { invite: ANA })).toEqual([waiting("bia@example.com"), joined(ANA)]);
+  mavie.cookies = ana;
+  await mavie.screen();
+});
+
+test("the Host invites somebody, and takes their access away", async ({ mavie }) => {
+  test.setTimeout(60_000);
+  await mavie.allowClipboard();
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  const host = mavie.cookies;
+  const page = await mavie.open("/settings");
+  await mavie.tap("Convites");
+  await mavie.pageRests();
+  const field = mavie.main.getByRole("textbox", { name: "Endereço do Google" });
+  await expect(mavie.button("Convidar")).toBeDisabled();
+  await field.fill("ana@example");
+  await expect(mavie.button("Convidar")).toBeDisabled();
+  await field.fill(ANA);
+  await mavie.tap("Convidar");
+  await expect(field).toHaveValue("");
+  const row = mavie.main.getByRole("listitem").filter({ hasText: ANA });
+  await expect(row).toContainText("Ainda não entrou");
+  await mavie.tap("Copiar convite");
+  await expect(row).toContainText("Pronto, copiei o convite.");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(mavie.url);
+  expect(copied).toContain(ANA);
+
+  await mavie.tap("Cancelar convite");
+  await expect(row).toHaveCount(0);
+  expect(await list(mavie)).toEqual([]);
+
+  // Ana joins, and something is due soon.
+  await mavie.signIn(`as=${ANA}&invited`);
+  await mavie.setUp(`${FRIDAY} 15:00`, { fuel: notes(1) });
+  const ana = mavie.cookies;
+  const phone = await mavie.context.newPage();
+  await phone.goto(mavie.url);
+  await expect(phone.getByRole("button", { name: "Suas notas", exact: true })).toBeVisible();
+  mavie.cookies = host;
+  await mavie.context.addCookies(host);
+  await page.bringToFront();
+  await page.reload();
+  await expect(row).toContainText("Já entrou");
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    await mavie.fits();
+  }
+  await mavie.tap("Tirar o acesso");
+  const question = page.getByRole("dialog");
+  await expect(question.getByRole("button", { name: "Deixar como está" })).toBeFocused();
+  await question.getByRole("button", { name: "Deixar como está" }).tap();
+  await expect(question).toHaveCount(0);
+  expect(await list(mavie)).toEqual([joined(ANA)]);
+  await mavie.tap("Tirar o acesso");
+  await question.getByRole("button", { name: "Tirar o acesso" }).tap();
+  await expect(row).toHaveCount(0);
+
+  mavie.cookies = ana;
+  await expect(mavie.screen()).rejects.toThrow(": 401");
+  await mavie.context.addCookies(ana);
+  await phone.bringToFront();
+  await phone.reload();
+  await expect(phone.locator("h1").first()).toHaveText("Oi, eu sou Mavie!");
+  expect((await mavie.login(`as=${ANA}`)).headers.get("location")).toBe("/?login=refused");
+  await mavie.signIn(`as=${ANA}&invited`);
+  expect(objectIn(mavie.cookies)).not.toBe(objectIn(ana));
+});
+
+test("whoever isn't the Host sees nothing of the Invitations", async ({ mavie }) => {
+  await mavie.signIn(`as=${ANA}&invited`);
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  const page = await mavie.open();
+  const refused = () => page.waitForResponse((it) => it.url().endsWith("/api/invitations") && it.status() === 403);
+  const asked = refused();
+  await mavie.tap("Ajustes");
+  await asked;
+  await mavie.says("Ajustes");
+  await expect(mavie.button("Convites")).toHaveCount(0);
+  await page.goto(`${mavie.url}/invitations`);
+  await mavie.says("Ajustes");
+});
+
+test("an Invitation that may not have been saved is looked for", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  const page = await mavie.open("/invitations");
+  const field = mavie.main.getByRole("textbox", { name: "Endereço do Google" });
+  const lose = (arrives) =>
+    page.route("**/api/invitations", async (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      if (arrives) await route.fetch();
+      await route.fulfill({ status: 500 });
+    });
+  await lose(false);
+  await field.fill(ANA);
+  await mavie.tap("Convidar");
+  await expect(mavie.main.getByRole("alert").filter({ hasText: "Não consegui salvar." })).toBeVisible();
+  await expect(field).toHaveValue(ANA);
+  await page.unroute("**/api/invitations");
+  await lose(true);
+  await mavie.tap("Convidar");
+  await expect(field).toHaveValue("");
+  await expect(mavie.main.getByText(ANA)).toBeVisible();
+  await expect(mavie.main.getByText("Não consegui salvar.")).toHaveCount(0);
+});

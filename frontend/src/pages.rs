@@ -16,7 +16,7 @@ use mavie_rules::{FROM_PUSH, Page};
 
 #[derive(Clone, Copy)]
 pub struct Pages {
-    current: RwSignal<Page>,
+    pub current: RwSignal<Page>,
     /// The pages that the current one was opened over, the lowest first. All of them lie over
     /// the home, which isn't named.
     below: RwSignal<Vec<Page>>,

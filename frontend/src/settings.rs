@@ -4,6 +4,7 @@ use crate::{
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
+    invitations::{Invitations, InvitationsNav},
     notifications::Notifications,
     notifications_view::NotificationsView,
     pages::Pages,
@@ -20,6 +21,7 @@ pub fn Settings(
     #[prop(into)] push_trouble: Signal<Option<PushTrouble>>,
     backend: Backend,
     changes: Changes,
+    invitations: Invitations,
     pages: Pages,
 ) -> impl IntoView {
     view! {
@@ -30,6 +32,7 @@ pub fn Settings(
             <Vacation backend changes />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
+            <InvitationsNav invitations />
         </div>
     }
 }

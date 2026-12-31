@@ -6,17 +6,21 @@
 
 #[cfg(debug_assertions)]
 use crate::debug;
-use crate::{ask, object, random_text};
+use crate::{ask, auth::Caller, object, random_text};
+use mavie_rules::{HostAction, address_to_invite};
 use serde::{Deserialize, Serialize};
-use worker::{DurableObject, Env, Request, Response, Result, Stub, durable_object, wasm_bindgen};
+use worker::{
+    DurableObject, Env, Method, Request, Response, Result, Stub, durable_object, wasm_bindgen,
+};
 
 const NAME: &str = "invitations";
 const STORAGE_KEY: &str = "invitations";
 
 const JOIN_PATH: &str = "/join";
 const FORGET_PATH: &str = "/forget";
-#[cfg(debug_assertions)]
+const LIST_PATH: &str = "/list";
 const INVITE_PATH: &str = "/invite";
+const END_PATH: &str = "/end";
 
 /// A Google account that signs in.
 #[derive(Serialize, Deserialize)]
@@ -54,6 +58,34 @@ struct Joined {
 struct Join {
     account: Account,
     is_host: bool,
+}
+
+/// Asks for the list, for an owner who may be the Host.
+#[derive(Serialize, Deserialize)]
+struct Look {
+    object: String,
+    /// What `HOST_EMAIL` says at this moment.
+    host_address: String,
+}
+
+impl Look {
+    /// `None` unless the owner who asks is the Host, which only the setting and this list tell. The
+    /// Host's own line is left out.
+    fn at(&self, all: &[Invitation]) -> Option<Vec<mavie_rules::Invitation>> {
+        let is_host = |it: &Invitation| it.address.eq_ignore_ascii_case(&self.host_address);
+        let is_asking = |it: &Invitation| {
+            let joined = it.joined.as_ref();
+            joined.is_some_and(|it| it.object == self.object)
+        };
+        all.iter().any(|it| is_host(it) && is_asking(it)).then(|| {
+            let others = all.iter().rev().filter(|it| !is_host(it));
+            let shown = others.map(|it| mavie_rules::Invitation {
+                address: it.address.clone(),
+                has_joined: it.joined.is_some(),
+            });
+            shown.collect()
+        })
+    }
 }
 
 /// The one list there is.
@@ -94,8 +126,43 @@ pub async fn forget(list: &Stub, object: &str) -> Result<()> {
     ask(list, FORGET_PATH, &object).await
 }
 
+/// Answers what only the Host may ask: a `GET` for the list, or a [`HostAction`], after which the
+/// list follows too. Only addresses leave this file, never an ID or the name of an object.
+pub async fn answer(mut req: Request, env: &Env, caller: Caller) -> Result<Response> {
+    let list = &list(&req, env)?;
+    let look = Look {
+        object: caller.object,
+        host_address: caller.host_address,
+    };
+    let Some(shown) = shown(list, &look).await? else {
+        return Response::error("Only for the Host", 403);
+    };
+    if req.method() == Method::Get {
+        return Response::from_json(&shown);
+    }
+    match &req.json().await {
+        Ok(HostAction::Invite(typed)) if let Some(address) = address_to_invite(typed) => {
+            invite(list, address).await?;
+        }
+        // The Host erases their own data as any owner does, and stays in the list.
+        Ok(HostAction::End(ended)) if !ended.address.eq_ignore_ascii_case(&look.host_address) => {
+            let joined: Option<String> = ask(list, END_PATH, ended).await?;
+            if let Some(object) = joined {
+                object::erase(env, &object).await?;
+                forget(list, &object).await?;
+            }
+        }
+        _ => return Response::error("Unusable action", 400),
+    }
+    Response::from_json(&self::shown(list, &look).await?)
+}
+
+/// What the Host sees, the newest first, or `None` for anybody else.
+async fn shown(list: &Stub, look: &Look) -> Result<Option<Vec<mavie_rules::Invitation>>> {
+    ask(list, LIST_PATH, look).await
+}
+
 /// Twice is as good as once, also in other capitals.
-#[cfg(debug_assertions)]
 pub async fn invite(list: &Stub, address: &str) -> Result<()> {
     ask(list, INVITE_PATH, &address).await
 }
@@ -122,7 +189,14 @@ impl DurableObject for Invitations {
                 all.retain(|it| it.joined.as_ref().is_none_or(|it| it.object != object));
                 Response::from_json(&self.save(&all).await?)
             }
-            #[cfg(debug_assertions)]
+            LIST_PATH => {
+                let look: Look = req.json().await?;
+                Response::from_json(&look.at(&self.load().await?))
+            }
+            END_PATH => {
+                let ended = req.json().await?;
+                Response::from_json(&self.end(&ended).await?)
+            }
             INVITE_PATH => {
                 let address: String = req.json().await?;
                 let mut all = self.load().await?;
@@ -182,6 +256,26 @@ impl Invitations {
         };
         self.save(&all).await?;
         Ok(Some(object))
+    }
+
+    /// Ends an Invitation that still waits. If the owner joined, only the name of their object is
+    /// given, because that goes first ([`forget`]). Nothing happens to one that has changed since
+    /// the Host saw it.
+    async fn end(&self, ended: &mavie_rules::Invitation) -> Result<Option<String>> {
+        let mut all = self.load().await?;
+        let at = all.iter().position(|it| {
+            it.joined.is_some() == ended.has_joined
+                && it.address.eq_ignore_ascii_case(&ended.address)
+        });
+        let Some(at) = at else {
+            return Ok(None);
+        };
+        if let Some(joined) = &all[at].joined {
+            return Ok(Some(joined.object.clone()));
+        }
+        all.remove(at);
+        self.save(&all).await?;
+        Ok(None)
     }
 
     async fn load(&self) -> Result<Vec<Invitation>> {

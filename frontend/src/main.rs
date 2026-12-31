@@ -20,6 +20,7 @@ mod fuel_editor;
 mod fuel_list;
 mod home;
 mod input;
+mod invitations;
 mod keyboard;
 mod mavie;
 mod meals;

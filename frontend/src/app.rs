@@ -7,6 +7,7 @@ use crate::{
     home::Home,
     i18n::*,
     input::watch_input,
+    invitations::{Invitations, InvitationsPage},
     no_screen::{NoScreen, waiting_pose},
     notifications::{Notifications, had_pushes},
     notifications_view::PushTroubleView,
@@ -69,6 +70,7 @@ fn Root() -> impl IntoView {
     provide_context(pages);
     let drafts = Drafts::new(screen);
     let changes = Changes::new(backend);
+    let invitations = Invitations::new(backend, pages);
     let open_routine = OpenRoutine::new(backend, changes, pages);
     let picking = Picking::new(backend, i18n, open_routine);
     let tracking = Tracking::new();
@@ -256,6 +258,7 @@ fn Root() -> impl IntoView {
             | changes.is_unfinished()
             | is_picking.get()
             | is_changing_set
+            | invitations.is_unfinished()
             | is_unsaved;
         if outdated.get() && !busy.get() && !notifications.busy.get() && !is_typing {
             reload_by_itself(backend.opening.get_value() == Opening::Told);
@@ -292,9 +295,10 @@ fn Root() -> impl IntoView {
         Page::Fuel => view! { <FuelList sky backend drafts pages /> }.into_any(),
         Page::DeletedFuel => view! { <DeletedFuelList backend /> }.into_any(),
         Page::Settings => view! {
-            <Settings notifications push_trouble backend changes pages />
+            <Settings notifications push_trouble backend changes invitations pages />
         }
         .into_any(),
+        Page::Invitations => view! { <InvitationsPage invitations /> }.into_any(),
         Page::Times => view! { <Times changes /> }.into_any(),
         Page::WorkoutPlan => view! { <WorkoutPlan backend picking open_routine /> }.into_any(),
         Page::Routine => view! { <RoutinePage open_routine picking /> }.into_any(),
@@ -315,6 +319,7 @@ fn Root() -> impl IntoView {
                 // No page lies over the home then.
                 Page::Home | Page::Meals => t_string!(i18n, app_name),
                 Page::Settings => t_string!(i18n, settings.title),
+                Page::Invitations => t_string!(i18n, invitations.title),
                 Page::Fuel => t_string!(i18n, fuel.title),
                 Page::DeletedFuel => t_string!(i18n, fuel.archive_title),
                 Page::WriteFuel if is_new_note.get() => t_string!(i18n, fuel.new_title),
@@ -457,7 +462,7 @@ impl Backend {
 
     /// Takes the owner's action, if there is one, and shows the screen that follows.
     /// One request runs at a time: a tap while busy is dropped.
-    fn ask(self, action: Option<Action>) {
+    pub fn ask(self, action: Option<Action>) {
         if self.busy.get_untracked() {
             return;
         }

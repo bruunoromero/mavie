@@ -48,10 +48,6 @@ pub async fn begin(env: &Env, name: &str) -> Result<bool> {
 /// Erases for good all that the owner stored, with their alarm and their phone. Every request with
 /// their session is refused from then on. If it fails, try again: twice is as good as once. Then
 /// end the Invitation, with `forget` in `invitations.rs`.
-#[cfg_attr(
-    not(debug_assertions),
-    expect(dead_code, reason = "nothing in the app erases yet")
-)]
 pub async fn erase(env: &Env, name: &str) -> Result<()> {
     ask(&of(env, name)?, ERASE_PATH, &()).await
 }

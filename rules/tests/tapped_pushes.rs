@@ -10,6 +10,7 @@ fn every_page_is_found_again_by_its_address() {
     for page in [
         Page::Home,
         Page::Settings,
+        Page::Invitations,
         Page::Fuel,
         Page::DeletedFuel,
         Page::WriteFuel,

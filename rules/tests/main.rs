@@ -14,6 +14,7 @@ mod different_day;
 mod first_steps;
 mod flowers;
 mod fuel;
+mod invitations;
 mod kept_screen;
 mod later;
 mod meal_push;

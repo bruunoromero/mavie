@@ -12,17 +12,25 @@ mod invitations;
 mod object;
 mod push;
 
+use auth::Caller;
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use serde::{Serialize, de::DeserializeOwned};
 use worker::{Context, Env, Method, Request, RequestInit, Response, Result, Stub, event};
 
+/// For the Host alone. Everything else is asked of the owner's own object.
+const INVITATIONS_PATH: &str = "/api/invitations";
+
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
-    auth::protect(req, env, async |req, env: Env, object: String| {
+    auth::protect(req, env, async |req, env: Env, caller: Caller| {
         // The other paths of an object are for the backend itself.
         if !req.path().starts_with("/api/") {
             return Response::error("Not found", 404);
         }
+        if req.path() == INVITATIONS_PATH {
+            return invitations::answer(req, &env, caller).await;
+        }
+        let object = caller.object;
         #[cfg(debug_assertions)]
         if req.path() == debug::ERASE_PATH {
             object::erase(&env, &object).await?;
