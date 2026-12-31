@@ -81,7 +81,7 @@ test("scrolling, a tap and a second finger never open the menu", async ({ mavie,
   await finger.lift();
   await expect.poll(() => scrolled(mavie)).toBeGreaterThan(50);
   // It may still move a little.
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // real time
   [x, y] = await middleOf(written(mavie).nth(4));
 
   finger = await putFinger(page, x, y);

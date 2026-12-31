@@ -51,6 +51,6 @@ For any change to what the owner sees, check the Controls section of `DESIGN.md`
 
 - A new check in `e2e/` guards something only a browser can break, not a rule permutation already covered by `rules/tests/`.
 - Variants such as `TEXT_SIZES`, phone widths or skies loop inside one `test(...)` rather than launching a fresh browser per variant (`docs/agents/browser-checks.md`).
-- No `waitForTimeout` or real-time polling where `page.clock` works, and no per-element IPC loops where one `evaluate()` can measure everything at once.
+- No real-time polling where `page.clock` works, and no per-element IPC loops where one `evaluate()` can measure everything at once.
 - Multi-day loops in `rules/tests/` use `event_at` / `screen_at` instead of repeatedly formatting and parsing timestamp strings, and any new file in `rules/tests/` is registered in `rules/tests/main.rs`.
 - CI changes build WebAssembly once in `build`, keep `webkit` Rust-free and unsharded (to save Actions minutes), and keep `.github/workflows/ci.yml` and `scripts/earlier-run.sh` in sync (`docs/building.md`).

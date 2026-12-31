@@ -13,6 +13,20 @@ A brief has only what this file can't know: the ticket, the integration branch, 
 - New visible text is in Mavie's voice (`DESIGN.md`), and listed in your report.
 - Nothing that is committed names an AI model, except the lines that end a commit message, or has a real email address or a secret.
 
+## Spend few tokens
+
+The owner pays for them, and a milestone once used up their limit twice. Every step sends all that you have read so far again, which is cheap only while it is cached, and an agent's cache lasts five minutes.
+
+- **No command keeps you waiting for over four minutes.** Start it in the background, then repeat `timeout 240 tail --pid=<pid> -f /dev/null` until it is over. Waits of ten minutes in one command cost a third of all tokens of Milestone 13, because after each everything was stored anew at the full price.
+- Read the part that you need (`grep -n`, then `sed -n`), not whole files, and never one again that you still have. Send long output to a file and look at its end.
+- Do what belongs together in one call: several edits, or an edit and its test.
+
+For whoever hands out the tickets:
+
+- An agent starts at about 65,000 tokens before it has read a line of this repository. So give small tickets of one area to one agent together.
+- A fix that comes long after an agent's last step goes to a new one with a short brief: waking the old one stores all it knew anew.
+- With several at once on 4 cores, at most three, each with its own port and `CARGO_BUILD_JOBS=2`.
+
 ## Start
 
 In a worktree of your own:
@@ -25,7 +39,6 @@ In a worktree of your own:
 
 - Test first, through the public functions of `rules/`. That is the seam the owner agreed to; everything else is checked in the browser.
 - Where the ticket is silent, choose what fits `DESIGN.md` and the glossary, and say so in your report. If a decision you were given turns out wrong or impossible, report that instead of working around it.
-- The look to match is the prototype on the branch `prototype/companion`, which is never merged. Take values, shapes, motion and tone from it, not code. `DESIGN.md` and the ticket win where they differ.
 - A control is chosen and behaves as the Controls section of `DESIGN.md` says, the way the iPhone's own Settings do. When a change touches what the owner sees, answer the questions of "Does it look and behave like an iPhone?" in `CODING_STANDARDS.md` yourself before your report.
 
 ## Check
@@ -33,9 +46,9 @@ In a worktree of your own:
 - Run the app as `docs/agents/browser-checks.md` says, on your own port. `npm run built -- <port>` waits until it has what you saved.
 - Whatever depends on fingers, focus, fields, history or loading is checked in WebKit too: `npm run e2e:webkit -- <file>`. Chromium has let real faults of iPhones pass.
 - Checks took nine tenths of the time of past tickets. While you build, run only the files and checks your change can touch. The full suites run once, in `npm run finish`.
-- Start what takes over a minute in the background and go on with something else. With nothing else to do, wait with one command that ends when it does (`tail --pid=<pid> -f /dev/null`), not by looking at its log every few minutes.
+- Start what takes over a minute in the background and go on with something else. With nothing else to do, wait as "Spend few tokens" says.
 - Never run two browser suites at once: a busy computer makes them fail. `npm run finish` waits for its turn by itself.
-- A screen that is new or changed is looked at, not only asserted: in all four skies, at 375px, with text at 150%, with reduced motion, and offline where that matters.
+- A screen that is new or changed is looked at, not only asserted: with `npm run shots`, and by hand with reduced motion, and offline where that matters.
 - Add a check to `e2e/` only for what a browser mistake would make the owner lose; put rule permutations in `rules/tests/` (using `event_at`/`screen_at` in multi-day loops, and registering new test files in `rules/tests/main.rs`), and sweep browser layout variants in one test (`docs/agents/browser-checks.md`). Leave exploratory checks outside the repository.
 - To see whether a check is reliable, repeat only the new or changed ones: `npm run e2e -- meals.spec -g "is offered" --repeat-each 10`. One that watches a movement, or taps during one, also runs with `E2E_SLOWER=4` before it: it makes everything move slower, which shows checks that act too early. Such ones have failed only in CI.
 - If the change is about when a push comes, compare with `npm run simulate` (`AGENTS.md`) and explain each difference in your report. A new kind of push, or a new rule for all of them, gets its check in `rules/examples/simulate.rs`.

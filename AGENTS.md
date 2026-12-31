@@ -5,6 +5,7 @@
 Before you change something, read what covers it. Each says what the code can't tell you, such as what must never happen.
 
 - What the owner sees or reads: `DESIGN.md`
+- Adding or changing a component, or building a screen from them: its row in `docs/patterns.md`
 - What the home shows, days, the question, when it is time, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals, Vacations: `docs/home.md`
 - Pushes, notifications, alarms, the phone's subscription: `docs/pushes.md`
 - Fingers, focus, the keyboard, selecting, or going back on an iPhone: `docs/iphone.md`
@@ -42,6 +43,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - Run: `npm run dev`, then http://localhost:8787
 - Fast tests: `cargo test -p mavie-rules -p mavie-push`
 - Browser checks: `npm run e2e -- home.spec`, and `npm run e2e:webkit` in the engine of iPhones
+- Pictures of the main screens in all four skies, one sheet per screen: `npm run shots`, or `npm run shots -- -g workout`
 - Wait until the running server has what you saved: `npm run built`
 - Rules about when pushes come: `npm run simulate -- 2000 origin/main` lives through weeks with the old and the new version and shows what differs
 - After a push or a merge: `npm run ci`, in the background. It waits for the CI of the commit you are on, or of the one you name, and ends with what failed, or with whether the app is live.

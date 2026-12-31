@@ -91,7 +91,7 @@ test("a finger that scrolls never closes the page", async ({ mavie, browserName 
   await staysFor(mavie, [200, 600], [0, -400]);
   await expect.poll(() => scrolled(mavie)).toBeGreaterThan(300);
   // At rest again, or the browser takes the next finger for it anyway.
-  await mavie.page.waitForTimeout(500);
+  await mavie.page.waitForTimeout(500); // real time
   await staysFor(mavie, [200, 200], [0, 600]);
   await isScrolledAt(0);
   // The same without lifting the finger.
@@ -358,7 +358,7 @@ test("a push tapped while the page leaves opens its own", async ({ mavie }) => {
   await mavie.tapPush("fuel");
   await mavie.pageRests();
   // Longer than the page would have taken to leave.
-  await mavie.page.waitForTimeout(500);
+  await mavie.page.waitForTimeout(500); // real time
   await mavie.says("Suas notas");
   await expect(mavie.page).toHaveURL(`${mavie.url}/fuel`);
 });

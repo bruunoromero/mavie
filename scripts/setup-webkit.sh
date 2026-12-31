@@ -2,10 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-. /etc/os-release
-if [[ $ID != debian || $VERSION_CODENAME != trixie ]]; then
-  echo "Workspace-local setup is for Debian 13. Use npm run setup:webkit on other systems." >&2
-  exit 1
+# In a folder of its own, because Playwright removes what it takes for unused beside it, such as the
+# Chromium that Claude's cloud sessions come with.
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.tools/webkit-browsers"
+
+# Debian 13 is the one system that Playwright has no packages for.
+[ ! -f /etc/os-release ] || . /etc/os-release
+if [[ ${ID:-} != debian || ${VERSION_CODENAME:-} != trixie ]]; then
+  exec npx --no-install playwright install --with-deps webkit
 fi
 
 mkdir -p .tools
@@ -25,7 +29,6 @@ done
 
 # Keep the browser and libraries together in a checkout-owned cache. MiniBrowser sets its
 # own library path on launch, which includes each bundle's sys/lib directory.
-export PLAYWRIGHT_BROWSERS_PATH="$PWD/.tools/webkit-browsers"
 PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 npx --no-install playwright install webkit
 browser=$(node -p "require('playwright').webkit.executablePath()")
 for bundle in "$(dirname "$browser")"/minibrowser-{gtk,wpe}; do

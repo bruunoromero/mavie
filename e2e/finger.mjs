@@ -47,7 +47,7 @@ export const putFinger = async (page, x, y) => {
      * may go on as a fling, and that swallows the next tap. */
     rest: async (ms) => {
       await page.evaluate((ms) => (window.finger.now += ms), ms);
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(100); // real time
     },
     /** On another place, while the first one stays. */
     addSecond: (x2, y2) => send("touchStart", [{ x, y, id: 0 }, { x: x2, y: y2, id: 1 }]),
