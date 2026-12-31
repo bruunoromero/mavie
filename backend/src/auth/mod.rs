@@ -62,7 +62,7 @@ where
             let (url, attempt) = google::begin(&settings, &origin(&req)?)?;
             redirect(url.as_str(), &[&attempt])
         }
-        // `Welcome` in frontend/src/no_screen.rs reads `?login=`; keep both ends the same.
+        // `SignIn` in frontend/src/no_screen.rs reads `?login=`; keep both ends the same.
         (Method::Get, CALLBACK_PATH) => {
             let entered = async {
                 let account = google::finish(&settings, &req).await?;
