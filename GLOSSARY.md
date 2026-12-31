@@ -1,12 +1,24 @@
 # Mavie
 
-A single-person app that helps its owner start, and keep returning to, healthy habits. Its job is getting past the hard moment of starting; tracking only exists to support that.
+An app that helps its owner start, and keep returning to, healthy habits. Its job is getting past the hard moment of starting; tracking only exists to support that.
 
 ## Language
 
 **Mavie**:
 The character who lives in the app and speaks for it, on every screen and in every push: a friend who starts together with the owner. Mavie is never sad, hurt or disappointed over anything the owner did or didn't do.
 _Avoid_: Mascot, avatar, assistant, coach
+
+**Owner**:
+Anyone who has a Mavie of their own, with settings, notes and days that no other Owner sees. Written small everywhere else.
+_Avoid_: User, account, member, customer
+
+**Host**:
+The one **Owner** who runs the app and makes the **Invitations**. The Host can take someone's access away, but is shown nothing that another Owner did or wrote.
+_Avoid_: Admin, administrator, operator
+
+**Invitation**:
+A link that the **Host** makes and sends themselves, with which one person becomes an **Owner**. It works once, for 14 days, unless the Host cancels it before. From then on that person's own sign-in is enough.
+_Avoid_: Sign-up, code, access request
 
 **Habit**:
 One area of healthy living the app helps with. There are exactly three: **Movement**, Water and Meals.
