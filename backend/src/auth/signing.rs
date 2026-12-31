@@ -15,7 +15,7 @@ pub enum Purpose {
 impl Purpose {
     fn label(self) -> &'static str {
         match self {
-            Self::Session => "mavie/session/v1",
+            Self::Session => "mavie/session/v2",
             Self::LoginAttempt => "mavie/login-attempt/v1",
             Self::State => "mavie/state/v1",
             Self::Nonce => "mavie/nonce/v1",

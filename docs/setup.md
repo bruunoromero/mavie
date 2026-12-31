@@ -12,7 +12,7 @@ You will collect six values and save each one in GitHub right away:
 - [ ] `CLOUDFLARE_API_TOKEN` (part 1)
 - [ ] `GOOGLE_CLIENT_ID` (part 2)
 - [ ] `GOOGLE_CLIENT_SECRET` (part 2)
-- [ ] `OWNER_EMAIL` (part 3)
+- [ ] `HOST_EMAIL` (part 3)
 - [ ] `SESSION_SECRET` (part 3)
 
 > Cloudflare and Google rename buttons now and then. If a name here doesn't match, pick the closest one.
@@ -179,10 +179,10 @@ You should see a window with a **Client ID** and a **Client secret**. **Keep it 
 
 1. [Save](#how-to-save-a-value) the Google address from step 2C with this name:
    ```
-   OWNER_EMAIL
+   HOST_EMAIL
    ```
 
-Write it exactly as Google shows it. Only this account can open Mavie.
+Write it as Google shows it. This account can always sign in. Any other needs an Invitation.
 
 ### 3B. A random password
 
@@ -312,7 +312,7 @@ If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts i
 | Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
 | Mavie shows how to add it to the Home Screen, but no **Entrar com o Google** | You are in a browser on the iPhone. Open Mavie from the Home Screen |
 | "Por enquanto, só funciono no iPhone" | You are on Android. Use the iPhone |
-| "Esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
+| "Esta conta não tem acesso" | The account that it names has no Invitation. If it is yours, `HOST_EMAIL` is different from it |
 | "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
 | "As notificações estão bloqueadas" | On the iPhone, open **Settings**, then **Notifications**, choose **Mavie** and turn on **Allow Notifications**. Then go back to Mavie |
 | "No iPhone, as notificações só funcionam no app da Tela de Início" | You are in Safari. Open Mavie from the Home Screen |

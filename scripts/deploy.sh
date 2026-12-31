@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 cloudflare=(CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID)
-app=(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET OWNER_EMAIL SESSION_SECRET)
+app=(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET HOST_EMAIL SESSION_SECRET)
 
 # Shows a message on the run's page as well as in the log.
 report() {
@@ -38,7 +38,7 @@ fi
 wrong=()
 [[ $CLOUDFLARE_ACCOUNT_ID =~ ^[0-9a-f]{32}$ ]] || wrong+=("CLOUDFLARE_ACCOUNT_ID must be 32 letters and digits.")
 [[ $GOOGLE_CLIENT_ID == *.apps.googleusercontent.com ]] || wrong+=("GOOGLE_CLIENT_ID must end in .apps.googleusercontent.com.")
-[[ $OWNER_EMAIL == *@* ]] || wrong+=("OWNER_EMAIL must be an email address.")
+[[ $HOST_EMAIL == *@* ]] || wrong+=("HOST_EMAIL must be an email address.")
 [ ${#SESSION_SECRET} -ge 32 ] || wrong+=("SESSION_SECRET must have at least 32 characters.")
 if [ ${#wrong[@]} -gt 0 ]; then
   report error "Not deployed" "Some repository secrets look wrong. ${wrong[*]} Replace them as docs/setup.md says, then run this workflow again."

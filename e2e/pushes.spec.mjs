@@ -346,11 +346,11 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel });
   await openSubscribed(mavie, pushService);
   for (const time of ["10:30", "18:45", "18:55"]) await mavie.setUp(`${FRIDAY} ${time}`);
-  const small = { title: "Vamos de pouquinho?", body: "Um episódio ou 10 minutos. Vale igual." };
   expect(pushService.texts.map(shownByPhone)).toMatchObject([
     { title: "Vamos de pouquinho?", body: "“Dormir bem”" },
-    small,
-    { title: "Um episódio e pronto?", body: "“Dormir bem”" },
+    { title: "Do tamanho que couber hoje.", body: "Pouquinho também conta." },
+    // One of more titles than the messages without their own have.
+    { title: "Que tal algo bem fácil?", body: "“Dormir bem”" },
   ]);
   await tapOnPhone(mavie, pushService.texts[0]);
   await mavie.says("Que bom te ver!");
@@ -361,8 +361,8 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   await mavie.act({ delete_fuel: 2 });
   await mavie.setUp("2026-12-26 10:30");
   expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
-    title: "Que tal um episódio hoje?",
-    body: "Na esteira, andando e assistindo.",
+    title: "Oi! Vamos no seu ritmo?",
+    body: "Tem um jeitinho fácil te esperando.",
   });
 });
 
