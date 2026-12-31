@@ -1,5 +1,5 @@
 // Who gets in, and that nobody ever reaches what another owner stored.
-import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, objectIn, test } from "./mavie.mjs";
 
 const SIGN_IN = "Oi, eu sou Mavie!";
 const ANA = "as=ana@example.com";
@@ -8,7 +8,7 @@ const ANA = "as=ana@example.com";
 const objectOf = (answer) => {
   const session = answer.headers.getSetCookie().find((it) => it.startsWith("__Host-mavie-session="));
   expect(answer.headers.get("location")).toBe(session ? "/" : "/?login=refused");
-  return session?.split(/[=.]/)[1];
+  return session && objectIn(session.split("=")[1]);
 };
 
 test("two owners never see each other's data", async ({ mavie }) => {
@@ -61,8 +61,9 @@ test("what an owner left on the phone never reaches the next one", async ({ mavi
   await enter("as=bia@example.com&invited");
   const bia = mavie.cookies;
   await page.reload();
-  await expect.poll(() => isKept(page)).toEqual([false, false]);
+  // Only once the phone is empty and the app has started anew.
   await expect(mavie.button("Suas notas")).toBeVisible();
+  expect(await isKept(page)).toEqual([false, false]);
   expect(await workouts()).toEqual([]);
 
   // When it is Bia again, it is still there.
@@ -119,7 +120,7 @@ test("a session that isn't one of today's is refused", async ({ mavie }) => {
   };
   expect(await status(value)).toBe(200);
   await mavie.signIn(`${ANA}&invited`);
-  const [other] = mavie.cookies[0].value.split(".");
+  const other = objectIn(mavie.cookies[0].value);
   const wrong = [
     // From before there was more than one owner.
     `${expiry}.${signature}`,
@@ -183,7 +184,7 @@ test("the Host whose data is erased begins anew", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 15:00`, { fuel: notes(1) });
   await mavie.ask("/api/debug/erase", {});
   await mavie.signIn();
-  expect(mavie.cookies[0].value.split(".")[0]).not.toBe(before.value.split(".")[0]);
+  expect(objectIn(mavie.cookies[0].value)).not.toBe(objectIn(before.value));
   expect((await mavie.state()).fuel).toEqual([]);
 });
 

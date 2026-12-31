@@ -149,7 +149,7 @@ At least 14 days without a **Check-in** or any use of the app, counted anew from
 _Avoid_: Silence, inactivity, churn
 
 **Vacation**:
-The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. On the day back, Mavie welcomes them, and everything starts anew. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
+The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. On the day back, Mavie greets them, and everything starts anew. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
 _Avoid_: Holiday, break, pause, away mode
 
 **Weekly Message**:

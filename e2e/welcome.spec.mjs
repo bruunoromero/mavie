@@ -1,5 +1,5 @@
 // What a new owner goes through before anything else.
-import { FRIDAY, TEXT_SIZES, expect, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, install, test } from "./mavie.mjs";
 
 const ABOUT = "Que bom que você chegou!";
 const DAYS = "Em que dias você costuma ficar em casa?";
@@ -12,11 +12,9 @@ const INVITATION = "Posso te chamar na hora certa?";
 
 test.beforeEach(async ({ mavie, context }) => {
   mavie.isNew = true;
+  await install(context);
   await context.addInitScript(() => {
-    // Installed, on a phone that was never asked.
-    const { matchMedia } = window;
-    window.matchMedia = (query) =>
-      query === "(display-mode: standalone)" && !window.isComputer ? { matches: true } : matchMedia.call(window, query);
+    // It was never asked.
     Object.defineProperty(Notification, "permission", { get: () => "default" });
   });
 });

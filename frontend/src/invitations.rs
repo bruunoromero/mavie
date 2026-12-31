@@ -8,8 +8,7 @@ use crate::{
         ActionPair, QuietAction, SettingsAction, SettingsFooter, SettingsGroup, SettingsNav,
         SettingsSection,
     },
-    confirmation::{Confirmation, ConfirmationButton},
-    fuel_editor::focus,
+    confirmation::DeleteConfirmation,
     i18n::*,
     no_screen::NoScreen,
     note_menu::write_to_clipboard,
@@ -76,12 +75,13 @@ impl Invitations {
                 None => fetch_invitations().await,
             };
             // Only the answer may have got lost. The list tells.
-            if action.is_some() && answer.is_err() {
+            let is_answered = answer.is_ok();
+            if action.is_some() && !is_answered {
                 answer = fetch_invitations().await;
             }
             self.show(answer);
             if let Some(action) = action {
-                self.settle(&action);
+                self.settle(&action, is_answered);
             }
             self.busy.set(false);
         });
@@ -93,7 +93,7 @@ impl Invitations {
             Ok(all) => {
                 let is_host = all.is_some();
                 self.all.set(all);
-                if !is_host && self.pages.current.get_untracked() == Page::Invitations {
+                if !is_host && untrack(|| self.pages.current()) == Page::Invitations {
                     self.pages.replace(Page::Settings);
                 }
             }
@@ -108,13 +108,18 @@ impl Invitations {
         }
     }
 
-    fn settle(self, action: &HostAction) {
+    /// `is_answered` is whether the backend took `action` for sure.
+    fn settle(self, action: &HostAction, is_answered: bool) {
         let is_done = self.all.with_untracked(|all| {
             let all = all.as_ref()?;
             Some(action.is_done_in(all))
         });
         match (is_done, action) {
             (Some(true), HostAction::Invite(_)) => self.typed.set(String::new()),
+            // The list leaves out only the Host, who needs no Invitation.
+            (Some(false), HostAction::Invite(_)) if is_answered => {
+                self.backend.problem.set(Some(Problem::InvitedThemselves));
+            }
             (Some(false), _) => self.backend.problem.set(Some(Problem::NotSaved)),
             _ => {}
         }
@@ -210,7 +215,7 @@ fn InviteForm(invitations: Invitations) -> impl IntoView {
         }
     });
     let is_usable = move || typed.with(|typed| address_to_invite(typed).is_some());
-    let cannot = Signal::derive(move || !is_usable() || invitations.busy.get());
+    let cannot = move || !is_usable() || invitations.busy.get();
     let label = t_string!(i18n, invitations.address);
     view! {
         <SettingsSection title=t_string!(i18n, invitations.invite_somebody)>
@@ -238,8 +243,11 @@ fn InviteForm(invitations: Invitations) -> impl IntoView {
                 <SettingsAction
                     label=t_string!(i18n, invitations.invite)
                     is_tinted=true
-                    disabled=cannot
                     on_tap=move |_| invitations.invite()
+                    {..}
+                    // Really disabled, it would lose the focus while it saves.
+                    aria-disabled=move || cannot().to_string()
+                    class=("aria-disabled:delay-0!", move || !is_usable())
                 />
             </SettingsGroup>
             <SettingsFooter text=t_string!(i18n, invitations.intro) />
@@ -256,6 +264,7 @@ fn Invited(invitation: Invitation, invitations: Invitations) -> impl IntoView {
         has_joined,
     } = invitation.clone();
     let copied = RwSignal::new(None::<bool>);
+    let copies = StoredValue::new(0);
     let status = move || match copied.get() {
         Some(true) => t_string!(i18n, invitations.copied),
         Some(false) => t_string!(i18n, invitations.not_copied),
@@ -285,7 +294,15 @@ fn Invited(invitation: Invitation, invitations: Invitations) -> impl IntoView {
                     None => false,
                 };
                 _ = copied.try_set(Some(is_copied));
-                set_timeout(move || _ = copied.try_set(None), SAID_FOR);
+                _ = copies.try_update_value(|copies| *copies += 1);
+                let this = copies.try_get_value();
+                let quiet = move || {
+                    // The words about a later copy have their own time.
+                    if copies.try_get_value() == this {
+                        _ = copied.try_set(None);
+                    }
+                };
+                set_timeout(quiet, SAID_FOR);
             });
         };
         view! {
@@ -319,24 +336,6 @@ fn TakeAccess(invitations: Invitations, end: Callback<()>) -> impl IntoView {
     let i18n = use_i18n();
     let source = NodeRef::<html::Button>::new();
     let asks = RwSignal::new(false);
-    Effect::new(move |_| {
-        if invitations.pages.current() != Page::Invitations {
-            asks.set(false);
-        }
-    });
-    let keep = move |()| {
-        asks.set(false);
-        if let Some(source) = source.get_untracked() {
-            focus(&source);
-        }
-    };
-    let take = move |_| {
-        // The question stays while something else is on its way, or the tap would get lost.
-        if !invitations.busy.get_untracked() {
-            asks.set(false);
-            end.run(());
-        }
-    };
     view! {
         <div class="-mx-2.5 text-destructive">
             <QuietAction
@@ -346,18 +345,14 @@ fn TakeAccess(invitations: Invitations, end: Callback<()>) -> impl IntoView {
                 node_ref=source
             />
         </div>
-        <Confirmation
-            open=asks
+        <DeleteConfirmation
+            asks
             source
             title=t_string!(i18n, invitations.take_access_question)
-            go_on_label=t_string!(i18n, conflict.leave)
-            on_go_on=keep
-        >
-            <ConfirmationButton
-                label=t_string!(i18n, invitations.take_access)
-                is_destructive=true
-                on_tap=take
-            />
-        </Confirmation>
+            keep_label=t_string!(i18n, conflict.leave)
+            delete_label=t_string!(i18n, invitations.take_access)
+            busy=invitations.busy
+            on_delete=end
+        />
     }
 }

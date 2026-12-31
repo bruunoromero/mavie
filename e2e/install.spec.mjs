@@ -1,5 +1,5 @@
 // What the link shows to whoever isn't signed in, on each kind of device.
-import { expect, test, TEXT_SIZES } from "./mavie.mjs";
+import { expect, install, test, TEXT_SIZES } from "./mavie.mjs";
 
 const APPLE = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const SAFARI = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${APPLE} Version/27.0 Mobile/15E148 Safari/604.1`;
@@ -24,12 +24,7 @@ test("only a computer, an iPad and the installed app offer the sign-in", async (
     { userAgent: SAFARI, isInstalled: true, signsIn: true },
   ]) {
     const context = await browser.newContext({ userAgent });
-    if (isInstalled)
-      await context.addInitScript(() => {
-        const { matchMedia } = window;
-        window.matchMedia = (query) =>
-          query === "(display-mode: standalone)" ? { matches: true } : matchMedia.call(window, query);
-      });
+    if (isInstalled) await install(context);
     const page = await context.newPage();
     await page.goto(baseURL);
     await expect(page.getByRole("heading", { name: "Oi, eu sou Mavie!" })).toBeVisible();

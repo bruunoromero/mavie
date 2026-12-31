@@ -40,7 +40,6 @@ mod settings;
 mod situation;
 mod skip;
 mod sky;
-mod stored_names;
 mod target_review;
 mod tiny_version;
 mod turns;
@@ -236,6 +235,9 @@ pub enum Event {
     /// The phone gave its subscription, which gets the pushes from now on. This happens
     /// each time the app opens or loads by itself, mostly with the same one.
     PhoneSaved(SubscriptionFingerprint),
+    /// The push service took a push for the phone. Unlike the others, each one counts, so it must
+    /// not be given twice.
+    PushTaken,
     /// The push service said that nothing sent to this subscription can arrive any more.
     PhoneGone(SubscriptionFingerprint),
     /// The owner deleted their account, or their access was taken away. The state that follows is
@@ -243,12 +245,19 @@ pub enum Event {
     AccountDeleted,
 }
 
+impl Event {
+    /// Whether the owner does something with the app.
+    fn is_use(&self) -> bool {
+        matches!(self, Self::Owner(_) | Self::AppOpened)
+    }
+}
+
 /// Everything Mavie remembers. Callers store it as they get it and never look inside.
 ///
 /// It outlives every version of this code, so what is stored must stay readable: a new field needs
 /// a default, and a name that changes needs a step that moves what is stored (`AGENTS.md`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default, remote = "Self")]
+#[serde(default)]
 pub struct State {
     welcome: Welcome,
     /// The first day of which everything is known that a Lapse goes by.
@@ -332,7 +341,7 @@ pub struct Outcome {
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     let before = usage::Before::of(&state, now, &event);
     let (pushes, next_wake) = apply(&mut state, now, event);
-    let usage = usage::take(&mut state, &pushes, before, now);
+    let usage = usage::take(&mut state, before, now);
     Outcome {
         state,
         pushes,
@@ -348,7 +357,7 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
     state.absences.remember_from(day_of(now));
-    let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
+    let is_use = event.is_use();
     if is_use {
         absence::note_use(state, now);
     }
@@ -356,7 +365,7 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
     comeback::remember(state, now);
-    let welcoming = vacation::situation_to_welcome(state, now);
+    let greeting = vacation::situation_that_greets(state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
             check_in(state, habit, now);
@@ -401,8 +410,8 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
         Event::Owner(Action::AnswerPlanProposal) => state.plan_proposal = PlanProposal::Over,
         Event::Owner(Action::Welcome(step)) => state.welcome.go_to(step),
         Event::Owner(Action::EndWelcome) => state.welcome.end(now),
-        // Counted above.
-        Event::AppOpened | Event::AccountDeleted => {}
+        // Counted above, or only in `usage.rs`.
+        Event::AppOpened | Event::PushTaken | Event::AccountDeleted => {}
         Event::AlarmFired if state.welcome.step().is_some() => {}
         Event::AlarmFired => {
             pushes.extend(morning_push::take_due(state, now));
@@ -443,7 +452,7 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
     nudges::plan(state, now);
     meal_push::plan(state, now);
     water_nudges::plan(state, now);
-    vacation::end_welcome(state, welcoming, now);
+    vacation::end_greeting(state, greeting, now);
     if is_use {
         proposal::make(state, now);
     }

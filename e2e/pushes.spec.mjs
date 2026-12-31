@@ -558,7 +558,7 @@ test.describe("a tapped push, whatever the open app does,", () => {
     expect(await other.evaluate(() => window.asked)).toBe(0);
   });
 
-  test("is taken while signed out, where the welcome stays", async ({ mavie, context }) => {
+  test("is taken while signed out, where the sign-in stays", async ({ mavie, context }) => {
     await context.route("**/api/**", (route) => route.fulfill({ status: 401 }));
     await mavie.open();
     await mavie.says("Oi, eu sou Mavie!");

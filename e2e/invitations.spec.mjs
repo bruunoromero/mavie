@@ -1,12 +1,11 @@
 // The Host's page: inviting people and taking their access away, which nobody else can.
-import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, test } from "./mavie.mjs";
+import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, objectIn, test } from "./mavie.mjs";
 
 const ANA = "ana@example.com";
 const waiting = (address) => ({ address, has_joined: false });
 const joined = (address) => ({ address, has_joined: true });
 const list = (mavie) => mavie.ask("/api/invitations");
 const change = (mavie, action) => mavie.ask("/api/invitations", action);
-const objectIn = ([{ value }]) => value.split(".")[0];
 
 test("only the Host may ask, and is told no more than addresses", async ({ mavie }) => {
   const host = mavie.cookies;
@@ -49,6 +48,13 @@ test("the Host invites somebody, and takes their access away", async ({ mavie })
   await expect(row).toContainText("Ainda não entrou");
   await mavie.tap("Copiar convite");
   await expect(row).toContainText("Pronto, copiei o convite.");
+  // The words about a second copy last as long as those about the first.
+  await page.clock.runFor(3000);
+  await mavie.tap("Copiar convite");
+  await page.clock.runFor(2500);
+  await expect(row).toContainText("Pronto, copiei o convite.");
+  await page.clock.runFor(5000);
+  await expect(row).toContainText("Ainda não entrou");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(mavie.url);
   expect(copied).toContain(ANA);
@@ -91,7 +97,22 @@ test("the Host invites somebody, and takes their access away", async ({ mavie })
   await expect(phone.locator("h1").first()).toHaveText(ERASED);
   expect((await mavie.login(`as=${ANA}`)).headers.get("location")).toBe("/?login=refused");
   await mavie.signIn(`as=${ANA}&invited`);
-  expect(objectIn(mavie.cookies)).not.toBe(objectIn(ana));
+  expect(objectIn(mavie.cookies[0].value)).not.toBe(objectIn(ana[0].value));
+});
+
+test("the Host's own address needs no Invitation, and the button keeps the focus", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 15:00`);
+  const page = await mavie.open("/invitations");
+  await mavie.main.getByRole("textbox", { name: "Endereço do Google" }).fill("HOST@example.com");
+  const invite = mavie.button("Convidar");
+  await invite.focus();
+  await page.keyboard.press("Enter");
+  await expect(mavie.main.getByRole("alert").filter({ hasText: "Esse endereço é o seu." })).toBeVisible();
+  await expect(invite).toBeFocused();
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    await mavie.fits();
+  }
 });
 
 test("whoever isn't the Host sees nothing of the Invitations", async ({ mavie }) => {

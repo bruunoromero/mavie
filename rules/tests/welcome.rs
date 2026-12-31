@@ -2,13 +2,9 @@
 
 use crate::common::*;
 use mavie_rules::{
-    Action, DayKind, Event, Message, MovementSlot, Setting, Situation, State,
-    SubscriptionFingerprint, Weekday, WelcomeStep,
+    Action, DayKind, Event, Message, MovementSlot, Setting, Situation, SubscriptionFingerprint,
+    Weekday, WelcomeStep,
 };
-
-fn new_owner() -> Mavie {
-    Mavie::stored(&serde_json::to_string(&State::of_new_owner()).unwrap())
-}
 
 const OPENED: Event = Event::AppOpened;
 

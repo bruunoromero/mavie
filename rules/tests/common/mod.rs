@@ -17,6 +17,11 @@ pub const SAO_PAULO: &str = "America/Sao_Paulo";
 /// Twelve hours ahead of it.
 pub const TOKYO: &str = "Asia/Tokyo";
 
+/// Somebody who just signed in for the first time.
+pub fn new_owner() -> Mavie {
+    Mavie::stored(&serde_json::to_string(&State::of_new_owner()).unwrap())
+}
+
 /// A day such as `2026-12-24`.
 pub fn day(day: &str) -> Date {
     day.parse().unwrap()

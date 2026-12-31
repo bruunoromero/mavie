@@ -84,7 +84,7 @@ test.describe("signing in", () => {
     google.close();
   });
 
-  const WELCOME = "Oi, eu sou Mavie!";
+  const SIGN_IN = "Oi, eu sou Mavie!";
   /** Which step this is, counted from the first of Mavie's. */
   const step = (page) => page.evaluate(() => navigation.currentEntry.index);
   const leave = async (page) => {
@@ -99,7 +99,7 @@ test.describe("signing in", () => {
     await page.addInitScript(() => {
       performance.getEntriesByType = (type) => window.real.getEntriesByType(type);
     });
-    await mavie.says(WELCOME);
+    await mavie.says(SIGN_IN);
     return page;
   };
   const isHomeAtFirstStep = async (mavie, page) => {
@@ -125,7 +125,7 @@ test.describe("signing in", () => {
     // The session ended.
     await context.clearCookies();
     await page.reload();
-    await mavie.says(WELCOME);
+    await mavie.says(SIGN_IN);
     await leave(page);
     await page.getByRole("link", { name: "Falhar" }).tap();
     await mavie.says("Não consegui concluir a entrada.");
@@ -157,7 +157,7 @@ test.describe("signing in", () => {
     await leave(page);
     await page.goBack();
     await page.goBack();
-    await mavie.says(WELCOME);
+    await mavie.says(SIGN_IN);
     await context.addCookies(mavie.cookies);
     await page.goto(mavie.url);
     await expect(mavie.button("Ajustes")).toBeVisible();
@@ -173,7 +173,7 @@ test.describe("signing in", () => {
     await page.locator("#fuel").fill(LINE);
     await context.clearCookies();
     await page.reload();
-    await mavie.says(WELCOME);
+    await mavie.says(SIGN_IN);
     await leave(page);
     await page.getByRole("link", { name: "Entrar" }).tap();
     await expect(page.locator("#fuel")).toHaveValue(LINE);

@@ -26,7 +26,7 @@ struct Vacation {
     #[serde(default)]
     ended: Option<DateTime>,
     /// Whether the owner did something on the day back that changed the situation. Whoever
-    /// then takes it back isn't welcomed again.
+    /// then takes it back isn't greeted again.
     #[serde(default)]
     welcomed: bool,
 }
@@ -137,21 +137,21 @@ pub(crate) fn ended_at(state: &State) -> Option<DateTime> {
     state.vacations.0.last()?.ended
 }
 
-/// Whether the owner is still to be welcomed on `today`.
-pub(crate) fn welcomes_on(state: &State, today: Date) -> bool {
+/// Whether the owner is still to be greeted on `today`.
+pub(crate) fn greets_on(state: &State, today: Date) -> bool {
     let last = state.vacations.0.last();
     last.is_some_and(|last| last.back == today && !last.welcomed)
 }
 
-/// The situation that welcomes the owner today, if there still is one. Whoever changes the state
-/// asks for it before, and hands it to [`end_welcome`] after.
-pub(crate) fn situation_to_welcome(state: &State, now: &Zoned) -> Option<Situation> {
-    welcomes_on(state, day_of(now)).then(|| screen(state, now).situation(now))
+/// The situation that greets the owner today, if there still is one. Whoever changes the state
+/// asks for it before, and hands it to [`end_greeting`] after.
+pub(crate) fn situation_that_greets(state: &State, now: &Zoned) -> Option<Situation> {
+    greets_on(state, day_of(now)).then(|| screen(state, now).situation(now))
 }
 
-/// The welcome is over once the situation is another one than `before`.
-pub(crate) fn end_welcome(state: &mut State, before: Option<Situation>, now: &Zoned) {
-    let after = situation_to_welcome(state, now);
+/// The greeting is over once the situation is another one than `before`.
+pub(crate) fn end_greeting(state: &mut State, before: Option<Situation>, now: &Zoned) {
+    let after = situation_that_greets(state, now);
     // Without one now, another Vacation has begun.
     let has_changed = before.zip(after).is_some_and(|(it, now)| it != now);
     if let Some(last) = state.vacations.0.last_mut().filter(|_| has_changed) {
@@ -162,12 +162,12 @@ pub(crate) fn end_welcome(state: &mut State, before: Option<Situation>, now: &Zo
 impl Screen {
     /// Whether Mavie says first of all that it is good to have the owner back from a Vacation, in
     /// place of the title that the situation has otherwise.
-    pub fn welcomes_back(&self, now: &Zoned) -> bool {
+    pub fn greets_back(&self, now: &Zoned) -> bool {
         let has_room = matches!(
             self.situation(now),
             Situation::Question | Situation::OfficeDay | Situation::HomeDay
         );
-        self.is_welcome && has_room
+        self.is_greeting_due && has_room
     }
 
     /// Whether today belongs to a Vacation, also while a check-in matters more.

@@ -12,7 +12,7 @@ const routine = (id, name, ...exercises) => ({
   exercises: exercises.map((exercise) => ({ exercise, amount: { repetitions: { sets: 3, repetitions: 10 } } })),
 });
 const sheet = (mavie) => mavie.page.locator("[data-sheet]");
-/** Without the tiny ones, of which one is there from the start. */
+/** Without the tiny ones. */
 const plan = async (mavie) =>
   (await mavie.screen()).routines.filter((it) => !it.is_tiny).map(({ name, exercises }) => [name, exercises.length]);
 const openPlan = async (mavie, state) => {

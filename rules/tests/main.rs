@@ -35,7 +35,6 @@ mod routines;
 mod settings;
 mod situation;
 mod sky;
-mod stored_before;
 mod tapped_pushes;
 mod target_review;
 mod time_to_move;

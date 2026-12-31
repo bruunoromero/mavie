@@ -2,7 +2,7 @@
 //! about (`docs/measuring.md`).
 
 use crate::{
-    Event, Push, Situation, State, WelcomeStep, by_day::ByDay, counted, day_of, screen, vacation,
+    Event, Situation, State, WelcomeStep, by_day::ByDay, counted, day_of, screen, vacation,
 };
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ pub enum UsageEvent {
     PushesAllowed,
     /// Once a day.
     AppOpened,
-    /// Mavie had a push for a phone that gets them. Nobody knows whether it arrived.
+    /// The push service took a push. Nobody knows whether it arrived.
     PushSent,
     AccountDeleted,
     /// A day counts now, by a Workout too. Once for each day.
@@ -74,6 +74,7 @@ pub(crate) struct Before {
     counted: BTreeSet<Date>,
     is_opening: bool,
     is_use: bool,
+    is_push_taken: bool,
     is_deletion: bool,
 }
 
@@ -84,19 +85,15 @@ impl Before {
             has_answered_meals: state.meals.on(day_of(now)).is_some(),
             counted: counted::days(state),
             is_opening: matches!(event, Event::AppOpened),
-            is_use: matches!(event, Event::Owner(_) | Event::AppOpened),
+            is_use: event.is_use(),
+            is_push_taken: matches!(event, Event::PushTaken),
             is_deletion: matches!(event, Event::AccountDeleted),
         }
     }
 }
 
-/// What is to be told after an event that led to this state and these pushes.
-pub(crate) fn take(
-    state: &mut State,
-    pushes: &[Push],
-    before: Before,
-    now: &Zoned,
-) -> Vec<UsageEvent> {
+/// What is to be told after an event that led to this state.
+pub(crate) fn take(state: &mut State, before: Before, now: &Zoned) -> Vec<UsageEvent> {
     let step = state.welcome.step();
     if !state.usage.joined && step == Some(WelcomeStep::About) {
         return Vec::new();
@@ -146,7 +143,7 @@ pub(crate) fn take(
             VacationStarted,
             once(begins_vacation && is_first(&mut usage.vacation, today)),
         ),
-        (PushSent, if has_phone { pushes.len() } else { 0 }),
+        (PushSent, once(before.is_push_taken)),
         (AccountDeleted, once(before.is_deletion)),
     ];
     if !state.settings.measures_use {

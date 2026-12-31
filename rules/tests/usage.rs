@@ -13,10 +13,6 @@ const PHONE: Event = Event::PhoneSaved(SubscriptionFingerprint(1));
 const CHECK_IN: Action = Action::CheckIn(Habit::Movement);
 const UNDO: Action = Action::UndoCheckIn(Habit::Movement);
 
-fn new_owner() -> Mavie {
-    Mavie::stored(&serde_json::to_string(&State::of_new_owner()).unwrap())
-}
-
 /// Somebody who joined on Thursday, 2026-12-24, and is through the welcome.
 fn owner() -> Mavie {
     let mut mavie = new_owner();
@@ -104,20 +100,20 @@ fn an_opening_is_told_once_a_day() {
 }
 
 #[test]
-fn only_a_push_that_a_phone_can_get_is_told_and_none_twice() {
-    let question = |mavie: &mut Mavie| {
-        let opened = mavie.event("2026-12-24 08:00", OPENED);
-        let wake = opened.next_wake.unwrap();
-        let wake = wake.to_zoned(mavie.zone().clone());
-        let first = mavie.event_at(&wake, Event::AlarmFired);
-        assert_eq!(first.pushes.len(), 1);
-        assert_eq!(mavie.event_at(&wake, Event::AlarmFired).usage, []);
-        first.usage
-    };
-    assert_eq!(question(&mut owner()), []);
-    let mut with_phone = owner();
-    with_phone.event("2026-12-24 07:30", PHONE);
-    assert_eq!(question(&mut with_phone), [PushSent]);
+fn a_push_is_told_once_the_push_service_took_it() {
+    let mut mavie = owner();
+    mavie.event("2026-12-24 07:30", PHONE);
+    let opened = mavie.event("2026-12-24 08:00", OPENED);
+    let wake = opened.next_wake.unwrap();
+    let wake = wake.to_zoned(mavie.zone().clone());
+    let due = mavie.event_at(&wake, Event::AlarmFired);
+    assert_eq!((due.pushes.len(), due.usage), (1, vec![]));
+    let taken = mavie.event_at(&wake, Event::PushTaken);
+    assert_eq!((taken.pushes.len(), taken.usage), (0, vec![PushSent]));
+    assert_eq!(taken.next_wake, due.next_wake);
+
+    mavie.owner("2026-12-24 12:00", measuring(false));
+    assert_eq!(mavie.event("2026-12-24 12:01", Event::PushTaken).usage, []);
 }
 
 #[test]

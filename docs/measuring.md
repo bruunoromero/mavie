@@ -10,7 +10,7 @@ An event is its name, the time that Cloudflare adds, and the owner's random ID. 
 - No address, name or ID of a Google account, no name of a Durable Object, no phone, time zone or place.
 - So `UsageEvent` (`rules/src/usage.rs`) is an enum without any payload, and must stay one.
 
-A new event must fit what the first screen of the Welcome and the settings say about it (`welcome.about_lead` and `settings.usage_intro`). If it doesn't, change those words in the same change. Owners who are through the Welcome never see them again there, so ask the owner of this repository first.
+A new event must fit what the first screen of the Welcome and the settings say about it (`welcome.about_lead` and `settings.usage_intro`). If it doesn't, change those words in the same change. Owners who are through the Welcome never see them again there, so ask the Host first.
 
 ## The random ID
 
@@ -24,7 +24,7 @@ A new event must fit what the first screen of the Welcome and the settings say a
 - The rules decide which events follow, as another part of what `handle` returns (`Outcome::usage`). The backend writes them once the state is saved. One that can't be written is lost and only logged ("Usage not measured"): it never fails a request or an alarm, and nothing tries again.
 - Nothing is told before the owner leaves the first screen of the Welcome, which says that this is measured. What happened before isn't told later either, but for pushes that the phone still allows.
 - The switch is a setting (`Settings::measures_use`), on by default. Off, it stops all events, that of a deleted account too. What happened meanwhile is still remembered in the state (`Usage`), so that none of it follows once the switch is on again.
-- What is told once must be remembered in the state, or follow from how it changed. Then a repeated request or alarm tells nothing. It must also change the state, because opening the app writes nothing otherwise (`opened` in `object.rs`).
+- What is told once must be remembered in the state, or follow from how it changed. Then a repeated request or alarm tells nothing. The one exception is `push_sent`: the backend gives `Event::PushTaken` once for each push, and a repeated alarm finds none to send. It must also change the state, because opening the app writes nothing otherwise (`opened` in `object.rs`).
 
 ## How to read them
 
@@ -34,7 +34,7 @@ A new event must fit what the first screen of the Welcome and the settings say a
 | `welcome_finished` | The Welcome is over | Once |
 | `pushes_allowed` | A phone gets pushes. Another phone, or allowing them again, tells nothing | Once |
 | `app_opened` | The app was opened, or come back to | Once a day |
-| `push_sent` | Mavie sent a push to a phone that gets them. Nobody knows whether it arrived: the push service may have refused it | Each push |
+| `push_sent` | The push service took a push for a phone. One that it refused, or that got no answer in time, tells nothing. Nobody knows whether it arrived | Each push |
 | `check_in` | A day counts now, by "Já me mexi" or a Workout | Once for each day that counts |
 | `bottle` | One more Bottle than there ever were that day | Each Bottle |
 | `meals_answered` | The Meal Question has an answer. Another answer tells nothing | Once a day |

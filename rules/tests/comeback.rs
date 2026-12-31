@@ -74,14 +74,14 @@ fn a_day_to_pass_over_is_no_clean_start_and_brings_no_welcome() {
         let at = format!("{today} 09:00");
 
         assert_eq!(mavie.situation(&at), Comeback, "{passed_over}");
-        assert!(!mavie.screen(&at).welcomes_back(&mavie.now(&at)));
+        assert!(!mavie.screen(&at).greets_back(&mavie.now(&at)));
     }
     // Nor where there is room for a welcome.
     let mut mavie = new();
     mavie.pass_over("2026-12-25");
     for at in ["2026-12-25 09:00", "2026-12-26 09:00"] {
         assert_eq!(mavie.situation(at), Question);
-        assert!(!mavie.screen(at).welcomes_back(&mavie.now(at)));
+        assert!(!mavie.screen(at).greets_back(&mavie.now(at)));
     }
 }
 

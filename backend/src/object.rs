@@ -239,23 +239,24 @@ impl Owner {
         let outcome = self.record(state, now, event).await?;
 
         for push in outcome.pushes {
-            let Err(reason) = send(&self.object.storage(), &push).await else {
-                continue;
-            };
-            match &reason {
+            let sent = send(&self.object.storage(), &push).await;
+            match &sent {
+                Ok(()) => {}
                 // Nothing is wrong, and most browser checks are such an owner.
-                NotSent::NoPhone => console_log!("Push not sent: {reason}"),
-                _ => console_error!("Push not sent: {reason}"),
+                Err(reason @ NotSent::NoPhone) => console_log!("Push not sent: {reason}"),
+                Err(reason) => console_error!("Push not sent: {reason}"),
             }
-            if let NotSent::Gone(subscription) = reason {
-                // Other requests may have changed the state while this waited, or erased it.
-                let Some(Stored { time_zone, state }) = self.load().await? else {
-                    break;
-                };
-                let now = self.now_in(&time_zone).await?;
-                self.record(state, &now, Event::PhoneGone(subscription))
-                    .await?;
-            }
+            let event = match sent {
+                Ok(()) => Event::PushTaken,
+                Err(NotSent::Gone(subscription)) => Event::PhoneGone(subscription),
+                Err(_) => continue,
+            };
+            // Other requests may have changed the state while this waited, or erased it.
+            let Some(Stored { time_zone, state }) = self.load().await? else {
+                break;
+            };
+            let now = self.now_in(&time_zone).await?;
+            self.record(state, &now, event).await?;
         }
         Ok(outcome.state)
     }

@@ -29,6 +29,17 @@ export const SKIP = "Hoje não tudo bem";
 /** What an owner is told whose data was erased, but not by themselves on this phone. */
 export const ERASED = "O que você guardou comigo foi apagado.";
 
+/** The name of the owner's object that a session leads to, such as `mavie.cookies[0].value`. */
+export const objectIn = (session) => session.split(".")[0];
+
+/** From then on, pages think that they are the app on the Home Screen, unless they set `window.isComputer`. */
+export const install = (context) =>
+  context.addInitScript(() => {
+    const { matchMedia } = window;
+    window.matchMedia = (query) =>
+      query === "(display-mode: standalone)" && !window.isComputer ? { matches: true } : matchMedia.call(window, query);
+  });
+
 /** What a Comeback suggests without a tiny Routine. */
 export const TINY = "10 minutos bastam. Do jeito que for mais fácil.";
 

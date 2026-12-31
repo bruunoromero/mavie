@@ -7,7 +7,5 @@ use jiff::Zoned;
 pub(crate) fn take_back(state: &mut State, now: &Zoned) {
     if state.answers.take_back_skip(day_of(now)) {
         state.skip_taken_back = Some(now.datetime());
-        // On the day that Milestone 12 came, today can be one (`stored_names.rs`).
-        state.passed_over.remove(&day_of(now));
     }
 }

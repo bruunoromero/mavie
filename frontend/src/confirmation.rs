@@ -2,6 +2,7 @@
 
 use crate::{
     fuel_editor::focus,
+    pages::Pages,
     sheet::{Elsewhere, keep_focus},
 };
 use leptos::{
@@ -139,5 +140,46 @@ pub fn ConfirmationButton(
         <button class=format!("{ANSWER} {color}") on:click=on_tap>
             {label}
         </button>
+    }
+}
+
+/// A [`Confirmation`] about deleting something in a page, with one answer that does. It goes with
+/// the page.
+#[component]
+pub fn DeleteConfirmation(
+    asks: RwSignal<bool>,
+    source: NodeRef<html::Button>,
+    title: &'static str,
+    /// Says that nothing changes.
+    keep_label: &'static str,
+    delete_label: &'static str,
+    /// While something else is on its way, the question stays, or the tap would get lost.
+    #[prop(optional, into)]
+    busy: Signal<bool>,
+    #[prop(into)] on_delete: Callback<()>,
+) -> impl IntoView {
+    let pages = expect_context::<Pages>();
+    let page = untrack(|| pages.current());
+    Effect::new(move |_| {
+        if pages.current() != page {
+            asks.set(false);
+        }
+    });
+    let keep = move |()| {
+        asks.set(false);
+        if let Some(source) = source.get_untracked() {
+            focus(&source);
+        }
+    };
+    let delete = move |_| {
+        if !busy.get_untracked() {
+            asks.set(false);
+            on_delete.run(());
+        }
+    };
+    view! {
+        <Confirmation open=asks source title go_on_label=keep_label on_go_on=keep>
+            <ConfirmationButton label=delete_label is_destructive=true on_tap=delete />
+        </Confirmation>
     }
 }

@@ -49,9 +49,6 @@ fn UsageSetting(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let saved = changes.saved(|settings| settings.measures_use);
     let on_toggle = move |_| {
-        if backend.busy.get_untracked() {
-            return;
-        }
         if let Some(measures) = saved.get_untracked() {
             changes.want(Setting::MeasuresUse(!measures));
         }

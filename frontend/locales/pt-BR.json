@@ -42,7 +42,7 @@
   },
   "welcome": {
     "about": "Que bom que você chegou!",
-    "about_lead": "Antes de começar: o que você me conta fica guardado na internet. Quem cuida deste app não vê nada disso por aqui, mas tecnicamente conseguiria chegar lá. Também anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim, mas nunca o que você escreve ou responde. Dá para desligar em Ajustes, em “Uso do app”.",
+    "about_lead": "Antes de começar: o que você me conta fica guardado na internet. Quem faz os convites é quem cuida deste app. Essa pessoa não vê nada disso por aqui, mas tecnicamente conseguiria chegar lá. Também anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim, mas nunca o que você escreve ou responde. Dá para desligar em Ajustes, em “Uso do app”.",
     "begin": "Vamos lá",
     "home_days": "Em que dias você costuma ficar em casa?",
     "home_days_lead": "É nesses dias que a gente se mexe.",
@@ -278,7 +278,7 @@
     "title": "Boas férias!",
     "lead": "Aproveita. A gente se vê dia {{ day }}.",
     "end": "Já voltei",
-    "welcome": "Que bom que você voltou!",
+    "greeting": "Que bom que você voltou!",
     "day": "{{ day }} de {{ month }}",
     "first": "1º",
     "months": {
@@ -492,6 +492,10 @@
     "copied": "Pronto, copiei o convite.",
     "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
     "message": "Oi, eu sou Mavie! Te convidaram para passar os dias comigo: a gente se mexe um pouquinho, bebe água e vai com calma. Abre este link no iPhone, e eu te mostro como entrar com a conta {{ address }}: {{ link }}",
+    "own": {
+      "title": "Esse endereço é o seu.",
+      "lead": "Você já tem acesso e não precisa de convite."
+    },
     "cancel": "Cancelar convite",
     "take_access": "Tirar o acesso",
     "take_access_question": "Tirar o acesso apaga para sempre tudo o que essa pessoa guardou aqui. Para voltar, ela vai precisar de outro convite."
