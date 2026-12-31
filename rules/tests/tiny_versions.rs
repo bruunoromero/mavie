@@ -3,19 +3,19 @@
 
 use crate::common;
 
-use common::{Mavie, finish, go_until, moving_at, set_day, start_with, write};
+use common::{Mavie, finish, go_until, set_day, start_with, write};
 use mavie_rules::{
-    Action::{CheckIn, DeleteRoutine, Set, UndoCheckIn, UndoWorkout},
+    Action::{CheckIn, DeleteRoutine, UndoCheckIn, UndoWorkout},
     Amount::{Minutes, Repetitions},
     DayKind::Home as HomeDay,
     Event::AppOpened,
-    Exercise::{self, LegPress, Plank, PushUp, Treadmill as OnTreadmill, Walk},
+    Exercise::{self, LegPress, Plank, PushUp, Treadmill, Walk},
     Habit::Movement,
     Message::{self, NudgeComeback},
-    MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, Setting, Situation,
-    Suggestion::{self, Anything},
-    TenMinutes, WorkoutId,
+    MovementPlace::{self, Gym, Home, Outside},
+    Routine, Situation,
+    Suggestion::{self, Anything, TenMinutes},
+    WorkoutId,
 };
 
 // The 24th is a Thursday, and nobody checks in from Friday the 25th on. So there is a Comeback on
@@ -44,10 +44,17 @@ fn tiny(id: u64, exercises: &[Exercise]) -> Routine {
     routine(id, true, exercises)
 }
 
-/// Mavie since the 24th, with only these Routines, for an owner who moves at these places.
-fn with(choice: &[MovementPlace], routines: &[Routine]) -> Mavie {
+fn tiny_at(place: MovementPlace, exercises: &[Exercise]) -> Routine {
+    Routine {
+        place,
+        ..tiny(1, exercises)
+    }
+}
+
+/// Mavie since the 24th, with only these Routines.
+fn with(routines: &[Routine]) -> Mavie {
     let mut mavie = Mavie::new();
-    mavie.choose_places("2026-12-24 09:00", choice);
+    mavie.event("2026-12-24 09:00", AppOpened);
     mavie.store("workout_plan", serde_json::to_value(routines).unwrap());
     mavie
 }
@@ -72,13 +79,13 @@ fn first(mavie: &Mavie, at: &str) -> String {
 #[test]
 fn a_comeback_begins_with_the_tiny_one_and_any_other_day_with_the_next() {
     let plan = [
-        tiny(1, &[OnTreadmill]),
+        tiny(1, &[Treadmill]),
         routine(2, false, &[LegPress]),
         tiny(3, &[LegPress]),
         routine(4, false, &[Plank]),
         routine(5, false, &[Plank]),
     ];
-    let mut mavie = with(&[Gym, Treadmill], &plan);
+    let mut mavie = with(&plan);
     mavie.owner("2026-12-24 10:00", start_with(1, &plan[1]));
     mavie.owner("2026-12-24 10:30", finish(1, "2026-12-24"));
 
@@ -102,11 +109,11 @@ fn a_comeback_begins_with_the_tiny_one_and_any_other_day_with_the_next() {
 #[test]
 fn a_tiny_one_leaves_the_turn_alone_and_counts_as_any_other_with_nothing_tracked() {
     let plan = [
-        tiny(1, &[OnTreadmill]),
+        tiny(1, &[Treadmill]),
         routine(2, false, &[LegPress]),
         routine(3, false, &[LegPress]),
     ];
-    let mut mavie = with(&[Treadmill], &plan);
+    let mut mavie = with(&plan);
     let next = |mavie: &Mavie| {
         let screen = mavie.screen("2026-12-29 13:00");
         screen.next_routine().unwrap().name.clone()
@@ -129,14 +136,13 @@ fn a_tiny_one_leaves_the_turn_alone_and_counts_as_any_other_with_nothing_tracked
 #[test]
 fn without_a_tiny_one_a_comeback_suggests_ten_minutes_and_the_next_stands_below() {
     let next = routine(2, false, &[LegPress]);
-    let mavie = with(&[Gym, Treadmill, Home], &[next]);
+    let mavie = with(&[next]);
     let screen = mavie.screen("2026-12-29 11:00");
-    let expected = Suggestion::TenMinutes(TenMinutes::EpisodeOrAtHome);
-    assert_eq!(screen.suggestion(), expected);
+    assert_eq!(screen.suggestion(), TenMinutes);
     assert_eq!(offered(&mavie, "2026-12-29 11:00").1, ["2"]);
 
     // On any other day without one that takes turns, there is nothing to name.
-    let none = with(&[Gym], &[tiny(1, &[LegPress])]);
+    let none = with(&[tiny(1, &[LegPress])]);
     let screen = none.screen("2026-12-25 11:00");
     assert_eq!(screen.suggestion(), Anything);
     assert_eq!(offered(&none, "2026-12-25 11:00").1, ["1"]);
@@ -145,53 +151,34 @@ fn without_a_tiny_one_a_comeback_suggests_ten_minutes_and_the_next_stands_below(
 // Which one it is
 
 #[test]
-fn only_one_whose_every_exercise_fits_a_ticked_place_is_suggested() {
-    let own = Exercise::Own("Dança".to_owned());
-    let nothing = "TenMinutes";
-    for (choice, exercises, expected) in [
-        (&[Treadmill][..], &[OnTreadmill][..], "1"),
-        // The gym has none, as far as Mavie knows.
-        (&[Gym, Home, Outside], &[OnTreadmill], nothing),
-        (&[Home], &[PushUp, Plank], "1"),
-        (&[Home], &[PushUp, LegPress], nothing),
-        // Each can have a place of its own.
-        (&[Home, Treadmill], &[PushUp, OnTreadmill], "1"),
-        (&[Home], &[PushUp, OnTreadmill], nothing),
-        (&[Outside], &[own, Walk], "1"),
-    ] {
-        let mavie = with(choice, &[tiny(1, exercises)]);
-        let first = first(&mavie, "2026-12-29 11:00");
-        assert!(first.starts_with(expected), "{first}: {exercises:?}");
-    }
-}
-
-#[test]
-fn several_take_turns_by_day_without_those_that_do_not_fit() {
+fn all_take_turns_by_day_whatever_their_place() {
     let plan = [
-        tiny(1, &[OnTreadmill]),
-        tiny(2, &[Walk]),
+        tiny_at(Gym, &[Treadmill]),
+        Routine {
+            place: Outside,
+            ..tiny(2, &[Walk])
+        },
         routine(3, false, &[Plank]),
-        tiny(4, &[LegPress]),
-        tiny(5, &[Plank]),
+        // Mavie leaves none out because of what is in it.
+        Routine {
+            place: Home,
+            ..tiny(4, &[LegPress])
+        },
     ];
-    let mut mavie = with(&[Gym, Treadmill], &plan);
+    let mut mavie = with(&plan);
     let mut seen = Vec::new();
     for day in COMEBACKS {
         // Each day of its own, whatever happens on the days between.
         mavie.event(&format!("{day} 11:00"), AppOpened);
         seen.push(first(&mavie, &format!("{day} 11:00")));
     }
-    assert_eq!(seen, ["1", "4", "5", "1", "4"]);
+    assert_eq!(seen, ["1", "2", "4", "1", "2"]);
 }
 
 #[test]
 fn it_stays_all_day_whatever_changes_in_the_plan() {
-    let plan = [
-        tiny(1, &[OnTreadmill]),
-        tiny(2, &[Plank]),
-        tiny(3, &[Plank]),
-    ];
-    let mut mavie = with(&[Gym, Treadmill], &plan);
+    let plan = [tiny(1, &[Treadmill]), tiny(2, &[Plank]), tiny(3, &[Plank])];
+    let mut mavie = with(&plan);
     mavie.event("2026-12-29 11:00", AppOpened);
     // On the second day, so that it isn't simply the first.
     for at in ["2027-01-01 05:00", "2027-01-01 11:00", "2027-01-02 03:59"] {
@@ -215,23 +202,9 @@ fn it_stays_all_day_whatever_changes_in_the_plan() {
 }
 
 #[test]
-fn a_place_switched_off_takes_its_routine_along_at_once() {
-    let mut mavie = moving_at(&[Treadmill, Home]);
-    let at = "2026-12-29 11:00";
-    assert_eq!(first(&mavie, at), "10 min de esteira");
-
-    let place = Treadmill;
-    let is_on = false;
-    mavie.owner(at, Set(Setting::MovementPlace { place, is_on }));
-
-    let expected = Suggestion::TenMinutes(TenMinutes::AtHome);
-    assert_eq!(mavie.screen(at).suggestion(), expected);
-}
-
-#[test]
 fn nothing_but_a_comeback_takes_a_turn() {
     let plan = [tiny(1, &[Plank]), tiny(2, &[Plank])];
-    let mut mavie = with(&[Gym], &plan);
+    let mut mavie = with(&plan);
     for at in ["2026-12-25 11:00", "2026-12-26 11:00", "2026-12-28 11:00"] {
         mavie.event(at, AppOpened);
     }
@@ -241,7 +214,7 @@ fn nothing_but_a_comeback_takes_a_turn() {
 #[test]
 fn the_vacation_and_the_day_back_begin_as_any_other_day() {
     let plan = [tiny(1, &[Plank]), routine(2, false, &[Plank])];
-    let mut mavie = with(&[Gym], &plan);
+    let mut mavie = with(&plan);
     mavie.owner("2026-12-29 11:00", go_until("2027-01-02"));
     for at in ["2026-12-29 11:00", "2027-01-01 11:00", "2027-01-02 11:00"] {
         assert_eq!(first(&mavie, at), "2", "{at}");
@@ -266,46 +239,57 @@ fn said(mavie: &mut Mavie, message: Message) -> Vec<u8> {
 
 #[test]
 fn a_push_of_a_comeback_names_only_what_the_suggestion_is() {
-    let all = &MovementPlace::ALL;
-    let mut thirty = tiny(1, &[OnTreadmill]);
+    let mut thirty = tiny(1, &[Treadmill]);
     thirty.exercises[0].amount = Minutes(30);
-    let mut sets = tiny(1, &[PushUp]);
+    let mut sets = tiny_at(Home, &[PushUp]);
     sets.exercises[0].amount = Repetitions {
         sets: 1,
         repetitions: 10,
     };
     let own = Exercise::Own("Natação".to_owned());
-    for (choice, routines, in_push, in_nudges) in [
+    for (routines, in_push, in_nudges) in [
         // 2 and 3 name the treadmill and an episode there, 1 an episode or ten minutes.
         (
-            &all[..],
-            vec![tiny(1, &[OnTreadmill])],
+            vec![tiny(1, &[Treadmill])],
             &[1, 2, 4][..],
             &[1, 3, 4, 5][..],
         ),
-        (all, vec![thirty], &[1, 2, 4], &[3, 4, 5]),
+        (vec![thirty], &[1, 2, 4], &[3, 4, 5]),
+        (vec![tiny(1, &[Treadmill, Plank])], &[1, 4], &[4, 5]),
         // 3 and 2 name ten minutes at home, 5 and 6 a walk.
-        (all, vec![sets], &[1, 4], &[4, 5]),
-        (all, vec![tiny(1, &[Walk])], &[1, 3, 4, 5], &[2, 4, 5, 6]),
-        (&[Home], vec![tiny(1, &[Walk])], &[1, 3, 4], &[2, 4, 5]),
-        (&[Outside], vec![tiny(1, &[Walk])], &[1, 4, 5], &[4, 5, 6]),
-        // Nobody knows where the owner does that.
-        (all, vec![tiny(1, &[own])], &[1, 4], &[4, 5]),
-        // The sentence names no more than two places.
-        (all, vec![], &[1, 2, 3, 4], &[1, 2, 3, 4, 5]),
-        (&[Gym], vec![], &[1, 4], &[4, 5]),
+        (
+            vec![tiny_at(Home, &[Treadmill])],
+            &[1, 2, 3, 4],
+            &[1, 2, 3, 4, 5],
+        ),
+        (vec![tiny_at(Home, &[Walk])], &[1, 3, 4], &[2, 4, 5]),
+        (vec![tiny_at(Home, &[own])], &[1, 4], &[4, 5]),
+        (vec![sets], &[1, 4], &[4, 5]),
+        (vec![tiny_at(Outside, &[Walk])], &[1, 4, 5], &[4, 5, 6]),
+        (vec![tiny_at(Outside, &[Walk, Plank])], &[1, 4], &[4, 5]),
+        (vec![tiny(1, &[Walk])], &[1, 4], &[4, 5]),
+        // The next one says nothing about a Comeback.
+        (
+            vec![Routine {
+                place: Home,
+                ..routine(1, false, &[Walk])
+            }],
+            &[1, 4],
+            &[4, 5],
+        ),
+        (vec![], &[1, 4], &[4, 5]),
     ] {
-        let mut mavie = with(choice, &routines);
+        let mut mavie = with(&routines);
         let mut for_nudges = mavie.clone();
-        let what = format!("{choice:?} {routines:?}");
-        assert_eq!(said(&mut mavie, Message::Comeback), in_push, "{what}");
-        assert_eq!(said(&mut for_nudges, NudgeComeback), in_nudges, "{what}");
+        assert_eq!(said(&mut mavie, Message::Comeback), in_push, "{routines:?}");
+        let nudges = said(&mut for_nudges, NudgeComeback);
+        assert_eq!(nudges, in_nudges, "{routines:?}");
     }
 }
 
 #[test]
 fn an_office_day_that_becomes_a_home_day_has_one_too() {
-    let mut mavie = with(&[Gym], &[tiny(1, &[Plank])]);
+    let mut mavie = with(&[tiny(1, &[Plank])]);
     let at = "2026-12-28 11:00";
     assert_eq!(first(&mavie, at), "Anything");
     mavie.owner(at, set_day("2026-12-28", HomeDay));

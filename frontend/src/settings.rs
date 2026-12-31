@@ -4,14 +4,12 @@ use crate::{
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
-    movement_places::MovementPlacesSetting,
     notifications::Notifications,
     notifications_view::NotificationsView,
     pages::Pages,
     setting_fields::Changes,
     times::TimesAndTargets,
     vacation::Vacation,
-    workout_plan::WorkoutPlanSetting,
 };
 use leptos::prelude::*;
 use mavie_rules::PushTrouble;
@@ -30,8 +28,6 @@ pub fn Settings(
             <HomeWeekdaysSetting backend changes />
             <Days backend changes />
             <Vacation backend changes />
-            <MovementPlacesSetting changes />
-            <WorkoutPlanSetting backend pages />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
         </div>

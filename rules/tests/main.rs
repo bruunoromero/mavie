@@ -21,7 +21,6 @@ mod meals;
 mod mood;
 mod morning_push;
 mod moved_times;
-mod movement_places;
 mod next_moment;
 mod note_of_day;
 mod nudge_notes;

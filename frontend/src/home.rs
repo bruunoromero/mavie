@@ -451,6 +451,12 @@ pub fn Home(
                         />
                         <IconButton
                             class="glass"
+                            icon=Icon::WorkoutPlan
+                            label=t_string!(i18n, workout_plan.title)
+                            on_tap=move |_| pages.open(Page::WorkoutPlan)
+                        />
+                        <IconButton
+                            class="glass"
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
                             on_tap=move |_| pages.open(Page::Settings)

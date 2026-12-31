@@ -150,11 +150,7 @@ impl Changes {
     pub fn is_unfinished(self) -> bool {
         let is_waiting = self.waiting.with(|waiting| !waiting.is_empty());
         // All of them, so that each is followed.
-        let has_conflict = self.conflict.with(|conflict| {
-            let clash = conflict.as_ref().map(|(_, conflict)| conflict.clash);
-            // Below a switch there is nothing to answer, and nothing was typed.
-            clash.is_some_and(|clash| clash != Clash::NoPlaceLeft)
-        });
+        let has_conflict = self.conflict.with(Option::is_some);
         self.is_typed.get() | self.is_day_open.get() | is_waiting | has_conflict
     }
 
@@ -306,7 +302,6 @@ pub fn FieldRow(
 fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
     let time = wanted.time().map(clock_time).unwrap_or_default();
     let words = match clash {
-        Clash::NoPlaceLeft => t_string!(i18n, conflict.no_place_left),
         Clash::OutOfRange => {
             let (least, most) = Settings::bottle_sizes().into_inner();
             return t_string!(i18n, conflict.out_of_range, least, most);
@@ -559,40 +554,6 @@ pub fn SwitchRow(
                     <span class=thumb />
                 </span>
             </button>
-        </div>
-    }
-}
-
-/// On or off, with one tap. If it can't be, it stays as it is, and there is nothing to answer.
-#[component]
-pub fn SwitchField(
-    label: &'static str,
-    changes: Changes,
-    saved: Memo<Option<bool>>,
-    setting: impl Fn(bool) -> Setting + Copy + Send + 'static,
-) -> impl IntoView {
-    let i18n = use_i18n();
-    // It doesn't flicker while the screen is loaded again.
-    let is_on = Memo::new(move |was: Option<&bool>| {
-        let was = was.copied().unwrap_or_default();
-        saved.get().unwrap_or(was)
-    });
-    let switch = move |_| {
-        if let Some(is_on) = saved.get_untracked() {
-            changes.want(setting(!is_on));
-        }
-    };
-    let conflict = changes.conflict_about(setting(false));
-    let explanation = move || {
-        let (wanted, Conflict { clash, .. }) = conflict.get()?;
-        Some(view! { <p class="px-inset pb-3.5 text-pretty">{reason(i18n, wanted, clash)}</p> })
-    };
-    // Each tap would take the focus from a button that is really disabled.
-    let disabled = Signal::derive(move || changes.backend.busy.get());
-    view! {
-        <div>
-            <SwitchRow label is_on disabled on_toggle=switch />
-            <div role="alert">{explanation}</div>
         </div>
     }
 }

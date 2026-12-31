@@ -3,20 +3,21 @@
 use crate::common;
 
 use common::{
-    Mavie, SAO_PAULO, TOKYO, all_choices, answer, day, discard, finish, go_until,
-    is_about_another_habit, moving_at, pick, set_day, start,
+    Mavie, SAO_PAULO, TOKYO, answer, day, discard, finish, go_until, is_about_another_habit, pick,
+    routine, set_day, start, start_with, write,
 };
 use mavie_rules::{
     Action::{self, CheckIn, Later, UndoWorkout},
     Answer::Skip,
     DayKind::Office,
     Event::AlarmFired,
+    Exercise,
     Habit::Movement,
     Message::{self, NudgeAfter, NudgeLast},
     Mood,
-    MovementPlace::{self, Gym, Outside, Treadmill},
+    MovementPlace::{self, Gym, Home, Outside},
     MovementSlot::{AfterWork, Lunch},
-    Outcome, Screen,
+    Outcome, Routine, RoutineChange, Screen,
     Situation::{self, GetUp, Moved, Night, OfficeDay, Question, Skipped, Vacation, Workout},
     WayToMeals, WorkoutId,
 };
@@ -469,16 +470,32 @@ fn a_new_day_tells_whether_one_of_the_day_before_was_finished() {
 // The picture
 
 #[test]
-fn the_picture_shows_the_first_place_that_fits() {
-    let shown =
-        |places: &[MovementPlace]| moving_at(places).screen("2026-12-25 09:00").workout_place();
-    use MovementPlace::Home;
-    for choice in all_choices() {
-        let place = match () {
-            () if choice.contains(&Gym) || choice.contains(&Treadmill) => Gym,
-            () if choice.contains(&Outside) => Outside,
-            () => Home,
+fn the_picture_shows_the_place_that_the_routine_had_when_it_began() {
+    let at = "2026-12-25 11:00";
+    let mut mavie = Mavie::new();
+    mavie.owner(at, start(1));
+    assert_eq!(mavie.screen(at).workout_place(), Gym);
+
+    for place in MovementPlace::ALL {
+        let mut mavie = Mavie::new();
+        let routine = Routine {
+            place,
+            ..routine(1, &[(Exercise::Plank, Exercise::Plank.amount())])
         };
-        assert_eq!(shown(&choice), place, "{choice:?}");
+        mavie.owner(at, write(routine.clone()));
+        mavie.owner(at, start_with(1, &routine));
+        assert_eq!(mavie.screen(at).workout_place(), place);
+
+        let moved = Routine {
+            place: if place == Home { Outside } else { Home },
+            ..routine.clone()
+        };
+        let before = Some(routine);
+        let after = moved.clone();
+        mavie.owner(at, Action::WriteRoutine(RoutineChange { before, after }));
+        assert_eq!(mavie.screen(at).routines.last(), Some(&moved));
+        assert_eq!(mavie.screen(at).workout_place(), place);
+        mavie.owner(at, Action::DeleteRoutine(moved));
+        assert_eq!(mavie.screen(at).workout_place(), place);
     }
 }

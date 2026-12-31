@@ -10,6 +10,7 @@ use crate::{
     exercises::{amount_words, exercise_name, part_name},
     fuel_editor::{focus, focus_unless_typing},
     i18n::*,
+    movement_place::PlaceControl,
     page_gestures::PageGestures,
     pages::{Pages, leave_field},
     reorder::ExerciseOrder,
@@ -254,6 +255,14 @@ pub fn RoutinePage(open_routine: OpenRoutine, picking: Picking) -> impl IntoView
             ..routine.clone()
         });
     };
+    let place =
+        Memo::new(move |_| routine.with(|it| it.as_ref().map(|it| it.place).unwrap_or_default()));
+    let choose_place = move |place| {
+        open_routine.change(|routine| Routine {
+            place,
+            ..routine.clone()
+        });
+    };
     let content = move || {
         if open_routine.is_editing.get() {
             view! { <EditedRoutine open_routine routine /> }.into_any()
@@ -268,6 +277,9 @@ pub fn RoutinePage(open_routine: OpenRoutine, picking: Picking) -> impl IntoView
                             on_tap=add
                         />
                     </SettingsGroup>
+                </SettingsSection>
+                <SettingsSection title=t_string!(i18n, movement_place.title)>
+                    <PlaceControl place on_choose=choose_place />
                 </SettingsSection>
                 <div class="mt-4 grid gap-2">
                     <SettingsGroup>

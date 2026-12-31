@@ -2,16 +2,18 @@
 
 use crate::common;
 
-use common::{Mavie, all_choices, pick, with_notes};
+use common::{Mavie, pick, with_notes};
 use mavie_rules::{
     Action::{CheckIn, DeleteFuel, Later},
+    Amount::Minutes,
     Event::{AlarmFired, AppOpened},
+    Exercise::{self, Plank, Treadmill, Walk},
     FuelId,
     Habit::Movement,
     Message::{self, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast},
-    MovementPlace::{self, Gym, Home, Outside, Treadmill},
+    MovementPlace::{self, Gym, Home, Outside},
     MovementSlot::Lunch,
-    Push,
+    Push, Routine,
 };
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -51,7 +53,8 @@ fn each_message_says_all_it_can_before_it_repeats_itself() {
 
     assert_eq!(wordings(&sent, NudgeFirst), [1, 2, 3, 4, 5, 1, 2]);
     assert_eq!(wordings(&sent, NudgeBefore), [1, 2, 3, 4, 5, 6, 1]);
-    assert_eq!(wordings(&sent, NudgeAfter), [1, 2, 3, 4, 5, 6, 7]);
+    // The fourth names the gym, and there is no next Routine.
+    assert_eq!(wordings(&sent, NudgeAfter), [1, 2, 3, 5, 6, 7, 1]);
     assert_eq!(wordings(&sent, Meals), [1, 2, 3, 4, 1, 2, 3]);
 }
 
@@ -208,20 +211,42 @@ fn no_two_wordings_of_a_message_are_the_same() {
     }
 }
 
-/// What names a place, or what is done there, and the places of which one must then be ticked.
-const NAMES_A_PLACE: [(&str, &[MovementPlace]); 11] = [
-    ("academia", &[Gym]),
-    ("aparelho", &[Gym]),
-    ("esteira", &[Treadmill]),
-    ("episódio", &[Treadmill]),
-    ("em casa", &[Home]),
-    ("aqui mesmo", &[Home]),
-    ("na rua", &[Outside]),
-    ("lá fora", &[Outside]),
-    ("quarteirão", &[Outside]),
-    ("sair e andar", &[Outside]),
-    ("a porta e andar", &[Outside]),
+/// What names a place, or what is done there, and what a Routine must be then.
+const NAMES_A_PLACE: [(&str, Fits); 12] = [
+    ("academia", |it| it.place == Gym),
+    ("aparelho", |it| it.place == Gym),
+    ("esteira", |it| is_only(it, &Treadmill)),
+    ("episódio", |it| is_only(it, &Treadmill)),
+    ("em casa", |it| it.place == Home),
+    ("nem precisa sair", |it| it.place == Home),
+    ("aqui mesmo", |it| it.place == Home),
+    ("na rua", is_walk),
+    ("lá fora", is_walk),
+    ("quarteirão", is_walk),
+    ("sair e andar", is_walk),
+    ("a porta e andar", is_walk),
 ];
+type Fits = fn(&Routine) -> bool;
+
+fn is_only(routine: &Routine, exercise: &Exercise) -> bool {
+    routine.exercises.iter().all(|it| it.exercise == *exercise)
+}
+
+fn is_walk(routine: &Routine) -> bool {
+    routine.place == Outside && is_only(routine, &Walk)
+}
+
+/// Ten minutes or some sets of each.
+fn routine(place: MovementPlace, exercises: &[Exercise]) -> Routine {
+    let exercises: Vec<_> = exercises
+        .iter()
+        .map(|it| (it.clone(), it.amount()))
+        .collect();
+    Routine {
+        place,
+        ..common::routine(1, &exercises)
+    }
+}
 
 /// Whether a message has titles of its own above a note.
 fn has_own(message: Message) -> bool {
@@ -230,32 +255,39 @@ fn has_own(message: Message) -> bool {
     first.get("title_with_note").is_some()
 }
 
-/// Which wordings of a message name no place but these, whether or not a note is below them.
-fn that_fit(message: Message, choice: &[MovementPlace]) -> Vec<u8> {
+/// Which wordings of a message name nothing that this Routine isn't, whether or not a note is below
+/// them.
+fn that_fit(message: Message, about: Option<&Routine>) -> Vec<u8> {
     let name = serde_json::to_value(message).unwrap();
     let words = &locale()[name.as_str().unwrap()];
-    // Those of a Comeback only name what it suggests, which is the first tiny Routine if it fits.
-    let is_on_treadmill = has_own(message) && choice.contains(&Treadmill);
-    let choice = if is_on_treadmill {
-        &[Treadmill]
-    } else {
-        choice
-    };
+    // Those of a Comeback that say ten minutes, or an episode in place of them.
+    let is_ten =
+        about.is_some_and(|it| it.exercises.len() == 1 && it.exercises[0].amount == Minutes(10));
     let fits = |number: &u8| {
         let words = words[&format!("wording_{number}")].to_string();
         let words = words.to_lowercase();
+        let says_ten =
+            has_own(message) && (words.contains("dez minutos") || words.contains("10 minutos"));
         let mut named = NAMES_A_PLACE.iter().filter(|(it, _)| words.contains(it));
-        named.all(|(_, places)| places.iter().any(|place| choice.contains(place)))
+        named.all(|(_, fits)| about.is_some_and(fits)) && (is_ten || !says_ten)
     };
     let count = u8::try_from(words.as_object().unwrap().len()).unwrap();
     (1..=count).filter(fits).collect()
 }
 
-/// What goes out by itself in weeks at these places, with a note or without any, each life by
-/// itself: in time, in a Lapse, with a Later each day, and until an Absence.
-fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
+/// What goes out by itself in weeks with this Routine, which is the next one and, as a tiny one,
+/// that of each Comeback. With a note or without any, each life by itself: in time, in a Lapse,
+/// with a Later each day, and until an Absence.
+fn sent_about(about: Option<&Routine>, notes: &[&str]) -> [Vec<Push>; 4] {
     let mut mavie = with_notes(notes);
-    mavie.choose_places("2026-12-24 09:00", choice);
+    let routines = about.into_iter().flat_map(|next| {
+        let mut tiny = next.clone();
+        tiny.id.0 += 1;
+        tiny.is_tiny = true;
+        [next.clone(), tiny]
+    });
+    let routines: Vec<_> = routines.collect();
+    mavie.store("workout_plan", serde_json::to_value(routines).unwrap());
     let mut lapsed = mavie.clone();
     let mut called = mavie.clone();
     let mut absent = mavie.clone();
@@ -296,7 +328,7 @@ fn sent_at(choice: &[MovementPlace], notes: &[&str]) -> [Vec<Push>; 4] {
 }
 
 #[test]
-fn only_words_about_places_that_are_ticked_take_turns() {
+fn only_words_that_fit_the_routine_of_the_push_take_turns() {
     let locale = locale();
     let messages: Vec<Message> = locale
         .as_object()
@@ -306,7 +338,12 @@ fn only_words_about_places_that_are_ticked_take_turns() {
         .filter(|name| !["with_note", "unknown"].contains(&name.as_str()))
         .map(|name| serde_json::from_value(name.as_str().into()).unwrap())
         .collect();
-    let choices = all_choices();
+    let mut choices = vec![None];
+    for place in MovementPlace::ALL {
+        for exercises in [&[Walk][..], &[Treadmill], &[Walk, Treadmill], &[Plank]] {
+            choices.push(Some(routine(place, exercises)));
+        }
+    }
     let threads = std::thread::available_parallelism().map_or(1, |it| it.get());
     let chunk = choices.len().div_ceil(threads);
     std::thread::scope(|scope| {
@@ -314,12 +351,13 @@ fn only_words_about_places_that_are_ticked_take_turns() {
             let messages = &messages;
             scope.spawn(move || {
                 for choice in slice {
+                    let choice = choice.as_ref();
                     for notes in [&[][..], &["Subir a serra"]] {
-                        let lives = sent_at(choice, notes);
+                        let lives = sent_about(choice, notes);
                         for message in messages {
                             let message = *message;
                             let fitting = that_fit(message, choice);
-                            assert!(!fitting.is_empty(), "{message:?} at {choice:?}");
+                            assert!(fitting.len() > 1, "{message:?} about {choice:?}");
                             let mut most = 0;
                             for sent in &lives {
                                 // Above a note, the others share words that name none.
@@ -330,7 +368,7 @@ fn only_words_about_places_that_are_ticked_take_turns() {
                                 let said = wordings(&own, message);
                                 let in_turn = fitting.iter().copied().cycle().take(said.len());
                                 let in_turn: Vec<_> = in_turn.collect();
-                                assert_eq!(said, in_turn, "{message:?} at {choice:?}");
+                                assert_eq!(said, in_turn, "{message:?} about {choice:?}");
                                 most = most.max(said.len());
                             }
                             // A note takes the place of some.
@@ -357,31 +395,53 @@ fn the_words_that_messages_share_and_those_of_a_test_name_no_place() {
 }
 
 #[test]
-fn a_place_ticked_or_not_later_leaves_out_only_its_own_words() {
+fn another_place_later_leaves_out_only_its_own_words() {
     let mut mavie = Mavie::new();
-    let mut said_on = |day: &str, choice: &[MovementPlace]| {
-        mavie.choose_places(&format!("{day} 08:00"), choice);
+    let mut said_on = |day: &str, place| {
+        let routines = serde_json::to_value([routine(place, &[Walk])]).unwrap();
+        mavie.store("workout_plan", routines);
         wordings(&sent(&mut mavie, &[day]), NudgeAfter)
     };
-    let by_default = [Gym, Treadmill, Home];
-    let outside = [Outside];
     let said: Vec<_> = [
-        ("2026-12-25", &by_default[..]),
-        ("2026-12-26", &by_default),
-        ("2026-12-27", &by_default),
+        ("2026-12-25", Gym),
+        ("2026-12-26", Gym),
+        ("2026-12-27", Gym),
         // The fourth names the gym.
-        ("2026-12-29", &outside),
-        ("2027-01-01", &by_default),
-        ("2027-01-02", &by_default),
-        // The eighth names the street, and is not there for the others.
-        ("2027-01-03", &outside),
-        ("2027-01-05", &by_default),
-        ("2027-01-08", &by_default),
-        ("2027-01-09", &by_default),
-        ("2027-01-10", &by_default),
+        ("2026-12-29", Outside),
+        ("2027-01-01", Gym),
+        ("2027-01-02", Gym),
+        // The eighth is a walk, and the ninth is about home.
+        ("2027-01-03", Outside),
+        ("2027-01-05", Home),
+        ("2027-01-08", Home),
+        ("2027-01-09", Gym),
+        ("2027-01-10", Gym),
+        ("2027-01-12", Gym),
     ]
     .into_iter()
-    .flat_map(|(day, choice)| said_on(day, choice))
+    .flat_map(|(day, place)| said_on(day, place))
     .collect();
-    assert_eq!(said, [1, 2, 3, 5, 6, 7, 8, 1, 2, 3, 4]);
+    assert_eq!(said, [1, 2, 3, 5, 6, 7, 8, 9, 1, 2, 3, 4]);
+}
+
+#[test]
+fn a_nudge_goes_by_the_routine_whose_turn_it_is() {
+    let mut mavie = Mavie::new();
+    let mut home = routine(Home, &[Plank]);
+    home.id.0 = 2;
+    let gym = routine(Gym, &[Plank]);
+    let plan = serde_json::to_value([&gym, &home]).unwrap();
+    mavie.store("workout_plan", plan);
+    let last = serde_json::json!({ "own": { "nudge_after": 3 } });
+    mavie.store("wordings", last);
+    let mut after = mavie.clone();
+    assert_eq!(wordings(&sent(&mut mavie, &DAYS[..1]), NudgeAfter), [4]);
+
+    after.owner("2026-12-24 09:00", common::start_with(1, &gym));
+    after.owner("2026-12-24 10:00", common::finish(1, "2026-12-24"));
+    after.store(
+        "wordings",
+        serde_json::json!({ "own": { "nudge_after": 7 } }),
+    );
+    assert_eq!(wordings(&sent(&mut after, &DAYS[..1]), NudgeAfter), [9]);
 }

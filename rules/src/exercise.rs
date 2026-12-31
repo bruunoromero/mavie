@@ -181,15 +181,13 @@ impl Exercise {
         )
     }
 
-    /// The treadmill is a place of its own, also where it stands in a gym. Mavie doesn't know
-    /// where the owner does one of their own, so it fits every place.
+    /// Mavie doesn't know where the owner does one of their own, so it fits every place.
     pub fn is_possible_at(&self, place: MovementPlace) -> bool {
         if matches!(self, Self::Own(_)) {
             return true;
         }
         match place {
-            MovementPlace::Gym => !matches!(self, Self::Treadmill | Self::Walk),
-            MovementPlace::Treadmill => *self == Self::Treadmill,
+            MovementPlace::Gym => *self != Self::Walk,
             MovementPlace::Home => {
                 self.is_bodyweight()
                     || matches!(
@@ -201,10 +199,14 @@ impl Exercise {
                             | Self::AlternatingCurl
                             | Self::HammerCurl
                             | Self::OverheadTricepsExtension
+                            | Self::Treadmill
+                            | Self::Bicycle
                             | Self::Walk
                     )
             }
-            MovementPlace::Outside => matches!(self, Self::Bicycle | Self::Walk),
+            MovementPlace::Outside => {
+                self.is_bodyweight() || matches!(self, Self::Bicycle | Self::Walk)
+            }
         }
     }
 }

@@ -73,7 +73,7 @@ use meals::Meals;
 pub use meals::{MealAnswer, MealView, WayToMeals};
 use morning_push::MorningPush;
 use moved_slot::SetAside;
-pub use movement_place::{MovementPlace, MovementPlaces};
+pub use movement_place::MovementPlace;
 use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
 use nudges::Nudges;
@@ -95,7 +95,6 @@ pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
 use tiny_version::LastTiny;
-pub use tiny_version::TenMinutes;
 use vacation::Vacations;
 pub use water::BottleResponse;
 use water::Bottles;
@@ -375,10 +374,9 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
             // After those for Movement, which both stay away from.
             pushes.extend(water_nudges::take_due(&mut state, now));
             pushes.extend(meal_push::take_due(&mut state, now));
-            let tiny = tiny_version::Named::on(&state, day_of(now));
             for push in &mut pushes {
-                let places = state.settings.movement_places;
-                state.wordings.take_next(push, places, tiny);
+                let about = wordings::about(&state, push.message, day_of(now));
+                state.wordings.take_next(push, about.as_ref());
             }
         }
         Event::PhoneSaved(subscription) => {

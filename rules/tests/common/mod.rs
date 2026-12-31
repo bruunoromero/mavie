@@ -58,6 +58,7 @@ pub fn routine(id: u64, exercises: &[(Exercise, Amount)]) -> Routine {
         name: id.to_string(),
         exercises: exercises.collect(),
         is_tiny: false,
+        place: MovementPlace::Gym,
     }
 }
 
@@ -113,23 +114,6 @@ pub fn clock(at: &str) -> Time {
 pub fn move_slot(slot: MovementSlot, at: &str) -> Action {
     let at = clock(at);
     Action::Set(Setting::SlotTime { slot, at })
-}
-
-/// Every choice of places that the owner can make: each has at least one.
-pub fn all_choices() -> Vec<Vec<MovementPlace>> {
-    let choice = |bits: u32| {
-        let places = (0..).zip(MovementPlace::ALL);
-        let ticked = places.filter(|(place, _)| bits & (1 << place) != 0);
-        ticked.map(|(_, place)| place).collect()
-    };
-    (1..16).map(choice).collect()
-}
-
-/// Mavie after the owner made that choice on 2026-12-25 at 09:00.
-pub fn moving_at(choice: &[MovementPlace]) -> Mavie {
-    let mut mavie = Mavie::new();
-    mavie.choose_places("2026-12-25 09:00", choice);
-    mavie
 }
 
 /// Whether it is about another habit than Movement. Tests about Movement leave those out.
@@ -227,25 +211,6 @@ impl Mavie {
     /// The owner does something at a local time such as `2026-12-24 11:00`.
     pub fn owner(&mut self, local_time: &str, action: Action) -> Outcome {
         self.event(local_time, Event::Owner(action))
-    }
-
-    /// The owner ticks these places and no others, which sends nothing.
-    pub fn choose_places(&mut self, local_time: &str, choice: &[MovementPlace]) -> Outcome {
-        // The first ones to go must not be the last ones.
-        let mut places = MovementPlace::ALL;
-        places.sort_by_key(|place| !choice.contains(place));
-        let mut last = None;
-        for place in places {
-            let is_on = choice.contains(&place);
-            let set = Action::Set(Setting::MovementPlace { place, is_on });
-            let outcome = self.owner(local_time, set);
-            assert_eq!(outcome.pushes, []);
-            last = Some(outcome);
-        }
-        let ticked = self.screen(local_time).settings.movement_places;
-        let is_right = |place: MovementPlace| ticked.has(place) == choice.contains(&place);
-        assert!(MovementPlace::ALL.into_iter().all(is_right));
-        last.unwrap()
     }
 
     pub fn event(&mut self, local_time: &str, event: Event) -> Outcome {

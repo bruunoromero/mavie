@@ -1,8 +1,7 @@
 //! What the owner can set, which of it goes together, and what follows from a change.
 
 use crate::{
-    DayKind, HomeWeekdays, MovementPlace, MovementPlaces, MovementSlot, Screen, State, WaterTime,
-    Weekday,
+    DayKind, HomeWeekdays, MovementSlot, Screen, State, WaterTime, Weekday,
     clock::{MINUTES_OF_DAY, Silence, minutes_into_day},
     days, giving_way, later, meal_push, moved_slot, nudges, water_nudges,
 };
@@ -114,7 +113,6 @@ pub struct Settings {
     pub first_nudge: u8,
     /// Those from today on. What they were before is kept apart ([`State::home_weekdays_before`]).
     pub home_weekdays: HomeWeekdays,
-    pub movement_places: MovementPlaces,
     /// `None` until the owner sets it, also to what it is without that.
     movement_target: Option<u8>,
     pub water_target: u8,
@@ -134,7 +132,6 @@ impl Default for Settings {
             slot_times: SlotTimes::default(),
             first_nudge: 15,
             home_weekdays: HomeWeekdays::default(),
-            movement_places: MovementPlaces::default(),
             movement_target: None,
             water_target: 2,
             bottle_ml: 890,
@@ -162,11 +159,6 @@ pub enum Setting {
     Weekday {
         weekday: Weekday,
         kind: DayKind,
-    },
-    /// Whether the owner moves there.
-    MovementPlace {
-        place: MovementPlace,
-        is_on: bool,
     },
     /// Days a week.
     MovementTarget(u8),
@@ -200,7 +192,6 @@ impl Setting {
             | Self::SilentUntil(at) => Some(at),
             Self::FirstNudge(_)
             | Self::Weekday { .. }
-            | Self::MovementPlace { .. }
             | Self::MovementTarget(_)
             | Self::WaterTarget(_)
             | Self::BottleMl(_)
@@ -216,9 +207,6 @@ impl Setting {
             (Self::Weekday { weekday, .. }, Self::Weekday { weekday: other, .. }) => {
                 weekday == other
             }
-            (Self::MovementPlace { place, .. }, Self::MovementPlace { place: other, .. }) => {
-                place == other
-            }
             _ => discriminant(&self) == discriminant(&other),
         }
     }
@@ -229,8 +217,6 @@ impl Setting {
 pub enum Clash {
     /// There is no such value.
     OutOfRange,
-    /// The owner would have nowhere to move.
-    NoPlaceLeft,
     /// Mavie is still silent at that time.
     StillSilent,
     /// Mavie is silent again by then.
@@ -329,7 +315,6 @@ impl Settings {
             Setting::SlotTime { slot, at } => *new.slot_times.of_mut(slot) = minute(at),
             Setting::FirstNudge(before) => new.first_nudge = before,
             Setting::Weekday { weekday, kind } => new.home_weekdays.set(weekday, kind),
-            Setting::MovementPlace { place, is_on } => new.movement_places.set(place, is_on),
             Setting::MovementTarget(days) => new.movement_target = Some(days),
             Setting::WaterTarget(bottles) => new.water_target = bottles,
             Setting::BottleMl(ml) => new.bottle_ml = ml,
@@ -351,9 +336,6 @@ impl Settings {
             && BOTTLE_SIZES.contains(&self.bottle_ml);
         if !is_in_range {
             return Some(Clash::OutOfRange);
-        }
-        if !self.movement_places.has_any() {
-            return Some(Clash::NoPlaceLeft);
         }
         let (until, from) = self.silence.around_day();
         if until < minutes_into_day(SILENT_AT_LEAST_UNTIL) || from <= until {
@@ -427,9 +409,7 @@ fn nearest(wanted: Setting) -> Box<dyn Iterator<Item = Setting>> {
         Setting::MovementTarget(it) => numbers(MOVEMENT_TARGETS, it, Setting::MovementTarget),
         Setting::WaterTarget(it) => numbers(WATER_TARGETS, it, Setting::WaterTarget),
         Setting::BottleMl(it) => numbers(BOTTLE_SIZES, it, Setting::BottleMl),
-        Setting::Weekday { .. } | Setting::MovementPlace { .. } | Setting::NoteInEveryNudge(_) => {
-            Box::new(std::iter::empty())
-        }
+        Setting::Weekday { .. } | Setting::NoteInEveryNudge(_) => Box::new(std::iter::empty()),
     }
 }
 

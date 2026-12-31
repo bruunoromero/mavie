@@ -58,23 +58,25 @@ const LAPSE_DAYS: i32 = 3;
 const MOST_AT_ONCE: usize = 5;
 /// The words of all pushes.
 const LOCALE: &str = include_str!("../../frontend/locales/pt-BR.json");
-/// Where the owner can move.
-const PLACES: [&str; 4] = ["gym", "treadmill", "home", "outside"];
-/// What in the words of a push names a place or what is done there, and the places of which one
-/// must be ticked then.
-const NAMES_A_PLACE: [(&str, &[&str]); 11] = [
-    ("academia", &["gym"]),
-    ("aparelho", &["gym"]),
-    ("esteira", &["treadmill"]),
-    ("episódio", &["treadmill"]),
-    ("em casa", &["home"]),
-    ("aqui mesmo", &["home"]),
-    ("na rua", &["outside"]),
-    ("lá fora", &["outside"]),
-    ("quarteirão", &["outside"]),
-    ("sair e andar", &["outside"]),
-    ("a porta e andar", &["outside"]),
+/// Where a Routine can be done.
+const PLACES: [&str; 3] = ["gym", "home", "outside"];
+/// What in the words of a push names a place or what is done there, and what the Routine that the
+/// push is about must be then.
+const NAMES_A_PLACE: [(&str, Fits); 12] = [
+    ("academia", |it| it["place"] == "gym"),
+    ("aparelho", |it| it["place"] == "gym"),
+    ("esteira", |it| is_only(it, "treadmill")),
+    ("episódio", |it| is_only(it, "treadmill")),
+    ("em casa", |it| it["place"] == "home"),
+    ("nem precisa sair", |it| it["place"] == "home"),
+    ("aqui mesmo", |it| it["place"] == "home"),
+    ("na rua", is_walk),
+    ("lá fora", is_walk),
+    ("quarteirão", is_walk),
+    ("sair e andar", is_walk),
+    ("a porta e andar", is_walk),
 ];
+type Fits = fn(&Value) -> bool;
 /// The settings that are times, which owners can put back.
 const TIMES: [&str; 6] = [
     "slot_time",
@@ -94,24 +96,34 @@ const EXAMPLES: usize = 2;
 /// How much of what happened before a problem is shown.
 const HISTORY: usize = 16;
 
-/// The places that are ticked on a screen.
-fn places(screen: &Value) -> Vec<&'static str> {
-    let ticked = &screen["settings"]["movement_places"];
-    let is_ticked = |place: &&str| ticked[*place] == true;
-    PLACES.into_iter().filter(is_ticked).collect()
+/// The Routine that a push is about on a screen: the tiny one that a Comeback
+/// suggests, or the next.
+fn about<'a>(message: &str, screen: &'a Value) -> Option<&'a Value> {
+    let is_comeback = message.contains("comeback");
+    let id = &screen[if is_comeback {
+        "tiny_routine"
+    } else {
+        "next_routine"
+    }];
+    screen["routines"]
+        .as_array()?
+        .iter()
+        .find(|it| it["id"] == *id)
 }
 
-/// Those that a push may name. One of a Comeback only names what that suggests, which for these
-/// owners is the first tiny Routine wherever they have a treadmill.
-fn nameable(message: &str, screen: &Value) -> Vec<&'static str> {
-    if message.contains("comeback") && screen["tiny_routine"].is_number() {
-        return vec!["treadmill"];
-    }
-    places(screen)
+fn is_only(routine: &Value, exercise: &str) -> bool {
+    let mut all = routine["exercises"].as_array().unwrap().iter();
+    all.all(|it| it["exercise"] == exercise)
 }
 
-fn has_any(places: &[&str], needed: &[&str]) -> bool {
-    needed.iter().any(|place| places.contains(place))
+/// What the words of a Comeback that say ten minutes need.
+fn is_ten_minutes(routine: &Value) -> bool {
+    let all = routine["exercises"].as_array().unwrap();
+    all.len() == 1 && all[0]["amount"] == json!({ "minutes": 10 })
+}
+
+fn is_walk(routine: &Value) -> bool {
+    routine["place"] == "outside" && is_only(routine, "walk")
 }
 
 /// The same numbers for the same seed, on every computer.
@@ -166,6 +178,8 @@ enum Doing {
     AnswerTwoDays(u64),
     /// The last time that the owner set, as it was before.
     SetBack,
+    /// Chooses a place for a Routine, both by this number.
+    Move(u64),
     /// Says that the next set of a Workout is done, if one runs that has any left.
     Track,
     /// Takes back the last thing that made the day count.
@@ -233,8 +247,8 @@ impl Owner {
         };
         let end = now.timestamp() + SignedDuration::from_hours(24 * days as i64);
         let mut steps = Vec::new();
-        if sets && dice.percent(60) {
-            steps.extend(choose_places(&mut dice).map(|doing| Step {
+        if dice.percent(60) {
+            steps.extend(make_routines(&mut dice).map(|doing| Step {
                 at: now.clone(),
                 doing,
             }));
@@ -245,7 +259,9 @@ impl Owner {
         while now.timestamp() < end {
             let doing = if ignores && steps.len() == begins_after {
                 Doing::Phone(0)
-            } else if sets && dice.percent(15) {
+            } else if sets && dice.percent(2) {
+                Doing::Move(dice.below(1000))
+            } else if sets && dice.percent(13) {
                 Doing::Action(json!({ "set": setting(&mut dice) }))
             } else if goes_away && day_of(&now) >= first + goes_away_after.days() && dice.percent(6)
             {
@@ -369,7 +385,8 @@ fn start_workout(id: usize) -> Value {
         { "exercise": "plank", "amount": { "seconds": { "sets": 1, "seconds": 30 } } },
         { "exercise": { "own": "Remada" }, "amount": { "minutes": 10 } },
     ]);
-    let routine = json!({ "id": id % 6, "name": "Ficha", "exercises": exercises });
+    let place = PLACES[id / 2 % 3];
+    let routine = json!({ "id": id % 6, "name": "Ficha", "exercises": exercises, "place": place });
     let routine = id.is_multiple_of(2).then_some(routine);
     json!({ "start_workout": { "id": id, "routine": routine } })
 }
@@ -416,21 +433,38 @@ fn vacation(dice: &mut Dice, today: Date) -> Value {
     json!({ "go_on_vacation": { "back": (today + days.days()).to_string() } })
 }
 
-/// Ticks some places and no others, one after the other.
-fn choose_places(dice: &mut Dice) -> impl Iterator<Item = Doing> + use<> {
-    let choice = 1 + dice.below(15);
-    let mut places = (0..4).map(|it| (choice & (1 << it) != 0, PLACES[it]));
-    let mut places: [_; 4] = std::array::from_fn(|_| places.next().unwrap());
-    // The last one that is on can't be switched off.
-    places.sort_by_key(|(is_on, _)| !is_on);
-    places.into_iter().map(|(is_on, place)| {
-        let place = json!({ "place": place, "is_on": is_on });
-        Doing::Action(json!({ "set": { "movement_place": place } }))
-    })
+/// Makes some Routines, tiny or not, which an older version keeps without their place.
+fn make_routines(dice: &mut Dice) -> impl Iterator<Item = Doing> + use<> {
+    let ten = |name: &str| json!({ "exercise": name, "amount": { "minutes": 10 } });
+    let routines: Vec<_> = (1..=1 + dice.below(4))
+        .map(|id| {
+            let exercises = match dice.below(4) {
+                0 => json!([ten("walk")]),
+                1 => json!([ten("treadmill")]),
+                2 => json!([ten("walk"), ten("treadmill")]),
+                _ => json!([ten("bicycle")]),
+            };
+            let after = json!({
+                "id": id,
+                "name": format!("Ficha {id}"),
+                "exercises": exercises,
+                "is_tiny": dice.percent(40),
+                "place": dice.one_of(&PLACES),
+            });
+            Doing::Action(json!({ "write_routine": { "before": null, "after": after } }))
+        })
+        .collect();
+    routines.into_iter()
 }
 
-fn sets_place(action: &Value) -> bool {
-    action["set"].get("movement_place").is_some()
+/// Chooses a place for one of the Routines on `screen`, if there is one.
+fn move_routine(number: u64, screen: &Value) -> Option<Value> {
+    let mut dice = Dice::new(number);
+    let all = screen["routines"].as_array().filter(|it| !it.is_empty())?;
+    let before = &all[dice.below(all.len() as u64) as usize];
+    let mut after = before.clone();
+    after["place"] = dice.one_of(&PLACES).into();
+    Some(json!({ "write_routine": { "before": before, "after": after } }))
 }
 
 /// Any setting. Many conflict with the others, and then nothing may change.
@@ -439,7 +473,7 @@ fn setting(dice: &mut Dice) -> Value {
         let by = 5 * (dice.below(2 * 36 + 1) as i64 - 36);
         time(hour, 0, 0, 0).wrapping_add(by.minutes()).to_string()
     };
-    match dice.below(15) {
+    match dice.below(13) {
         0..=2 => {
             let slot = dice.below(3) as usize;
             let at = near(dice, [11, 13, 19][slot]);
@@ -474,13 +508,8 @@ fn setting(dice: &mut Dice) -> Value {
         9 => json!({ "meals_at": near(dice, 22) }),
         10 => json!({ "silent_from": near(dice, 0) }),
         11 => json!({ "note_in_every_nudge": dice.percent(50) }),
-        12..=13 => place(dice),
         _ => json!({ "silent_until": near(dice, 9) }),
     }
-}
-
-fn place(dice: &mut Dice) -> Value {
-    json!({ "movement_place": { "place": dice.one_of(&PLACES), "is_on": dice.percent(50) } })
 }
 
 fn sets_time(action: &Value) -> bool {
@@ -670,6 +699,7 @@ impl Doing {
             Self::Track => with_set(screen, now).map_or(Event::AppOpened, |workout| {
                 event(json!({ "save_workout": workout }))
             }),
+            Self::Move(number) => move_routine(*number, screen).map_or(Event::AppOpened, event),
             // `Life` knows what to set.
             Self::Opened | Self::SetBack => Event::AppOpened,
             Self::Phone(it) => Event::PhoneSaved(SubscriptionFingerprint(*it)),
@@ -735,11 +765,11 @@ impl Totals {
     }
 }
 
-/// Precomputed rules for one push message: whether a note uses shared wordings, and the place
-/// requirements of each wording number.
+/// Precomputed rules for one push message: whether a note uses shared wordings, and what each
+/// wording number needs of the Routine.
 struct MessageWords {
     shares_with_note: bool,
-    wordings: Vec<(u64, Vec<&'static [&'static str]>)>,
+    wordings: Vec<(u64, Vec<Fits>)>,
 }
 
 static PUSH_WORDS: std::sync::LazyLock<BTreeMap<String, MessageWords>> =
@@ -752,11 +782,18 @@ static PUSH_WORDS: std::sync::LazyLock<BTreeMap<String, MessageWords>> =
             for (key, value) in words.as_object().unwrap() {
                 let number = key.strip_prefix("wording_").unwrap().parse().unwrap();
                 let lower = value.to_string().to_lowercase();
-                let needed: Vec<_> = NAMES_A_PLACE
+                let mut needed: Vec<_> = NAMES_A_PLACE
                     .iter()
                     .filter(|(it, _)| lower.contains(it))
-                    .map(|(_, places)| *places)
+                    .map(|(_, fits)| *fits)
                     .collect();
+                if name.contains("comeback")
+                    && ["dez", "10"]
+                        .iter()
+                        .any(|it| lower.contains(&format!("{it} minutos")))
+                {
+                    needed.push(is_ten_minutes);
+                }
                 wordings.push((number, needed));
             }
             by_name.insert(
@@ -783,7 +820,7 @@ struct WordingTurns {
     count: usize,
     /// The last turn of each wording.
     last: BTreeMap<u64, usize>,
-    /// Since which turn each fits the places without a break.
+    /// Since which turn each fits the Routine without a break.
     fits_since: BTreeMap<u64, usize>,
 }
 
@@ -792,13 +829,13 @@ impl Wordings {
         Self::default()
     }
 
-    /// What is wrong with these words for an owner who moves at these places, if anything.
+    /// What is wrong with these words of a push about that Routine, if anything.
     fn take(
         &mut self,
         message: &str,
         wording: u64,
         has_note: bool,
-        places: &[&str],
+        about: Option<&Value>,
     ) -> Option<&'static str> {
         let all = &*PUSH_WORDS;
         let (name, entry) = if has_note && all[message].shares_with_note {
@@ -811,14 +848,14 @@ impl Wordings {
         turns.count += 1;
         let now = turns.count;
         for (number, needed) in &entry.wordings {
-            if needed.iter().all(|req| has_any(places, req)) {
+            if needed.iter().all(|fits| about.is_some_and(fits)) {
                 turns.fits_since.entry(*number).or_insert(now);
             } else {
                 turns.fits_since.remove(number);
             }
         }
         if !turns.fits_since.contains_key(&wording) {
-            return Some("words about a place that isn't ticked, or no words at all");
+            return Some("words about a place that the Routine isn't for, or no words at all");
         }
         let last = turns.last.insert(wording, now)?;
         let is_left_out = |(it, since): (&u64, &usize)| {
@@ -907,8 +944,10 @@ impl Review {
         let has_own_target = !screen["settings"]["movement_target"].is_null();
         let is_due = |it: &Self| {
             !has_own_target
-                && (is_known || it.proposed.len() < MOST_DAYS_PROPOSING)
-                && it.finds_too_much(today) == Some(true)
+                // It stands for the rest of its day, also if a Workout of a past week counts late.
+                && (is_known
+                    || it.proposed.len() < MOST_DAYS_PROPOSING
+                        && it.finds_too_much(today) == Some(true))
         };
         if !proposes_two_days(screen) {
             return None;
@@ -1120,7 +1159,6 @@ impl<'a> Life<'a> {
         let pushes = self.handle(Event::AlarmFired);
         let shown = screen(&self.state, &self.now);
         let after = serde_json::to_value(&shown).unwrap();
-        self.look_at_places(&after);
         self.look_at_review(&shown, &after, false);
         let mut others = 0;
         if self.is_on_vacation() && !pushes.is_empty() {
@@ -1171,7 +1209,7 @@ impl<'a> Life<'a> {
         if let Doing::Action(action) = &step.doing {
             self.set_back = putting_back(action, &before);
         }
-        if matches!(&step.doing, Doing::Action(action) if sets_place(action)) {
+        if matches!(step.doing, Doing::Move(_)) {
             self.check_place(&event);
         }
         if matches!(step.doing, Doing::Track)
@@ -1187,7 +1225,6 @@ impl<'a> Life<'a> {
         let pushes = self.handle(event);
         let shown = screen(&self.state, &self.now);
         let after = serde_json::to_value(&shown).unwrap();
-        self.look_at_places(&after);
         self.look_at_review(&shown, &after, step.doing.is_use());
         if matches!(step.doing, Doing::Undo) && last_counted(&before).is_some() {
             let counted = |screen: &Value| screen["counted"].as_array().unwrap().clone();
@@ -1222,10 +1259,8 @@ impl<'a> Life<'a> {
         if !dice.percent(TRIES_PERCENT) {
             return;
         }
-        let place = json!({ "set": place(&mut dice) });
-        if let Ok(place) = serde_json::from_value(place) {
-            self.check_place(&Event::Owner(place));
-        }
+        let moves = Doing::Move(dice.below(1000));
+        self.check_place(&moves.event(&screen_json(&self.state, &self.now), &self.now));
         let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
         for _ in 0..TRIES {
             let mut time = || loop {
@@ -1239,7 +1274,7 @@ impl<'a> Life<'a> {
         }
     }
 
-    /// Setting a place changes what pushes say, but not which ones come, or when. Changes nothing.
+    /// Choosing a place changes what pushes say, but not which ones come, or when. Changes nothing.
     fn check_place(&mut self, set: &Event) {
         let opened = handle(self.state.clone(), &self.now, Event::AppOpened);
         let after = handle(self.state.clone(), &self.now, set.clone());
@@ -1355,13 +1390,6 @@ impl<'a> Life<'a> {
             } else {
                 "settings changed"
             });
-    }
-
-    /// The owner always moves somewhere.
-    fn look_at_places(&mut self, screen: &Value) {
-        if places(screen).is_empty() {
-            self.problem("no place left");
-        }
     }
 
     fn look_at_review(&mut self, shown: &Screen, screen: &Value, is_use: bool) {
@@ -1512,9 +1540,10 @@ impl<'a> Life<'a> {
             self.totals.count(&kind);
             self.note(&format!("  sent {kind}"));
             let wording = u64::from(push.wording);
-            let places = nameable(&kind, &screen_json(&self.state, &self.now));
+            let screen = screen_json(&self.state, &self.now);
+            let about = about(&kind, &screen);
             let has_note = push.note.is_some();
-            if let Some(problem) = self.wordings.take(&kind, wording, has_note, &places) {
+            if let Some(problem) = self.wordings.take(&kind, wording, has_note, about) {
                 self.problem(problem);
             }
             // Another wording is a difference of its own, so that one doesn't hide the other.

@@ -5,7 +5,7 @@
 - Mavie may keep track of the owner's health, but never of entertainment or other content.
 - Anything beyond Movement, Water and Meals is optional, and off until the owner turns it on.
 - Logging takes one tap wherever possible.
-- What depends on the owner's life, such as when or where they move, is a setting with a default and never a constant: other people may use the app someday.
+- What depends on the owner's life, such as when or where they move, is a setting with a default, or for where they move a place of each Routine, and never a constant: other people may use the app someday.
 
 ## Parked
 

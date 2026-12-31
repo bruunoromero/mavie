@@ -29,7 +29,7 @@ All **Routines** of the owner. It has no weekdays, so nothing in it can be misse
 _Avoid_: Program, schedule
 
 **Routine**:
-One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. An exercise has sets of repetitions, with or without weight, sets of seconds, or minutes alone. It never holds a weight: that comes from the last **Workout**. Only the owner changes it, never what they did in a Workout. Mavie suggests the next one in turn, apart from those marked as a **Tiny Version**, and the owner can pick any. Picking one is enough to move the turn on. The app calls it "Ficha".
+One named, ordered list of exercises in the **Workout Plan**, from which a **Workout** can start. It has one **Movement Place**. An exercise has sets of repetitions, with or without weight, sets of seconds, or minutes alone. It never holds a weight: that comes from the last **Workout**. Only the owner changes it, never what they did in a Workout. Mavie suggests the next one in turn, apart from those marked as a **Tiny Version**, and the owner can pick any. Picking one is enough to move the turn on. The app calls it "Ficha".
 _Avoid_: Template, workout (for the list), training day
 
 **Bottle**:
@@ -53,15 +53,15 @@ A prompt to act on a **Habit** now. It stays open until the owner does it or mak
 _Avoid_: Reminder, alert, notification
 
 **Wording**:
-One of the ways to say the same thing in a push. All of a message take turns, so that none becomes wallpaper, and every one means the same. One that names a **Movement Place** comes only while that is ticked.
+One of the ways to say the same thing in a push. All of a message take turns, so that none becomes wallpaper, and every one means the same. One that names a **Movement Place** comes only if the **Routine** that Mavie would suggest then has that place.
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns. The first is there from the start: ten minutes on the treadmill. Without one that fits the **Movement Places**, it is ten minutes in one sentence. It counts as a full success, and tracks nothing unless the owner wants to.
+A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns, whatever their **Movement Place**. The first is there from the start: ten minutes on the treadmill. Without any, it is ten minutes in one sentence that names no place. It counts as a full success, and tracks nothing unless the owner wants to.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
-One episode of whatever the owner likes to watch, seen while walking on the treadmill. It is part of the **Tiny Version** for **Movement** if the treadmill is one of the **Movement Places**. Mavie never asks what they watch, or remembers it.
+One episode of whatever the owner likes to watch, seen while walking on the treadmill. Pushes offer it in a **Comeback** whose **Tiny Version** is only the treadmill. Mavie never asks what they watch, or remembers it.
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
@@ -89,7 +89,7 @@ What the owner can say in place of picking a **Movement Slot**: that they won't 
 _Avoid_: Exception, special day, more options
 
 **Movement Place**:
-Where the owner moves: the gym, the treadmill, at home or outside. They tick theirs, at least one, and Mavie only suggests what can be done there, and names no other. Until they change it, all but outside are ticked. Where Mavie stands in the picture is something else.
+Where a **Routine** is done: at the gym, at home or outside. Each has exactly one, the gym until the owner chooses another. It says which exercises they are offered for it, and what the picture and the pushes about it show and name. The treadmill is an exercise and not a place. Where Mavie stands while no **Workout** runs is something else.
 _Avoid_: Place (alone), location, venue
 
 **Usual Slot**:

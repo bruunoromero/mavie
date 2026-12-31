@@ -2,7 +2,7 @@
 // that nobody sees, and only when that is a new one (docs/iphone.md). What iOS then makes of it can't
 // be checked here.
 import { makeUpTouch } from "./finger.mjs";
-import { FRIDAY, expect, movingAt, notes, runningSince, test } from "./mavie.mjs";
+import { FRIDAY, expect, notes, runningSince, test } from "./mavie.mjs";
 
 const SKIES = ["08:00", "14:00", "18:30", "22:00"];
 /** What WebKit looks for: what lies above everything else in the middle, 4 pixels from the top. */
@@ -102,7 +102,7 @@ test("the strip behind the clock goes on with every place and with a page", asyn
   await mavie.isHome();
 
   for (const [place, seen] of [["gym", ".fill-treadmill"], ["home", ".fill-mat"], ["outside", ".fill-trail"]]) {
-    await mavie.setUp(time, { ...runningSince("18:30"), ...movingAt(place) });
+    await mavie.setUp(time, runningSince("18:30", place));
     await page.reload();
     await mavie.says("Treino rolando");
     await expect(page.locator(`main ${seen}`).first()).toBeVisible();
@@ -132,7 +132,7 @@ test("a tall panel moves the picture up, but nothing is cut off below the clock"
   expect(top).toBeGreaterThan(0);
 
   // A room, with a window that gets there first.
-  await mavie.setUp(`${FRIDAY} 14:00`, { ...runningSince("14:00"), ...movingAt("gym") });
+  await mavie.setUp(`${FRIDAY} 14:00`, runningSince("14:00"));
   await page.reload();
   await mavie.says("Treino rolando");
   await mavie.useSmallestPhone("150%");

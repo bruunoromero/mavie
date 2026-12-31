@@ -89,7 +89,6 @@ fn Root() -> impl IntoView {
         && untrack(|| pages.current()) == Page::Home
         && untrack(|| picking.is_changed())
     {
-        pages.open(Page::Settings);
         pages.open(Page::WorkoutPlan);
     }
     let load = move || {
