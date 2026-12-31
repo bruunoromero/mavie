@@ -11,6 +11,7 @@ mod declarative;
 mod invitations;
 mod object;
 mod push;
+mod usage;
 
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use serde::{Serialize, de::DeserializeOwned};

@@ -9,6 +9,7 @@ Before you change something, read what covers it. Each says what the code can't 
 - What the home shows, days, the question, when it is time, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals, Vacations: `docs/home.md`
 - Pushes, notifications, alarms, the phone's subscription: `docs/pushes.md`
 - Fingers, focus, the keyboard, selecting, or going back on an iPhone: `docs/iphone.md`
+- What the Host learns about how Mavie is used, or anything else that is sent for them: `docs/measuring.md`
 - A field, name or type in `State`, or anything in it: `docs/stored.md`
 - Fuel notes, their editor, drafts: `docs/fuel.md`
 - A Workout, from its start to its end: `docs/workout.md`

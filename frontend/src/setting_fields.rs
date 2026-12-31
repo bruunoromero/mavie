@@ -30,6 +30,8 @@ pub struct Changes {
     is_typed: RwSignal<bool>,
     /// Whether the field for the day back from a Vacation holds an uncommitted or invalid date.
     is_day_open: RwSignal<bool>,
+    /// When the owner last tapped to go on in the welcome, whose steps each have their own button.
+    pub last_step: StoredValue<f64>,
 }
 
 impl Changes {
@@ -43,6 +45,7 @@ impl Changes {
             latest: StoredValue::new(None),
             is_typed: RwSignal::new(false),
             is_day_open: RwSignal::new(false),
+            last_step: StoredValue::new(0.),
         };
         Effect::new(move |_| {
             let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());

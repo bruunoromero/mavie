@@ -5,12 +5,12 @@
 //! whatever writes must have loaded that first, and wait for nothing but storage in between:
 //! while an object waits for storage, no other request gets in, also not the one that erases it.
 
-use crate::ask;
 #[cfg(debug_assertions)]
 use crate::debug;
 use crate::push::{NotSent, public_key, save_subscription, send};
+use crate::{ask, usage};
 use jiff::{Timestamp, Zoned, tz::TimeZone};
-use mavie_rules::{Action, Event, Outcome, State, handle, screen};
+use mavie_rules::{Action, Event, Outcome, State, UsageEvent, handle, screen};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use worker::{
@@ -20,6 +20,8 @@ use worker::{
 
 /// Carries the phone's time zone as an IANA name, on every request.
 const TIME_ZONE_HEADER: &str = "Time-Zone";
+/// Until the phone names one.
+const UTC: &str = "UTC";
 const STORAGE_KEY: &str = "mavie";
 /// All that is left in an object that was erased, so that nothing brings it back to life.
 const GONE: &str = "gone";
@@ -59,11 +61,12 @@ pub async fn erase(env: &Env, name: &str) -> Result<()> {
 #[durable_object]
 pub struct Owner {
     object: worker::State,
+    env: Env,
 }
 
 impl DurableObject for Owner {
-    fn new(object: worker::State, _env: Env) -> Self {
-        Self { object }
+    fn new(object: worker::State, env: Env) -> Self {
+        Self { object, env }
     }
 
     async fn fetch(&self, req: Request) -> Result<Response> {
@@ -94,7 +97,7 @@ impl Owner {
         }
         if storage.get::<String>(STORAGE_KEY).await?.is_none() {
             let json = serde_json::to_string(&Stored {
-                time_zone: String::new(),
+                time_zone: UTC.to_owned(),
                 state: State::of_new_owner(),
             })?;
             storage.put(STORAGE_KEY, json).await?;
@@ -104,9 +107,24 @@ impl Owner {
 
     async fn erase(&self) -> Result<()> {
         let storage = self.object.storage();
+        // The ID of the events is erased as well.
+        let last = self.last_usage().await;
         // The alarm goes with it.
         storage.delete_all().await?;
-        storage.put(GONE, true).await
+        storage.put(GONE, true).await?;
+        note_failure(last.and_then(|(id, events)| usage::write(&self.env, &id, &events)));
+        Ok(())
+    }
+
+    /// What is to be written down once the object is erased. Twice is harmless: nothing is left
+    /// then that anything could follow from.
+    async fn last_usage(&self) -> Result<(String, Vec<UsageEvent>)> {
+        let Some(Stored { time_zone, state }) = self.load().await? else {
+            return Ok(Default::default());
+        };
+        let now = self.now_in(&time_zone).await?;
+        let events = handle(state, &now, Event::AccountDeleted).usage;
+        Ok((usage::id(&self.object.storage()).await?, events))
     }
 
     /// `None` if the object has no living owner.
@@ -274,13 +292,31 @@ impl Owner {
             }
             None => storage.delete_alarm().await?,
         }
+        note_failure(self.write_usage(&outcome.usage).await);
         Ok(())
+    }
+
+    /// Only after the state is saved, or a repeated event would tell it again.
+    async fn write_usage(&self, events: &[UsageEvent]) -> Result<()> {
+        if events.is_empty() {
+            return Ok(());
+        }
+        let id = usage::id(&self.object.storage()).await?;
+        usage::write(&self.env, &id, events)
+    }
+}
+
+/// A usage event that can't be written must never fail a request or an alarm. The log says
+/// neither which one it was nor whose.
+fn note_failure(written: Result<()>) {
+    if let Err(error) = written {
+        console_error!("Usage not measured: {error}");
     }
 }
 
 fn to_store(outcome: &Outcome, now: &Zoned) -> Result<String> {
     let stored = Stored {
-        time_zone: now.time_zone().iana_name().unwrap_or("UTC").to_owned(),
+        time_zone: now.time_zone().iana_name().unwrap_or(UTC).to_owned(),
         state: outcome.state.clone(),
     };
     Ok(serde_json::to_string(&stored)?)

@@ -95,6 +95,17 @@ The token lets GitHub update `mavie`, and nothing else in your account.
     CLOUDFLARE_API_TOKEN
     ```
 
+### 1E. Turn on Analytics Engine
+
+Mavie counts there how it is used, without names. It is free. Do this **before** a version of Mavie with it goes online: until then, Cloudflare may refuse the whole deployment.
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages). `mavie` must be in the list already.
+2. Find **Analytics Engine**. It may be on that page, or in the menu on the left under **Workers** or **Storage & databases**. You can also press `Cmd + K` (`Ctrl + K` on Windows) and type `Analytics Engine`.
+3. If there is a button such as **Set up** or **Enable**, click it.
+4. If it offers to create a dataset, you don't need to. Mavie makes its own, `mavie_usage`, with the first event.
+
+If there is nothing to turn on, go on. The first deployment shows whether it works. The token from 1D needs no change: whoever may edit a Worker may also connect it to this.
+
 **Part 1 done.** You should have two secrets in GitHub and the app's address in a note.
 
 ---
@@ -300,12 +311,83 @@ If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts i
 
 ---
 
+## See how Mavie is used
+
+Mavie writes down that something happened, such as a check-in, under a random ID for each person. It never writes who that is, or what they wrote or answered. Whoever turned off **Anotar o uso** in **Ajustes** isn't counted. What each event means is in [`docs/measuring.md`](measuring.md).
+
+This needs a terminal, and a token of its own, only for reading:
+
+1. Open [API tokens](https://dash.cloudflare.com/profile/api-tokens), click **Create Token**, then **Create Custom Token**.
+2. Name it `mavie usage`. Under **Permissions**, choose **Account**, **Account Analytics**, **Read**.
+3. Create it and keep it in your password manager. Don't save it in GitHub: Mavie doesn't need it.
+4. In a terminal, go to a folder of your own, outside this repository. Save one of the queries below there as `query.sql`.
+5. Run this. It asks for the account ID from 1C and for the token, which it doesn't show:
+   ```sh
+   read -r "account?Account ID: "; read -rs "token?Token: "; echo
+   curl "https://api.cloudflare.com/client/v4/accounts/$account/analytics_engine/sql" \
+     --header @<(echo "Authorization: Bearer $token") --data-binary @query.sql
+   ```
+   That is for the Mac's own terminal (zsh). In bash, write `read -rp "Account ID: " account; read -rsp "Token: " token` instead.
+
+Cloudflare keeps events for three months. If a query says that the table doesn't exist, no event was written yet.
+
+A day of Mavie ends at 04:00, which is 07:00 in the time of these queries (UTC) if everyone lives in São Paulo's time zone. That is why each takes away 7 hours. `sampled` is 1 as long as Cloudflare kept every event. Above that it kept only some, and days may be missing.
+
+**How many people used Mavie each week.** Pushes don't count, because nobody does anything for them:
+
+```sql
+SELECT
+  toStartOfWeek(timestamp - INTERVAL '7' HOUR) AS week,
+  count(DISTINCT index1) AS people,
+  max(_sample_interval) AS sampled
+FROM mavie_usage
+WHERE blob1 NOT IN ('push_sent', 'account_deleted')
+GROUP BY week
+ORDER BY week
+```
+
+**On how many days each person had a check-in, for each week.** A week without any isn't in the list:
+
+```sql
+SELECT id, toStartOfWeek(day) AS week, count() AS days, max(sampled) AS sampled
+FROM (
+  SELECT
+    index1 AS id,
+    toStartOfDay(timestamp - INTERVAL '7' HOUR) AS day,
+    max(_sample_interval) AS sampled
+  FROM mavie_usage
+  WHERE blob1 = 'check_in'
+  GROUP BY id, day
+)
+GROUP BY id, week
+ORDER BY id, week
+```
+
+**How many days pass from a Comeback to the next check-in.** A Comeback is what Mavie shows after some days without moving. Cloudflare can't compare one row with the next, so this lists the days with either, in order, and you count:
+
+```sql
+SELECT
+  index1 AS id,
+  toStartOfDay(timestamp - INTERVAL '7' HOUR) AS day,
+  sumIf(_sample_interval, blob1 = 'comeback_shown') AS comebacks,
+  sumIf(_sample_interval, blob1 = 'check_in') AS check_ins
+FROM mavie_usage
+WHERE blob1 IN ('comeback_shown', 'check_in')
+GROUP BY id, day
+ORDER BY id, day
+```
+
+For each ID, start at the first day with a Comeback after a check-in, and go down to the next day with a check-in. The days between the two dates are the answer. It is 0 if both are on the same line. If the list of that ID ends first, the person hasn't come back yet.
+
+---
+
 ## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
 | The run says **Not deployed** | Fix the secret it names, then do part 4 again |
 | The **deploy** step fails with `Authentication error` | Do 1C and 1D again. Check that the token is for `mavie` and says **Editor** |
+| The **deploy** step fails with `10089`, `You need to enable Analytics Engine` or `no_access_to_analytics_engine` | Do 1E, then part 4 again. Until then, the version before stays online and nothing is lost |
 | The **deploy** step says the Worker doesn't exist, or it can't create it | The app in Cloudflare must be called exactly `mavie`. Do 1B again, then 1D |
 | Google says `redirect_uri_mismatch` | Compare the address in 2D with your app's address, letter by letter. Changes at Google can take a few minutes |
 | Google says `access_denied`, or that the app is being tested | Add your address in 2C |

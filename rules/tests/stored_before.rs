@@ -37,10 +37,12 @@ const CHANGED: [&str; 12] = [
     "wordings",
 ];
 
-/// The settings without the places that the owner ticked. A Routine has its own now.
-fn without_places(settings: &Value) -> Value {
+/// The settings without the places that the owner ticked, because a Routine has its own now, and
+/// with what is measured, which there was no switch for.
+fn settings_now(settings: &Value) -> Value {
     let mut settings = settings.clone();
     settings.as_object_mut().unwrap().remove("movement_places");
+    settings["measures_use"] = true.into();
     settings
 }
 
@@ -130,7 +132,7 @@ fn everything_the_owner_still_has_stays_as_it_was() {
                 }
             }
             if name == "settings" {
-                expected = without_places(before);
+                expected = settings_now(before);
             }
             assert_eq!(now[name], expected, "{name} of {}", owner.name);
         }
@@ -190,7 +192,7 @@ fn they_see_the_same_but_nothing_of_their_test_week() {
             let before = match field.as_str() {
                 "later" => owner.screen["meeting"].clone(),
                 "fuel" => notes_now(&owner.screen["fuel"]),
-                "settings" => without_places(&owner.screen["settings"]),
+                "settings" => settings_now(&owner.screen["settings"]),
                 // What the version before didn't know yet has nothing to be compared with.
                 field => owner.screen.get(field).unwrap_or(now).clone(),
             };
@@ -273,7 +275,7 @@ fn days_of_not_feeling_well_are_passed_over_from_then_on() {
 #[test]
 fn all_else_beside_them_stays_as_it_was() {
     let mut before: Value = serde_json::from_str(BEFORE_12).unwrap();
-    before["settings"] = without_places(&before["settings"]);
+    before["settings"] = settings_now(&before["settings"]);
     let mut mavie = Mavie::stored(BEFORE_12);
     let now = mavie.event("2026-12-29 10:00", Event::AppOpened).state;
     let now = serde_json::to_value(now).unwrap();
@@ -354,7 +356,7 @@ fn all_else_beside_the_way_there_stays_as_it_was() {
         let (mut before, mut mavie) = before_13(name);
         let state = mavie.event(at, Event::AppOpened).state;
         let mut now = serde_json::to_value(state).unwrap();
-        before["settings"] = without_places(&before["settings"]);
+        before["settings"] = settings_now(&before["settings"]);
         // The turn of the pushes that are gone.
         let own = before["wordings"]["own"].as_object_mut().unwrap();
         assert!(own.remove("nudge_on_the_way").is_some());

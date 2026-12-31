@@ -42,7 +42,7 @@
   },
   "welcome": {
     "about": "Que bom que você chegou!",
-    "about_lead": "Antes de começar: o que você me conta fica guardado na internet. Quem cuida deste app não vê nada disso por aqui, mas tecnicamente conseguiria chegar lá.",
+    "about_lead": "Antes de começar: o que você me conta fica guardado na internet. Quem cuida deste app não vê nada disso por aqui, mas tecnicamente conseguiria chegar lá. Também anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim, mas nunca o que você escreve ou responde. Dá para desligar em Ajustes, em “Uso do app”.",
     "begin": "Vamos lá",
     "home_days": "Em que dias você costuma ficar em casa?",
     "home_days_lead": "É nesses dias que a gente se mexe.",
@@ -452,7 +452,10 @@
     "walk": "Caminhada"
   },
   "settings": {
-    "title": "Ajustes"
+    "title": "Ajustes",
+    "usage": "Uso do app",
+    "measures_use": "Anotar o uso",
+    "usage_intro": "Para quem cuida do app ver se ele ajuda, eu anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim. Nunca o que você escreve ou responde."
   },
   "times": {
     "title": "Horários",

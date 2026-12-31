@@ -41,6 +41,7 @@ mod time_to_move;
 mod tiny_versions;
 mod unanswered;
 mod unsaved_sets;
+mod usage;
 mod vacation;
 mod water_nudges;
 mod welcome;

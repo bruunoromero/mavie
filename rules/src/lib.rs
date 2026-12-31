@@ -43,6 +43,7 @@ mod stored_names;
 mod target_review;
 mod tiny_version;
 mod turns;
+mod usage;
 mod vacation;
 mod water;
 mod water_nudges;
@@ -96,6 +97,8 @@ pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
 use tiny_version::LastTiny;
+use usage::Usage;
+pub use usage::UsageEvent;
 use vacation::Vacations;
 pub use water::BottleResponse;
 use water::Bottles;
@@ -233,6 +236,9 @@ pub enum Event {
     PhoneSaved(SubscriptionFingerprint),
     /// The push service said that nothing sent to this subscription can arrive any more.
     PhoneGone(SubscriptionFingerprint),
+    /// The owner deleted their account, or their access was taken away. The state that follows is
+    /// of no use any more.
+    AccountDeleted,
 }
 
 /// Everything Mavie remembers. Callers store it as they get it and never look inside.
@@ -288,6 +294,7 @@ pub struct State {
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
     phone: Option<Phone>,
+    usage: Usage,
 }
 
 /// The phone that gets the pushes.
@@ -306,71 +313,86 @@ struct CheckIn {
     day: Date,
 }
 
-/// What the caller must do after an event: store the state, send the pushes and
-/// replace any pending alarm with the next wake time.
+/// What the caller must do after an event: store the state, send the pushes,
+/// replace any pending alarm with the next wake time, and write down the usage events.
 #[derive(Clone, Debug)]
 pub struct Outcome {
     pub state: State,
     pub pushes: Vec<Push>,
     pub next_wake: Option<Timestamp>,
+    /// For the Host, under the owner's random ID and nothing else (`docs/measuring.md`).
+    pub usage: Vec<UsageEvent>,
 }
 
 /// Applies one event. `now` carries the owner's time zone.
 ///
 /// Repeating an event is harmless: requests are retried and alarms can fire twice.
 pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
+    let before = usage::Before::of(&state, now, &event);
+    let (pushes, next_wake) = apply(&mut state, now, event);
+    let usage = usage::take(&mut state, &pushes, before, now);
+    Outcome {
+        state,
+        pushes,
+        next_wake,
+        usage,
+    }
+}
+
+/// Changes the state. Gives the pushes to send, and the next wake time.
+fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Timestamp>) {
     let mut pushes = Vec::new();
-    welcome::arrive_anew(&mut state);
+    welcome::arrive_anew(state);
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
     state.absences.remember_from(day_of(now));
     let is_use = matches!(event, Event::Owner(_) | Event::AppOpened);
     if is_use {
-        absence::note_use(&mut state, now);
+        absence::note_use(state, now);
     }
-    workout::end_forgotten(&mut state, now);
+    workout::end_forgotten(state, now);
     state.fuel.forget_deleted(now);
     state.notes_of_days.remember(now, &state.fuel);
-    comeback::remember(&mut state, now);
-    let welcoming = vacation::situation_to_welcome(&state, now);
+    comeback::remember(state, now);
+    let welcoming = vacation::situation_to_welcome(state, now);
     match event {
         Event::Owner(Action::CheckIn(habit)) => {
-            check_in(&mut state, habit, now);
+            check_in(state, habit, now);
         }
         Event::Owner(Action::UndoCheckIn(habit)) => {
             let day = day_of(now);
             let undone = CheckIn { habit, day };
             state.check_ins.retain(|check_in| *check_in != undone);
         }
-        Event::Owner(Action::UndoWorkout(id)) => workout::undo(&mut state, id, now),
+        Event::Owner(Action::UndoWorkout(id)) => workout::undo(state, id, now),
         Event::Owner(Action::StartWorkout { id, routine }) => {
-            workout::start(&mut state, id, routine, now);
+            workout::start(state, id, routine, now);
         }
-        Event::Owner(Action::SaveWorkout(workout)) => workout::save(&mut state, workout, now),
+        Event::Owner(Action::SaveWorkout(workout)) => workout::save(state, workout, now),
         Event::Owner(Action::FinishWorkout { id, day }) => {
-            workout::finish(&mut state, id, day, now);
+            workout::finish(state, id, day, now);
         }
         Event::Owner(Action::DiscardWorkout { id, last_change }) => {
-            workout::discard(&mut state, id, last_change, now);
+            workout::discard(state, id, last_change, now);
         }
         Event::Owner(Action::SetDay { day, kind }) => {
-            days::set(&mut state, day, kind, now);
+            days::set(state, day, kind, now);
         }
         Event::Owner(Action::Answer(answer)) => {
-            question::answer(&mut state, answer, now);
+            question::answer(state, answer, now);
         }
-        Event::Owner(Action::Later) => later::start(&mut state, now),
-        Event::Owner(Action::TakeBackSkip) => skip::take_back(&mut state, now),
+        Event::Owner(Action::Later) => later::start(state, now),
+        Event::Owner(Action::TakeBackSkip) => skip::take_back(state, now),
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
-        Event::Owner(Action::GoOnVacation { back }) => vacation::go(&mut state, back, now),
-        Event::Owner(Action::EndVacation) => vacation::end(&mut state, now),
+        Event::Owner(Action::GoOnVacation { back }) => vacation::go(state, back, now),
+        Event::Owner(Action::EndVacation) => vacation::end(state, now),
         Event::Owner(Action::WriteFuel(draft)) => state.fuel.write(draft, now),
         Event::Owner(Action::DeleteFuel(id)) => state.fuel.delete(id, now),
         Event::Owner(Action::RestoreFuel(id)) => state.fuel.restore(id),
         Event::Owner(
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count },
         ) => state.bottles.set(day, count, now),
-        Event::Owner(Action::Set(setting)) => settings::change(&mut state, setting, now),
+        Event::Owner(Action::Set(setting)) => settings::change(state, setting, now),
         Event::Owner(Action::WriteRoutine(change)) => state.workout_plan.write(change),
         Event::Owner(Action::DeleteRoutine(routine)) => state.workout_plan.delete(&routine),
         Event::Owner(Action::CreateExercise(name)) => state.own_exercises.create(&name),
@@ -378,16 +400,16 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         Event::Owner(Action::Welcome(step)) => state.welcome.go_to(step),
         Event::Owner(Action::EndWelcome) => state.welcome.end(now),
         // Counted above.
-        Event::AppOpened => {}
+        Event::AppOpened | Event::AccountDeleted => {}
         Event::AlarmFired if state.welcome.step().is_some() => {}
         Event::AlarmFired => {
-            pushes.extend(morning_push::take_due(&mut state, now));
-            pushes.extend(nudges::take_due(&mut state, now));
+            pushes.extend(morning_push::take_due(state, now));
+            pushes.extend(nudges::take_due(state, now));
             // After those for Movement, which both stay away from.
-            pushes.extend(water_nudges::take_due(&mut state, now));
-            pushes.extend(meal_push::take_due(&mut state, now));
+            pushes.extend(water_nudges::take_due(state, now));
+            pushes.extend(meal_push::take_due(state, now));
             for push in &mut pushes {
-                let about = wordings::about(&state, push.message, day_of(now));
+                let about = wordings::about(state, push.message, day_of(now));
                 state.wordings.take_next(push, about.as_ref());
             }
         }
@@ -413,19 +435,15 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
     }
     if state.welcome.step().is_some() {
         // Nothing is planned or proposed yet. The event that ends it does that.
-        return Outcome {
-            state,
-            pushes,
-            next_wake: None,
-        };
+        return (pushes, None);
     }
-    morning_push::plan(&mut state, now);
-    nudges::plan(&mut state, now);
-    meal_push::plan(&mut state, now);
-    water_nudges::plan(&mut state, now);
-    vacation::end_welcome(&mut state, welcoming, now);
+    morning_push::plan(state, now);
+    nudges::plan(state, now);
+    meal_push::plan(state, now);
+    water_nudges::plan(state, now);
+    vacation::end_welcome(state, welcoming, now);
     if is_use {
-        proposal::make(&mut state, now);
+        proposal::make(state, now);
     }
     let wakes = [
         state.morning_push.next_wake(),
@@ -434,11 +452,7 @@ pub fn handle(mut state: State, now: &Zoned, event: Event) -> Outcome {
         state.water_nudges.next_wake(),
         state.workouts.next_wake(),
     ];
-    Outcome {
-        next_wake: wakes.into_iter().flatten().min(),
-        state,
-        pushes,
-    }
+    (pushes, wakes.into_iter().flatten().min())
 }
 
 /// Changes nothing about a day that counts already.

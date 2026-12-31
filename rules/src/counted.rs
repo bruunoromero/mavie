@@ -3,6 +3,7 @@
 use crate::{Action, Habit, Screen, State, WorkoutId};
 use jiff::{Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// One thing that makes a day count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +39,14 @@ pub(crate) fn on(state: &State, day: Date) -> Vec<Counted> {
         .into_iter()
         .chain(state.workouts.counted_on(day))
         .collect()
+}
+
+/// All days that count.
+pub(crate) fn days(state: &State) -> BTreeSet<Date> {
+    let check_ins = state.check_ins.iter();
+    let check_ins = check_ins.filter(|it| it.habit == Habit::Movement);
+    let check_ins = check_ins.map(|it| it.day);
+    check_ins.chain(state.workouts.counted_days()).collect()
 }
 
 impl Screen {

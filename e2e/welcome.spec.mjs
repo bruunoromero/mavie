@@ -94,6 +94,27 @@ test("each question is accepted with one tap, and a change on the way is saved f
   expect((await mavie.screen()).welcome).toBeNull();
 });
 
+test("the second of two quick taps accepts no question that nobody saw", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`);
+  await mavie.act({ welcome: "slots" });
+  const page = await mavie.open();
+  await mavie.says(SLOTS);
+  // Right when the next question has come, which can be sooner than a second tap.
+  await page.evaluate(async (use) => {
+    const tap = () => [...document.querySelectorAll("main button")].find((it) => it.textContent.trim() === use).click();
+    tap();
+    while (!document.querySelector("main").textContent.includes("Tamanho da garrafa")) {
+      await new Promise(requestAnimationFrame);
+    }
+    tap();
+  }, USE);
+  // One accepted unseen would be saved by then.
+  await page.waitForTimeout(500); // real time
+  await mavie.says(BOTTLE);
+  await mavie.tap(USE);
+  await mavie.says(AGREED);
+});
+
 test("an answer that isn't saved is asked again", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 12:00`);
   await mavie.act({ welcome: "bottle" });

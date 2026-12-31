@@ -1565,6 +1565,7 @@ impl<'a> Life<'a> {
             state,
             pushes,
             next_wake,
+            ..
         } = handle(state, &self.now, event);
         self.state = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
         self.wake = next_wake;

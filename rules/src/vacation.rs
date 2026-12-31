@@ -100,6 +100,11 @@ pub(crate) fn last_back(state: &State) -> Option<Date> {
     Some(state.vacations.0.last()?.back)
 }
 
+/// The first day of the last one.
+pub(crate) fn last_begin(state: &State) -> Option<Date> {
+    Some(state.vacations.0.last()?.from)
+}
+
 /// Whether one of `days`, which are over, went by in one.
 pub(crate) fn touches(state: &State, days: &RangeInclusive<Date>) -> bool {
     let mut all = state.vacations.0.iter();

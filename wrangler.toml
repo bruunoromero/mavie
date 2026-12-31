@@ -49,6 +49,12 @@ class_name = "Owner"
 name = "INVITATIONS"
 class_name = "Invitations"
 
+# What the Host learns about use (docs/measuring.md). It must be turned on once in Cloudflare, or no
+# deployment works (docs/setup.md).
+[[analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "mavie_usage"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Mavie"]

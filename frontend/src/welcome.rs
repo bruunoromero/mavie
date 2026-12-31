@@ -6,6 +6,7 @@ use crate::{
     components::{MainAction, QuietAction, SettingsGroup},
     days::HomeWeekdays,
     i18n::*,
+    input::is_same_tap,
     pages::leave_field,
     setting_fields::Changes,
     times::{SilenceFields, SlotFields, WaterTargetFields},
@@ -64,6 +65,10 @@ pub fn WelcomeActions(step: WelcomeStep, backend: Backend, changes: Changes) -> 
     let on = step.next().map_or(Action::EndWelcome, Action::Welcome);
     // It waits for what the tap itself saves, so a request that runs must not disable it.
     let go_on = move |_| {
+        // The second of two quick taps would accept the next question unseen.
+        if is_same_tap(changes.last_step) {
+            return;
+        }
         leave_field();
         changes.want_action(on.clone());
     };
