@@ -136,18 +136,16 @@ If Google offers a free trial or asks for a card, skip it. You don't need either
 ### 2C. Allow yourself in
 
 1. Open <https://console.cloud.google.com/auth/audience>.
-2. Check that **Publishing status** says **Testing**. Leave it like that. **Don't** click **Publish app**.
+2. Check that **Publishing status** says **Testing**. Leave it like that for now. You publish the app later, before you [invite somebody](#invite-somebody).
 3. Under **Test users**, click **Add users**.
 4. Type your Google address and click **Save**.
 
 You should see your address under **Test users**.
 
-Any other account may be stopped by a page of Google's, before it reaches Mavie's own message. Both mean the same: no access.
+Until you publish the app, a page of Google's may stop any other account, before it reaches Mavie's own message.
 
 <details>
-<summary>Why stay in "Testing"? Doesn't that expire after 7 days?</summary>
-
-In Testing, Google lets in only the test users, which is what you want: one person.
+<summary>Doesn't "Testing" expire after 7 days?</summary>
 
 Google's approval may expire after 7 days, but Mavie only uses it at the moment you sign in. Mavie then keeps you signed in by itself, for a year after you last used it. If you ever sign in again, Google may just ask you to confirm once more.
 
@@ -193,7 +191,7 @@ You should see a window with a **Client ID** and a **Client secret**. **Keep it 
    HOST_EMAIL
    ```
 
-Write it as Google shows it. This account can always sign in. Any other needs an Invitation, which you make in the app: Ajustes, then Convites.
+Write it as Google shows it. This account can always sign in. Any other needs an Invitation, which you make in the app (see [Invite somebody](#invite-somebody)).
 
 ### 3B. A random password
 
@@ -241,14 +239,34 @@ From now on, every change merged to `main` goes online by itself.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example.
+The first time, you should see **Que bom que você chegou!** Mavie says there what is kept and who could reach it.
 
-9. Close the app completely: swipe it away in the app switcher.
-10. Open it again. You should still be signed in.
-11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If Mavie is asleep or you are on Vacation, so that Mavie doesn't ask, or you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
-12. Tap that icon. Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**.
+9. Tap **Vamos lá** and answer the questions that follow. **Usar assim** takes what is already filled in, and everything can be changed later in **Ajustes**.
+10. The last one says **Tudo combinado!** Mavie asks there **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. Then tap **Bora!**
+11. Close the app completely: swipe it away in the app switcher. Open it again. You should still be signed in, and see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie.
+12. Tap the right icon at the top (**Ajustes**). Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**. If not, the button **Permitir notificações** is there too.
+
+If you went through these questions before, for example because you are adding Mavie again, they don't come back. Then Mavie asks about notifications on the first screen. If they are asleep or you are on Vacation, so that they don't ask, use the button in **Ajustes**.
 
 **Done.** Mavie is on your phone. Now see that the [next push arrives](#see-that-pushes-arrive).
+
+---
+
+## Invite somebody
+
+Use Mavie yourself for a few days first. Once, before the first Invitation, publish the app at Google. Until then, Google lets in only the test users from 2C:
+
+1. Open <https://console.cloud.google.com/auth/audience>.
+2. Under **Publishing status**, click **Publish app** and confirm. It should then say **In production**.
+3. If Google asks you to send the app in for a review, stop there and don't invite anybody yet. Mavie asks only who somebody is, which normally needs none.
+
+Anyone can choose their account at Google from then on. Only you and those you invite get into Mavie.
+
+For each person:
+
+1. In Mavie, open **Ajustes**, then **Convites**.
+2. Type the address of their Google account and tap **Convidar**.
+3. Tap **Copiar convite** and send it to them yourself. They open the link on their iPhone and follow [part 5](#part-5-on-the-iphone).
 
 ---
 
@@ -390,7 +408,7 @@ For each ID, start at the first day with a Comeback after a check-in, and go dow
 | The **deploy** step fails with `10089`, `You need to enable Analytics Engine` or `no_access_to_analytics_engine` | Do 1E, then part 4 again. Until then, the version before stays online and nothing is lost |
 | The **deploy** step says the Worker doesn't exist, or it can't create it | The app in Cloudflare must be called exactly `mavie`. Do 1B again, then 1D |
 | Google says `redirect_uri_mismatch` | Compare the address in 2D with your app's address, letter by letter. Changes at Google can take a few minutes |
-| Google says `access_denied`, or that the app is being tested | Add your address in 2C |
+| Google says `access_denied`, or that the app is being tested | If it is your account, add your address in 2C. If it is somebody you invited, publish the app as in [Invite somebody](#invite-somebody) |
 | Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
 | Mavie shows how to add it to the Home Screen, but no **Entrar com o Google** | You are in a browser on the iPhone. Open Mavie from the Home Screen |
 | "Por enquanto, só funciono no iPhone" | You are on Android. Use the iPhone |

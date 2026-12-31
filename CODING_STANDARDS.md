@@ -7,7 +7,7 @@ For whoever reviews a change. `AGENTS.md` and the documents it names hold the co
 Every review so far found documents that the change had made untrue.
 
 - For each behaviour the diff changes, search all Markdown files, code comments and `docs/setup.md` for its words, old names and button labels, not only the files in the diff.
-- `docs/setup.md` is followed step by step by the owner, on any day and at any hour. What it promises to show must hold on all of them.
+- `docs/setup.md` is followed step by step by the Host, on any day and at any hour. What it promises to show must hold on all of them.
 - Behaviour is described once, by the tests in `rules/`. A document that retells it is a finding: keep only what the code can't say, such as a reason or a limit.
 - `AGENTS.md` grows only by what every task needs. The rest belongs to the document of its area.
 
