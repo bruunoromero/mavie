@@ -47,6 +47,7 @@ const pick = async (mavie, name, title) => {
   await expect(sheet(mavie).locator("h1")).toHaveText(title);
 };
 const isPicking = (mavie, title) => expect(sheet(mavie).locator("h1")).toHaveText(title);
+const isAt = (mavie, place) => expect(mavie.button(place)).toHaveAttribute("aria-pressed", "true");
 const isClosed = (mavie) => expect(sheet(mavie)).toHaveCount(0);
 
 test("a Routine takes a tap for each exercise, and more can be made and extended", async ({ mavie }) => {
@@ -96,6 +97,69 @@ test("a Routine takes a tap for each exercise, and more can be made and extended
   await mavie.tap("Fechar");
   await mavie.isHome();
   await expect(page).toHaveURL(`${mavie.url}/`);
+});
+
+test("the place narrows the list, and is kept with what is picked", async ({ mavie }) => {
+  const page = await openPlan(mavie);
+  await mavie.tap("Montar uma ficha");
+  await expect(sheet(mavie).getByRole("group", { name: "Lugar" }).getByRole("button")).toHaveText(["Academia", "Em casa", "Na rua"]);
+  await isAt(mavie, "Academia");
+  await expect(mavie.button("Caminhada")).toHaveCount(0);
+  await pick(mavie, "Leg press", "1 exercício");
+  await pick(mavie, "Remada na máquina", "2 exercícios");
+  // Nothing for the shoulders is there outside, so no filter leads to an empty list.
+  await mavie.tap("Ombros");
+  await mavie.tap("Na rua");
+  await expect(mavie.button("Ombros")).toHaveCount(0);
+  await isAt(mavie, "Todos");
+  await expect(mavie.button("Caminhada")).toBeVisible();
+  await expect(mavie.button("Esteira")).toHaveCount(0);
+  // One that was tapped away stays below the finger.
+  await mavie.tap("Remada na máquina");
+  await isPicking(mavie, "1 exercício");
+  await expect(mavie.button("Remada na máquina")).toHaveAttribute("aria-pressed", "false");
+
+  await page.reload();
+  await isPicking(mavie, "1 exercício");
+  await isAt(mavie, "Na rua");
+  await isAt(mavie, "Leg press");
+  await mavie.tap("Em casa");
+  await expect(mavie.button("Remada na máquina")).toHaveCount(0);
+  await isAt(mavie, "Leg press");
+  // The search finds all, and the place means nothing there.
+  await search(mavie).fill("remada na maq");
+  await expect(mavie.button("Remada na máquina")).toBeVisible();
+  await expect(mavie.button("Em casa")).toHaveCount(0);
+  await mavie.tap("Limpar busca");
+  await isAt(mavie, "Em casa");
+  await mavie.tap("Pronto");
+  await isClosed(mavie);
+  await mavie.says("Ficha A");
+  await isAt(mavie, "Em casa");
+  expect((await mavie.screen()).routines.at(-1)).toMatchObject({ name: "Ficha A", place: "home" });
+});
+
+test("the place changes on the page of a Routine, takes nothing out, and comes back if that fails", async ({ mavie }) => {
+  const page = await openRoutine(mavie, "leg_press", "lunge");
+  await isAt(mavie, "Academia");
+  await page.route("**/api/actions", (route) => route.abort());
+  await mavie.tap("Na rua");
+  await expect(mavie.main.getByRole("alert").first()).toContainText(NOT_SAVED);
+  await isAt(mavie, "Academia");
+  await page.unroute("**/api/actions");
+  await mavie.tap("Em casa");
+  await isAt(mavie, "Em casa");
+  await expect.poll(async () => (await mavie.screen()).routines[0].place).toBe("home");
+  await page.reload();
+  await isAt(mavie, "Em casa");
+  expect(await names(mavie)).toEqual(["leg_press", "lunge"]);
+
+  // A new place alone is something to lose in the sheet.
+  await mavie.tap("Adicionar exercícios");
+  await isPicking(mavie, "2 exercícios");
+  await sheet(mavie).getByRole("button", { name: "Na rua" }).tap();
+  await sheet(mavie).getByRole("button", { name: "Fechar" }).tap();
+  await expect(page.getByRole("dialog", { name: DISCARD })).toBeVisible();
 });
 
 test("the cross asks before it loses something, and only then", async ({ mavie }) => {
@@ -259,7 +323,7 @@ test("the search finds in all groups, and adds what isn't there", async ({ mavie
   await mavie.tap("Limpar busca");
   await expect(search(mavie)).toBeFocused();
   await expect(search(mavie)).toHaveValue("");
-  await expect(found(mavie)).toHaveCount(6);
+  await expect(found(mavie)).toHaveCount(5);
 
   await page.keyboard.type("Remada cavalinho");
   await expect(found(mavie)).toHaveCount(0);
@@ -393,7 +457,8 @@ test("the plan and the sheet fit the smallest iPhone with normal and large text"
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
       const small = await mavie.main.evaluate((main) =>
         [...main.querySelectorAll("button:not([data-unseen])")]
-          .filter((it) => Math.min(it.offsetWidth, it.offsetHeight) < 44)
+          // Too small to tap, or for its words.
+          .filter((it) => Math.min(it.offsetWidth, it.offsetHeight) < 44 || (it.closest("[role=group]") && it.scrollWidth > it.clientWidth))
           .map((it) => it.innerText),
       );
       expect(small).toEqual([]);

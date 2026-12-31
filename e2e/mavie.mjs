@@ -29,18 +29,9 @@ export const SKIP = "Hoje não tudo bem";
 /** What a Comeback suggests until the owner changes their plan. */
 export const TINY = "Pouquinho já vale: 10 min de esteira.";
 
-/** A Workout without a Routine that began on Friday at this time, such as "18:30". */
-export const runningSince = (time) => ({
-  workouts: [{ id: 1, day: FRIDAY, started: new Date(`${FRIDAY}T${time}:00-03:00`), day_ends: "2026-12-26T07:00:00Z", finished: null }],
-});
-
-/** The owner moves at these Movement Places and no others, such as "gym". */
-export const movingAt = (...places) => ({
-  settings: {
-    movement_places: Object.fromEntries(
-      ["gym", "treadmill", "home", "outside"].map((place) => [place, places.includes(place)]),
-    ),
-  },
+/** A Workout that began on Friday at this time, such as "18:30": without a Routine, or with one for this place. */
+export const runningSince = (time, place) => ({
+  workouts: [{ id: 1, routine: place && { id: 9, name: "Ficha A", place }, day: FRIDAY, started: new Date(`${FRIDAY}T${time}:00-03:00`), day_ends: "2026-12-26T07:00:00Z", finished: null }],
 });
 
 /** The usual one, and the largest that the app is made for. */
@@ -424,7 +415,7 @@ class Mavie {
     return this.main.getByRole("alert").filter({ hasText: /./ });
   }
 
-  /** A setting that is on or off, such as a Movement Place. */
+  /** A setting that is on or off, such as a Vacation. */
   switch = (name) => this.main.getByRole("switch", { name, exact: true });
   button = (name) => this.main.getByRole("button", { name, exact: true });
   tap = (name) => this.button(name).tap();

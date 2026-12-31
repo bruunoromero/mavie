@@ -178,13 +178,7 @@
   "tiny": {
     "routine": "Pouquinho já vale: {{ name }}.",
     "enough": "10 minutos bastam.",
-    "episode_or_at_home": "Na esteira com um episódio, ou em casa.",
-    "episode_or_outside": "Na esteira com um episódio, ou na rua.",
-    "treadmill_episode": "Na esteira, com um episódio.",
-    "at_home_or_outside": "Em casa ou na rua, no seu ritmo.",
-    "at_home": "Em casa mesmo, do jeito que der.",
-    "outdoors": "Na rua, no seu passo.",
-    "at_gym": "Na academia, só o que der vontade."
+    "any_way": "Do jeito que for mais fácil."
   },
   "comeback": {
     "title": "Que bom te ver!",
@@ -294,11 +288,9 @@
       "sunday": "Dom"
     }
   },
-  "movement_places": {
-    "title": "Onde a gente se mexe",
-    "intro": "Eu só falo dos lugares que você marcar.",
+  "movement_place": {
+    "title": "Lugar",
     "gym": "Academia",
-    "treadmill": "Esteira",
     "home": "Em casa",
     "outside": "Na rua"
   },
@@ -487,7 +479,6 @@
     "leaves_out_night": "De madrugada, eu sempre fico em silêncio.",
     "silences": "Assim eu ficaria em silêncio na hora de falar com você.",
     "out_of_range": "Eu conto garrafas de {{ least }} a {{ most }} ml.",
-    "no_place_left": "Um lugar precisa ficar, para a gente ter onde se mexer.",
     "how_about_time": "Que tal às {{ time }}?",
     "how_about_minutes": "Que tal {{ minutes }} minutos antes?",
     "how_about_ml": "Que tal {{ ml }} ml?",
@@ -661,6 +652,10 @@
       "wording_8": {
         "title": "Vamos dar uma volta?",
         "body": "É só abrir a porta e andar."
+      },
+      "wording_9": {
+        "title": "Hoje é em casa.",
+        "body": "Nem precisa sair, só vem."
       }
     },
     "comeback": {
@@ -768,8 +763,8 @@
         "body": "Dez minutos contam igual."
       },
       "wording_3": {
-        "title": "Bora só um pouquinho?",
-        "body": "Um episódio na esteira já conta."
+        "title": "Uma volta no quarteirão?",
+        "body": "Dez minutos lá fora já contam."
       },
       "wording_4": {
         "title": "Dá para ir pequeno hoje.",
@@ -782,10 +777,6 @@
       "wording_6": {
         "title": "Não precisa ser perfeito.",
         "body": "É só começar. O resto vem depois."
-      },
-      "wording_7": {
-        "title": "Uma volta no quarteirão?",
-        "body": "Dez minutos lá fora já contam."
       }
     },
     "meals": {

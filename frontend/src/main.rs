@@ -23,7 +23,7 @@ mod keyboard;
 mod mavie;
 mod meals;
 mod motion;
-mod movement_places;
+mod movement_place;
 mod no_screen;
 mod note_hold;
 mod note_menu;

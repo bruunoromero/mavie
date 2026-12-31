@@ -1,5 +1,5 @@
 // The Comeback: after three Home Days without a check-in, a note of the owner and one tiny suggestion.
-import { FRIDAY, TEXT_SIZES, TINY, expect, movingAt, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, TINY, expect, test } from "./mavie.mjs";
 
 const note = (id, text) => ({ id, text });
 let lastId = 0;
@@ -73,14 +73,14 @@ test("a tiny Ficha leads from the Comeback to its flower, and leaves the turn al
   expect([checked_in, next_routine]).toEqual([true, plan[0].id]);
 });
 
-test("without one that fits, ten minutes begin without a Ficha", async ({ mavie }) => {
-  const plan = [routine("Só esteira", true), routine("Ficha A", false)];
-  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", workout_plan: plan, ...movingAt("outside") });
+test("without a tiny one, ten minutes begin without a Ficha", async ({ mavie }) => {
+  const plan = [routine("Ficha A", false)];
+  await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", workout_plan: plan });
   await mavie.open();
-  await mavie.suggests("10 minutos bastam. Na rua, no seu passo.");
+  await mavie.suggests("10 minutos bastam. Do jeito que for mais fácil.");
   await mavie.tap("Começar");
   await mavie.says("Treino de hoje");
-  await mavie.offers(["Começar", "Ficha A", "Só esteira", "Já me mexi"]);
+  await mavie.offers(["Começar", "Ficha A", "Já me mexi"]);
   await mavie.tap("Começar");
   await mavie.says("Vai no seu ritmo");
   await mavie.pageRests();

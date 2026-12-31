@@ -1,6 +1,6 @@
 //! The owner's Workout Plan: their Routines, each made by picking exercises.
 
-use crate::{Amount, Exercise};
+use crate::{Amount, Exercise, MovementPlace};
 use serde::{Deserialize, Serialize};
 
 /// Tells one Routine from the others. The app picks it at random when one is begun, so that a
@@ -18,6 +18,9 @@ pub struct Routine {
     /// Whether it is for hard days. Any number can be, and none of them takes turns.
     #[serde(default)]
     pub is_tiny: bool,
+    /// Where the owner does it. It takes no exercise out that doesn't fit.
+    #[serde(default)]
+    pub place: MovementPlace,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +86,12 @@ pub struct RoutineDraft {
     /// As it was before, without exercises for a new one.
     original: Routine,
     picked: Vec<Exercise>,
+    #[serde(default)]
+    place: MovementPlace,
+    /// What was picked since the place was chosen, but no longer is. It stays in the list, so that
+    /// no row vanishes below a finger.
+    #[serde(default)]
+    tapped_away: Vec<Exercise>,
 }
 
 impl RoutineDraft {
@@ -94,8 +103,11 @@ impl RoutineDraft {
                 name,
                 exercises,
                 is_tiny: false,
+                place: MovementPlace::default(),
             },
             picked: Vec::new(),
+            place: MovementPlace::default(),
+            tapped_away: Vec::new(),
         }
     }
 
@@ -108,6 +120,8 @@ impl RoutineDraft {
                 .iter()
                 .map(|it| it.exercise.clone())
                 .collect(),
+            place: routine.place,
+            tapped_away: Vec::new(),
         }
     }
 
@@ -128,13 +142,36 @@ impl RoutineDraft {
     pub fn toggle(&mut self, exercise: &Exercise) {
         if self.has(exercise) {
             self.picked.retain(|picked| picked != exercise);
+            self.tapped_away.push(exercise.clone());
         } else {
             self.picked.push(exercise.clone());
+            self.tapped_away.retain(|it| it != exercise);
         }
     }
 
-    /// The Routine with what is picked. What it had before comes first, in its order and with its
-    /// numbers.
+    pub fn place(&self) -> MovementPlace {
+        self.place
+    }
+
+    pub fn choose_place(&mut self, place: MovementPlace) {
+        if place != self.place {
+            self.place = place;
+            self.tapped_away.clear();
+        }
+    }
+
+    /// The list to pick from: what fits the place, and what was picked whatever the place. `own`
+    /// are those of the owner's own.
+    pub fn shown(&self, own: &[Exercise]) -> Vec<Exercise> {
+        let is_shown = |it: &&Exercise| {
+            it.is_possible_at(self.place) || self.has(it) || self.tapped_away.contains(it)
+        };
+        let all = own.iter().chain(Exercise::ALL);
+        all.filter(is_shown).cloned().collect()
+    }
+
+    /// The Routine with what is picked, at its place. What it had before comes first, in its order
+    /// and with its numbers.
     pub fn wanted(&self) -> Routine {
         let before = &self.original.exercises;
         let kept = before.iter().filter(|it| self.has(&it.exercise)).cloned();
@@ -146,6 +183,7 @@ impl RoutineDraft {
         });
         Routine {
             exercises: kept.chain(added).collect(),
+            place: self.place,
             ..self.original.clone()
         }
     }
@@ -159,9 +197,11 @@ impl RoutineDraft {
         }
     }
 
-    /// Whether anything would be lost without it.
+    /// Whether anything would be lost without it, which isn't so for the place of nothing.
     pub fn is_changed(&self) -> bool {
-        self.wanted() != self.original
+        let wanted = self.wanted();
+        let is_empty = wanted.exercises.is_empty() && self.original.exercises.is_empty();
+        !is_empty && wanted != self.original
     }
 
     /// The same for what the Routine is by now: `stored`, or gone. `None` if nothing is left to do.
@@ -176,12 +216,9 @@ impl RoutineDraft {
             // Whoever deleted it didn't know what is picked here.
             let original = Routine {
                 exercises: Vec::new(),
-                ..self.original
+                ..self.original.clone()
             };
-            return is_changed.then_some(Self {
-                original,
-                picked: self.picked,
-            });
+            return is_changed.then_some(Self { original, ..self });
         };
         if is_changed && *stored == self.wanted() {
             return None;
@@ -193,6 +230,12 @@ impl RoutineDraft {
                 .any(|it| it.exercise == *exercise)
         };
         let mut draft = Self::extend(stored);
+        if self.place != self.original.place {
+            draft.place = self.place;
+        }
+        if self.place == draft.place {
+            draft.tapped_away.clone_from(&self.tapped_away);
+        }
         draft.picked.retain(|it| self.has(it) || !had(it));
         for exercise in &self.picked {
             if !had(exercise) && !draft.has(exercise) {
@@ -225,6 +268,7 @@ impl Default for WorkoutPlan {
                 exercise,
             }],
             is_tiny: true,
+            place: MovementPlace::Gym,
         }])
     }
 }

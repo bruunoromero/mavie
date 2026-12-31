@@ -2,11 +2,9 @@
 //! ends by itself, and counts only if something was tracked.
 
 use crate::{
-    Action, Amount, AmountPart, Exercise,
-    MovementPlace::{self, Gym, Home, Outside, Treadmill},
-    Routine, RoutineExercise, RoutineId, Screen, State, Step, TenMinutes, Weight, celebrate, clock,
-    counted::Counted,
-    day_of, has_moved, later, skip, weight,
+    Action, Amount, AmountPart, Exercise, MovementPlace, Routine, RoutineExercise, RoutineId,
+    Screen, State, Step, Weight, celebrate, clock, counted::Counted, day_of, has_moved, later,
+    skip, weight,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -20,12 +18,15 @@ const FORGOTTEN_AFTER: SignedDuration = SignedDuration::from_hours(3);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkoutId(pub u64);
 
-/// The Routine that one started from, for the turn and for its name. All else that counts is in
-/// the exercises, because the owner can change or delete the Routine.
+/// The Routine that one started from, for the turn, its name and the picture. All else that
+/// counts is in the exercises, because the owner can change or delete the Routine.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WorkoutRoutine {
     id: RoutineId,
     name: String,
+    /// Left out for the gym, because every Workout is kept for good.
+    #[serde(default, skip_serializing_if = "MovementPlace::is_default")]
+    place: MovementPlace,
 }
 
 /// One exercise of a Workout, with numbers of its own.
@@ -309,11 +310,15 @@ pub(crate) fn start(state: &mut State, id: WorkoutId, routine: Option<Routine>, 
             id,
             name,
             exercises,
+            place,
             ..
         } = it;
         let exercises = exercises.into_iter();
         let exercises = exercises.map(|it| WorkoutExercise::new(it, &state.workouts));
-        (Some(WorkoutRoutine { id, name }), exercises.collect())
+        (
+            Some(WorkoutRoutine { id, name, place }),
+            exercises.collect(),
+        )
     });
     let workout = RunningWorkout {
         id,
@@ -578,8 +583,8 @@ pub(crate) fn shown(state: &State) -> Option<RunningWorkout> {
 pub enum Suggestion {
     /// The next one, or a tiny one in a Comeback.
     Routine(Routine),
-    /// In a Comeback without a tiny Routine that fits: ten minutes, without a Routine.
-    TenMinutes(TenMinutes),
+    /// In a Comeback without a tiny Routine: ten minutes of anything.
+    TenMinutes,
     /// No Routine takes turns.
     Anything,
 }
@@ -627,8 +632,7 @@ impl Screen {
             return next.map_or(Suggestion::Anything, Suggestion::Routine);
         }
         let tiny = self.tiny_routine.and_then(|id| self.routine(id)).cloned();
-        let sentence = || Suggestion::TenMinutes(TenMinutes::at(self.settings.movement_places));
-        tiny.map_or_else(sentence, Suggestion::Routine)
+        tiny.map_or(Suggestion::TenMinutes, Suggestion::Routine)
     }
 
     /// All but the one that is suggested: the next one, the others in the order of the Workout
@@ -648,15 +652,9 @@ impl Screen {
         self.workout(now).is_none()
     }
 
-    /// Where the picture shows the one that runs: the first of these that the owner ticked.
+    /// Where the picture shows the one that runs: where its Routine was done when it began.
     pub fn workout_place(&self) -> MovementPlace {
-        let has = |place| self.settings.movement_places.has(place);
-        if has(Gym) || has(Treadmill) {
-            Gym
-        } else if has(Outside) {
-            Outside
-        } else {
-            Home
-        }
+        let routine = self.workout.as_ref().and_then(|it| it.routine.as_ref());
+        routine.map(|it| it.place).unwrap_or_default()
     }
 }

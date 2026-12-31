@@ -366,6 +366,40 @@ pub fn ActionPair(children: Children) -> impl IntoView {
     }
 }
 
+/// One of two or three that is always chosen, applied at once, like an iPhone's segmented control.
+/// Once the text is too large for all words side by side, they stand one below the other.
+#[component]
+pub fn SegmentedControl<T: PartialEq + Copy + Send + Sync + 'static, const COUNT: usize>(
+    /// What is chosen, which is only heard.
+    label: &'static str,
+    choices: [(T, &'static str); COUNT],
+    chosen: Signal<T>,
+    on_choose: impl Fn(T) + Copy + 'static,
+) -> impl IntoView {
+    let segment = move |(value, label)| {
+        view! {
+            <button
+                class="pressable min-h-11 min-w-0 flex-1 rounded-full px-2 font-medium -outline-offset-3 aria-pressed:bg-ink aria-pressed:text-sheet"
+                aria-pressed=move || (chosen.get() == value).to_string()
+                on:click=move |_| on_choose(value)
+            >
+                {label}
+            </button>
+        }
+    };
+    view! {
+        <div class="@container">
+            <div
+                class="flex rounded-half bg-card p-1 @max-[19rem]:flex-col"
+                role="group"
+                aria-label=label
+            >
+                {choices.map(segment).collect_view()}
+            </div>
+        </div>
+    }
+}
+
 /// One subject on the page of settings: a heading, its [`SettingsGroup`]s, and an optional
 /// [`SettingsFooter`].
 #[component]

@@ -24,8 +24,7 @@ use jiff::Zoned;
 use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Habit, Page, Routine, RunningWorkout, Suggestion, TenMinutes, WorkoutExercise,
-    WorkoutId,
+    Action, Habit, Page, Routine, RunningWorkout, Suggestion, WorkoutExercise, WorkoutId,
 };
 
 const START_TITLE_ID: &str = "start-sheet-title";
@@ -176,23 +175,16 @@ fn stay_closed(
 
 /// What Mavie says about what they suggest.
 pub fn suggestion_words(i18n: I18nContext<Locale>, suggestion: &Suggestion) -> String {
-    let sentence = match suggestion {
+    match suggestion {
         Suggestion::Routine(routine) => {
-            return t_string!(i18n, tiny.routine, name = routine.name.as_str()).to_string();
+            t_string!(i18n, tiny.routine, name = routine.name.as_str()).to_string()
         }
-        Suggestion::Anything => return t_string!(i18n, workout.lead).to_owned(),
-        Suggestion::TenMinutes(sentence) => sentence,
-    };
-    let place = match sentence {
-        TenMinutes::EpisodeOrAtHome => t_string!(i18n, tiny.episode_or_at_home),
-        TenMinutes::EpisodeOrOutside => t_string!(i18n, tiny.episode_or_outside),
-        TenMinutes::TreadmillEpisode => t_string!(i18n, tiny.treadmill_episode),
-        TenMinutes::AtHomeOrOutside => t_string!(i18n, tiny.at_home_or_outside),
-        TenMinutes::AtHome => t_string!(i18n, tiny.at_home),
-        TenMinutes::Outdoors => t_string!(i18n, tiny.outdoors),
-        TenMinutes::AtGym => t_string!(i18n, tiny.at_gym),
-    };
-    format!("{} {place}", t_string!(i18n, tiny.enough))
+        Suggestion::Anything => t_string!(i18n, workout.lead).to_owned(),
+        Suggestion::TenMinutes => {
+            let (enough, any_way) = (t_string!(i18n, tiny.enough), t_string!(i18n, tiny.any_way));
+            format!("{enough} {any_way}")
+        }
+    }
 }
 
 /// The one that Mavie suggests, with what is in it.

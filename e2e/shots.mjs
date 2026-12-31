@@ -33,6 +33,7 @@ const SCREENS = {
   times: { path: "/times" },
   "workout plan": { state: { workout_plan }, path: "/workout_plan" },
   routine: { state: { workout_plan }, path: "/workout_plan", tap: /^Pernas e glúteos/ },
+  "exercise list": { state: { workout_plan }, path: "/workout_plan", tap: "Nova ficha" },
   "workout without a routine": { state: (time) => runningSince(time), path: "/workout" },
   "workout start": {
     state: { workout_plan, answers: { [FRIDAY]: { slot: "after_work" } } },
@@ -60,6 +61,8 @@ for (const [name, { state = {}, path = "/", tap = [] }] of Object.entries(SCREEN
         await page.waitForTimeout(600);
         pictures.push((await page.screenshot({ type: "jpeg" })).toString("base64"));
       }
+      // Or an open sheet would be there already.
+      await page.evaluate(() => localStorage.clear());
       await page.close();
     }
     const sheet = await mavie.context.newPage();

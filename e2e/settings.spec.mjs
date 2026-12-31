@@ -1,5 +1,5 @@
 // What the owner can set: when Mavie speaks, which weekdays are Home Days, and the targets.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, isUpdated, movingAt, openBeforeUpdate, show, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const field = (mavie, name) => mavie.main.getByLabel(name, { exact: true });
 
@@ -108,16 +108,6 @@ test("a new build waits until nothing typed or said about a setting would get lo
   await mavie.tap("Pode ser");
   await isUpdated(mavie);
   expect((await mavie.settings()).slot_times.lunch).toBe("12:00:00");
-});
-
-test("what Mavie says below the last switch holds off no new build", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`, movingAt("gym"));
-  const update = await openBeforeUpdate(mavie, "/settings");
-  await mavie.switch("Academia").tap();
-  await expect(mavie.objection).toBeVisible();
-  await update();
-  await isUpdated(mavie);
-  await expect(mavie.switch("Academia")).toHaveAttribute("aria-checked", "true");
 });
 
 test("a weekday becomes a Home Day from now on", async ({ mavie }) => {

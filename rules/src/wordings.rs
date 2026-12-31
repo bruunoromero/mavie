@@ -1,11 +1,11 @@
 //! Which wording of its message a push has.
 
 use crate::{
-    Message,
-    MovementPlace::{Gym, Outside, Treadmill},
-    MovementPlaces, Push,
-    tiny_version::Named,
+    Amount, Exercise, Message,
+    MovementPlace::{Gym, Home, Outside},
+    Push, Routine, State, tiny_version,
 };
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -14,7 +14,7 @@ pub(crate) const FIRST: u8 = 1;
 
 impl Message {
     /// How many wordings it has, also with one of the owner's notes. `push` in
-    /// `frontend/locales/` has the words of each. Some only fit certain places.
+    /// `frontend/locales/` has the words of each. Some only fit certain Routines.
     pub fn wordings(self, with_note: bool) -> u8 {
         if with_note && !self.has_own_with_note() {
             return 4;
@@ -26,25 +26,33 @@ impl Message {
             | Self::WaterEvening => 3,
             Self::Weekly | Self::Meals => 4,
             Self::Question | Self::NudgeFirst | Self::Comeback => 5,
-            Self::NudgeBefore | Self::NudgeComeback => 6,
-            Self::NudgeLast => 7,
-            Self::NudgeAfter => 8,
+            Self::NudgeBefore | Self::NudgeLast | Self::NudgeComeback => 6,
+            Self::NudgeAfter => 9,
         }
     }
 
-    /// Whether that wording of its own names no place but those of the owner, and in a Comeback
-    /// nothing that its suggestion isn't. It goes by all of its words, also by those that a note
-    /// stands in for. Every message has two that always fit.
-    fn fits(self, wording: u8, places: MovementPlaces, tiny: Named) -> bool {
+    /// Whether that wording of its own names nothing that the Routine it is `about` isn't. It goes
+    /// by all of its words, also by those that a note stands in for. Every message has two that
+    /// always fit.
+    fn fits(self, wording: u8, about: Option<&Routine>) -> bool {
+        let is_at = |place| about.is_some_and(|it| it.place == place);
+        let is_only = |exercise| {
+            let mut all = about.into_iter().flat_map(|it| &it.exercises);
+            about.is_some() && all.all(|it| it.exercise == exercise)
+        };
+        let is_walk = is_at(Outside) && is_only(Exercise::Walk);
+        let is_ten_minutes = about.is_some_and(|it| {
+            let amounts = it.exercises.iter().map(|it| it.amount);
+            amounts.eq([Amount::Minutes(10)])
+        });
         match (self, wording) {
-            (Self::NudgeAfter, 4) => places.has(Gym),
-            (Self::NudgeLast, 3) => places.has(Treadmill),
-            (Self::NudgeAfter, 8) | (Self::NudgeLast, 7) => places.has(Outside),
-            (Self::Comeback, 2) | (Self::NudgeComeback, 3) => tiny.treadmill,
-            (Self::NudgeComeback, 1) => tiny.treadmill && tiny.ten_minutes,
-            (Self::Comeback, 3) | (Self::NudgeComeback, 2) => tiny.at_home && tiny.ten_minutes,
-            (Self::Comeback, 5) => tiny.walk_outside && tiny.ten_minutes,
-            (Self::NudgeComeback, 6) => tiny.walk_outside,
+            (Self::NudgeAfter, 4) => is_at(Gym),
+            (Self::NudgeAfter, 9) => is_at(Home),
+            (Self::NudgeAfter, 8) | (Self::NudgeLast, 3) | (Self::NudgeComeback, 6) => is_walk,
+            (Self::Comeback, 2) | (Self::NudgeComeback, 3) => is_only(Exercise::Treadmill),
+            (Self::NudgeComeback, 1) => is_only(Exercise::Treadmill) && is_ten_minutes,
+            (Self::Comeback, 3) | (Self::NudgeComeback, 2) => is_at(Home) && is_ten_minutes,
+            (Self::Comeback, 5) => is_walk && is_ten_minutes,
             _ => true,
         }
     }
@@ -53,6 +61,16 @@ impl Message {
     fn has_own_with_note(self) -> bool {
         matches!(self, Self::Comeback | Self::Weekly | Self::NudgeComeback)
     }
+}
+
+/// The Routine that the pushes with this message are about: what Mavie suggests on `today`.
+pub(crate) fn about(state: &State, message: Message, today: Date) -> Option<Routine> {
+    if matches!(message, Message::Comeback | Message::NudgeComeback) {
+        return tiny_version::suggested(state, today).cloned();
+    }
+    let next = state.workout_plan.next(state.workouts.routines_started())?;
+    let mut all = state.workout_plan.all().iter();
+    all.find(|it| it.id == next).cloned()
 }
 
 /// The last wording that went out, of each message by itself. One with titles of its own above a
@@ -67,8 +85,9 @@ pub(crate) struct Wordings {
 
 impl Wordings {
     /// Gives a push that goes out now the wording whose turn it is. They come in order, without
-    /// those that don't fit the places, so none comes again before all others that fit did.
-    pub(crate) fn take_next(&mut self, push: &mut Push, places: MovementPlaces, tiny: Named) {
+    /// those that don't fit the Routine it is `about`, so none comes again before all
+    /// others that fit did.
+    pub(crate) fn take_next(&mut self, push: &mut Push, about: Option<&Routine>) {
         let message = push.message;
         let with_note = push.note.is_some();
         let count = message.wordings(with_note);
@@ -81,7 +100,7 @@ impl Wordings {
         // There can have been more of them when that was stored.
         let after_last = (*last).min(count) + 1..=count;
         let mut in_turn = after_last.chain(FIRST..=count);
-        let next = in_turn.find(|wording| is_shared || message.fits(*wording, places, tiny));
+        let next = in_turn.find(|wording| is_shared || message.fits(*wording, about));
         *last = next.unwrap_or(FIRST);
         push.wording = *last;
     }

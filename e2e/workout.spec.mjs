@@ -1,5 +1,5 @@
 // A Workout, from "Começar" to "Terminar". The rules for when one ends are tested in rules/.
-import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, isUpdated, movingAt, openBeforeUpdate, show, test } from "./mavie.mjs";
+import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const RUNNING = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T17:00:00Z", day_ends: "2026-12-26T07:00:00Z", finished: null }] };
 
@@ -9,17 +9,17 @@ const PLAN = [
   {
     id: 1,
     name: "Ficha A",
-    is_tiny: false,
+    is_tiny: false, place: "gym",
     exercises: [
       { exercise: "machine_shoulder_press", amount: repetitions(2, 10) },
       { exercise: "plank", amount: seconds(10, 300) },
     ],
   },
-  { id: 2, name: "Ficha B", is_tiny: false, exercises: [{ exercise: "push_up", amount: repetitions(2, 1) }, { exercise: "treadmill", amount: { minutes: 10 } }] },
+  { id: 2, name: "Ficha B", is_tiny: false, place: "gym", exercises: [{ exercise: "push_up", amount: repetitions(2, 1) }, { exercise: "treadmill", amount: { minutes: 10 } }] },
 ];
 
 test("one goes from the home to its celebration, also over a reload", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, ...movingAt("outside") });
+  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.says("Treino de hoje");
@@ -36,7 +36,7 @@ test("one goes from the home to its celebration, also over a reload", async ({ m
   await mavie.isHome();
   await mavie.says("Treino rolando");
   await mavie.offers(["Continuar"]);
-  await expect(page.locator("main .fill-trail")).toHaveCount(1);
+  await expect(page.locator("main .fill-treadmill").first()).toBeVisible();
   await mavie.foot.getByRole("button").first().tap();
   await expect(mavie.bottle("1 de 2")).toBeVisible();
   await page.reload();

@@ -4,7 +4,6 @@ use crate::{
     app::Backend,
     days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
-    movement_places::MovementPlacesSetting,
     notifications::Notifications,
     notifications_view::NotificationsView,
     pages::Pages,
@@ -29,7 +28,6 @@ pub fn Settings(
             <HomeWeekdaysSetting backend changes />
             <Days backend changes />
             <Vacation backend changes />
-            <MovementPlacesSetting changes />
             <TimesAndTargets changes pages />
             <NotesInNudgesSetting changes />
         </div>

@@ -9,6 +9,7 @@ use crate::{
     exercises::{exercise_name, group_name},
     fuel_editor::{focus, focus_unless_typing},
     i18n::*,
+    movement_place::PlaceControl,
     problem::ProblemCard,
     random_id::random_id,
     routine_page::OpenRoutine,
@@ -18,7 +19,8 @@ use crate::{
 use leptos::{html, prelude::*, wasm_bindgen::JsCast};
 use leptos_i18n::I18nContext;
 use mavie_rules::{
-    Action, Exercise, ExerciseGroup, ExerciseSearch, NewExercise, Routine, RoutineDraft, RoutineId,
+    Action, Exercise, ExerciseGroup, ExerciseSearch, MovementPlace, NewExercise, Routine,
+    RoutineDraft, RoutineId,
 };
 
 const TITLE_ID: &str = "picker-title";
@@ -436,21 +438,53 @@ fn AllExercises(only: RwSignal<Option<ExerciseGroup>>, picking: Picking) -> impl
             </button>
         }
     };
-    let has_own = Memo::new(move |_| picking.own.with(|own| !own.is_empty()));
+    // Both stay as they were while the sheet is on its way out.
+    let exercises = Memo::new(move |was: Option<&Vec<Exercise>>| {
+        let shown = |draft: &RoutineDraft| picking.own.with(|own| draft.shown(own));
+        let shown = picking.draft.with(|draft| draft.as_ref().map(shown));
+        shown.or_else(|| was.cloned()).unwrap_or_default()
+    });
+    let place = Memo::new(move |was: Option<&MovementPlace>| {
+        let place = picking
+            .draft
+            .with(|draft| draft.as_ref().map(RoutineDraft::place));
+        place.or_else(|| was.copied()).unwrap_or_default()
+    });
+    let groups = Memo::new(move |_| {
+        let has_any = |group: &&ExerciseGroup| {
+            exercises.with(|all| all.iter().any(|it| it.group() == **group))
+        };
+        let groups = ExerciseGroup::ALL.iter().filter(has_any);
+        groups.copied().collect::<Vec<_>>()
+    });
+    Effect::new(move |_| {
+        let is_gone = |only| groups.with(|groups| !groups.contains(&only));
+        if only.get().is_some_and(is_gone) {
+            only.set(None);
+        }
+    });
     let filters = move || {
-        let all = ExerciseGroup::ALL.iter().copied();
-        let shown = all.filter(|group| *group != ExerciseGroup::Own || has_own.get());
+        let shown = groups.get().into_iter();
         let shown = shown.map(|group| filter(group_name(i18n, group), Some(group)));
         shown.collect_view()
     };
     let shown = move || {
-        let own = picking.own.get().into_iter();
-        let all = own.chain(Exercise::ALL.iter().cloned());
         let only = only.get();
-        let shown = all.filter(|it| only.is_none_or(|only| it.group() == only));
-        view! { <ByGroup exercises=shown.collect() picking /> }
+        let mut shown = exercises.get();
+        shown.retain(|it| only.is_none_or(|only| it.group() == only));
+        view! { <ByGroup exercises=shown picking /> }
+    };
+    let choose_place = move |place| {
+        picking.draft.update(|draft| {
+            if let Some(draft) = draft {
+                draft.choose_place(place);
+            }
+        });
     };
     view! {
+        <div class="pb-3">
+            <PlaceControl place on_choose=choose_place />
+        </div>
         // To the edges of the sheet, where what goes on is cut off.
         <div class="-mx-4 flex scrollbar-none touch-pan-x touch-pan-y gap-2 overflow-x-auto px-4">
             {filter(t_string!(i18n, workout_plan.all), None)} {filters}

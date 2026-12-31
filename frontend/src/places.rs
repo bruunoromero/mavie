@@ -20,10 +20,10 @@ pub enum Place {
 }
 
 impl Place {
-    /// Where the owner moves. The treadmill is in the picture of the gym.
+    /// Where a Workout is done.
     pub fn to_move(place: MovementPlace) -> Self {
         match place {
-            MovementPlace::Gym | MovementPlace::Treadmill => Self::Gym,
+            MovementPlace::Gym => Self::Gym,
             MovementPlace::Home => Self::Mat,
             MovementPlace::Outside => Self::Trail,
         }

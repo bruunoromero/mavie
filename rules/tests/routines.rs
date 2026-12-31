@@ -550,8 +550,8 @@ fn the_list_knows_what_is_done_with_body_weight_and_where() {
         ]
     );
     let at = |place| all(&|it: &Exercise| it.is_possible_at(place));
-    assert_eq!(at(MovementPlace::Treadmill), [Treadmill]);
-    assert_eq!(at(MovementPlace::Outside), [Bicycle, Walk]);
+    let outside = |it: &Exercise| it.is_bodyweight() || [Bicycle, Walk].contains(it);
+    assert_eq!(at(MovementPlace::Outside), all(&outside));
     let at_home = at(MovementPlace::Home);
     let with_dumbbells = [
         DumbbellRow,
@@ -561,10 +561,160 @@ fn the_list_knows_what_is_done_with_body_weight_and_where() {
         AlternatingCurl,
         HammerCurl,
         OverheadTricepsExtension,
+        Treadmill,
+        Bicycle,
         Walk,
     ];
     let expected = |it: &Exercise| it.is_bodyweight() || with_dumbbells.contains(it);
     assert_eq!(at_home, all(&expected));
     let not_at_gym = all(&|it: &Exercise| !it.is_possible_at(MovementPlace::Gym));
-    assert_eq!(not_at_gym, [Treadmill, Walk]);
+    assert_eq!(not_at_gym, [Walk]);
+}
+
+// Where it is done
+
+/// The same Routine somewhere else.
+fn at(routine: &Routine, place: MovementPlace) -> Routine {
+    Routine {
+        place,
+        ..routine.clone()
+    }
+}
+
+#[test]
+fn picking_shows_what_fits_the_place_and_what_was_picked_anywhere() {
+    use Exercise::{Bicycle, LegPress, Plank, Treadmill, Walk};
+    use MovementPlace::{Gym, Home, Outside};
+    let own = [Exercise::Own("Dança".to_owned())];
+    let mut draft = without_routines().screen(AT).new_routine(FIRST, name);
+    let shows = |draft: &RoutineDraft, exercise: &Exercise| draft.shown(&own).contains(exercise);
+    assert_eq!(draft.place(), Gym);
+    assert_eq!(draft.shown(&own)[0], own[0]);
+    // All of the list but one, and that of the owner's own.
+    assert_eq!(draft.shown(&own).len(), Exercise::ALL.len());
+    assert!(!shows(&draft, &Walk));
+
+    draft.toggle(&LegPress);
+    draft.choose_place(Outside);
+    for (exercise, is_shown) in [
+        (&own[0], true),
+        (&LegPress, true),
+        (&Plank, true),
+        (&Bicycle, true),
+        (&Walk, true),
+        (&Treadmill, false),
+    ] {
+        assert_eq!(shows(&draft, exercise), is_shown, "{exercise:?}");
+    }
+    assert!(draft.has(&LegPress));
+
+    // It stays below the finger that tapped it away, also after a reload, until the place changes.
+    draft.toggle(&LegPress);
+    let kept = serde_json::to_string(&draft).unwrap();
+    let mut draft: RoutineDraft = serde_json::from_str(&kept).unwrap();
+    assert!(shows(&draft, &LegPress));
+    draft.choose_place(Outside);
+    assert!(shows(&draft, &LegPress));
+    draft.choose_place(Home);
+    assert!(!shows(&draft, &LegPress));
+    assert!(shows(&draft, &Treadmill));
+}
+
+#[test]
+fn a_new_place_alone_is_a_change_of_a_saved_one_but_nothing_to_lose_for_a_new_one() {
+    let mut mavie = without_routines();
+    let new = make(&mut mavie, FIRST, &[Exercise::LegPress, Exercise::Plank]);
+    assert_eq!(new.place, MovementPlace::Gym);
+
+    let mut draft = RoutineDraft::extend(&new);
+    draft.choose_place(MovementPlace::Home);
+    assert!(draft.is_changed());
+    // What doesn't fit there stays in it.
+    assert_eq!(draft.wanted(), at(&new, MovementPlace::Home));
+    draft.choose_place(MovementPlace::Gym);
+    assert!(!draft.is_changed());
+
+    let mut empty = mavie.screen(AT).new_routine(RoutineId(2), name);
+    empty.choose_place(MovementPlace::Outside);
+    assert!(!empty.is_changed());
+    // It is kept all the same when a screen comes.
+    let kept = mavie.screen(AT).go_on_with(empty.clone());
+    assert_eq!(kept, Some(empty.clone()));
+    empty.toggle(&Exercise::Walk);
+    assert_eq!(empty.change().after.place, MovementPlace::Outside);
+    assert!(empty.is_changed());
+}
+
+#[test]
+fn a_change_of_place_is_saved_once_and_never_overwrites_another_device() {
+    let mut mavie = without_routines();
+    let gym = make(&mut mavie, FIRST, &[Exercise::Plank]);
+    let home = at(&gym, MovementPlace::Home);
+    let to_home = change(&gym, &home);
+    let now = mavie.now(AT);
+    assert!(mavie.screen(AT).lacks(&to_home, &now));
+    for _ in 0..2 {
+        mavie.owner(AT, to_home.clone());
+        assert_eq!(mavie.screen(AT).routines, slice::from_ref(&home));
+        assert!(!mavie.screen(AT).lacks(&to_home, &now));
+    }
+
+    let late = change(&gym, &at(&gym, MovementPlace::Outside));
+    mavie.owner(AT, late.clone());
+    let screen = mavie.screen(AT);
+    assert_eq!(screen.routines, slice::from_ref(&home));
+    assert!(screen.is_overtaken(&late));
+}
+
+#[test]
+fn a_place_chosen_while_picking_joins_what_another_device_changed() {
+    let mut mavie = without_routines();
+    let gym = make(&mut mavie, FIRST, &[Exercise::Plank]);
+    let mut picked = RoutineDraft::extend(&gym);
+    picked.toggle(&Exercise::Crunch);
+    let mut moved = RoutineDraft::extend(&gym);
+    moved.choose_place(MovementPlace::Outside);
+
+    let elsewhere = Routine {
+        is_tiny: true,
+        ..at(&gym, MovementPlace::Home)
+    };
+    mavie.owner(AT, change(&gym, &elsewhere));
+
+    let screen = mavie.screen(AT);
+    // Only what the owner chose here takes the place of what is there.
+    let picked = screen.go_on_with(picked).unwrap().wanted();
+    assert_eq!(picked.place, MovementPlace::Home);
+    assert_eq!(picked.exercises.len(), 2);
+    let moved = screen.go_on_with(moved.clone()).unwrap();
+    assert_eq!(moved.wanted(), at(&elsewhere, MovementPlace::Outside));
+
+    // One that is gone comes back with it.
+    mavie.owner(AT, DeleteRoutine(elsewhere));
+    let gone = mavie.screen(AT).go_on_with(moved).unwrap();
+    assert_eq!(gone.wanted().place, MovementPlace::Outside);
+    assert!(gone.change().before.is_none());
+}
+
+#[test]
+fn what_was_stored_before_there_was_a_place_is_at_the_gym() {
+    // On the phone: what was being picked.
+    let kept = r#"{"original":{"id":7,"name":"Ficha A","exercises":[{"exercise":"plank","amount":{"seconds":{"sets":3,"seconds":30}}}],"is_tiny":false},"picked":["plank","walk"]}"#;
+    let draft: RoutineDraft = serde_json::from_str(kept).unwrap();
+    assert_eq!(draft.place(), MovementPlace::Gym);
+    assert!(draft.is_changed() && draft.has(&Exercise::Walk));
+
+    // In the backend, with one that runs, and the setting that is gone.
+    let stored = r#"{"settings":{"movement_places":{"gym":false,"treadmill":false,"home":true,"outside":true},"water_target":3},"workout_plan":[{"id":7,"name":"Ficha A","exercises":[{"exercise":"walk","amount":{"minutes":20}}],"is_tiny":true}],"workouts":[{"id":1,"day":"2026-12-25","started":"2026-12-25T13:30:00Z","day_ends":"2026-12-26T07:00:00Z","routine":{"id":7,"name":"Ficha A"},"exercises":[],"finished":null}],"wordings":{"own":{"nudge_last":7}}}"#;
+    let mut mavie = Mavie::stored(stored);
+    for _ in 0..2 {
+        let screen = mavie.screen(AT);
+        assert_eq!(screen.settings.water_target, 3);
+        assert_eq!(screen.routines.len(), 1);
+        assert_eq!(screen.routines[0].place, MovementPlace::Gym);
+        assert!(screen.routines[0].is_tiny);
+        assert!(screen.workout(&mavie.now(AT)).is_some());
+        assert_eq!(screen.workout_place(), MovementPlace::Gym);
+        mavie.event(AT, Event::AppOpened);
+    }
 }
