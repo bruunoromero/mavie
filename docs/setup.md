@@ -230,7 +230,7 @@ From now on, every change merged to `main` goes online by itself.
 
 ## Part 5: On the iPhone
 
-1. Open your app's address in **Safari**. Mavie shows the next steps there, and no button to sign in: that comes in step 7, in the app on the Home Screen. In another browser of the iPhone the same steps mostly work; if you can't find something, use Safari.
+1. Open your app's address in **Safari**. Mavie shows the next steps there, and no button to sign in: that comes in step 7, in the app on the Home Screen. In most other browsers of the iPhone Mavie only asks you to open the link in Safari.
 2. Tap the **Share** button. If you don't see it, tap **•••** first.
 3. Tap **Add to Home Screen**. You may need to scroll down.
 4. If there is an **Open as Web App** switch, leave it on.
@@ -242,7 +242,7 @@ From now on, every change merged to `main` goes online by itself.
 The first time, you should see **Que bom que você chegou!** Mavie says there what is kept and who could reach it.
 
 9. Tap **Vamos lá** and answer the questions that follow. **Usar assim** takes what is already filled in, and everything can be changed later in **Ajustes**.
-10. The last one says **Tudo combinado!** Mavie asks there **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. Then tap **Bora!**
+10. The last one says **Tudo combinado!** Mavie asks there **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. Then tap **Bora!** Mavie then points out four things on the home. **Próximo** leads through them, and **Pular** ends that for good.
 11. Close the app completely: swipe it away in the app switcher. Open it again. You should still be signed in, and see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie.
 12. Tap the right icon at the top (**Ajustes**). Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**. If not, the button **Permitir notificações** is there too.
 

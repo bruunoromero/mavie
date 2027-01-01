@@ -28,11 +28,13 @@ const ANDROID = "Mozilla/5.0 (Linux; Android 10; K) Chrome/145.0.0.0 Mobile Safa
 
 const SCREENS = {
   install: { signedOutOn: IPHONE },
+  "install elsewhere": { signedOutOn: IPHONE.replace("Version", "CriOS") },
   "only on iphone": { signedOutOn: ANDROID },
   "sign in": { signedOutOn: "Macintosh" },
   ...Object.fromEntries(
     ["about", "home_days", "silent_hours", "slots", "bottle", "pushes"].map((at) => [`welcome ${at}`, { state: { welcome: { at } } }]),
   ),
+  tour: { state: { tour: "to_come" } },
   home: { state: { fuel } },
   "home after moving": { state: { fuel, check_ins: [{ habit: "movement", day: FRIDAY }] } },
   proposal: { state: { plan_proposal: "to_come" } },
@@ -70,7 +72,7 @@ for (const [name, { state = {}, path = "/", tap = [], signedOutOn, invited = [] 
     for (const time of SKIES) {
       await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
       const page = await mavie.open(path);
-      await expect(mavie.main.filter({ hasNotText: "Só um instante…" }).first()).toBeVisible();
+      await expect(mavie.main.or(page.getByRole("dialog")).filter({ hasNotText: "Só um instante…" }).first()).toBeVisible();
       await page.emulateMedia({ reducedMotion: "reduce" });
       for (const button of [tap].flat()) await mavie.main.getByRole("button", { name: button }).first().tap();
       for (const { width, height, text } of PHONES) {

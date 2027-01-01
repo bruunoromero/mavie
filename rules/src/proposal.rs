@@ -52,7 +52,8 @@ pub(crate) fn make(state: &mut State, now: &Zoned) {
     if state.proposed.is_some_and(|last| last.day >= today) {
         return;
     }
-    let is_to_come = state.plan_proposal == PlanProposal::ToCome;
+    let is_to_come =
+        state.plan_proposal == PlanProposal::ToCome && !state.tour.speaks_of_plan(today);
     let plan = is_to_come.then_some(Proposal::WorkoutPlan);
     let Some(proposal) = target_review::due(state, today).or(plan) else {
         return;

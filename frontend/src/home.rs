@@ -28,6 +28,7 @@ use crate::{
     setting_fields::Changes,
     slots::{Slots, clock_time},
     status_bar::TopEdge,
+    tour::Tour,
     vacation::day_in_words,
     welcome::{self, WelcomeActions},
     workout::{StartSheet, suggestion_words},
@@ -196,8 +197,25 @@ pub fn Home(
         let can_start = screen.with(|screen| screen.as_ref().is_some_and(can_start));
         can_start && !is_covered.get() && !is_meals_open.get()
     });
-    let is_elsewhere =
-        Memo::new(move |_| is_covered.get() || is_meals_open.get() || is_starting.get());
+    // It goes at once, and comes back another time if that couldn't be saved.
+    let has_ended_tour = RwSignal::new(false);
+    let is_touring = Memo::new(move |_| {
+        let is_due = screen.with(|screen| screen.as_ref().is_some_and(Screen::is_tour_due));
+        is_due && !has_ended_tour.get() && !is_covered.get() && !is_meals_open.get()
+    });
+    let end_tour = Callback::new(move |()| has_ended_tour.set(true));
+    // A request that runs, as on opening the app, would drop it.
+    Effect::new(move |was_sent: Option<bool>| {
+        let is_sent = was_sent == Some(true);
+        if is_sent || !has_ended_tour.get() || busy.get() {
+            return is_sent;
+        }
+        backend.act(Action::EndTour);
+        true
+    });
+    let is_elsewhere = Memo::new(move |_| {
+        is_covered.get() || is_meals_open.get() || is_starting.get() || is_touring.get()
+    });
     // Its page is about to leave, once a Workout was finished there.
     let is_finishing = Memo::new(move |_| pages.current() == Page::Workout);
     let celebrations = Celebrations::new(backend.celebration, is_elsewhere, is_finishing);
@@ -475,18 +493,21 @@ pub fn Home(
                     // Keeps clear of Mavie's waving arm on 375px phones while padding the glass.
                     <nav class="absolute top-[calc(env(safe-area-inset-top)+--spacing(2.5))] right-2.5 flex gap-1.5">
                         <IconButton
+                            attr:data-tour="notes"
                             class="glass"
                             icon=Icon::Notes
                             label=t_string!(i18n, fuel.title)
                             on_tap=move |_| pages.open(Page::Fuel)
                         />
                         <IconButton
+                            attr:data-tour="workout_plan"
                             class="glass"
                             icon=Icon::WorkoutPlan
                             label=t_string!(i18n, workout_plan.title)
                             on_tap=move |_| pages.open(Page::WorkoutPlan)
                         />
                         <IconButton
+                            attr:data-tour="settings"
                             class="glass"
                             icon=Icon::Settings
                             label=t_string!(i18n, settings.title)
@@ -540,6 +561,7 @@ pub fn Home(
         <MealsSheet view=active_meals backend is_changing=is_changing_meals pages />
         <StartSheet is_open=is_starting is_wanted=wants_start backend pages />
         <UndoQuestion undoing undo backend />
+        <Tour is_open=is_touring on_end=end_tour />
     }
 }
 

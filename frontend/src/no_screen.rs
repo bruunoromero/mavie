@@ -6,12 +6,14 @@ use crate::{
     device::Device,
     i18n::*,
     motion::Pose,
+    note_menu::write_to_clipboard,
     problem::Problem,
     sign_in,
 };
 use js_sys::{Reflect, decode_uri_component};
-use leptos::prelude::*;
+use leptos::{prelude::*, task::spawn_local};
 use mavie_rules::{Mood, Sky, mood};
+use wasm_bindgen_futures::JsFuture;
 
 /// How Mavie waits for a screen. Trouble doesn't wake them.
 pub fn waiting_pose(sky: Sky, problem: Option<Problem>) -> Pose {
@@ -68,7 +70,8 @@ pub fn SignIn() -> impl IntoView {
     let i18n = use_i18n();
     let device = Device::this();
     match device {
-        Device::IPhone => return view! { <Install /> }.into_any(),
+        Device::Safari => return view! { <Install /> }.into_any(),
+        Device::OtherOnIPhone => return view! { <OpenInSafari /> }.into_any(),
         Device::Android => {
             let title = t_string!(i18n, login.title);
             let lead = t_string!(i18n, login.only_on_iphone).into_any();
@@ -117,24 +120,116 @@ pub fn SignIn() -> impl IntoView {
     .into_any()
 }
 
-/// How to add Mavie to the Home Screen, in words that fit any browser of an iPhone.
+/// How to add Mavie to the Home Screen from Safari. All steps stand on one page, because the
+/// phone's own sheet soon covers a part of it.
 #[component]
 fn Install() -> impl IntoView {
     let i18n = use_i18n();
     let title = t_string!(i18n, login.title);
     let lead = t_string!(i18n, login.install.lead).into_any();
+    let drawing = |lines: &'static str| {
+        view! {
+            <svg
+                class="size-6.5 fill-none stroke-current"
+                viewBox="0 0 24 24"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <path d=lines />
+            </svg>
+        }
+        .into_any()
+    };
     let steps = [
-        t_string!(i18n, login.install.share),
-        t_string!(i18n, login.install.add),
-        t_string!(i18n, login.install.confirm),
-        t_string!(i18n, login.install.open),
+        (
+            drawing(
+                "M4.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0M18.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0",
+            ),
+            t_string!(i18n, login.install.more),
+            t_string!(i18n, login.install.more_detail),
+        ),
+        (
+            drawing("M12 15V3M8 7l4-4 4 4M8 11H5v10h14V11h-3"),
+            t_string!(i18n, login.install.share),
+            t_string!(i18n, login.install.share_detail),
+        ),
+        (
+            drawing(
+                "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-10a3 3 0 0 1 3 -3zM12 8v8M8 12h8",
+            ),
+            t_string!(i18n, login.install.add),
+            t_string!(i18n, login.install.add_detail),
+        ),
+        (
+            view! { <img class="size-full" src="/icons/icon-180.png" alt="" /> }.into_any(),
+            t_string!(i18n, login.install.confirm),
+            t_string!(i18n, login.install.confirm_detail),
+        ),
     ];
     view! {
         <Message title lead>
-            <ol class="grid list-decimal gap-2 pl-6 text-pretty">
-                {steps.map(|step| view! { <li>{step}</li> }).collect_view()}
+            <ol class="grid gap-3">
+                {steps
+                    .map(|(picture, step, detail)| {
+                        view! {
+                            <li class="flex items-center gap-3">
+                                <span
+                                    class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-card bg-card"
+                                    aria-hidden="true"
+                                >
+                                    {picture}
+                                </span>
+                                <span class="min-w-0 text-pretty">
+                                    <span class="block font-semibold">{step}</span>
+                                    " "
+                                    <span class="block text-small">{detail}</span>
+                                </span>
+                            </li>
+                        }
+                    })
+                    .collect_view()}
             </ol>
-            <p class="text-pretty">{t_string!(i18n, login.install.elsewhere)}</p>
+            <p class="text-small text-pretty">{t_string!(i18n, login.install.elsewhere)}</p>
+        </Message>
+    }
+}
+
+/// For the other browsers of an iPhone, where the steps may not work.
+#[component]
+fn OpenInSafari() -> impl IntoView {
+    let i18n = use_i18n();
+    let title = t_string!(i18n, login.in_safari.title);
+    let lead = t_string!(i18n, login.in_safari.lead).into_any();
+    let is_copied = RwSignal::new(None::<bool>);
+    let copy = move |_| {
+        let link = window().location().origin().unwrap_or_default();
+        // Browsers only allow it during the tap itself.
+        let copying = write_to_clipboard(&link);
+        spawn_local(async move {
+            let done = match copying {
+                Some(copying) => JsFuture::from(copying).await.is_ok(),
+                None => false,
+            };
+            _ = is_copied.try_set(Some(done));
+        });
+    };
+    view! {
+        <Message title lead>
+            <MainAction label=t_string!(i18n, login.in_safari.copy) on_tap=copy />
+            <p role="status" class="text-center text-pretty">
+                {move || {
+                    is_copied
+                        .get()
+                        .map(|is_copied| {
+                            if is_copied {
+                                t_string!(i18n, login.in_safari.copied)
+                            } else {
+                                t_string!(i18n, login.in_safari.not_copied)
+                            }
+                        })
+                }}
+            </p>
         </Message>
     }
 }

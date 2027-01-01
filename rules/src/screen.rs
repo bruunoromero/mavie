@@ -26,6 +26,8 @@ pub struct Screen {
     pub day: Date,
     /// Where a new owner is in the welcome, until it is over.
     pub welcome: Option<WelcomeStep>,
+    /// Whether the Tour is still to come. When to show it is up to [`Screen::is_tour_due`].
+    pub(crate) has_tour: bool,
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
@@ -249,6 +251,7 @@ impl Screen {
             // Another device may have ended it.
             Action::Welcome(step) => self.welcome.is_some_and(|it| it != *step),
             Action::EndWelcome => self.welcome.is_some(),
+            Action::EndTour => self.has_tour,
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
@@ -331,6 +334,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
     Screen {
         day: day_of(now),
         welcome: state.welcome.step(),
+        has_tour: state.tour.is_to_come(),
         habit,
         checked_in: !counted.is_empty(),
         counted,

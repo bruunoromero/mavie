@@ -39,6 +39,7 @@ mod tapped_pushes;
 mod target_review;
 mod time_to_move;
 mod tiny_versions;
+mod tour;
 mod unanswered;
 mod unsaved_sets;
 mod usage;

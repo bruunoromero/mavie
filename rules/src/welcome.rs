@@ -1,7 +1,7 @@
 //! What a new owner goes through before anything else: what Mavie keeps about them, a few
 //! questions about the settings, and pushes. Until it is over, nothing is sent, and no day counts.
 
-use crate::{Screen, Settings, State, absence::Absences};
+use crate::{Screen, Settings, State, Tour, absence::Absences};
 use jiff::{Zoned, civil::DateTime};
 use serde::{Deserialize, Serialize};
 
@@ -91,6 +91,7 @@ impl State {
     pub fn of_new_owner() -> Self {
         Self {
             welcome: Welcome::At(WelcomeStep::About),
+            tour: Tour::ToCome,
             settings: Settings::of_new_owner(),
             ..Self::default()
         }
@@ -108,8 +109,8 @@ pub(crate) fn arrive_anew(state: &mut State) {
 
 impl Screen {
     /// Whether the app may ask for pushes, or say that they don't arrive. In the welcome they come
-    /// last.
+    /// last, and nothing interrupts the Tour.
     pub fn speaks_of_pushes(&self) -> bool {
-        self.welcome.is_none_or(|step| step == WelcomeStep::Pushes)
+        self.welcome.is_none_or(|step| step == WelcomeStep::Pushes) && !self.is_tour_due()
     }
 }

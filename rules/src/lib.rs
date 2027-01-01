@@ -42,6 +42,7 @@ mod skip;
 mod sky;
 mod target_review;
 mod tiny_version;
+mod tour;
 mod turns;
 mod usage;
 mod vacation;
@@ -98,6 +99,7 @@ pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
 use std::collections::BTreeSet;
 use tiny_version::LastTiny;
+use tour::Tour;
 use usage::Usage;
 pub use usage::UsageEvent;
 use vacation::Vacations;
@@ -216,6 +218,8 @@ pub enum Action {
     Welcome(WelcomeStep),
     /// Ends the welcome for good.
     EndWelcome,
+    /// Ends the Tour for good, whether the owner saw all of it or not.
+    EndTour,
 }
 
 /// Tells one push subscription of a phone from the next. It is made from the subscription,
@@ -260,6 +264,7 @@ impl Event {
 #[serde(default)]
 pub struct State {
     welcome: Welcome,
+    tour: Tour,
     /// The first day of which everything is known that a Lapse goes by.
     remembers_since: Option<Date>,
     /// The last day on which the owner used the app in any way, or that of the first event.
@@ -410,6 +415,7 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
         Event::Owner(Action::AnswerPlanProposal) => state.plan_proposal = PlanProposal::Over,
         Event::Owner(Action::Welcome(step)) => state.welcome.go_to(step),
         Event::Owner(Action::EndWelcome) => state.welcome.end(now),
+        Event::Owner(Action::EndTour) => state.tour.end(now),
         // Counted above, or only in `usage.rs`.
         Event::AppOpened | Event::PushTaken | Event::AccountDeleted => {}
         Event::AlarmFired => {

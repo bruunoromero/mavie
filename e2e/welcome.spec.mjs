@@ -98,8 +98,7 @@ test("each question is accepted with one tap, and a change on the way is saved f
   await mavie.tap("Agora não");
   await expect(page.getByText(INVITATION)).toHaveCount(0);
   await mavie.tap("Bora!");
-  await expect(mavie.foot).toBeVisible();
-  await mavie.isHome();
+  await expect(page.getByRole("dialog")).toContainText("Aqui ficam as suas notas.");
   expect((await mavie.screen()).welcome).toBeNull();
 });
 
@@ -172,5 +171,77 @@ test("a computer isn't asked for pushes, and the welcome ends there too", async 
   await mavie.says(AGREED);
   await expect(page.getByText(INVITATION)).toHaveCount(0);
   await mavie.tap("Bora!");
-  await expect(mavie.foot).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the Tour points at four things, and is over for good only once it was ended", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`);
+  await mavie.act("end_welcome");
+  const page = await mavie.open();
+  const tour = page.getByRole("dialog");
+  const next = tour.getByRole("button", { name: "Próximo" });
+  const stops = [
+    ["Aqui ficam as suas notas.", "[data-tour=notes]"],
+    ["Aqui fica o plano de treino.", "[data-tour=workout_plan]"],
+    ["Aqui ficam os ajustes.", "[data-tour=settings]"],
+    ["Cada botão espera um dia.", "[data-tour=flowers]"],
+  ];
+  const goOn = async () => {
+    // Two quick taps would count as one.
+    await page.clock.fastForward(500);
+    await next.tap();
+  };
+  await goOn();
+  await expect(tour).toContainText(stops[1][0]);
+  await page.reload();
+  for (const [at, [title, target]] of stops.entries()) {
+    await expect(tour).toContainText(title);
+    await expect(page.getByText(INVITATION)).toHaveCount(0);
+    for (const size of TEXT_SIZES) {
+      await mavie.useSmallestPhone(size);
+      // The light is on it, and the whole card is in view below.
+      const isSeen = () =>
+        page.evaluate((target) => {
+          const box = (it) => document.querySelector(it).getBoundingClientRect();
+          const [light, it, card] = ["[data-light]", target, "[role=dialog]"].map(box);
+          const isLit = light.top <= it.top && light.bottom >= it.bottom && light.left <= it.left && light.right >= it.right;
+          return isLit && light.height < it.height + 20 && it.top >= 0 && card.top >= light.bottom && card.bottom <= innerHeight;
+        }, target);
+      await expect.poll(isSeen, `${title} ${size}`).toBe(true);
+    }
+    if (at < stops.length - 1) await goOn();
+  }
+  await expect(tour.getByRole("button", { name: "Pular" })).toHaveCount(0);
+  await page.clock.fastForward(500);
+  await tour.getByRole("button", { name: "Pronto" }).tap();
+  await expect(tour).toHaveCount(0);
+  await expect(page.getByText(INVITATION)).toBeVisible();
+  await mavie.stored((state) => state.tour).toEqual({ over: FRIDAY });
+  await page.reload();
+  await mavie.isHome();
+  await expect(tour).toHaveCount(0);
+});
+
+test("skipping the Tour gives the home back", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`);
+  await mavie.act("end_welcome");
+  const page = await mavie.open();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // While the app looks for a new screen, as on coming back to it.
+  let answer;
+  const isAsked = new Promise((asked) =>
+    page.route("**/api/screen*", async (route) => {
+      asked();
+      await new Promise((done) => (answer = done));
+      await route.continue();
+    }),
+  );
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  await isAsked;
+  await page.getByRole("dialog").getByRole("button", { name: "Pular" }).tap();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  answer();
+  await mavie.stored((state) => state.tour).toEqual({ over: FRIDAY });
+  await mavie.tap("Suas notas");
+  await mavie.says("Suas notas");
 });
