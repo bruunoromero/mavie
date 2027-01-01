@@ -78,6 +78,8 @@ impl Default for HomeWeekdays {
 }
 
 impl HomeWeekdays {
+    pub(crate) const EVERY_DAY: Self = Self([true; 7]);
+
     pub fn kind(&self, weekday: Weekday) -> DayKind {
         if self.0[weekday as usize] {
             DayKind::Home

@@ -278,10 +278,10 @@ There is nothing to tap for this. Mavie is ready to send you pushes when **Ajust
 
 | Push | When it comes |
 | --- | --- |
-| The question about when you will move, or the offer of something small in its place | On Home Days at 10:30, unless you already answered |
+| The question about when you will move, or the offer of something small in its place | On Home Days at 07:00, unless you already answered |
 | The first call to move | On Home Days, a quarter of an hour before the time you picked, or before your usual one |
-| An invitation to drink water | Around 13:00, 17:00 and 21:00, unless you had enough bottles by then or a call to move is close |
-| The question about how you ate | Every day around 22:00, unless you already answered |
+| An invitation to drink water | Around 13:00, 17:00 and 20:00, unless you had enough bottles by then or a call to move is close |
+| The question about how you ate | Every day around 21:00, unless you already answered |
 
 These are the times that Mavie comes with. If you changed them in **Ajustes**, yours count. After **Mais tarde**, everything waits for half an hour. On a day that you called off, or after two weeks without opening Mavie, fewer pushes come. During a vacation that you turned on under **Férias** in **Ajustes**, none come at all until the day you are back.
 

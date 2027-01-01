@@ -146,6 +146,33 @@ impl Default for Settings {
     }
 }
 
+impl Settings {
+    /// What the welcome suggests: common times, and not those of whoever Mavie was first made for,
+    /// which stay the default of what is stored without them.
+    pub(crate) fn of_new_owner() -> Self {
+        Self {
+            slot_times: SlotTimes {
+                before_work: time(7, 30, 0, 0),
+                lunch: time(12, 0, 0, 0),
+                after_work: time(18, 0, 0, 0),
+            },
+            home_weekdays: HomeWeekdays::EVERY_DAY,
+            water_target: 4,
+            bottle_ml: 500,
+            water_times: WaterTimes {
+                evening: time(20, 0, 0, 0),
+                ..WaterTimes::default()
+            },
+            meals_at: time(21, 0, 0, 0),
+            silence: Silence {
+                from: time(22, 0, 0, 0),
+                until: time(7, 0, 0, 0),
+            },
+            ..Self::default()
+        }
+    }
+}
+
 /// One change of the [`Settings`]. It names the wanted value, so that repeating it changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
