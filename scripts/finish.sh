@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All that CI checks, one after the other, for a change that is done:
+# All that CI checks, and all of Chromium, one after the other, for a change that is done:
 #
 #   npm run finish            beside the server on port 8790, or without one
 #   npm run finish -- 8803    beside another one

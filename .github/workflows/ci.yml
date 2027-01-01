@@ -110,8 +110,8 @@ jobs:
           retention-days: 1
 
   # Runs the browser checks in WebKit (the engine of iPhones) in one unsharded container job,
-  # avoiding repeated container pulls and per-job minute rounding. Chromium checks run locally
-  # via `npm run e2e` / `npm run finish`.
+  # avoiding repeated container pulls and per-job minute rounding. Then those of pushes, which only
+  # Chromium can run. The rest of Chromium runs locally, with `npm run finish`.
   webkit:
     needs: [earlier, build]
     if: >-
@@ -141,6 +141,9 @@ jobs:
           name: backend-debug
           path: backend/build
       - run: npx playwright test --project=webkit
+        env:
+          MAVIE_PREBUILT: true
+      - run: npx playwright test --project=chromium pushes.spec
         env:
           MAVIE_PREBUILT: true
       - name: Keep the screenshots of what failed

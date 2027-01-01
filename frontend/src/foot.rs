@@ -108,7 +108,8 @@ pub fn Foot(
                         }}
                     </p>
                     <Show when=move || has_response.get()>
-                        <div class="-my-2.5 -ml-2.5 text-tint">
+                        // Above the words, whose movement would put them over its upper edge.
+                        <div class="relative -my-2.5 -ml-2.5 text-tint">
                             <QuietAction
                                 attr:aria-label=t_string!(i18n, water.undo_bottle)
                                 attr:aria-disabled=move || backend.busy.get().to_string()

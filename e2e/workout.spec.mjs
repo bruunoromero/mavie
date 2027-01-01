@@ -395,7 +395,7 @@ test("the button for a set stays above the keyboard, and the weight in sight", a
   await mavie.doSet("Série 1 feita");
   await expect(mavie.button("Série 2 feita")).toBeEnabled();
   // The next set doesn't wait for this one to be saved.
-  await expect.poll(async () => tracked(await mavie.state())[0]?.weight).toBe(60000);
+  await mavie.stored((state) => tracked(state)[0]?.weight).toBe(60000);
 });
 
 const NO_SIGNAL = "Sem sinal por aqui. Seu treino segue aberto e está tudo guardado. Quando o sinal voltar, é só terminar.";
@@ -444,7 +444,7 @@ test("without a signal it goes on, and is finished once there is one", async ({ 
 
   // What is tracked comes by itself, and the end when the owner says so.
   await mavie.setOffline(false);
-  await expect.poll(async () => tracked(await mavie.state())).toEqual([{ count: 11 }, { count: 11 }]);
+  await mavie.stored(tracked).toEqual([{ count: 11 }, { count: 11 }]);
   await expect(trouble).toHaveCount(0);
   expect((await mavie.screen()).checked_in).toBe(false);
   await mavie.tap("Terminar");
@@ -548,7 +548,7 @@ test("nothing done while a set is being saved is lost, neither before nor after 
     await mavie.says("Prancha");
     await expect(number).toHaveText("35 segundos");
   }
-  await expect.poll(async () => tracked(await mavie.state())).toEqual([{ count: 10, weight: 22000 }, { count: 11, weight: 25000 }]);
+  await mavie.stored(tracked).toEqual([{ count: 10, weight: 22000 }, { count: 11, weight: 25000 }]);
 });
 
 test("a new build waits until every set is saved", async ({ mavie }) => {
@@ -568,7 +568,7 @@ test("a new build waits until every set is saved", async ({ mavie }) => {
   await page.unroute("**/api/actions");
   await isUpdated(mavie);
   await expect(mavie.button("Série 1, 10 repetições: corrigir")).toBeVisible();
-  expect(tracked(await mavie.state())).toEqual([{ count: 10 }, null]);
+  await mavie.stored(tracked).toEqual([{ count: 10 }, null]);
 });
 
 test.describe("closed without a signal", () => {
@@ -604,7 +604,7 @@ test.describe("closed without a signal", () => {
     expect(await mavie.page.evaluate(() => fetch("/api/screen").catch(() => "offline"))).toBe("offline");
 
     await mavie.setOffline(false);
-    await expect.poll(async () => tracked(await mavie.state())).toEqual([{ count: 10 }, { count: 10, weight: 20000 }]);
+    await mavie.stored(tracked).toEqual([{ count: 10 }, { count: 10, weight: 20000 }]);
     await expect.poll(() => mavie.page.evaluate(() => Object.keys(localStorage).filter((it) => it.startsWith("unsaved_")))).toEqual([]);
   });
 });
@@ -661,7 +661,7 @@ test("two devices with sets of their own make one Workout with all of them", asy
   await mavie.doSet("Série 1 feita");
   await other.getByRole("button", { name: /^Próximo exercício/ }).tap();
   await other.getByRole("button", { name: "Série 1 feita", exact: true }).tap();
-  await expect.poll(async () => (await mavie.state()).workouts[0].exercises[1].sets[0]).toEqual({ count: 300 });
+  await mavie.stored((state) => state.workouts[0].exercises[1].sets[0]).toEqual({ count: 300 });
   await page.unroute("**/api/**");
 
   const both = async () => (await mavie.state()).workouts.map((it) => it.exercises.map(({ sets }) => sets.filter(Boolean).length));
