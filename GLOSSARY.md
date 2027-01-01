@@ -24,6 +24,10 @@ _Avoid_: Sign-up, invite code, access request
 What a new **Owner**, the **Host** included, goes through once before anything else: what is stored and who could reach it, the **Home Days**, the **Silent Hours**, the times of the **Movement Slots**, the **Bottle**, and pushes. Until it is over, Mavie sends nothing, and no day counts.
 _Avoid_: Onboarding, setup, tutorial
 
+**Tour**:
+What Mavie points out on the home, once, right after the **Welcome**: the **Fuel** notes, the **Workout Plan**, the settings and the flowers. The owner can leave it at any moment, which ends it for good. Until then Mavie neither asks for pushes nor makes a **Proposal**. It is not part of the Welcome: days count and pushes come. The app gives it no name.
+_Avoid_: Tutorial, onboarding, walkthrough
+
 **Usage Event**:
 That something happened once, such as a **Check-in**, for the **Host** to learn whether Mavie helps. It has its name, its time and a random ID of the **Owner**, and never what it was about or who the Owner is. Each Owner can turn it off.
 _Avoid_: Tracking, metric, log, statistics

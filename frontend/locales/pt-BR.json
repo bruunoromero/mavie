@@ -24,10 +24,14 @@
     "only_on_iphone": "Por enquanto, só funciono no iPhone. Se você tiver um por perto, é só abrir este link por lá.",
     "install": {
       "lead": "Me leva para a sua Tela de Início? É rapidinho:",
-      "share": "Toca em Compartilhar, o quadrado com uma seta para cima. Se ele não aparecer, toca antes nos três pontinhos.",
-      "add": "Escolhe Adicionar à Tela de Início. Pode estar mais para baixo na lista.",
-      "confirm": "Se aparecer a opção de abrir como app, deixa ligada. Depois, toca em Adicionar.",
-      "open": "Me abre pelo ícone novo. É por lá que você entra com a sua conta.",
+      "more": "Toca nos três pontinhos, lá embaixo.",
+      "more_detail": "Se você já vê o Compartilhar, pula este.",
+      "share": "Toca em Compartilhar.",
+      "share_detail": "É o quadrado com uma seta para cima.",
+      "add": "Escolhe Adicionar à Tela de Início.",
+      "add_detail": "Pode estar mais para baixo na lista ou em Ver mais.",
+      "confirm": "Toca em Adicionar e me abre pelo ícone novo.",
+      "confirm_detail": "Se aparecer a opção de abrir como app, deixa ligada.",
       "elsewhere": "Não achou? Abre este mesmo link no Safari."
     },
     "refused": {
@@ -38,6 +42,13 @@
     "failed": {
       "title": "Não consegui concluir a entrada.",
       "lead": "Vamos tentar de novo?"
+    },
+    "in_safari": {
+      "title": "Me abre no Safari?",
+      "lead": "É por lá que eu vou para a sua Tela de Início. Copia o link, abre o Safari e cola onde fica o endereço.",
+      "copy": "Copiar link",
+      "copied": "Pronto, copiei o link.",
+      "not_copied": "Não consegui copiar agora. Quer tentar de novo?"
     }
   },
   "welcome": {
@@ -56,6 +67,19 @@
     "agreed": "Tudo combinado!",
     "agreed_lead": "Para mudar alguma coisa depois, é só ir nos ajustes.",
     "end": "Bora!"
+  },
+  "tour": {
+    "notes": "Aqui ficam as suas notas.",
+    "notes_lead": "Escreve por que você quer se cuidar, e eu te lembro quando ficar difícil começar.",
+    "workout_plan": "Aqui fica o plano de treino.",
+    "workout_plan_lead": "Você monta as fichas, e eu te acompanho.",
+    "settings": "Aqui ficam os ajustes.",
+    "settings_lead": "Horários, notificações e férias. Nas férias, eu fico em silêncio.",
+    "flowers": "Cada botão espera um dia.",
+    "flowers_lead": "Quando você se mexe, um deles vira flor.",
+    "skip": "Pular",
+    "next": "Próximo",
+    "end": "Pronto"
   },
   "check_in": {
     "invite": "Bora se mexer hoje?",
@@ -493,7 +517,7 @@
     "copy": "Copiar convite",
     "copied": "Pronto, copiei o convite.",
     "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
-    "message": "Oi, eu sou Mavie! Te convidaram para passar os dias comigo: a gente se mexe um pouquinho, bebe água e vai com calma. Abre este link no iPhone, e eu te mostro como entrar com a conta {{ address }}: {{ link }}",
+    "message": "Oi, eu sou Mavie! Te convidaram para passar os dias comigo: a gente se mexe um pouquinho, bebe água e vai com calma. Abre este link no Safari do iPhone, e eu te mostro como entrar com a conta {{ address }}: {{ link }}",
     "own": {
       "title": "Esse endereço é o seu.",
       "lead": "Você já tem acesso e não precisa de convite."

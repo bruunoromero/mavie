@@ -30,7 +30,7 @@ pub fn Flowers(flowers: Signal<Vec<bool>>) -> impl IntoView {
             </Show>
         }
     };
-    PLACES.into_iter().enumerate().map(place).collect_view()
+    view! { <g data-tour="flowers">{PLACES.into_iter().enumerate().map(place).collect_view()}</g> }
 }
 
 /// The same for VoiceOver, which finds it where they stand. It lies over the scene, because

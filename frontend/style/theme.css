@@ -93,6 +93,9 @@
   --shadow-page: 0 0 0 1.5px var(--color-line), 0 0 30px rgb(0 0 0 / 0.22);
   /* What lies above the rest for a moment. */
   --shadow-lifted: 0 8px 28px rgb(0 0 0 / 0.25);
+  /* A ring, which shows at night too, and all that is around the one thing that the Tour points
+     at. */
+  --shadow-around: 0 0 0 2.5px var(--color-cloud), 0 0 0 200vmax var(--color-dim);
   /* The light on the edges of glass, and its shadow. */
   --shadow-glass:
     inset 0 0 0 0.5px color-mix(in srgb, var(--color-ink) 24%, transparent),

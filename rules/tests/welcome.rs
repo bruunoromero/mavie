@@ -118,6 +118,7 @@ fn only_the_last_step_speaks_of_pushes_and_nothing_else_is_asked() {
         assert_eq!(screen.mood(&now), mavie_rules::Mood::Ready);
     }
     mavie.owner("2026-12-25 22:30", Action::EndWelcome);
+    mavie.owner("2026-12-25 22:30", Action::EndTour);
     assert!(mavie.screen("2026-12-25 22:30").speaks_of_pushes());
 }
 

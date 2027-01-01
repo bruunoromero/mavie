@@ -56,6 +56,7 @@ mod slots;
 mod status_bar;
 mod storage;
 mod times;
+mod tour;
 mod unsaved;
 mod updates;
 mod vacation;
