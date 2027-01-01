@@ -1,6 +1,6 @@
 // Pictures to look at, not checks: `npm run shots`. Each screen becomes one sheet in `target/shots/`
 // with a column for each sky, at 375 px with text at 150% above and at 440 px below.
-import { FRIDAY, notes, runningSince, test } from "./mavie.mjs";
+import { FRIDAY, expect, notes, runningSince, test } from "./mavie.mjs";
 
 const SKIES = ["08:00", "14:00", "18:30", "22:00"];
 const PHONES = [
@@ -70,6 +70,7 @@ for (const [name, { state = {}, path = "/", tap = [], signedOutOn, invited = [] 
     for (const time of SKIES) {
       await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
       const page = await mavie.open(path);
+      await expect(mavie.main.filter({ hasNotText: "Só um instante…" }).first()).toBeVisible();
       await page.emulateMedia({ reducedMotion: "reduce" });
       for (const button of [tap].flat()) await mavie.main.getByRole("button", { name: button }).first().tap();
       for (const { width, height, text } of PHONES) {

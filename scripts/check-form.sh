@@ -88,6 +88,16 @@ if grep -rn 'waitForTimeout' e2e --include='*.spec.mjs' --include=finger.mjs --i
   exit 1
 fi
 
+echo "== Markup and styles that iPhones handle badly"
+if grep -rnE 'touch-manipulation|touch-action: *manipulation' frontend/src frontend/style frontend/index.html; then
+  echo "This allows pinch zoom (docs/iphone.md). Leave it out: html and body set touch-action." >&2
+  exit 1
+fi
+if grep -rlPzo '<main\b[^>]*role="dialog"' frontend/src; then
+  echo "A dialog is a <div role=\"dialog\" aria-modal=\"true\">, never a <main>." >&2
+  exit 1
+fi
+
 echo "== What the documents name is in the code"
 gone=$(grep -ohE '`[A-Z][A-Za-z]+::[a-z_]+[`(]' AGENTS.md DESIGN.md CODING_STANDARDS.md docs/*.md docs/agents/*.md |
   sed 's/.*:://; s/.$//' | sort -u |

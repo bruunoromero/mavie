@@ -34,7 +34,7 @@ async function openSubscribed(mavie, pushService) {
     };
   });
   await mavie.open();
-  await expect.poll(async () => (await mavie.state()).phone).toBeTruthy();
+  await mavie.stored((state) => state.phone).toBeTruthy();
 }
 
 /** Hands a push to the service worker, as the phone does. */
@@ -374,7 +374,7 @@ test("after two weeks one message a week comes, until the app is opened", async 
   const fuel = [1, 2].map((id) => ({ id, text: `Serra ${id}` }));
   await mavie.setUp(`${FRIDAY} 09:00`, { fuel });
   await openSubscribed(mavie, pushService);
-  await expect.poll(async () => (await mavie.state()).last_used).toBe(FRIDAY);
+  await mavie.stored((state) => state.last_used).toBe(FRIDAY);
   await mavie.page.close();
 
   await mavie.setUp("2027-01-08 10:29");

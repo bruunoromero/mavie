@@ -211,6 +211,11 @@ class Mavie {
   screen = () => this.ask("/api/screen");
   settings = async () => (await this.screen()).settings;
   state = () => this.ask("/api/debug/state");
+  /**
+   * Waits for what is stored: `await mavie.stored((state) => state.fuel).toEqual([])`. For whatever
+   * the app saves while it already shows it, such as a set.
+   */
+  stored = (pick) => expect.poll(async () => pick(await this.state()));
   act = (action) => this.ask("/api/actions", action);
 
   /**
@@ -397,7 +402,7 @@ class Mavie {
     });
   }
 
-  /** Nothing goes over the side, and everything to tap is large enough. */
+  /** Nothing goes over the side, and everything to tap is large enough and can be reached. */
   async fits() {
     const { width: room } = this.page.viewportSize();
     const { scrollWidth, buttons } = await this.main.evaluate((main) => ({
@@ -416,7 +421,27 @@ class Mavie {
       // Layout size: an entrance or a press may scale it for a moment.
       expect(Math.min(width, height), text).toBeGreaterThanOrEqual(44);
     }
+    await expect.poll(() => this.covered(), "buttons that something covers").toEqual([]);
   }
+
+  /** The buttons that a finger can't hit, even after scrolling to them. */
+  covered = () =>
+    this.main.evaluate((main) => {
+      const scrolled = [];
+      for (let it = main; it; it = it.parentElement) scrolled.push([it, it.scrollTop]);
+      for (const it of main.querySelectorAll("*")) if (it.scrollTop) scrolled.push([it, it.scrollTop]);
+      const isCovered = (button) => {
+        button.scrollIntoView({ block: "center", behavior: "instant" });
+        const { left, right, top, bottom } = button.getBoundingClientRect();
+        const points = [top + 2, (top + bottom) / 2, bottom - 2];
+        return !points.every((y) => button.contains(document.elementFromPoint((left + right) / 2, y)));
+      };
+      const found = [...main.querySelectorAll("button:not([data-unseen], [data-leaving] button)")]
+        .filter(isCovered)
+        .map((it) => it.innerText || it.ariaLabel);
+      for (const [it, top] of scrolled) it.scrollTo({ top, behavior: "instant" });
+      return found;
+    });
 
   /** How far down the layout puts each of `parts`, also during an entrance. */
   places = (parts) =>

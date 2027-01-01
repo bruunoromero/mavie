@@ -25,6 +25,7 @@ For whoever hands out the tickets:
 
 - An agent starts at about 65,000 tokens before it has read a line of this repository. So give small tickets of one area to one agent together.
 - A fix that comes long after an agent's last step goes to a new one with a short brief: waking the old one stores all it knew anew.
+- Before you remove a worktree, stop the server that still runs in it, or it keeps its port: `pgrep -af "wrangler dev"` names them.
 - With several at once on 4 cores, at most three, each with its own port and `CARGO_BUILD_JOBS=2`.
 
 ## Start
@@ -57,7 +58,7 @@ In a worktree of your own:
 ## Finish
 
 1. Merge the integration branch into yours.
-2. Run `npm run finish -- <port>` on the merged code. If something fails, fix it and run that part alone again; everything once more only if the fix reaches further. CI repeats it all on the integration branch.
+2. Run `npm run finish -- <port>` on the merged code. If something fails, fix it and run that part alone again; everything once more only if the fix reaches further. CI repeats it on the integration branch, apart from most of Chromium.
 3. Stop the servers you started, by their process id: others may be running theirs.
 4. Commit on your branch. Start no agents of your own. Pushing, issues and pull requests are left to whoever gave you the ticket.
 5. Report in under 40 lines: each acceptance criterion with how it was verified, what is unverified, and where your screenshots are. What the next developer must know goes into the document of its area, not only into the report.

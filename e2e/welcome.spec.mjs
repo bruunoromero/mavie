@@ -10,23 +10,6 @@ const AGREED = "Tudo combinado!";
 const USE = "Usar assim";
 const INVITATION = "Posso te chamar na hora certa?";
 
-/** A finger on the smallest phone finds these, also with large text. */
-const canReach = async (mavie, names) => {
-  for (const size of TEXT_SIZES) {
-    await mavie.useSmallestPhone(size);
-    for (const name of names) {
-      const isOnTop = () =>
-        mavie.button(name).evaluate((it) => {
-          it.scrollIntoView({ block: "center" });
-          const { left, right, top, bottom } = it.getBoundingClientRect();
-          const found = [top + 2, (top + bottom) / 2, bottom - 2].map((y) => document.elementFromPoint((left + right) / 2, y));
-          return found.every((at) => it.contains(at));
-        });
-      await expect.poll(isOnTop, `${name} at ${size}`).toBe(true);
-    }
-  }
-};
-
 test.beforeEach(async ({ mavie, context }) => {
   mavie.isNew = true;
   await install(context);
@@ -41,10 +24,13 @@ test("each question is accepted with one tap, and a change on the way is saved f
   // Another page can't be reached yet.
   const page = await mavie.open("/settings");
   const field = (name) => mavie.main.getByLabel(name, { exact: true });
-  const looks = async () => {
+  const looks = async ({ mayScroll = false } = {}) => {
     for (const size of TEXT_SIZES) {
       await mavie.useSmallestPhone(size);
       await mavie.fits();
+      if (size !== "100%" || mayScroll) continue;
+      const tooTall = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      await expect.poll(tooTall, "a new owner must scroll").toBeLessThanOrEqual(0);
     }
     await page.evaluate(() => (document.documentElement.style.fontSize = ""));
   };
@@ -88,7 +74,7 @@ test("each question is accepted with one tap, and a change on the way is saved f
   await mavie.tap(USE);
   await expect(mavie.objection).toContainText("pelo menos uma hora");
   await expect(mavie.button(USE)).toBeDisabled();
-  await looks();
+  await looks({ mayScroll: true });
   await mavie.tap("Pode ser");
   await expect(mavie.objection).toHaveCount(0);
   await mavie.says(SLOTS);
@@ -107,8 +93,8 @@ test("each question is accepted with one tap, and a change on the way is saved f
 
   // Pushes come last, and the welcome ends without them.
   await expect(page.getByText(INVITATION)).toBeVisible();
-  await looks();
-  await canReach(mavie, ["Agora não", "Permitir notificações"]);
+  await expect(mavie.button("Permitir notificações")).toBeVisible();
+  await looks({ mayScroll: true });
   await mavie.tap("Agora não");
   await expect(page.getByText(INVITATION)).toHaveCount(0);
   await mavie.tap("Bora!");
@@ -135,7 +121,11 @@ test("the request for pushes is within reach on the home with large text", async
   await mavie.setUp(`${FRIDAY} 12:00`, { fuel: notes(1) });
   const page = await mavie.open();
   await expect(page.getByText(INVITATION)).toBeVisible();
-  await canReach(mavie, ["Agora não", "Permitir notificações"]);
+  await expect(mavie.button("Permitir notificações")).toBeVisible();
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    await mavie.fits();
+  }
 });
 
 test("the second of two quick taps accepts no question that nobody saw", async ({ mavie }) => {

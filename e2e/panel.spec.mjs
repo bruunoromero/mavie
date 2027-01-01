@@ -337,14 +337,7 @@ test("all of it can be read and reached while the page scrolls, with normal and 
       await mavie.says(title);
       await isStill(page);
       await mavie.fits();
-      for (const button of await mavie.main.locator("button").all()) {
-        await button.scrollIntoViewIfNeeded();
-        const isReached = await button.evaluate((it) => {
-          const { left, top, width, height } = it.getBoundingClientRect();
-          return it.contains(document.elementFromPoint(left + width / 2, top + height / 2));
-        });
-        expect(isReached, await button.innerText()).toBe(true);
-      }
+      await mavie.actions.last().scrollIntoViewIfNeeded();
       const { foot } = await measure(page);
       const last = await mavie.actions.last().boundingBox();
       expect(last.y + last.height).toBeLessThanOrEqual(foot + 0.1);

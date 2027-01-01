@@ -28,6 +28,12 @@ A condition there that chooses what the owner is told, what is kept or dropped, 
 - For each new condition in `handle` that ignores an action, ask which screen could still offer it, and what the app says after that tap. "Combinado!" once followed an offer that had just been dropped.
 - Helpers that tests repeat go to `rules/tests/common/` or `e2e/mavie.mjs`.
 
+## Does it suit somebody who has never seen Mavie?
+
+- Would each default and example suit a stranger, or is it the life of the first owner?
+- Does a first screen say what it is for in a sentence or two? Each thing it explains beyond that needs a reason to be there and not in the settings.
+- If you doubt what the owner decided, report it as a question for them. Whoever fixes the findings passes it on, and doesn't drop it because it was decided.
+
 ## Does it look and behave like an iPhone?
 
 For any change to what the owner sees, check the Controls section of `DESIGN.md` on purpose:
@@ -37,8 +43,8 @@ For any change to what the owner sees, check the Controls section of `DESIGN.md`
 - Do a control's track, thumb, chevron, focus outline/border, or icon/text on translucent surfaces (`glass`, `sky-note`) reach 3 to 1 (controls) and 4.5 to 1 (text) in all four skies — including over the sun, clouds, and night moon? Never nest `opacity-*` on a parent and child icon, or their product can drop below 60%.
 - Does `tint` stay in warm true orange (hue 25°–32°, never darkened coral/brick-red around hue 14°) and `destructive` in cool crimson red (hue 345°–355°), with at least 35° of hue separation across all four skies so saving, undoing, restoring and enabling match Mavie's orange theme without ever looking destructive?
 - Are CSS focus rings gated on `html[data-keyboard]` (never bare `focus-visible:outline-*` utilities that flash on iOS touch programmatic focus), seen whole with matching rounded corners on first/last rows of a `SettingsGroup`, and does focusing a keyboard-only header button leave neighbours unoverlapped and the header's height unchanged?
-- Are double-tap zoom and pinch zoom kept disabled like a native iOS app (viewport `maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` on `html`/`body`, no `touch-action: manipulation` anywhere, and `frontend/src/input.rs` gesture/multi-touch guards without preventing `touchend` on buttons, links or inputs)?
-- Does every half sheet and confirmation go through `Sheet` or `Confirmation`, and still use `<div role="dialog" aria-modal="true">` (never `<main role="dialog">`), put `touch-none` on its overlay so iOS backdrop drags don't scroll the page behind it, have no grabber pill, say `asks_first` if its X may ask (or a pull would lose what is in it), trap Tab only across fields and `button:not([disabled])`, close on Escape and return focus once `inert` clears, guard closing while a save is in flight, hide its backdrop from VoiceOver, unmount its `backdrop-filter` layer while closed, and close (removing `inert`) when a tapped push replaces the page?
+- Are double-tap zoom and pinch zoom kept disabled like a native iOS app (viewport `maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` on `html`/`body`, and `frontend/src/input.rs` gesture/multi-touch guards without preventing `touchend` on buttons, links or inputs)?
+- Does every half sheet and confirmation go through `Sheet` or `Confirmation`, and still use `<div role="dialog" aria-modal="true">`, put `touch-none` on its overlay so iOS backdrop drags don't scroll the page behind it, have no grabber pill, say `asks_first` if its X may ask (or a pull would lose what is in it), trap Tab only across fields and `button:not([disabled])`, close on Escape and return focus once `inert` clears, guard closing while a save is in flight, hide its backdrop from VoiceOver, unmount its `backdrop-filter` layer while closed, and close (removing `inert`) when a tapped push replaces the page?
 - Are `role="alert"` and `role="status"` placed only on text containers (never wrapping interactive buttons like close or undo), and kept out of `visibility: hidden` (`invisible`) so VoiceOver can announce updates when text appears?
 - Are reactive `<Portal>` modals gated on a `Memo<bool>` (`is_open`) rather than the inner view enum, so state transitions inside the sheet don't remount the dialog and drop animations or live announcements?
 - Do ephemeral toasts wrap cleanly (`flex-wrap`) at large text sizes and clear pending async triggers when a menu opens or the page changes?
