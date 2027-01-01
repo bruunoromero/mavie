@@ -1,5 +1,5 @@
 // What a new owner goes through before anything else.
-import { FRIDAY, TEXT_SIZES, expect, install, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, install, notes, test } from "./mavie.mjs";
 
 const ABOUT = "Que bom que você chegou!";
 const DAYS = "Em que dias você costuma ficar em casa?";
@@ -9,6 +9,23 @@ const BOTTLE = "E a sua garrafa de água?";
 const AGREED = "Tudo combinado!";
 const USE = "Usar assim";
 const INVITATION = "Posso te chamar na hora certa?";
+
+/** A finger on the smallest phone finds these, also with large text. */
+const canReach = async (mavie, names) => {
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    for (const name of names) {
+      const isOnTop = () =>
+        mavie.button(name).evaluate((it) => {
+          it.scrollIntoView({ block: "center" });
+          const { left, right, top, bottom } = it.getBoundingClientRect();
+          const found = [top + 2, (top + bottom) / 2, bottom - 2].map((y) => document.elementFromPoint((left + right) / 2, y));
+          return found.every((at) => it.contains(at));
+        });
+      await expect.poll(isOnTop, `${name} at ${size}`).toBe(true);
+    }
+  }
+};
 
 test.beforeEach(async ({ mavie, context }) => {
   mavie.isNew = true;
@@ -38,11 +55,16 @@ test("each question is accepted with one tap, and a change on the way is saved f
   await expect(mavie.button("Ajustes")).toHaveCount(0);
   await expect(page.getByText(INVITATION)).toHaveCount(0);
   await looks();
+  await expect(mavie.switch("Anotar o uso")).toBeChecked();
   await mavie.tap("Vamos lá");
 
   await mavie.says(DAYS);
+  expect((await mavie.settings()).measures_use).toBe(true);
   await looks();
-  await mavie.tap("Sábado");
+  // Two quick taps take it back, and so does a third.
+  await mavie.button("Sábado").evaluate((it) => {
+    for (let tap = 0; tap < 3; tap++) it.click();
+  });
   await expect(mavie.button("Sábado")).toHaveAttribute("aria-pressed", "false");
   await mavie.tap(USE);
 
@@ -84,12 +106,34 @@ test("each question is accepted with one tap, and a change on the way is saved f
   // Pushes come last, and the welcome ends without them.
   await expect(page.getByText(INVITATION)).toBeVisible();
   await looks();
+  await canReach(mavie, ["Agora não", "Permitir notificações"]);
   await mavie.tap("Agora não");
   await expect(page.getByText(INVITATION)).toHaveCount(0);
   await mavie.tap("Bora!");
   await expect(mavie.foot).toBeVisible();
   await mavie.isHome();
   expect((await mavie.screen()).welcome).toBeNull();
+});
+
+test("whoever doesn't want to be measured says so before anything is", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`);
+  await mavie.open();
+  await mavie.says(ABOUT);
+  // Off, on and off again, faster than any of it is saved.
+  await mavie.switch("Anotar o uso").evaluate((it) => {
+    for (let tap = 0; tap < 3; tap++) it.click();
+  });
+  await mavie.tap("Vamos lá");
+  await mavie.says(DAYS);
+  expect((await mavie.settings()).measures_use).toBe(false);
+});
+
+test("the request for pushes is within reach on the home with large text", async ({ mavie }) => {
+  mavie.isNew = false;
+  await mavie.setUp(`${FRIDAY} 12:00`, { fuel: notes(1) });
+  const page = await mavie.open();
+  await expect(page.getByText(INVITATION)).toBeVisible();
+  await canReach(mavie, ["Agora não", "Permitir notificações"]);
 });
 
 test("the second of two quick taps accepts no question that nobody saw", async ({ mavie }) => {

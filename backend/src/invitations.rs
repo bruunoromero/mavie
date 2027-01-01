@@ -6,7 +6,12 @@
 
 #[cfg(debug_assertions)]
 use crate::debug;
-use crate::{ask, auth::Caller, object, random_text};
+use crate::{
+    ask,
+    auth::Caller,
+    object::{self, ErasedBy},
+    random_text,
+};
 use mavie_rules::{HostAction, address_to_invite, is_same_address};
 use serde::{Deserialize, Serialize};
 use worker::{
@@ -138,7 +143,7 @@ pub async fn answer(mut req: Request, env: &Env, caller: Caller) -> Result<Respo
         return Response::error("Only for the Host", 403);
     };
     // Erased, though the list doesn't know it yet (`forget`).
-    if !object::begin(env, &look.object).await? {
+    if object::is_gone(env, &look.object).await? {
         return Response::error("The Host is gone", 410);
     }
     if req.method() == Method::Get {
@@ -152,7 +157,7 @@ pub async fn answer(mut req: Request, env: &Env, caller: Caller) -> Result<Respo
         Ok(HostAction::End(ended)) if !is_same_address(&ended.address, &look.host_address) => {
             let joined: Option<String> = ask(list, END_PATH, ended).await?;
             if let Some(object) = joined {
-                object::erase(env, &object).await?;
+                object::erase(env, &object, ErasedBy::Host).await?;
                 forget(list, &object).await?;
             }
         }
@@ -175,7 +180,7 @@ pub async fn invite(env: &Env, list: &Stub, address: &str) -> Result<()> {
     };
     let object: Option<String> = ask(list, END_PATH, &joined).await?;
     if let Some(object) = object
-        && !object::begin(env, &object).await?
+        && object::is_gone(env, &object).await?
     {
         forget(list, &object).await?;
     }

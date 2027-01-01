@@ -10,7 +10,7 @@ An event is its name, the time that Cloudflare adds, and the owner's random ID. 
 - No address, name or ID of a Google account, no name of a Durable Object, no phone, time zone or place.
 - So `UsageEvent` (`rules/src/usage.rs`) is an enum without any payload, and must stay one.
 
-A new event must fit what the first screen of the Welcome and the settings say about it (`welcome.about_lead` and `settings.usage_intro`). If it doesn't, change those words in the same change. Owners who are through the Welcome never see them again there, so ask the Host first.
+A new event must fit what the first screen of the Welcome and the settings say about it (both show `settings.usage_intro`). If it doesn't, change those words in the same change. Owners who are through the Welcome never see them again there, so ask the Host first.
 
 ## The random ID
 
@@ -23,7 +23,7 @@ A new event must fit what the first screen of the Welcome and the settings say a
 
 - The rules decide which events follow, as another part of what `handle` returns (`Outcome::usage`). The backend writes them once the state is saved. One that can't be written is lost and only logged ("Usage not measured"): it never fails a request or an alarm, and nothing tries again.
 - Nothing is told before the owner leaves the first screen of the Welcome, which says that this is measured. What happened before isn't told later either, but for pushes that the phone still allows.
-- The switch is a setting (`Settings::measures_use`), on by default. Off, it stops all events, that of a deleted account too. What happened meanwhile is still remembered in the state (`Usage`), so that none of it follows once the switch is on again.
+- The switch is a setting (`Settings::measures_use`), on by default. It stands on the first screen of the Welcome too: turned off there, nothing is ever told, not even `joined`. Off, it stops all events, that of a deleted account too. What happened meanwhile is still remembered in the state (`Usage`), so that none of it follows once the switch is on again. From then on, only what happens next is told. Whoever turned it off on the first screen and on again later therefore has no `joined`, and neither `welcome_finished` nor `pushes_allowed` if those came meanwhile. So count people by any event of theirs, and not by `joined`.
 - What is told once must be remembered in the state, or follow from how it changed. Then a repeated request or alarm tells nothing. The one exception is `push_sent`: the backend gives `Event::PushTaken` once for each push, and a repeated alarm finds none to send. It must also change the state, because opening the app writes nothing otherwise (`opened` in `object.rs`).
 
 ## How to read them
@@ -40,7 +40,7 @@ A new event must fit what the first screen of the Welcome and the settings say a
 | `meals_answered` | The Meal Question has an answer. Another answer tells nothing | Once a day |
 | `comeback_shown` | The owner opened Mavie, or did something there, while a Comeback stood on the home. The push of a Comeback alone tells nothing | Once a day |
 | `vacation_started` | A Vacation began. Another day back tells nothing | Once a day |
-| `account_deleted` | The owner deleted their account, or the Host took their access away | Once |
+| `account_deleted` | The owner deleted their account. That the Host took an access away is never told (`ErasedBy`): the event would come at the very second of their tap, and so tell them whose ID it is | Once |
 
 - An event says that something happened. Taking it back tells nothing, so a day with a `check_in` may have none in the end. The same day, or the same Bottle, is never told twice.
 - A day is Mavie's: it ends at 04:00 in the phone's time zone. An event has only its time and not its day, so queries take a time zone for granted.

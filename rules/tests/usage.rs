@@ -56,6 +56,32 @@ fn nothing_is_told_before_the_first_screen_of_the_welcome_is_left() {
 }
 
 #[test]
+fn whoever_goes_back_to_the_first_screen_is_measured_still() {
+    let mut mavie = new_owner();
+    for step in [WelcomeStep::HomeDays, WelcomeStep::About] {
+        mavie.owner("2026-12-24 12:00", Action::Welcome(step));
+    }
+    assert_eq!(mavie.event("2026-12-24 12:01", OPENED).usage, [AppOpened]);
+}
+
+#[test]
+fn whoever_refuses_on_the_first_screen_is_never_told_to_have_joined() {
+    let mut mavie = new_owner();
+    let steps = [
+        ("2026-12-24 12:00", measuring(false)),
+        ("2026-12-24 12:01", Action::Welcome(WelcomeStep::Pushes)),
+        ("2026-12-24 12:02", Action::EndWelcome),
+    ];
+    assert_eq!(told(&mut mavie, &steps), []);
+    for event in [OPENED, PHONE] {
+        assert_eq!(mavie.event("2026-12-24 12:03", event).usage, []);
+    }
+    // From then on, only what happens next counts.
+    assert_eq!(mavie.owner("2026-12-25 12:00", measuring(true)).usage, []);
+    assert_eq!(mavie.event("2026-12-25 12:01", OPENED).usage, [AppOpened]);
+}
+
+#[test]
 fn whoever_goes_before_that_was_never_measured() {
     let gone = new_owner().event("2026-12-24 12:00", Event::AccountDeleted);
     assert_eq!(gone.usage, []);
@@ -97,6 +123,18 @@ fn an_opening_is_told_once_a_day() {
     // The day ends at 04:00.
     assert_eq!(opened("2026-12-25 03:59"), []);
     assert_eq!(opened("2026-12-25 04:00"), [AppOpened]);
+}
+
+#[test]
+fn a_day_that_travelling_brings_back_is_told_once() {
+    let mut mavie = owner();
+    mavie.event("2026-12-24 12:00", OPENED);
+    let first = mavie.now("2026-12-25 05:00");
+    assert_eq!(mavie.event_at(&first, OPENED).usage, [AppOpened]);
+    mavie.travel_to("America/Los_Angeles");
+    let there = first.with_time_zone(mavie.zone().clone());
+    assert_eq!(mavie.event_at(&there, OPENED).usage, []);
+    assert_eq!(mavie.event("2026-12-25 12:00", OPENED).usage, []);
 }
 
 #[test]

@@ -412,7 +412,6 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
         Event::Owner(Action::EndWelcome) => state.welcome.end(now),
         // Counted above, or only in `usage.rs`.
         Event::AppOpened | Event::PushTaken | Event::AccountDeleted => {}
-        Event::AlarmFired if state.welcome.step().is_some() => {}
         Event::AlarmFired => {
             pushes.extend(morning_push::take_due(state, now));
             pushes.extend(nudges::take_due(state, now));

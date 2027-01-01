@@ -45,7 +45,14 @@ test("an owner deletes their account, and the phone keeps nothing", async ({ mav
     await mavie.fits();
   }
   await mavie.tap("Apagar tudo");
+  let goOn;
+  await mavie.page.route("**/api/account", async (route) => {
+    await new Promise((resolve) => (goOn = resolve));
+    await route.continue();
+  });
   await question.getByRole("button", { name: "Apagar para sempre" }).tap();
+  await expect(mavie.main.getByRole("status")).toHaveText("Só um instante, estou apagando tudo…");
+  goOn();
   await mavie.says(DELETED);
   await expect(mavie.main.getByRole("link", { name: "Entrar com o Google" })).toBeVisible();
   expect(await kept(mavie.page)).toEqual([]);

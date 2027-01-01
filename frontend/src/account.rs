@@ -2,7 +2,7 @@
 
 use crate::{
     app::Backend,
-    components::{SettingsAction, SettingsGroup, SettingsNav},
+    components::{SettingsAction, SettingsGroup, SettingsNav, Spinner},
     confirmation::DeleteConfirmation,
     i18n::*,
     invitations::Invitations,
@@ -42,12 +42,13 @@ pub fn DeleteAccount(backend: Backend, invitations: Invitations) -> impl IntoVie
             t_string!(i18n, account.coming_back)
         }
     };
+    let is_deleting = RwSignal::new(false);
     let is_waiting = Signal::derive(move || backend.busy.get());
     view! {
         <div class="grid shrink-0 gap-3 text-pretty">
             <p class="text-lead">{t_string!(i18n, account.what_goes)}</p>
             <p>{coming_back}</p>
-            <p>{t_string!(i18n, account.events)}</p>
+            <p>{t_string!(i18n, account.leftovers)}</p>
             <div class="mt-4">
                 <SettingsGroup>
                     <SettingsAction
@@ -60,6 +61,12 @@ pub fn DeleteAccount(backend: Backend, invitations: Invitations) -> impl IntoVie
                     />
                 </SettingsGroup>
             </div>
+            <p role="status" class="flex items-center gap-3 px-inset">
+                <Show when=move || is_deleting.get() && is_waiting.get()>
+                    <Spinner />
+                    {t_string!(i18n, account.deleting)}
+                </Show>
+            </p>
         </div>
         <DeleteConfirmation
             asks
@@ -68,7 +75,10 @@ pub fn DeleteAccount(backend: Backend, invitations: Invitations) -> impl IntoVie
             keep_label=t_string!(i18n, conflict.leave)
             delete_label=t_string!(i18n, account.delete_for_good)
             busy=backend.busy
-            on_delete=move |()| backend.delete_account()
+            on_delete=move |()| {
+                is_deleting.set(true);
+                backend.delete_account();
+            }
         />
     }
 }

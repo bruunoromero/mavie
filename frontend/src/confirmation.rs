@@ -26,7 +26,7 @@ pub const MENU: &str = "menu-glass pointer-events-auto w-67.5 max-w-full shrink-
 pub fn Confirmation(
     open: RwSignal<bool>,
     source: NodeRef<html::Button>,
-    title: &'static str,
+    #[prop(into)] title: String,
     go_on_label: &'static str,
     #[prop(into)] on_go_on: Callback<()>,
     children: ChildrenFn,
@@ -56,12 +56,13 @@ pub fn Confirmation(
         on_go_on.run(());
     });
     let children = StoredValue::new(children);
+    let title = StoredValue::new(title);
     let confirmation = move || {
         let source = source.get().filter(|_| open.get())?;
         let answers = children.with_value(|children| children());
         let place = source.get_bounding_client_rect();
         Some(view! {
-            <Opened place title go_on_label on_go_on=go_on>
+            <Opened place title=title.get_value() go_on_label on_go_on=go_on>
                 {answers}
             </Opened>
         })
@@ -74,7 +75,7 @@ pub fn Confirmation(
 #[component]
 fn Opened(
     place: DomRect,
-    title: &'static str,
+    title: String,
     go_on_label: &'static str,
     on_go_on: Callback<()>,
     children: Children,
@@ -105,7 +106,7 @@ fn Opened(
                     class=MENU
                     style:transform-origin=format!("{}px 0", place.width() / 2.)
                 >
-                    <p id=TITLE_ID class="px-3.5 pt-2 pb-1.5 text-small text-pretty">
+                    <p id=TITLE_ID class="px-3.5 pt-2 pb-1.5 text-small text-pretty wrap-anywhere">
                         {title}
                     </p>
                     {children()}
@@ -149,7 +150,7 @@ pub fn ConfirmationButton(
 pub fn DeleteConfirmation(
     asks: RwSignal<bool>,
     source: NodeRef<html::Button>,
-    title: &'static str,
+    #[prop(into)] title: String,
     /// Says that nothing changes.
     keep_label: &'static str,
     delete_label: &'static str,

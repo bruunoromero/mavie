@@ -27,6 +27,7 @@ const STORAGE_KEY: &str = "mavie";
 const GONE: &str = "gone";
 
 const BEGIN_PATH: &str = "/begin";
+const IS_GONE_PATH: &str = "/is-gone";
 const ERASE_PATH: &str = "/erase";
 
 /// What is stored, as JSON. It must stay readable, like [`State`].
@@ -47,11 +48,23 @@ pub async fn begin(env: &Env, name: &str) -> Result<bool> {
     ask(&of(env, name)?, BEGIN_PATH, &()).await
 }
 
-/// Erases for good all that the owner stored, with their alarm and their phone. Every request with
-/// their session is refused from then on. If it fails, try again: twice is as good as once. Then
-/// end the Invitation, with `forget` in `invitations.rs`.
-pub async fn erase(env: &Env, name: &str) -> Result<()> {
-    ask(&of(env, name)?, ERASE_PATH, &()).await
+/// Whether the owner who was there is erased.
+pub async fn is_gone(env: &Env, name: &str) -> Result<bool> {
+    ask(&of(env, name)?, IS_GONE_PATH, &()).await
+}
+
+/// Erases all that the owner stored, with their alarm and their phone. Every request with their
+/// session is refused from then on. If it fails, try again: twice is as good as once. Then end the
+/// Invitation, with `forget` in `invitations.rs`.
+pub async fn erase(env: &Env, name: &str, by: ErasedBy) -> Result<()> {
+    ask(&of(env, name)?, ERASE_PATH, &by).await
+}
+
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum ErasedBy {
+    Owner,
+    /// Nothing is measured then: an event at that very moment would tell the Host whose it is.
+    Host,
 }
 
 #[durable_object]
@@ -65,10 +78,11 @@ impl DurableObject for Owner {
         Self { object, env }
     }
 
-    async fn fetch(&self, req: Request) -> Result<Response> {
+    async fn fetch(&self, mut req: Request) -> Result<Response> {
         match req.path().as_str() {
             BEGIN_PATH => Response::from_json(&self.begin().await?),
-            ERASE_PATH => Response::from_json(&self.erase().await?),
+            IS_GONE_PATH => Response::from_json(&self.is_gone().await?),
+            ERASE_PATH => Response::from_json(&self.erase(req.json().await?).await?),
             _ => match self.answer(req).await? {
                 Some(answer) => Ok(answer),
                 // Only a signed session gets here, so nobody else learns that somebody is gone.
@@ -107,10 +121,13 @@ impl Owner {
         Ok(self.object.storage().get::<bool>(GONE).await?.is_some())
     }
 
-    async fn erase(&self) -> Result<()> {
+    async fn erase(&self, by: ErasedBy) -> Result<()> {
         let storage = self.object.storage();
         // The ID of the events is erased as well.
-        let last = self.last_usage().await;
+        let last = match by {
+            ErasedBy::Owner => self.last_usage().await,
+            ErasedBy::Host => Ok(Default::default()),
+        };
         // The alarm goes with it.
         storage.delete_all().await?;
         storage.put(GONE, true).await?;

@@ -497,8 +497,8 @@ pub fn Home(
                 <Show when=move || place.get() == Place::Hill>
                     {move || in_bloom.get().map(|in_bloom| view! { <FlowersInWords in_bloom /> })}
                 </Show>
-                // Below the icons, and leaves room for Mavie.
-                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-mavie grid gap-2.5">
+                // Below the icons, and leaves room for Mavie: with a banner, the least they have.
+                <div class="relative mx-3 mt-[calc(env(safe-area-inset-top)+--spacing(15.5))] mb-mavie grid gap-2.5 has-data-banner:mb-52">
                     <div class="empty:hidden *:animate-rise">
                         <Show when=move || speaks_of_pushes.get()>
                             {

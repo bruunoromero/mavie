@@ -15,6 +15,7 @@ mod usage;
 
 use auth::Caller;
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
+use object::ErasedBy;
 use serde::{Serialize, de::DeserializeOwned};
 use worker::{Context, Env, Method, Request, RequestInit, Response, Result, Stub, event};
 
@@ -38,7 +39,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         }
         #[cfg(debug_assertions)]
         if req.path() == debug::ERASE_PATH {
-            object::erase(&env, &object).await?;
+            object::erase(&env, &object, ErasedBy::Host).await?;
             return Response::from_json(&());
         }
         object::of(&env, &object)?.fetch_with_request(req).await
@@ -49,7 +50,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
 /// Erases all that the owner stored, ends their Invitation and signs them out. Twice is as good as
 /// once, also if only the first half worked before.
 async fn delete_account(req: &Request, env: &Env, object: &str) -> Result<Response> {
-    object::erase(env, object).await?;
+    object::erase(env, object, ErasedBy::Owner).await?;
     invitations::forget(&invitations::list(req, env)?, object).await?;
     auth::signed_out()
 }

@@ -1,5 +1,6 @@
-//! What a new owner goes through on the home before anything else: one screen that says what is
-//! kept, a few settings, and pushes. The rules say which one is next (`rules/src/welcome.rs`).
+//! What a new owner goes through on the home before anything else: one screen that says what Mavie
+//! does, keeps and measures, a few settings, and pushes. The rules say which one is next
+//! (`rules/src/welcome.rs`).
 
 use crate::{
     app::Backend,
@@ -9,6 +10,7 @@ use crate::{
     input::is_same_tap,
     pages::leave_field,
     setting_fields::Changes,
+    settings::UsageSwitch,
     times::{SilenceFields, SlotFields, WaterTargetFields},
 };
 use leptos::prelude::*;
@@ -50,6 +52,12 @@ pub fn words(i18n: I18nContext<Locale>, step: WelcomeStep) -> (&'static str, &'s
 #[component]
 pub fn WelcomeActions(step: WelcomeStep, backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
+    let about = (step == WelcomeStep::About).then(|| {
+        view! {
+            <p class="text-pretty">{t_string!(i18n, welcome.about_stored)}</p>
+            <UsageSwitch backend changes />
+        }
+    });
     let fields = match step {
         WelcomeStep::About | WelcomeStep::Pushes => None,
         WelcomeStep::HomeDays => Some(view! { <HomeWeekdays backend changes /> }.into_any()),
@@ -82,6 +90,7 @@ pub fn WelcomeActions(step: WelcomeStep, backend: Backend, changes: Changes) -> 
     let has_conflict = Memo::new(move |_| changes.has_conflict());
     on_cleanup(move || changes.leave());
     view! {
+        {about}
         {fields.map(|fields| view! { <SettingsGroup>{fields}</SettingsGroup> })}
         <MainAction label disabled=has_conflict on_tap=go_on />
         {back}

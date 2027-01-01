@@ -39,18 +39,27 @@ test("the Host invites somebody, and takes their access away", async ({ mavie })
   await mavie.pageRests();
   const field = mavie.main.getByRole("textbox", { name: "Endereço do Google" });
   await expect(mavie.button("Convidar")).toBeDisabled();
+  const unusable = mavie.main.getByRole("alert").filter({ hasText: "Falta alguma coisa nesse endereço." });
   await field.fill("ana@example");
   await expect(mavie.button("Convidar")).toBeDisabled();
+  await expect(unusable).toHaveCount(0);
+  await field.press("Enter");
+  await expect(unusable).toBeVisible();
+  for (const size of TEXT_SIZES) {
+    await mavie.useSmallestPhone(size);
+    await mavie.fits();
+  }
   await field.fill(ANA);
+  await expect(unusable).toHaveCount(0);
   await mavie.tap("Convidar");
   await expect(field).toHaveValue("");
   const row = mavie.main.getByRole("listitem").filter({ hasText: ANA });
   await expect(row).toContainText("Ainda não entrou");
-  await mavie.tap("Copiar convite");
+  await mavie.tap(`Copiar convite de ${ANA}`);
   await expect(row).toContainText("Pronto, copiei o convite.");
   // The words about a second copy last as long as those about the first.
   await page.clock.runFor(3000);
-  await mavie.tap("Copiar convite");
+  await mavie.tap(`Copiar convite de ${ANA}`);
   await page.clock.runFor(2500);
   await expect(row).toContainText("Pronto, copiei o convite.");
   await page.clock.runFor(5000);
@@ -59,9 +68,11 @@ test("the Host invites somebody, and takes their access away", async ({ mavie })
   expect(copied).toContain(mavie.url);
   expect(copied).toContain(ANA);
 
-  await mavie.tap("Cancelar convite");
+  await mavie.tap(`Cancelar convite de ${ANA}`);
   await expect(row).toHaveCount(0);
+  await expect(mavie.main.getByRole("heading", { name: "Convidar alguém" })).toBeFocused();
   expect(await list(mavie)).toEqual([]);
+  await mavie.ask("/api/invitations", { invite: "bia@example.com" });
 
   // Ana joins, and something is due soon.
   await mavie.signIn(`as=${ANA}&invited`);
@@ -73,21 +84,25 @@ test("the Host invites somebody, and takes their access away", async ({ mavie })
   mavie.cookies = host;
   await mavie.context.addCookies(host);
   await page.bringToFront();
+  // The phone was Ana's meanwhile, and so the app starts anew.
   await page.reload();
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await page.goto(`${mavie.url}/invitations`);
   await expect(row).toContainText("Já entrou");
   for (const size of TEXT_SIZES) {
     await mavie.useSmallestPhone(size);
     await mavie.fits();
   }
-  await mavie.tap("Tirar o acesso");
-  const question = page.getByRole("dialog");
+  await mavie.tap(`Tirar o acesso de ${ANA}`);
+  const question = page.getByRole("dialog", { name: `Tirar o acesso de ${ANA}?` });
   await expect(question.getByRole("button", { name: "Deixar como está" })).toBeFocused();
   await question.getByRole("button", { name: "Deixar como está" }).tap();
   await expect(question).toHaveCount(0);
-  expect(await list(mavie)).toEqual([joined(ANA)]);
-  await mavie.tap("Tirar o acesso");
+  expect(await list(mavie)).toEqual([joined(ANA), waiting("bia@example.com")]);
+  await mavie.tap(`Tirar o acesso de ${ANA}`);
   await question.getByRole("button", { name: "Tirar o acesso" }).tap();
   await expect(row).toHaveCount(0);
+  await expect(mavie.main.getByRole("heading", { name: "Quem eu conheço" })).toBeFocused();
 
   mavie.cookies = ana;
   await expect(mavie.screen()).rejects.toThrow(": 410");

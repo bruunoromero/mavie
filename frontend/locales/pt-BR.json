@@ -42,7 +42,8 @@
   },
   "welcome": {
     "about": "Que bom que você chegou!",
-    "about_lead": "Antes de começar: o que você me conta fica guardado na internet. Quem faz os convites é quem cuida deste app. Essa pessoa não vê nada disso por aqui, mas tecnicamente conseguiria chegar lá. Também anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim, mas nunca o que você escreve ou responde. Dá para desligar em Ajustes, em “Uso do app”.",
+    "about_lead": "Eu chamo, e a gente se mexe um pouquinho, bebe água e vai com calma.",
+    "about_stored": "O que você me conta fica guardado na internet. Por aqui, só você vê. Quem cuida deste app e faz os convites tecnicamente conseguiria chegar lá.",
     "begin": "Vamos lá",
     "home_days": "Em que dias você costuma ficar em casa?",
     "home_days_lead": "É nesses dias que a gente se mexe.",
@@ -459,12 +460,13 @@
   },
   "account": {
     "delete": "Apagar minha conta",
-    "what_goes": "Tudo o que você guardou comigo é apagado para sempre: notas, fichas, treinos e ajustes.",
+    "what_goes": "Tudo o que você guardou comigo é apagado: notas, fichas, treinos e ajustes. Por aqui, ninguém consegue trazer nada de volta.",
     "coming_back": "Se um dia quiser voltar, você vai precisar de um convite novo.",
     "host_comes_back": "Depois, você ainda pode entrar e começar do zero. Os convites das outras pessoas continuam valendo.",
-    "events": "Os eventos de uso que já foram enviados somem sozinhos em até três meses.",
+    "leftovers": "Tecnicamente, quem cuida deste app ainda conseguiria recuperar tudo por até 30 dias. Os eventos de uso que já foram enviados somem sozinhos em até três meses.",
     "delete_all": "Apagar tudo",
-    "question": "Apagar tudo para sempre? Depois, não dá para trazer nada de volta.",
+    "question": "Apagar tudo? Por aqui, não dá para trazer nada de volta.",
+    "deleting": "Só um instante, estou apagando tudo…",
     "delete_for_good": "Apagar para sempre",
     "not_deleted": {
       "title": "Não consegui apagar a sua conta.",
@@ -472,11 +474,11 @@
     },
     "deleted": {
       "title": "Pronto, apaguei tudo.",
-      "lead": "Valeu pela companhia! Se um dia quiser voltar, é por aqui."
+      "lead": "Valeu pela companhia! Se um dia quiser voltar, quem cuida deste app pode te convidar de novo."
     },
     "ended": {
       "title": "O que você guardou comigo foi apagado.",
-      "lead": "Isso foi feito em outro aparelho, ou por quem cuida deste app. Aqui também não ficou nada. Se um dia quiser voltar, é por aqui."
+      "lead": "Isso foi feito em outro aparelho, ou por quem cuida deste app. Aqui também não ficou nada. Se um dia quiser voltar, essa pessoa pode te convidar de novo."
     }
   },
   "invitations": {
@@ -498,7 +500,12 @@
     },
     "cancel": "Cancelar convite",
     "take_access": "Tirar o acesso",
-    "take_access_question": "Tirar o acesso apaga para sempre tudo o que essa pessoa guardou aqui. Para voltar, ela vai precisar de outro convite."
+    "take_access_of": "Tirar o acesso de {{ address }}",
+    "cancel_of": "Cancelar convite de {{ address }}",
+    "copy_of": "Copiar convite de {{ address }}",
+    "example": "nome@gmail.com",
+    "unusable": "Falta alguma coisa nesse endereço. Ele precisa ser assim: nome@gmail.com.",
+    "take_access_question": "Tirar o acesso de {{ address }}? Tudo o que essa pessoa guardou é apagado. Por aqui, não dá para trazer de volta, mas tecnicamente daria por até 30 dias. Para voltar, ela vai precisar de outro convite."
   },
   "times": {
     "title": "Horários",

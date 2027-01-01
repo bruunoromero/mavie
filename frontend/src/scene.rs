@@ -46,7 +46,8 @@ pub fn Scene(
     let at = Signal::derive(move || place.get().of_mavie());
     view! {
         <div class=if picture.is_some() {
-            "relative min-h-mavie shrink-0 grow basis-52.5"
+            // A banner must keep all of its room, or the panel would cover its buttons.
+            "relative min-h-mavie shrink-0 grow basis-52.5 has-data-banner:basis-auto"
         } else {
             "relative shrink-0 grow basis-52.5"
         }>

@@ -204,7 +204,10 @@ pub fn Quote(
 #[component]
 pub fn Banner(children: Children) -> impl IntoView {
     view! {
-        <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-sheet py-3 pr-3 pl-4">
+        <section
+            data-banner
+            class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-sheet py-3 pr-3 pl-4"
+        >
             {children()}
         </section>
     }
@@ -403,10 +406,22 @@ pub fn SegmentedControl<T: PartialEq + Copy + Send + Sync + 'static, const COUNT
 /// One subject on the page of settings: a heading, its [`SettingsGroup`]s, and an optional
 /// [`SettingsFooter`].
 #[component]
-pub fn SettingsSection(title: impl IntoView + 'static, children: Children) -> impl IntoView {
+pub fn SettingsSection(
+    title: impl IntoView + 'static,
+    /// For the focus to go to, once what had it is gone.
+    #[prop(optional)]
+    heading: NodeRef<html::H2>,
+    children: Children,
+) -> impl IntoView {
     view! {
         <section class="grid grid-cols-1 gap-2">
-            <h2 class="mt-4 px-inset text-lead font-semibold">{title}</h2>
+            <h2
+                node_ref=heading
+                tabindex="-1"
+                class="mt-4 px-inset text-lead font-semibold outline-none"
+            >
+                {title}
+            </h2>
             {children()}
         </section>
     }

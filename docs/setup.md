@@ -268,6 +268,8 @@ For each person:
 2. Type the address of their Google account and tap **Convidar**.
 3. Tap **Copiar convite** and send it to them yourself. They open the link on their iPhone and follow [part 5](#part-5-on-the-iphone).
 
+To end somebody's access, tap **Tirar o acesso** below their address. That erases all that they stored, and they need another Invitation to come back. Nothing in Mavie brings it back, and neither does it after somebody deleted their own account. But Cloudflare can restore the storage of an owner to any moment of the past 30 days, so technically you still could until then, with code of your own. Mavie tells people so before they delete their account.
+
 ---
 
 ## See that pushes arrive

@@ -89,6 +89,28 @@ impl Changes {
         });
     }
 
+    /// What the owner last wanted of a setting, also while that isn't saved yet. Otherwise a second
+    /// quick tap would want the same as the first. `of` reads it from a setting that is about it.
+    pub fn wanted<T: PartialEq + Send + Sync + 'static>(
+        self,
+        of: impl Fn(Setting) -> Option<T> + Send + Sync + 'static,
+        saved: impl Fn(&Settings) -> T + Send + Sync + 'static,
+    ) -> Memo<Option<T>> {
+        Memo::new(move |_| {
+            let of = |action: &Action| match action {
+                Action::Set(setting) => of(*setting),
+                _ => None,
+            };
+            let waiting = self
+                .waiting
+                .with(|waiting| waiting.iter().rev().find_map(of));
+            let sent = self.sent.with(|sent| of(sent.as_ref()?));
+            let screen = self.backend.screen;
+            let saved = screen.with(|screen| Some(saved(&screen.as_ref()?.settings)));
+            waiting.or(sent).or(saved)
+        })
+    }
+
     /// A Routine as the owner wants it, with what isn't saved yet. `None` once it is gone.
     pub fn routine(self, id: RoutineId) -> Option<Routine> {
         let wanted = |action: &Action| match action {

@@ -2,8 +2,8 @@
 
 use crate::common::*;
 use mavie_rules::{
-    Action, DayKind, Event, Message, MovementSlot, Setting, Situation, SubscriptionFingerprint,
-    Weekday, WelcomeStep,
+    Action, DayKind, Event, Message, MovementSlot, Proposal, Setting, Situation,
+    SubscriptionFingerprint, Weekday, WelcomeStep,
 };
 
 const OPENED: Event = Event::AppOpened;
@@ -155,6 +155,22 @@ fn an_owner_who_took_weeks_is_like_one_who_just_arrived() {
             matches!(message, Message::Comeback | Message::Weekly) && at.as_str() < "2027-01-04"
         };
         assert!(!after_weeks.iter().any(is_early));
+    }
+}
+
+#[test]
+fn the_target_review_leaves_out_the_weeks_before() {
+    let mut mavie = new_owner();
+    // Without an Absence, which would leave them out as well.
+    for day in ["11-02", "11-09", "11-16", "11-23", "11-30", "12-07"] {
+        mavie.event(&format!("2026-{day} 12:00"), OPENED);
+    }
+    mavie.owner("2026-12-08 12:00", Action::EndWelcome);
+    for day in 9..30 {
+        let at = format!("2026-12-{day:02} 12:00");
+        mavie.event(&at, OPENED);
+        let proposal = mavie.screen(&at).proposal(&mavie.now(&at));
+        assert_ne!(proposal, Some(Proposal::TwoDays), "{at}");
     }
 }
 

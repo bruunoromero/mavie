@@ -100,7 +100,6 @@ impl State {
 pub(crate) fn arrive_anew(state: &mut State) {
     if state.welcome.step().is_some() {
         state.remembers_since = None;
-        state.last_used = None;
         state.absences = Absences::default();
     }
 }
