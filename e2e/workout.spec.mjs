@@ -394,8 +394,8 @@ test("the button for a set stays above the keyboard, and the weight in sight", a
   await page.keyboard.type("60");
   await mavie.doSet("Série 1 feita");
   await expect(mavie.button("Série 2 feita")).toBeEnabled();
-  const { workouts } = await mavie.state();
-  expect(workouts[0].exercises[0].sets[0].weight).toBe(60000);
+  // The next set doesn't wait for this one to be saved.
+  await expect.poll(async () => tracked(await mavie.state())[0]?.weight).toBe(60000);
 });
 
 const NO_SIGNAL = "Sem sinal por aqui. Seu treino segue aberto e está tudo guardado. Quando o sinal voltar, é só terminar.";
