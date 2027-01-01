@@ -5,6 +5,7 @@ use super::{
     settings::Settings,
     signing::{Purpose, Signer},
 };
+use crate::{invitations::Account, random_text};
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -16,16 +17,9 @@ const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 /// Google documents both.
 const ISSUERS: [&str; 2] = ["https://accounts.google.com", "accounts.google.com"];
 
-pub enum Outcome {
-    Owner,
-    SomeoneElse,
-}
-
 /// Returns where to send the browser, and the cookie it must bring back.
 pub fn begin(settings: &Settings, origin: &str) -> Result<(Url, String)> {
-    let mut seed = [0; 32];
-    getrandom::fill(&mut seed).map_err(|error| error.to_string())?;
-    let seed = BASE64_URL_SAFE_NO_PAD.encode(seed);
+    let seed = random_text()?;
     let signer = &settings.signer;
 
     let challenge =
@@ -48,8 +42,9 @@ pub fn begin(settings: &Settings, origin: &str) -> Result<(Url, String)> {
     Ok((url, cookies::new_attempt(signer, &seed)))
 }
 
-/// Checks Google's redirect back to the app. Errors never contain secrets or addresses.
-pub async fn finish(settings: &Settings, req: &Request) -> Result<Outcome> {
+/// Checks Google's redirect back to the app, and gives the account that was chosen. Errors never
+/// contain secrets or addresses.
+pub async fn finish(settings: &Settings, req: &Request) -> Result<Account> {
     let signer = &settings.signer;
     let seed = cookies::attempt_seed(signer, req)?.ok_or("no login was begun in this browser")?;
 
@@ -69,15 +64,10 @@ pub async fn finish(settings: &Settings, req: &Request) -> Result<Outcome> {
     let claims = Claims::decode(&id_token).ok_or("the ID token is unreadable")?;
     claims.check(settings, signer, &seed)?;
 
-    let is_owner = claims.email_verified
-        && claims
-            .email
-            .as_deref()
-            .is_some_and(|email| settings.is_owner(email));
-    Ok(if is_owner {
-        Outcome::Owner
-    } else {
-        Outcome::SomeoneElse
+    Ok(Account {
+        id: claims.sub,
+        address: claims.email.unwrap_or_default(),
+        is_verified: claims.email_verified,
     })
 }
 
@@ -128,6 +118,8 @@ async fn exchange(settings: &Settings, origin: &str, code: &str, seed: &str) -> 
 #[derive(Deserialize)]
 struct Claims {
     iss: String,
+    /// The account's permanent ID.
+    sub: String,
     aud: String,
     azp: Option<String>,
     exp: u64,

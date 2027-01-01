@@ -1,6 +1,6 @@
 # mavie
 
-A single-person app that helps its owner start, and keep returning to, healthy habits. How it behaves is in `rules/`, whose tests read as a description of it. Terms are in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr/).
+Helps its owners start, and keep returning to, healthy habits. Each has a Mavie of their own, and only those whom the Host invites can sign in. How it behaves is in `rules/`, whose tests read as a description of it. Terms are in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr/).
 
 ## Parts
 
@@ -8,7 +8,7 @@ A single-person app that helps its owner start, and keep returning to, healthy h
 | --- | --- |
 | `rules/` | Plain Rust library with every behaviour. Decides what each push says and when, but knows nothing about sending it, Cloudflare, HTTP or how a screen is drawn |
 | `push/` | Plain Rust library that encrypts and signs pushes. Sending them is up to the backend |
-| `backend/` | Rust Cloudflare Worker. Passes `/api/*` to one Durable Object, which asks the rules, stores the state and sets the alarm |
+| `backend/` | Rust Cloudflare Worker. Signs owners in, and passes `/api/*` to the Durable Object of each, which asks the rules, stores the state and sets the alarm. One more object holds the Invitations |
 | `frontend/` | Leptos web app. Shows what the backend returns; Cloudflare serves its files next to the Worker |
 | `e2e/` | Checks of the whole app in a browser |
 
@@ -31,7 +31,7 @@ npm run dev
 
 Open <http://localhost:8787>. Saving a file rebuilds; reload the page when the build is done, and it switches to the new version by itself a moment later. What you save stays in `.wrangler/state/`; delete that folder to start over.
 
-You sign in there without Google: the button logs you in at once. That shortcut is compiled only by `wrangler dev`; `wrangler deploy` always makes a build without it. Use Chrome or Firefox, because Safari may not keep secure cookies from `http://localhost`.
+You sign in there without Google: the button logs you in at once, as the Host. To be somebody else, open `/api/auth/login?as=ana@example.com&invited`. That shortcut is compiled only by `wrangler dev`; `wrangler deploy` always makes a build without it. Use Chrome or Firefox, because Safari may not keep secure cookies from `http://localhost`.
 
 To try the real Google login locally, put the last four settings below in a `.dev.vars` file (git ignores it) and add `http://localhost:8787/api/auth/callback` to the Google client's redirect URIs.
 
@@ -51,7 +51,7 @@ The deployment needs these as GitHub repository secrets (Settings → Secrets an
 | `CLOUDFLARE_API_TOKEN` | An account API token with the Editor role on the Worker `mavie` only. It can't create Workers, so `mavie` has to exist first |
 | `GOOGLE_CLIENT_ID` | From the Google OAuth client, of type "Web application" |
 | `GOOGLE_CLIENT_SECRET` | From the same client |
-| `OWNER_EMAIL` | The one Google account that may sign in, written exactly as Google shows it |
+| `HOST_EMAIL` | The Google address of the Host, who may sign in without an Invitation |
 | `SESSION_SECRET` | At least 32 random characters, such as the output of `openssl rand -base64 32` |
 
 The Google client needs one authorized redirect URI: `https://<worker address>/api/auth/callback`, for example `https://mavie.<your subdomain>.workers.dev/api/auth/callback`.

@@ -248,30 +248,9 @@ impl RoutineDraft {
 
 /// All Routines, the oldest first. A Routine with every exercise takes less than 5 kB, so nobody
 /// taps together more than can be stored.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub(crate) struct WorkoutPlan(Vec<Routine>);
-
-/// The name of the tiny one that is there from the start. It is stored like one that the owner
-/// typed, so it isn't among the words of the app.
-const FIRST_TINY: &str = "10 min de esteira";
-
-/// What every owner starts with, also one whose state was stored before there was a plan.
-impl Default for WorkoutPlan {
-    fn default() -> Self {
-        let exercise = Exercise::Treadmill;
-        Self(vec![Routine {
-            id: RoutineId(0),
-            name: FIRST_TINY.to_owned(),
-            exercises: vec![RoutineExercise {
-                amount: exercise.amount(),
-                exercise,
-            }],
-            is_tiny: true,
-            place: MovementPlace::Gym,
-        }])
-    }
-}
 
 impl WorkoutPlan {
     pub(crate) fn write(&mut self, change: RoutineChange) {

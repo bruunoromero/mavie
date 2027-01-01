@@ -90,25 +90,40 @@ fn Day(day: Date, is_today: bool, days: Memo<Vec<PlannedDay>>, changes: Changes)
     }
 }
 
-/// Which weekdays are Home Days, unless the owner changes one of the days below. One tap changes
-/// one.
+/// Which weekdays are Home Days, unless the owner changes one of the days below.
 #[component]
 pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
-    let saved = changes.saved(|settings| settings.home_weekdays);
+    view! {
+        <SettingsSection title=t_string!(i18n, weekdays.title)>
+            <SettingsGroup>
+                <HomeWeekdays backend changes />
+            </SettingsGroup>
+            <SettingsFooter text=t_string!(i18n, weekdays.intro) />
+        </SettingsSection>
+    }
+}
+
+/// The weekdays, for inside a [`SettingsGroup`]. One tap changes one.
+#[component]
+pub fn HomeWeekdays(backend: Backend, changes: Changes) -> impl IntoView {
+    let i18n = use_i18n();
     let day = move |weekday: Weekday| {
-        let is_home = Memo::new(move |_| {
-            let kind = saved.get().map(|weekdays| weekdays.kind(weekday));
-            kind == Some(DayKind::Home)
-        });
+        let wanted = changes.wanted(
+            move |setting| match setting {
+                Setting::Weekday { weekday: of, kind } if of == weekday => Some(kind),
+                _ => None,
+            },
+            move |settings| settings.home_weekdays.kind(weekday),
+        );
+        let is_home = move || wanted.get() == Some(DayKind::Home);
         let change = move |_| {
-            if let Some(weekdays) = saved.get_untracked() {
-                let kind = weekdays.kind(weekday).other();
+            if let Some(kind) = wanted.get_untracked().map(DayKind::other) {
                 changes.want(Setting::Weekday { weekday, kind });
             }
         };
         let look = move || {
-            if is_home.get() {
+            if is_home() {
                 "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-ink bg-ink px-1 text-small text-sheet"
             } else {
                 "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-line px-1 text-small"
@@ -120,7 +135,7 @@ pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView 
             <button
                 class="pressable grid min-h-11 min-w-11 place-items-center font-medium"
                 aria-label=name_of(i18n, weekday)
-                aria-pressed=move || is_home.get().to_string()
+                aria-pressed=move || is_home().to_string()
                 aria-disabled=is_waiting
                 on:click=change
             >
@@ -129,15 +144,10 @@ pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView 
         }
     };
     view! {
-        <SettingsSection title=t_string!(i18n, weekdays.title)>
-            <SettingsGroup>
-                // As many in a row as are large enough for a finger, whatever the text size.
-                <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-3 py-2">
-                    {Weekday::ALL.map(day).collect_view()}
-                </div>
-            </SettingsGroup>
-            <SettingsFooter text=t_string!(i18n, weekdays.intro) />
-        </SettingsSection>
+        // As many in a row as are large enough for a finger, whatever the text size.
+        <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-3 py-2">
+            {Weekday::ALL.map(day).collect_view()}
+        </div>
     }
 }
 

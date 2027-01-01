@@ -65,14 +65,14 @@ pub fn declarative(push: &Push, app: &str) -> Option<Vec<u8>> {
 fn words(push: &Push) -> Option<(String, String)> {
     let mut all = serde_json::from_str::<Locale>(LOCALE).ok()?.push;
     let message = serde_json::to_value(push.message).ok()?;
-    let wording = format!("wording_{}", push.wording);
-    let mut take = |name: &str| all.remove(name)?.remove(&wording);
-    let own = take(message.as_str()?);
+    let mut take = |name: &str, wording| all.remove(name)?.remove(&format!("wording_{wording}"));
+    let own = take(message.as_str()?, push.wording);
     if let Some(note) = &push.note {
-        let with_note = take("with_note")?;
-        let title = own.and_then(|own| own.title_with_note);
-        let body = with_note.body.replace("{{ note }}", note);
-        return Some((title.unwrap_or(with_note.title), body));
+        let own_title = own.and_then(|own| own.title_with_note);
+        // Titles of its own can be more than the shared ones. The note is below all alike.
+        let shared = take("with_note", own_title.as_ref().map_or(push.wording, |_| 1))?;
+        let body = shared.body.replace("{{ note }}", note);
+        return Some((own_title.unwrap_or(shared.title), body));
     }
     let own = own?;
     Some((own.title, own.body))

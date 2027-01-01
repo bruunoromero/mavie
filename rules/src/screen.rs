@@ -3,8 +3,8 @@
 use crate::{
     Action, Answer, Celebration, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
     MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
-    RoutineChange, RoutineDraft, RoutineId, Settings, State, WorkoutId, comeback, counted,
-    counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
+    RoutineChange, RoutineDraft, RoutineId, Settings, State, WelcomeStep, WorkoutId, comeback,
+    counted, counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
     own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot,
     vacation, water, workout, workout::RunningWorkout,
 };
@@ -24,6 +24,8 @@ pub const BOTTLE_UNDO_OFFERED_FOR: Duration = Duration::from_secs(10);
 pub struct Screen {
     /// The day it was made for.
     pub day: Date,
+    /// Where a new owner is in the welcome, until it is over.
+    pub welcome: Option<WelcomeStep>,
     pub habit: Habit,
     /// Whether `habit` has a check-in today.
     pub checked_in: bool,
@@ -58,9 +60,9 @@ pub struct Screen {
     pub answer: Option<Answer>,
     /// The first day after the Vacation that today belongs to, if there is one.
     pub(crate) back_on: Option<Date>,
-    /// Whether today is the day back from one, and the welcome isn't over. When to say it is up to
-    /// [`Screen::welcomes_back`].
-    pub(crate) is_welcome: bool,
+    /// Whether today is the day back from one, and the greeting isn't over. When to say it is up to
+    /// [`Screen::greets_back`].
+    pub(crate) is_greeting_due: bool,
     /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
     /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
     /// was left.
@@ -244,6 +246,9 @@ impl Screen {
             Action::DeleteRoutine(routine) => self.routine(routine.id).is_some(),
             Action::CreateExercise(name) => self.own_exercise(name).is_none(),
             Action::AnswerPlanProposal => self.proposal == Some(Proposal::WorkoutPlan),
+            // Another device may have ended it.
+            Action::Welcome(step) => self.welcome.is_some_and(|it| it != *step),
+            Action::EndWelcome => self.welcome.is_some(),
             Action::Set(setting) => !self.settings.has(*setting),
             Action::AnswerMeals { day, answer } => {
                 self.day == *day && self.meal_answer != Some(*answer)
@@ -325,6 +330,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
     let gets_pushes = state.phone.is_some_and(|phone| !phone.gone);
     Screen {
         day: day_of(now),
+        welcome: state.welcome.step(),
         habit,
         checked_in: !counted.is_empty(),
         counted,
@@ -342,7 +348,7 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days: days::flippable(state, day_of(now)),
         answer: state.answers.on(day_of(now)),
         back_on: vacation::back_on(state, day_of(now)),
-        is_welcome: vacation::welcomes_on(state, day_of(now)),
+        is_greeting_due: vacation::greets_on(state, day_of(now)),
         unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),

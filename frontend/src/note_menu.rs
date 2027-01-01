@@ -490,7 +490,7 @@ fn note(screen: &Screen, id: FuelId) -> Option<Fuel> {
 }
 
 /// `None` where the browser doesn't offer it.
-fn write_to_clipboard(text: &str) -> Option<js_sys::Promise> {
+pub fn write_to_clipboard(text: &str) -> Option<js_sys::Promise> {
     let navigator = window().navigator();
     let is_offered =
         js_sys::Reflect::get(&navigator, &"clipboard".into()).is_ok_and(|it| it.is_object());

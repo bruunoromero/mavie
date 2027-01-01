@@ -200,13 +200,6 @@ struct Owner {
     sets: bool,
     /// Whether they ever go on Vacation, which an older version doesn't know.
     goes_away: bool,
-    /// Whether they ever say that they aren't feeling well, which only the version before
-    /// Milestone 12 knows. It then sent nothing about water and meals either.
-    was_unwell: bool,
-    /// Whether they ever say that they are on their way, or that it is to be something smaller,
-    /// which only the version before Milestone 13 knows. It then called later, in other words, and
-    /// after the first sent nothing about water.
-    sets_off: bool,
     /// Whether they ever start a Workout, which an older version takes as a use of the app.
     trains: bool,
     /// The step before which a newer version takes over from the one it is compared with.
@@ -224,7 +217,6 @@ impl Owner {
         let goes_away = dice.percent(30);
         // They have a phone, use the app all the same, and hardly ever say a word about Movement.
         let ignores = dice.percent(30);
-        let sets_off = dice.percent(50);
         // Drawn apart, so that whoever starts no Workout lives as they did before there were any.
         let trains = Dice::new(!seed).percent(50);
         // Some stay for months, for what needs that. They do less, or few of their weeks would
@@ -283,14 +275,7 @@ impl Owner {
             } else if stays && dice.percent(15) {
                 Doing::AnswerTwoDays(2 + dice.below(2))
             } else {
-                match Doing::draw(&mut dice, day_of(&now), steps.len() as u64) {
-                    // Before Milestone 12, that left out the week too.
-                    Doing::Action(it) if stays && it == UNWELL && dice.percent(80) => Doing::Opened,
-                    Doing::Action(it) if !sets_off && (it == SET_OFF || it == SHRINK) => {
-                        Doing::Opened
-                    }
-                    doing => doing,
-                }
+                Doing::draw(&mut dice, day_of(&now), steps.len() as u64)
             };
             let sets_time = doing.sets_time();
             let goes_late = goes_away_after > 0
@@ -345,15 +330,9 @@ impl Owner {
         } else {
             0
         };
-        let ever = |action: &str| {
-            let is_it = |step: &Step| matches!(&step.doing, Doing::Action(it) if it == action);
-            steps.iter().any(is_it)
-        };
         Self {
             seed,
             alarms,
-            was_unwell: ever(UNWELL),
-            sets_off: ever(SET_OFF) || ever(SHRINK),
             trains,
             steps,
             sets,
@@ -639,11 +618,9 @@ impl Doing {
                 json!({ "answer": { "slot": slot } })
             }
             28..=30 => json!({ "answer": "skip" }),
-            31..=34 => json!(UNWELL),
+            31..=34 | 39..=46 | 59..=64 => return Self::Opened,
             35..=38 => json!("take_back_skip"),
-            39..=43 | 59..=64 => json!(SET_OFF),
-            44..=46 => json!(SHRINK),
-            47..=58 => later(),
+            47..=58 => json!("later"),
             65..=68 => {
                 let text = format!("nota {number}");
                 json!({ "write_fuel": { "id": number, "text": text, "original": "" } })
@@ -774,7 +751,7 @@ struct MessageWords {
 
 static PUSH_WORDS: std::sync::LazyLock<BTreeMap<String, MessageWords>> =
     std::sync::LazyLock::new(|| {
-        let locale: Value = serde_json::from_str(&names_now(LOCALE)).unwrap();
+        let locale: Value = serde_json::from_str(LOCALE).unwrap();
         let mut by_name = BTreeMap::new();
         for (name, words) in locale["push"].as_object().unwrap() {
             let shares_with_note = !words.to_string().contains("_with_note");
@@ -1048,6 +1025,7 @@ impl<'a> Life<'a> {
         let state = from.as_ref().map_or_else(State::default, |from| {
             serde_json::from_str(&from.state).expect("a new version reads what an old one stored")
         });
+        let is_new = from.is_none();
         let workout = from.as_ref().and_then(|from| Training::stored(&from.state));
         let review = from.is_none().then(|| Review::new(day_of(start)));
         let mut life = Self {
@@ -1072,6 +1050,10 @@ impl<'a> Life<'a> {
             history: Vec::new(),
             totals,
         };
+        // Some are new owners. The others began before there was a welcome.
+        if is_new && owner.seed.is_multiple_of(10) {
+            life.go_through_welcome();
+        }
         let mut handover = life.handover();
         for (number, step) in owner.steps.iter().enumerate().skip(first) {
             life.alarms_until(step.at.timestamp());
@@ -1083,6 +1065,34 @@ impl<'a> Life<'a> {
         life.look_back(&owner.steps[first].at);
         life.count_review();
         (life.record, handover)
+    }
+
+    /// Weeks before the first step, in which nothing may come. What follows must hold as for
+    /// whoever just arrived. An older version may know of no welcome.
+    fn go_through_welcome(&mut self) {
+        let state: State = serde_json::from_value(json!({"welcome": {"at": "about"}})).unwrap();
+        if screen_json(&state, &self.now)["welcome"].is_null() {
+            return;
+        }
+        self.state = state;
+        let start = self.now.clone();
+        for days in (1..30).rev() {
+            self.now = &start - days.days();
+            let is_opened = days % 9 == 0;
+            for event in [Event::AlarmFired, Event::AppOpened] {
+                if (event == Event::AlarmFired || is_opened)
+                    && (!self.handle(event).is_empty() || self.wake.is_some())
+                {
+                    self.problem("something planned or sent before the welcome was over");
+                }
+            }
+        }
+        self.now = start;
+        let end = serde_json::from_value(json!("end_welcome")).unwrap();
+        if !self.handle(Event::Owner(end)).is_empty() {
+            self.problem("a push at the end of the welcome");
+        }
+        self.totals.count("welcomes");
     }
 
     fn handover(&self) -> Handover {
@@ -1249,8 +1259,7 @@ impl<'a> Life<'a> {
             self.problem("a push at once");
         }
         let situation = format!("{} {:?}", self.now, shown.situation(&self.now));
-        self.record
-            .push(("situation".to_owned(), situation_now(&situation)));
+        self.record.push(("situation".to_owned(), situation));
     }
 
     /// What if the owner opened the app now and set a time? Changes nothing.
@@ -1532,6 +1541,7 @@ impl<'a> Life<'a> {
             state,
             pushes,
             next_wake,
+            ..
         } = handle(state, &self.now, event);
         self.state = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
         self.wake = next_wake;
@@ -1601,7 +1611,7 @@ impl<'a> Life<'a> {
         if is_for_movement && self.is_training() {
             self.problem("a push about Movement during a Workout");
         }
-        let later = later_on(screen);
+        let later = &screen["later"];
         let back_at = later["back_at"].as_str();
         let back_at = back_at.map(|it| it.parse::<Timestamp>().unwrap());
         if later["ended"] == false && back_at.is_some_and(|back_at| back_at > now) {
@@ -1731,46 +1741,14 @@ fn without_wording(push: &Push) -> String {
     format!("{} opens {:?} note {:?}", name(push), push.opens, push.note)
 }
 
-// What follows knows the names from before Milestones 11, 12 and 13 as well, so that
-// `npm run simulate` can compare with them. Once Milestone 13 is online, only the new ones are
-// needed.
-
-/// "Não estou bem", of which the version before Milestone 12 stored each day. Later ones take it as
-/// a use of the app.
-const UNWELL: &str = "rest";
-/// "Tô indo", of which the version before Milestone 13 stored that of the last day. Later ones take
-/// it as a use of the app.
-const SET_OFF: &str = "set_off";
-/// "Algo menor", of which the same is true.
-const SHRINK: &str = "shrink";
-
 fn name(push: &Push) -> String {
     let name = serde_json::to_value(push.message).unwrap();
-    names_now(name.as_str().unwrap())
-}
-
-fn names_now(names: &str) -> String {
-    names.replace("nudge_after_meeting", "nudge_after_later")
-}
-
-fn situation_now(situation: &str) -> String {
-    let situation = situation.replace("InMeeting", "Later");
-    // Before finishing a Workout was the check-in.
-    situation.replace("Started", "Moved")
-}
-
-fn later() -> Value {
-    let is_known = serde_json::from_value::<Action>(json!("later")).is_ok();
-    json!(if is_known { "later" } else { "in_meeting" })
-}
-
-fn later_on(screen: &Value) -> &Value {
-    screen.get("later").unwrap_or(&screen["meeting"])
+    name.as_str().unwrap().to_owned()
 }
 
 /// Whether two days a week wait for an answer on this screen.
 fn proposes_two_days(screen: &Value) -> bool {
-    screen["proposal"] == "two_days" || screen["proposes_two_days"] == true
+    screen["proposal"] == "two_days"
 }
 
 /// Lines of `kind` that only one of the two versions has.
@@ -1778,11 +1756,10 @@ fn compare(owner: &Owner, old: &[(String, String)], new: &Record, totals: &mut T
     let set = |record: &[(String, String)]| record.iter().cloned().collect::<BTreeSet<_>>();
     let (old, new) = (set(old), set(new));
     totals.count("owners compared");
-    let who = match (owner.was_unwell, owner.sets_off) {
-        _ if owner.trains => ", of who did Workouts",
-        (_, true) => ", of who had set off",
-        (true, _) => ", of who was unwell",
-        _ => "",
+    let who = if owner.trains {
+        ", of who did Workouts"
+    } else {
+        ""
     };
     for (which, one, other) in [("only before", &old, &new), ("only now", &new, &old)] {
         for (kind, line) in one.difference(other) {

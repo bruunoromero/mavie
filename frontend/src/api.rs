@@ -1,10 +1,12 @@
 //! Calls to the backend. Except for the push setup, every call answers with the screen to
 //! show.
 
+use crate::storage;
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Promise;
 use leptos::prelude::window;
-use mavie_rules::{Action, Screen};
+use mavie_rules::{Action, HostAction, Invitation, Screen};
+use std::future::pending;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortSignal, PushSubscription};
 
@@ -15,14 +17,22 @@ pub const LOGIN_URL: &str = "/api/auth/login";
 /// On a bad connection a request can hang for a minute; the owner shouldn't wait that long.
 const TIMEOUT_MS: u32 = 15_000;
 
+/// Tells the backend whose page this is, for which storage.rs has the value. Only that owner gets
+/// anything through. `protect` in backend/src/auth/mod.rs has the other end; keep both the same.
+const OWNER_MARK: &str = "Owner-Mark";
+
 /// How long to wait before the second try of [`send`]. The browser needs a few milliseconds.
 const PAUSE_MS: i32 = 300;
 
 /// Why the backend gave no usable answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ApiError {
-    /// Nobody is signed in.
+    /// Nobody is signed in. What the phone keeps waits until the same owner is back.
     SignedOut,
+    /// The owner who is signed in was erased.
+    Gone,
+    /// The phone keeps what an owner left who isn't the one that is signed in.
+    AnotherOwner,
     /// No answer came back. The request may still have arrived.
     Offline,
     /// The answer was unusable.
@@ -63,7 +73,7 @@ pub async fn send_action(action: &Action) -> Result<Screen, ApiError> {
         // The screen that follows tells whether the others were saved, and they can be taken again.
         // What was typed here is gone with its field, often because a push was tapped.
         Action::Set(_) => send(request).await?,
-        _ => request()?.send().await?,
+        _ => send_once(request()?).await?,
     };
     read(response).await
 }
@@ -86,6 +96,30 @@ pub async fn save_subscription(subscription: &PushSubscription) -> Result<(), Ap
     Ok(())
 }
 
+/// Erases all that the owner stored, and signs them out.
+pub async fn delete_account() -> Result<(), ApiError> {
+    accept(send(|| prepare(Request::delete("/api/account")).build()).await?)?;
+    Ok(())
+}
+
+/// Whom the Host invited. `None` if the owner isn't the Host.
+pub async fn fetch_invitations() -> Result<Option<Vec<Invitation>>, ApiError> {
+    read_invitations(send(|| prepare(Request::get("/api/invitations")).build()).await?).await
+}
+
+/// The same, after `action`.
+pub async fn send_host_action(action: &HostAction) -> Result<Option<Vec<Invitation>>, ApiError> {
+    let request = || prepare(Request::post("/api/invitations")).json(action);
+    read_invitations(send(request).await?).await
+}
+
+async fn read_invitations(response: Response) -> Result<Option<Vec<Invitation>>, ApiError> {
+    if response.status() == 403 {
+        return Ok(None);
+    }
+    Ok(Some(accept(response)?.json().await?))
+}
+
 /// Sends a request that may arrive twice.
 ///
 /// Safari cuts off all that runs when it begins to load the address of a tapped push, also if
@@ -93,16 +127,25 @@ pub async fn save_subscription(subscription: &PushSubscription) -> Result<(), Ap
 async fn send(
     request: impl Fn() -> Result<Request, gloo_net::Error>,
 ) -> Result<Response, gloo_net::Error> {
-    match request()?.send().await {
+    match send_once(request()?).await {
         // Unlike one that took too long.
         Err(gloo_net::Error::JsError(error))
             if error.name == "TypeError" && window().navigator().on_line() =>
         {
             pause().await;
-            request()?.send().await
+            send_once(request()?).await
         }
         answer => answer,
     }
+}
+
+/// Nothing goes out any more once the app leaves the phone, and no answer comes either: the page is
+/// about to go.
+async fn send_once(request: Request) -> Result<Response, gloo_net::Error> {
+    if storage::is_leaving() {
+        pending::<()>().await;
+    }
+    request.send().await
 }
 
 async fn pause() {
@@ -118,20 +161,30 @@ async fn read(response: Response) -> Result<Screen, ApiError> {
 
 fn accept(response: Response) -> Result<Response, ApiError> {
     match response.status() {
-        200 => Ok(response),
+        200 => match response.headers().get(OWNER_MARK) {
+            Some(mark) if !storage::is_for_owner(&mark) => Err(ApiError::AnotherOwner),
+            _ => Ok(response),
+        },
         401 => Err(ApiError::SignedOut),
+        409 => Err(ApiError::AnotherOwner),
+        410 => Err(ApiError::Gone),
         _ => Err(ApiError::Failed),
     }
 }
 
-/// Limits the wait, and tells the backend where the phone is, so that days follow it.
+/// Limits the wait, and tells the backend where the phone is, so that days follow it, and whose
+/// page this is.
 fn prepare(request: RequestBuilder) -> RequestBuilder {
     let options = js_sys::Intl::DateTimeFormat::default().resolved_options();
     let time_zone = js_sys::Reflect::get(&options, &"timeZone".into())
         .ok()
         .and_then(|name| name.as_string())
         .unwrap_or_default();
-    request
+    let request = request
         .abort_signal(Some(&AbortSignal::timeout_with_u32(TIMEOUT_MS)))
-        .header("Time-Zone", &time_zone)
+        .header("Time-Zone", &time_zone);
+    match storage::owner_mark() {
+        Some(mark) => request.header(OWNER_MARK, &mark),
+        None => request,
+    }
 }

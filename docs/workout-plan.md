@@ -23,6 +23,6 @@ What binds changes to the Workout Plan, its Routines and the list of exercises.
 - A Workout copies what it needs of its Routine at its start, so no change here touches one (`docs/workout.md`).
 - Whose turn it is follows from the stored Workouts and is stored nowhere (`WorkoutPlan::next`): the Routine after the newest that a Workout started from and that is still there, or else the first. `in_turn` alone says which Routines take turns, and no tiny one does.
 - Any number of Routines can be tiny (`Routine::is_tiny`), which the owner switches on the page of each. In the plan they stand in a group of their own. While there are no others, the page leads with making one. Mavie suggests one of them only in a Comeback, and all of them take turns there, whatever their place (`docs/home.md`).
-- "10 min de esteira" is what an owner starts with (the default of `WorkoutPlan`), and so does a state that was stored before there was a plan. The first event stores it, and from then on it is like any other: once deleted, nothing may bring it back. Its name is written in the rules and not in the locale file, because it is stored like one that the owner typed.
+- A new owner has no Routine, not even a tiny one, and Mavie never makes one by themselves.
 - Mavie proposes once, on the home, to make a Workout Plan (`docs/home.md`), and only while no Routine takes turns. Nothing else may ask for one, or say that there is none.
 - The plan has no weekdays, and nothing may suggest any.

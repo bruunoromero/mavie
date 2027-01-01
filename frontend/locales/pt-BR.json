@@ -20,14 +20,42 @@
     "title": "Oi, eu sou Mavie!",
     "lead": "Este app é particular. Para continuar, é só entrar com a sua conta.",
     "button": "Entrar com o Google",
+    "better_on_iphone": "No iPhone eu funciono melhor. Se você tiver um, é só abrir este link por lá.",
+    "only_on_iphone": "Por enquanto, só funciono no iPhone. Se você tiver um por perto, é só abrir este link por lá.",
+    "install": {
+      "lead": "Me leva para a sua Tela de Início? É rapidinho:",
+      "share": "Toca em Compartilhar, o quadrado com uma seta para cima. Se ele não aparecer, toca antes nos três pontinhos.",
+      "add": "Escolhe Adicionar à Tela de Início. Pode estar mais para baixo na lista.",
+      "confirm": "Se aparecer a opção de abrir como app, deixa ligada. Depois, toca em Adicionar.",
+      "open": "Me abre pelo ícone novo. É por lá que você entra com a sua conta.",
+      "elsewhere": "Não achou? Abre este mesmo link no Safari."
+    },
     "refused": {
       "title": "Esta conta não tem acesso.",
-      "lead": "Se você tiver outra, dá para entrar com ela."
+      "lead": "Se você tiver outra, dá para entrar com ela.",
+      "lead_with_address": "Você escolheu {{ address }}. Se tiver outra conta, dá para entrar com ela. Se for esta mesmo, fala com quem te convidou."
     },
     "failed": {
       "title": "Não consegui concluir a entrada.",
       "lead": "Vamos tentar de novo?"
     }
+  },
+  "welcome": {
+    "about": "Que bom que você chegou!",
+    "about_lead": "Eu chamo, e a gente se mexe um pouquinho, bebe água e vai com calma.",
+    "about_stored": "O que você me conta fica guardado na internet. Por aqui, só você vê. Quem cuida deste app e faz os convites tecnicamente conseguiria chegar lá.",
+    "begin": "Vamos lá",
+    "home_days": "Em que dias você costuma ficar em casa?",
+    "home_days_lead": "É nesses dias que a gente se mexe.",
+    "silence": "Quando eu fico em silêncio?",
+    "slots": "Que horários são bons para se mexer?",
+    "slots_lead": "A cada dia em casa, a gente escolhe um deles.",
+    "bottle": "E a sua garrafa de água?",
+    "bottle_lead": "Me conta o tamanho dela e quantas são por dia.",
+    "use_this": "Usar assim",
+    "agreed": "Tudo combinado!",
+    "agreed_lead": "Para mudar alguma coisa depois, é só ir nos ajustes.",
+    "end": "Bora!"
   },
   "check_in": {
     "invite": "Bora se mexer hoje?",
@@ -251,7 +279,7 @@
     "title": "Boas férias!",
     "lead": "Aproveita. A gente se vê dia {{ day }}.",
     "end": "Já voltei",
-    "welcome": "Que bom que você voltou!",
+    "greeting": "Que bom que você voltou!",
     "day": "{{ day }} de {{ month }}",
     "first": "1º",
     "months": {
@@ -425,7 +453,59 @@
     "walk": "Caminhada"
   },
   "settings": {
-    "title": "Ajustes"
+    "title": "Ajustes",
+    "usage": "Uso do app",
+    "measures_use": "Anotar o uso",
+    "usage_intro": "Para quem cuida do app ver se ele ajuda, eu anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim. Nunca o que você escreve ou responde."
+  },
+  "account": {
+    "delete": "Apagar minha conta",
+    "what_goes": "Tudo o que você guardou comigo é apagado: notas, fichas, treinos e ajustes. Por aqui, ninguém consegue trazer nada de volta.",
+    "coming_back": "Se um dia quiser voltar, você vai precisar de um convite novo.",
+    "host_comes_back": "Depois, você ainda pode entrar e começar do zero. Os convites das outras pessoas continuam valendo.",
+    "leftovers": "Tecnicamente, quem cuida deste app ainda conseguiria recuperar tudo por até 30 dias. Os eventos de uso que já foram enviados somem sozinhos em até três meses.",
+    "delete_all": "Apagar tudo",
+    "question": "Apagar tudo? Por aqui, não dá para trazer nada de volta.",
+    "deleting": "Só um instante, estou apagando tudo…",
+    "delete_for_good": "Apagar para sempre",
+    "not_deleted": {
+      "title": "Não consegui apagar a sua conta.",
+      "lead": "Não foi você. Vamos tentar de novo?"
+    },
+    "deleted": {
+      "title": "Pronto, apaguei tudo.",
+      "lead": "Valeu pela companhia! Se um dia quiser voltar, quem cuida deste app pode te convidar de novo."
+    },
+    "ended": {
+      "title": "O que você guardou comigo foi apagado.",
+      "lead": "Isso foi feito em outro aparelho, ou por quem cuida deste app. Aqui também não ficou nada. Se um dia quiser voltar, essa pessoa pode te convidar de novo."
+    }
+  },
+  "invitations": {
+    "title": "Convites",
+    "invite_somebody": "Convidar alguém",
+    "address": "Endereço do Google",
+    "invite": "Convidar",
+    "intro": "É o endereço da conta com que a pessoa vai entrar. O link é o mesmo para todo mundo, mas só abre para quem está na lista.",
+    "invited": "Quem eu conheço",
+    "waiting": "Ainda não entrou",
+    "joined": "Já entrou",
+    "copy": "Copiar convite",
+    "copied": "Pronto, copiei o convite.",
+    "not_copied": "Não consegui copiar agora. Quer tentar de novo?",
+    "message": "Oi, eu sou Mavie! Te convidaram para passar os dias comigo: a gente se mexe um pouquinho, bebe água e vai com calma. Abre este link no iPhone, e eu te mostro como entrar com a conta {{ address }}: {{ link }}",
+    "own": {
+      "title": "Esse endereço é o seu.",
+      "lead": "Você já tem acesso e não precisa de convite."
+    },
+    "cancel": "Cancelar convite",
+    "take_access": "Tirar o acesso",
+    "take_access_of": "Tirar o acesso de {{ address }}",
+    "cancel_of": "Cancelar convite de {{ address }}",
+    "copy_of": "Copiar convite de {{ address }}",
+    "example": "nome@gmail.com",
+    "unusable": "Falta alguma coisa nesse endereço. Ele precisa ser assim: nome@gmail.com.",
+    "take_access_question": "Tirar o acesso de {{ address }}? Tudo o que essa pessoa guardou é apagado. Por aqui, não dá para trazer de volta, mas tecnicamente daria por até 30 dias. Para voltar, ela vai precisar de outro convite."
   },
   "times": {
     "title": "Horários",

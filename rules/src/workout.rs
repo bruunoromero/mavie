@@ -253,6 +253,12 @@ impl Workouts {
         })
     }
 
+    /// The days that they make count.
+    pub(crate) fn counted_days(&self) -> impl Iterator<Item = Date> {
+        let finished = self.0.iter().filter(|stored| stored.finished.is_some());
+        finished.map(|stored| stored.it.day)
+    }
+
     /// Those that make `day` count, the oldest first.
     pub(crate) fn counted_on(&self, day: Date) -> impl Iterator<Item = Counted> {
         let finished = self.0.iter();

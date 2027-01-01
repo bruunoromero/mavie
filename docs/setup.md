@@ -12,7 +12,7 @@ You will collect six values and save each one in GitHub right away:
 - [ ] `CLOUDFLARE_API_TOKEN` (part 1)
 - [ ] `GOOGLE_CLIENT_ID` (part 2)
 - [ ] `GOOGLE_CLIENT_SECRET` (part 2)
-- [ ] `OWNER_EMAIL` (part 3)
+- [ ] `HOST_EMAIL` (part 3)
 - [ ] `SESSION_SECRET` (part 3)
 
 > Cloudflare and Google rename buttons now and then. If a name here doesn't match, pick the closest one.
@@ -95,6 +95,17 @@ The token lets GitHub update `mavie`, and nothing else in your account.
     CLOUDFLARE_API_TOKEN
     ```
 
+### 1E. Turn on Analytics Engine
+
+Mavie counts there how it is used, without names. It is free. Do this **before** a version of Mavie with it goes online: until then, Cloudflare may refuse the whole deployment.
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages). `mavie` must be in the list already.
+2. Find **Analytics Engine**. It may be on that page, or in the menu on the left under **Workers** or **Storage & databases**. You can also press `Cmd + K` (`Ctrl + K` on Windows) and type `Analytics Engine`.
+3. If there is a button such as **Set up** or **Enable**, click it.
+4. If it offers to create a dataset, you don't need to. Mavie makes its own, `mavie_usage`, with the first event.
+
+If there is nothing to turn on, go on. The first deployment shows whether it works. The token from 1D needs no change: whoever may edit a Worker may also connect it to this.
+
 **Part 1 done.** You should have two secrets in GitHub and the app's address in a note.
 
 ---
@@ -125,18 +136,16 @@ If Google offers a free trial or asks for a card, skip it. You don't need either
 ### 2C. Allow yourself in
 
 1. Open <https://console.cloud.google.com/auth/audience>.
-2. Check that **Publishing status** says **Testing**. Leave it like that. **Don't** click **Publish app**.
+2. Check that **Publishing status** says **Testing**. Leave it like that for now. You publish the app later, before you [invite somebody](#invite-somebody).
 3. Under **Test users**, click **Add users**.
 4. Type your Google address and click **Save**.
 
 You should see your address under **Test users**.
 
-Any other account may be stopped by a page of Google's, before it reaches Mavie's own message. Both mean the same: no access.
+Until you publish the app, a page of Google's may stop any other account, before it reaches Mavie's own message.
 
 <details>
-<summary>Why stay in "Testing"? Doesn't that expire after 7 days?</summary>
-
-In Testing, Google lets in only the test users, which is what you want: one person.
+<summary>Doesn't "Testing" expire after 7 days?</summary>
 
 Google's approval may expire after 7 days, but Mavie only uses it at the moment you sign in. Mavie then keeps you signed in by itself, for a year after you last used it. If you ever sign in again, Google may just ask you to confirm once more.
 
@@ -179,10 +188,10 @@ You should see a window with a **Client ID** and a **Client secret**. **Keep it 
 
 1. [Save](#how-to-save-a-value) the Google address from step 2C with this name:
    ```
-   OWNER_EMAIL
+   HOST_EMAIL
    ```
 
-Write it exactly as Google shows it. Only this account can open Mavie.
+Write it as Google shows it. This account can always sign in. Any other needs an Invitation, which you make in the app (see [Invite somebody](#invite-somebody)).
 
 ### 3B. A random password
 
@@ -221,23 +230,45 @@ From now on, every change merged to `main` goes online by itself.
 
 ## Part 5: On the iPhone
 
-1. Open your app's address in **Safari**.
+1. Open your app's address in **Safari**. Mavie shows the next steps there, and no button to sign in: that comes in step 7, in the app on the Home Screen. In another browser of the iPhone the same steps mostly work; if you can't find something, use Safari.
 2. Tap the **Share** button. If you don't see it, tap **•••** first.
 3. Tap **Add to Home Screen**. You may need to scroll down.
 4. If there is an **Open as Web App** switch, leave it on.
 5. Tap **Add**.
-6. Open **Mavie** from the Home Screen. Don't sign in from Safari: the two don't share the sign-in.
+6. Open **Mavie** from the Home Screen. Safari and the app don't share the sign-in.
 7. Tap **Entrar com o Google** and choose your account.
 8. If Google says it hasn't verified the app, tap **Continue**. The app is yours.
 
-You should see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie before: they may ask when you will move, for example.
+The first time, you should see **Que bom que você chegou!** Mavie says there what is kept and who could reach it.
 
-9. Close the app completely: swipe it away in the app switcher.
-10. Open it again. You should still be signed in.
-11. Mavie asks **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. If Mavie is asleep or you are on Vacation, so that Mavie doesn't ask, or you tapped **Agora não**, the same button is under the right icon at the top (**Ajustes**).
-12. Tap that icon. Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**.
+9. Tap **Vamos lá** and answer the questions that follow. **Usar assim** takes what is already filled in, and everything can be changed later in **Ajustes**.
+10. The last one says **Tudo combinado!** Mavie asks there **Posso te chamar na hora certa?** Tap **Permitir notificações**, and allow them when the iPhone asks. Then tap **Bora!**
+11. Close the app completely: swipe it away in the app switcher. Open it again. You should still be signed in, and see Mavie, usually on a hill. The picture, the words and the buttons depend on the day, the time and what you told Mavie.
+12. Tap the right icon at the top (**Ajustes**). Under **Notificações**, next to **Neste aparelho**, it should say **Ligadas**. If not, the button **Permitir notificações** is there too.
+
+If you went through these questions before, for example because you are adding Mavie again, they don't come back. Then Mavie asks about notifications on the first screen. If they are asleep or you are on Vacation, so that they don't ask, use the button in **Ajustes**.
 
 **Done.** Mavie is on your phone. Now see that the [next push arrives](#see-that-pushes-arrive).
+
+---
+
+## Invite somebody
+
+Use Mavie yourself for a few days first. Once, before the first Invitation, publish the app at Google. Until then, Google lets in only the test users from 2C:
+
+1. Open <https://console.cloud.google.com/auth/audience>.
+2. Under **Publishing status**, click **Publish app** and confirm. It should then say **In production**.
+3. If Google asks you to send the app in for a review, stop there and don't invite anybody yet. Mavie asks only who somebody is, which normally needs none.
+
+Anyone can choose their account at Google from then on. Only you and those you invite get into Mavie.
+
+For each person:
+
+1. In Mavie, open **Ajustes**, then **Convites**.
+2. Type the address of their Google account and tap **Convidar**.
+3. Tap **Copiar convite** and send it to them yourself. They open the link on their iPhone and follow [part 5](#part-5-on-the-iphone).
+
+To end somebody's access, tap **Tirar o acesso** below their address. That erases all that they stored, and they need another Invitation to come back. Nothing in Mavie brings it back, and neither does it after somebody deleted their own account. But Cloudflare can restore the storage of an owner to any moment of the past 30 days, so technically you still could until then, with code of your own. Mavie tells people so before they delete their account.
 
 ---
 
@@ -280,7 +311,7 @@ To get both, add Mavie again. It takes about five minutes. What you saved in Mav
 No pushes arrive meanwhile.
 
 1. Hold your finger on the **Mavie** icon, tap **Remover App**, then **Apagar App**, then **Apagar**. The words can be a little different for a web app. Don't choose **Remover da Tela de Início**: Mavie would stay on the phone.
-2. Open your app's address in **Safari**. Don't sign in there.
+2. Open your app's address in **Safari**. If you signed in there once, you see your home there and not the steps, which changes nothing here.
 3. Wait about ten seconds, then load the page again. Safari may first show an old copy of Mavie, and the iPhone would take the old settings from it.
 4. Do [part 5](#part-5-on-the-iphone) again from step 2 to the end. If Mavie doesn't ask about notifications, the button is under the right icon at the top (**Ajustes**).
 
@@ -300,17 +331,90 @@ If a run used too much, its `outcome` is `exceededCpu`, and **Metrics** counts i
 
 ---
 
+## See how Mavie is used
+
+Mavie writes down that something happened, such as a check-in, under a random ID for each person. It never writes who that is, or what they wrote or answered. Whoever turned off **Anotar o uso** in **Ajustes** isn't counted. What each event means is in [`docs/measuring.md`](measuring.md).
+
+This needs a terminal, and a token of its own, only for reading:
+
+1. Open [API tokens](https://dash.cloudflare.com/profile/api-tokens), click **Create Token**, then **Create Custom Token**.
+2. Name it `mavie usage`. Under **Permissions**, choose **Account**, **Account Analytics**, **Read**.
+3. Create it and keep it in your password manager. Don't save it in GitHub: Mavie doesn't need it.
+4. In a terminal, go to a folder of your own, outside this repository. Save one of the queries below there as `query.sql`.
+5. Run this. It asks for the account ID from 1C and for the token, which it doesn't show:
+   ```sh
+   read -r "account?Account ID: "; read -rs "token?Token: "; echo
+   curl "https://api.cloudflare.com/client/v4/accounts/$account/analytics_engine/sql" \
+     --header @<(echo "Authorization: Bearer $token") --data-binary @query.sql
+   ```
+   That is for the Mac's own terminal (zsh). In bash, write `read -rp "Account ID: " account; read -rsp "Token: " token` instead.
+
+Cloudflare keeps events for three months. If a query says that the table doesn't exist, no event was written yet.
+
+A day of Mavie ends at 04:00, which is 07:00 in the time of these queries (UTC) if everyone lives in São Paulo's time zone. That is why each takes away 7 hours. `sampled` is 1 as long as Cloudflare kept every event. Above that it kept only some, and days may be missing.
+
+**How many people used Mavie each week.** Pushes don't count, because nobody does anything for them:
+
+```sql
+SELECT
+  toStartOfWeek(timestamp - INTERVAL '7' HOUR) AS week,
+  count(DISTINCT index1) AS people,
+  max(_sample_interval) AS sampled
+FROM mavie_usage
+WHERE blob1 NOT IN ('push_sent', 'account_deleted')
+GROUP BY week
+ORDER BY week
+```
+
+**On how many days each person had a check-in, for each week.** A week without any isn't in the list:
+
+```sql
+SELECT id, toStartOfWeek(day) AS week, count() AS days, max(sampled) AS sampled
+FROM (
+  SELECT
+    index1 AS id,
+    toStartOfDay(timestamp - INTERVAL '7' HOUR) AS day,
+    max(_sample_interval) AS sampled
+  FROM mavie_usage
+  WHERE blob1 = 'check_in'
+  GROUP BY id, day
+)
+GROUP BY id, week
+ORDER BY id, week
+```
+
+**How many days pass from a Comeback to the next check-in.** A Comeback is what Mavie shows after some days without moving. Cloudflare can't compare one row with the next, so this lists the days with either, in order, and you count:
+
+```sql
+SELECT
+  index1 AS id,
+  toStartOfDay(timestamp - INTERVAL '7' HOUR) AS day,
+  sumIf(_sample_interval, blob1 = 'comeback_shown') AS comebacks,
+  sumIf(_sample_interval, blob1 = 'check_in') AS check_ins
+FROM mavie_usage
+WHERE blob1 IN ('comeback_shown', 'check_in')
+GROUP BY id, day
+ORDER BY id, day
+```
+
+For each ID, start at the first day with a Comeback after a check-in, and go down to the next day with a check-in. The days between the two dates are the answer. It is 0 if both are on the same line. If the list of that ID ends first, the person hasn't come back yet.
+
+---
+
 ## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
 | The run says **Not deployed** | Fix the secret it names, then do part 4 again |
 | The **deploy** step fails with `Authentication error` | Do 1C and 1D again. Check that the token is for `mavie` and says **Editor** |
+| The **deploy** step fails with `10089`, `You need to enable Analytics Engine` or `no_access_to_analytics_engine` | Do 1E, then part 4 again. Until then, the version before stays online and nothing is lost |
 | The **deploy** step says the Worker doesn't exist, or it can't create it | The app in Cloudflare must be called exactly `mavie`. Do 1B again, then 1D |
 | Google says `redirect_uri_mismatch` | Compare the address in 2D with your app's address, letter by letter. Changes at Google can take a few minutes |
-| Google says `access_denied`, or that the app is being tested | Add your address in 2C |
+| Google says `access_denied`, or that the app is being tested | If it is your account, add your address in 2C. If it is somebody you invited, publish the app as in [Invite somebody](#invite-somebody) |
 | Google says `invalid_client` | Save `GOOGLE_CLIENT_ID` again, then do part 4 |
-| "Esta conta não tem acesso" | You chose another account, or `OWNER_EMAIL` is different from it |
+| Mavie shows how to add it to the Home Screen, but no **Entrar com o Google** | You are in a browser on the iPhone. Open Mavie from the Home Screen |
+| "Por enquanto, só funciono no iPhone" | You are on Android. Use the iPhone |
+| "Esta conta não tem acesso" | The account that it names has no Invitation. If it is yours, `HOST_EMAIL` is different from it |
 | "Não consegui concluir a entrada" | Try once more. If it repeats, do 2D again from step 9, then part 4. You may need **Add secret** on the client's page to get a new one |
 | "As notificações estão bloqueadas" | On the iPhone, open **Settings**, then **Notifications**, choose **Mavie** and turn on **Allow Notifications**. Then go back to Mavie |
 | "No iPhone, as notificações só funcionam no app da Tela de Início" | You are in Safari. Open Mavie from the Home Screen |

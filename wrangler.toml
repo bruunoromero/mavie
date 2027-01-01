@@ -42,9 +42,26 @@ not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
 [[durable_objects.bindings]]
-name = "MAVIE"
-class_name = "Mavie"
+name = "OWNERS"
+class_name = "Owner"
+
+[[durable_objects.bindings]]
+name = "INVITATIONS"
+class_name = "Invitations"
+
+# What the Host learns about use (docs/measuring.md). It must be turned on once in Cloudflare, or no
+# deployment works (docs/setup.md).
+[[analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "mavie_usage"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Mavie"]
+
+# Erases for good the one object from the time of a single owner (ADR-0003). Cloudflare keeps the
+# last tag it applied, so each of these happens once, however often this is deployed.
+[[migrations]]
+tag = "v2"
+deleted_classes = ["Mavie"]
+new_sqlite_classes = ["Owner", "Invitations"]

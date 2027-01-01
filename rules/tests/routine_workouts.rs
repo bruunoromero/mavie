@@ -182,13 +182,18 @@ fn all_others_can_be_picked_too() {
         let others = screen.other_routines().into_iter();
         others.map(|it| it.name.clone()).collect()
     };
-    let mut mavie = with_routines(3);
+    let tiny = Routine {
+        is_tiny: true,
+        ..routine(1)
+    };
+    let mut mavie = Mavie::new();
+    let plan = [tiny, routine(2), routine(3), routine(4)];
+    mavie.store("workout_plan", serde_json::to_value(plan).unwrap());
     // The tiny ones come last.
-    const TINY: &str = "10 min de esteira";
-    assert_eq!(others(&mavie), ["2", "3", TINY]);
-    mavie.owner(AT, start_with(1, &routine(1)));
-    assert_eq!(others(&mavie), ["1", "3", TINY]);
-    assert_eq!(others(&Mavie::new()), [TINY]);
+    assert_eq!(others(&mavie), ["3", "4", "1"]);
+    mavie.owner(AT, start_with(1, &routine(2)));
+    assert_eq!(others(&mavie), ["2", "4", "1"]);
+    assert_eq!(others(&Mavie::new()), [""; 0]);
 }
 
 #[test]

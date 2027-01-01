@@ -23,13 +23,24 @@ const workout_plan = [
 ];
 const fuel = notes(3);
 
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Version/27.0 Mobile/15E148 Safari/604.1";
+const ANDROID = "Mozilla/5.0 (Linux; Android 10; K) Chrome/145.0.0.0 Mobile Safari/537.36";
+
 const SCREENS = {
+  install: { signedOutOn: IPHONE },
+  "only on iphone": { signedOutOn: ANDROID },
+  "sign in": { signedOutOn: "Macintosh" },
+  ...Object.fromEntries(
+    ["about", "home_days", "silent_hours", "slots", "bottle", "pushes"].map((at) => [`welcome ${at}`, { state: { welcome: { at } } }]),
+  ),
   home: { state: { fuel } },
   "home after moving": { state: { fuel, check_ins: [{ habit: "movement", day: FRIDAY }] } },
   proposal: { state: { plan_proposal: "to_come" } },
   meals: { path: "/meals" },
   notes: { state: { fuel }, path: "/fuel" },
   settings: { path: "/settings" },
+  "delete account": { path: "/delete_account" },
+  invitations: { path: "/invitations", invited: ["ana@example.com", "um.endereco.bem.comprido.do.bruno+mavie@example.com"] },
   times: { path: "/times" },
   "workout plan": { state: { workout_plan }, path: "/workout_plan" },
   routine: { state: { workout_plan }, path: "/workout_plan", tap: /^Pernas e glúteos/ },
@@ -45,10 +56,17 @@ const SCREENS = {
   },
 };
 
-for (const [name, { state = {}, path = "/", tap = [] }] of Object.entries(SCREENS))
+for (const [name, { state = {}, path = "/", tap = [], signedOutOn, invited = [] }] of Object.entries(SCREENS))
   test(name, async ({ mavie }) => {
     test.setTimeout(90_000);
     const pictures = [];
+    if (signedOutOn) {
+      await mavie.context.clearCookies();
+      await mavie.context.addInitScript((it) => Object.defineProperty(navigator, "userAgent", { value: it }), signedOutOn);
+    }
+    for (const invite of invited) await mavie.ask("/api/invitations", { invite });
+    // The first has joined.
+    if (invited.length) await mavie.login(`as=${invited[0]}`);
     for (const time of SKIES) {
       await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
       const page = await mavie.open(path);

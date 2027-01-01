@@ -26,8 +26,22 @@ export const LATER = "Mais tarde sem pressa";
 export const LATER_CALLED = "Mais tarde em 30 min";
 export const SKIP = "Hoje não tudo bem";
 
-/** What a Comeback suggests until the owner changes their plan. */
-export const TINY = "Pouquinho já vale: 10 min de esteira.";
+/** What an owner is told whose data was erased, but not by themselves on this phone. */
+export const ERASED = "O que você guardou comigo foi apagado.";
+
+/** The name of the owner's object that a session leads to, such as `mavie.cookies[0].value`. */
+export const objectIn = (session) => session.split(".")[0];
+
+/** From then on, pages think that they are the app on the Home Screen, unless they set `window.isComputer`. */
+export const install = (context) =>
+  context.addInitScript(() => {
+    const { matchMedia } = window;
+    window.matchMedia = (query) =>
+      query === "(display-mode: standalone)" && !window.isComputer ? { matches: true } : matchMedia.call(window, query);
+  });
+
+/** What a Comeback suggests without a tiny Routine. */
+export const TINY = "10 minutos bastam. Do jeito que for mais fácil.";
 
 /** A Workout that began on Friday at this time, such as "18:30": without a Routine, or with one for this place. */
 export const runningSince = (time, place) => ({
@@ -98,6 +112,8 @@ export const holdFrames = async (page) => {
 
 class Mavie {
   pageErrors = [];
+  /** This check's own list of Invitations, and so its own Host and owners (backend/src/debug.rs). */
+  list = `debug-list=${randomUUID()}`;
 
   constructor(context, url) {
     this.context = context;
@@ -106,18 +122,24 @@ class Mavie {
     this.server = url;
   }
 
-  async signIn() {
-    const answer = await fetch(`${this.url}/api/auth/login`, { redirect: "manual" });
-    const [name, value] = answer.headers.getSetCookie()[0].split(";")[0].split(/=(.*)/);
-    // Browsers send secure cookies to localhost, but only take them from an https address.
-    const cookie = { url: "https://localhost", secure: true, httpOnly: true, sameSite: "Lax" };
-    // The second one gives this check its own Durable Object (backend/src/debug.rs).
-    this.cookies = [
-      { name, value, ...cookie },
-      { name: "debug-object", value: randomUUID(), ...cookie },
-    ];
+  /**
+   * Without Google, as the Host or as whom `query` says, such as "as=ana@example.com&invited"
+   * (backend/src/auth/local.rs). From then on, the browser and `ask` have that session.
+   */
+  async signIn(query) {
+    this.isSetUp = false;
+    const [session] = (await this.login(query)).headers.getSetCookie();
+    this.cookies = [session.split(";")[0], this.list].map((it) => {
+      const [name, value] = it.split(/=(.*)/);
+      // Browsers send secure cookies to localhost, but only take them from an https address.
+      return { name, value, url: "https://localhost", secure: true, httpOnly: true, sameSite: "Lax" };
+    });
     await this.context.addCookies(this.cookies);
   }
+
+  /** Gives the answer to a login, for `signIn` or to look at. */
+  login = (query = "") =>
+    fetch(`${this.server}/api/auth/login?${query}`, { redirect: "manual", headers: { Cookie: this.list } });
 
   /**
    * WebKit sends no secure cookies to http://localhost. So it gets an address of its own, from
@@ -166,16 +188,20 @@ class Mavie {
     await this.context.grantPermissions(this.door ? names.slice(0, 1) : names);
   }
 
+  get headers() {
+    return {
+      Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
+      Origin: this.server,
+      "Time-Zone": "America/Sao_Paulo",
+      "Content-Type": "application/json",
+    };
+  }
+
   /** Asks the backend directly, without the app and also while that is offline. */
   async ask(path, body) {
     const answer = await fetch(this.server + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: {
-        Cookie: this.cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
-        Origin: this.server,
-        "Time-Zone": "America/Sao_Paulo",
-        "Content-Type": "application/json",
-      },
+      headers: this.headers,
       body: JSON.stringify(body),
     });
     if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
@@ -190,11 +216,14 @@ class Mavie {
   /**
    * Sets the backend's time, and what is stored if `state` is given: any part of the rules'
    * `State`, as JSON. What is due by then happens, such as a push. Mavie proposes no Workout Plan
-   * unless `plan_proposal` is "to_come", or that would stand on almost every home.
+   * unless `plan_proposal` is "to_come", or that would stand on almost every home. Whoever has no
+   * state yet gets an empty one, which is through the welcome. For a new owner, set `isNew`.
    */
   async setUp(time, state) {
     this.now = at(time);
-    const stored = state && { plan_proposal: "over", ...state };
+    const isFirst = !this.isNew && !this.isSetUp;
+    const stored = state ? { plan_proposal: "over", ...state } : isFirst ? {} : undefined;
+    this.isSetUp = true;
     return this.ask("/api/debug/setup", { now: this.now, state: stored });
   }
 

@@ -77,7 +77,7 @@ test("without a tiny one, ten minutes begin without a Ficha", async ({ mavie }) 
   const plan = [routine("Ficha A", false)];
   await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", workout_plan: plan });
   await mavie.open();
-  await mavie.suggests("10 minutos bastam. Do jeito que for mais fácil.");
+  await mavie.suggests(TINY);
   await mavie.tap("Começar");
   await mavie.says("Treino de hoje");
   await mavie.offers(["Começar", "Ficha A", "Já me mexi"]);

@@ -1,12 +1,32 @@
 # Mavie
 
-A single-person app that helps its owner start, and keep returning to, healthy habits. Its job is getting past the hard moment of starting; tracking only exists to support that.
+An app that helps its owner start, and keep returning to, healthy habits. Its job is getting past the hard moment of starting; tracking only exists to support that.
 
 ## Language
 
 **Mavie**:
 The character who lives in the app and speaks for it, on every screen and in every push: a friend who starts together with the owner. Mavie is never sad, hurt or disappointed over anything the owner did or didn't do.
 _Avoid_: Mascot, avatar, assistant, coach
+
+**Owner**:
+Anyone who has a Mavie of their own, with settings, notes and days that no other Owner sees. Written small everywhere else.
+_Avoid_: User, account, member, customer
+
+**Host**:
+The one **Owner** who runs the app and makes the **Invitations**. The Host can take someone's access away, but is shown nothing that another Owner did or wrote.
+_Avoid_: Admin, administrator, operator
+
+**Invitation**:
+The **Host**'s word that one person may become an **Owner**, tied to the address of that person's Google account. The Host tells them about it themselves, with the same link for everyone, which lets nobody in by itself. It is accepted when that account first signs in, and until then the Host can cancel it. It ends when the Host takes the access away or the Owner deletes their account, and both erase everything that Owner stored.
+_Avoid_: Sign-up, invite code, access request
+
+**Welcome**:
+What a new **Owner**, the **Host** included, goes through once before anything else: what is stored and who could reach it, the **Home Days**, the **Silent Hours**, the times of the **Movement Slots**, the **Bottle**, and pushes. Until it is over, Mavie sends nothing, and no day counts.
+_Avoid_: Onboarding, setup, tutorial
+
+**Usage Event**:
+That something happened once, such as a **Check-in**, for the **Host** to learn whether Mavie helps. It has its name, its time and a random ID of the **Owner**, and never what it was about or who the Owner is. Each Owner can turn it off.
+_Avoid_: Tracking, metric, log, statistics
 
 **Habit**:
 One area of healthy living the app helps with. There are exactly three: **Movement**, Water and Meals.
@@ -57,7 +77,7 @@ One of the ways to say the same thing in a push. All of a message take turns, so
 _Avoid_: Variation, variant, template
 
 **Tiny Version**:
-A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns, whatever their **Movement Place**. The first is there from the start: ten minutes on the treadmill. Without any, it is ten minutes in one sentence that names no place. It counts as a full success, and tracks nothing unless the owner wants to.
+A deliberately small way of doing a **Habit**. For **Movement** it is a **Routine** that the owner marked as tiny. Mavie suggests one, with nothing to choose, and several take turns, whatever their **Movement Place**. Without any, as for a new owner, it is ten minutes in one sentence that names no place. It counts as a full success, and tracks nothing unless the owner wants to.
 _Avoid_: Partial, fallback, minimum
 
 **Treadmill Episode**:
@@ -129,7 +149,7 @@ At least 14 days without a **Check-in** or any use of the app, counted anew from
 _Avoid_: Silence, inactivity, churn
 
 **Vacation**:
-The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. On the day back, Mavie welcomes them, and everything starts anew. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
+The days from when the owner says that they are away until the day they said they are back, which is the first normal one. It begins at once, and ends by itself or early by one tap. Mavie wishes them a good vacation, asks nothing and sends nothing. On the day back, Mavie greets them, and everything starts anew. A **Check-in** and a **Bottle** still count, and end none. The app calls it "Férias".
 _Avoid_: Holiday, break, pause, away mode
 
 **Weekly Message**:

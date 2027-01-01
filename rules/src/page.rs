@@ -9,6 +9,10 @@ pub enum Page {
     Home,
     /// What the owner can set, and whether this phone allows pushes.
     Settings,
+    /// Where the Host invites people and takes their access away. Nobody else sees it.
+    Invitations,
+    /// Where the owner deletes their account.
+    DeleteAccount,
     /// The owner's Fuel notes.
     Fuel,
     /// Deleted Fuel notes that can still be restored.
@@ -41,6 +45,8 @@ impl Page {
         match self {
             Self::Home => "/",
             Self::Settings => "/settings",
+            Self::Invitations => "/invitations",
+            Self::DeleteAccount => "/delete_account",
             Self::Fuel => "/fuel",
             Self::DeletedFuel => "/deleted_fuel",
             Self::WriteFuel => "/write_fuel",
@@ -57,6 +63,8 @@ impl Page {
     pub fn at(path: &str) -> Self {
         let pages = [
             Self::Settings,
+            Self::Invitations,
+            Self::DeleteAccount,
             Self::Fuel,
             Self::DeletedFuel,
             Self::WriteFuel,

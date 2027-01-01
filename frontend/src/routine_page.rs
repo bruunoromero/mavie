@@ -6,9 +6,9 @@ use crate::{
         BarButton, Icon, IconButton, QuietAction, SettingsAction, SettingsFooter, SettingsGroup,
         SettingsNav, SettingsSection,
     },
-    confirmation::{Confirmation, ConfirmationButton},
+    confirmation::DeleteConfirmation,
     exercises::{amount_words, exercise_name, part_name},
-    fuel_editor::{focus, focus_unless_typing},
+    fuel_editor::focus_unless_typing,
     i18n::*,
     movement_place::PlaceControl,
     page_gestures::PageGestures,
@@ -343,36 +343,15 @@ pub fn DeleteQuestion(
     question: &'static str,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let page = untrack(|| open_routine.pages.current());
-    Effect::new(move |_| {
-        if open_routine.pages.current() != page {
-            asks.set(false);
-        }
-    });
-    let keep = move |()| {
-        asks.set(false);
-        if let Some(source) = source.get_untracked() {
-            focus(&source);
-        }
-    };
-    let delete = move |_| {
-        asks.set(false);
-        open_routine.delete();
-    };
     view! {
-        <Confirmation
-            open=asks
+        <DeleteConfirmation
+            asks
             source
             title=question
-            go_on_label=t_string!(i18n, routine.keep)
-            on_go_on=keep
-        >
-            <ConfirmationButton
-                label=t_string!(i18n, routine.delete)
-                is_destructive=true
-                on_tap=delete
-            />
-        </Confirmation>
+            keep_label=t_string!(i18n, routine.keep)
+            delete_label=t_string!(i18n, routine.delete)
+            on_delete=move |()| open_routine.delete()
+        />
     }
 }
 

@@ -1,4 +1,4 @@
-//! Whoever comes back from a Vacation is welcomed and starts anew, whatever was before.
+//! Whoever comes back from a Vacation is greeted and starts anew, whatever was before.
 
 use crate::common;
 
@@ -112,28 +112,28 @@ fn nobody_is_absent_during_one_or_right_after_it() {
     }
 }
 
-fn is_welcomed(mavie: &Mavie, at: &str) -> bool {
-    mavie.screen(at).welcomes_back(&mavie.now(at))
+fn is_greeted(mavie: &Mavie, at: &str) -> bool {
+    mavie.screen(at).greets_back(&mavie.now(at))
 }
 
 #[test]
-fn whoever_is_back_is_welcomed_until_the_day_ends() {
+fn whoever_is_back_is_greeted_until_the_day_ends() {
     for (back, situation) in [
         ("2026-12-26", Question),
         ("2026-12-28", Situation::OfficeDay),
     ] {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-25 12:00", go_until(back));
-        assert!(!is_welcomed(&mavie, "2026-12-25 12:00"));
+        assert!(!is_greeted(&mavie, "2026-12-25 12:00"));
 
         let at = |time: &str| format!("{back} {time}");
         assert_eq!(mavie.situation(&at("09:00")), situation);
-        assert!(is_welcomed(&mavie, &at("09:00")));
+        assert!(is_greeted(&mavie, &at("09:00")));
         // Mavie sleeps.
-        assert!(!is_welcomed(&mavie, &at("04:30")));
-        assert!(!is_welcomed(&mavie, &at("22:00")));
+        assert!(!is_greeted(&mavie, &at("04:30")));
+        assert!(!is_greeted(&mavie, &at("22:00")));
         let next = day(back).tomorrow().unwrap();
-        assert!(!is_welcomed(&mavie, &format!("{next} 09:00")));
+        assert!(!is_greeted(&mavie, &format!("{next} 09:00")));
     }
 }
 
@@ -151,16 +151,16 @@ fn it_is_said_until_the_situation_changes_and_not_again() {
     for [there, back] in there_and_back {
         let mut mavie = back_on_the_26th();
         mavie.owner(at, there.clone());
-        assert!(!is_welcomed(&mavie, at), "{there:?}");
+        assert!(!is_greeted(&mavie, at), "{there:?}");
         mavie.owner(at, back);
         assert_eq!(mavie.situation(at), Question);
-        assert!(!is_welcomed(&mavie, at), "{there:?}");
+        assert!(!is_greeted(&mavie, at), "{there:?}");
     }
 
     // The nudges begin at 18:45.
     let mavie = back_on_the_26th();
-    assert!(is_welcomed(&mavie, "2026-12-26 18:44"));
-    assert!(!is_welcomed(&mavie, "2026-12-26 18:45"));
+    assert!(is_greeted(&mavie, "2026-12-26 18:44"));
+    assert!(!is_greeted(&mavie, "2026-12-26 18:45"));
 }
 
 #[test]
@@ -175,11 +175,11 @@ fn whatever_else_the_owner_does_leaves_it_there() {
     mavie.owner(at, set_day("2026-12-27", Office));
     mavie.event("2026-12-26 10:30", AlarmFired);
 
-    assert!(is_welcomed(&mavie, "2026-12-26 12:00"));
+    assert!(is_greeted(&mavie, "2026-12-26 12:00"));
 }
 
 #[test]
-fn whoever_ends_it_early_is_welcomed_at_once() {
+fn whoever_ends_it_early_is_greeted_at_once() {
     for (at, situation) in [
         ("2026-12-26 12:00", Question),
         // After the last slot.
@@ -193,38 +193,38 @@ fn whoever_ends_it_early_is_welcomed_at_once() {
         mavie.owner(at, EndVacation);
 
         assert_eq!(mavie.situation(at), situation);
-        assert!(is_welcomed(&mavie, at), "{at}");
-        assert!(!is_welcomed(&mavie, "2026-12-29 12:00"));
-        assert!(!is_welcomed(&mavie, "2027-01-05 12:00"));
+        assert!(is_greeted(&mavie, at), "{at}");
+        assert!(!is_greeted(&mavie, "2026-12-29 12:00"));
+        assert!(!is_greeted(&mavie, "2027-01-05 12:00"));
     }
 }
 
 #[test]
-fn a_vacation_that_never_was_brings_no_welcome_and_takes_none_away() {
+fn a_vacation_that_never_was_brings_no_greeting_and_takes_none_away() {
     let at = "2026-12-26 12:00";
     let mut mavie = Mavie::new();
     mavie.owner(at, go_until("2026-12-29"));
     mavie.owner(at, EndVacation);
     assert_eq!(mavie.situation(at), Question);
-    assert!(!is_welcomed(&mavie, at));
+    assert!(!is_greeted(&mavie, at));
 
     let mut mavie = back_on_the_26th();
     mavie.owner(at, go_until("2026-12-29"));
-    assert!(!is_welcomed(&mavie, at));
+    assert!(!is_greeted(&mavie, at));
     mavie.owner(at, EndVacation);
-    assert!(is_welcomed(&mavie, at));
+    assert!(is_greeted(&mavie, at));
 }
 
 #[test]
-fn several_vacations_and_a_day_back_that_moves_bring_a_welcome_each() {
+fn several_vacations_and_a_day_back_that_moves_bring_a_greeting_each() {
     let mut mavie = back_on_the_26th();
     mavie.owner("2026-12-26 12:00", go_until("2027-01-01"));
     mavie.owner("2026-12-27 12:00", go_until("2026-12-29"));
 
-    assert!(is_welcomed(&mavie, "2026-12-29 09:00"));
+    assert!(is_greeted(&mavie, "2026-12-29 09:00"));
     mavie.owner("2026-12-29 09:00", answer(Skip));
     mavie.owner("2026-12-29 09:00", go_until("2026-12-30"));
-    assert!(is_welcomed(&mavie, "2026-12-30 09:00"));
+    assert!(is_greeted(&mavie, "2026-12-30 09:00"));
 }
 
 #[test]
@@ -245,14 +245,14 @@ fn travelling_around_the_day_back_changes_none_of_it() {
     assert!(there.pushes.is_empty());
     mavie.owner("2026-12-29 09:00", TakeBackSkip);
     assert_eq!(mavie.situation(back), Question);
-    assert!(!is_welcomed(&mavie, back), "it was");
+    assert!(!is_greeted(&mavie, back), "it was");
     assert_eq!(mavie.situation("2026-12-30 09:00"), Situation::OfficeDay);
-    assert!(!is_welcomed(&mavie, "2026-12-30 09:00"));
+    assert!(!is_greeted(&mavie, "2026-12-30 09:00"));
 
     // Whoever goes on there after all has another day back.
     mavie.owner(before, go_until("2027-01-01"));
-    assert!(is_welcomed(&mavie, "2027-01-01 09:00"));
+    assert!(is_greeted(&mavie, "2027-01-01 09:00"));
     mavie.owner(before, EndVacation);
-    assert!(!is_welcomed(&mavie, before), "Mavie sleeps");
+    assert!(!is_greeted(&mavie, before), "Mavie sleeps");
     assert_eq!(mavie.situation("2026-12-29 09:00"), Question);
 }

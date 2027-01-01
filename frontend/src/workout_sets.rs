@@ -7,6 +7,7 @@ use crate::{
     exercises::{exercise_name, kilograms, set_words, unit},
     fuel_editor::focus,
     i18n::*,
+    input::is_same_tap,
     page_frame::PAGE_TITLE_ID,
     storage::{read, write},
 };
@@ -38,9 +39,6 @@ struct SetPlace {
     exercise: usize,
     set: usize,
 }
-
-/// Two taps on the button for a set are one if they are this close.
-const SAME_TAP_MS: f64 = 400.;
 
 impl Tracking {
     /// Call it once: it keeps them for as long as the app lives.
@@ -319,9 +317,7 @@ pub fn WorkoutSets(
     let last_tap = StoredValue::new(0.);
     let go_on = move |_| {
         // The second of two quick taps would mark the next set too, or even finish.
-        let tapped = js_sys::Date::now();
-        let last = last_tap.try_update_value(|last| std::mem::replace(last, tapped));
-        if last.is_some_and(|last| (tapped - last).abs() < SAME_TAP_MS) {
+        if is_same_tap(last_tap) {
             return;
         }
         let Some(shown) = shown.get_untracked() else {

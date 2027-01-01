@@ -16,6 +16,7 @@ const tapNotification = (mavie) =>
 /** Opens the app on a phone that `pushService` can reach. */
 async function openSubscribed(mavie, pushService) {
   await mavie.context.exposeFunction("subscription", () => pushService.subscribe());
+  await mavie.context.exposeFunction("letGo", () => (pushService.hasLetGo = true));
   await mavie.context.addInitScript(() => {
     let current = null;
     PushManager.prototype.getSubscription = async () => current;
@@ -24,7 +25,10 @@ async function openSubscribed(mavie, pushService) {
         const given = await window.subscription();
         current = Object.create(PushSubscription.prototype);
         current.toJSON = () => given;
-        current.unsubscribe = async () => ((current = null), true);
+        current.unsubscribe = async () => {
+          current = null;
+          return window.letGo();
+        };
       }
       return current;
     };
@@ -346,11 +350,11 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   await mavie.setUp(`${FRIDAY} 09:00`, { remembers_since: "2026-12-18", fuel });
   await openSubscribed(mavie, pushService);
   for (const time of ["10:30", "18:45", "18:55"]) await mavie.setUp(`${FRIDAY} ${time}`);
-  const small = { title: "Vamos de pouquinho?", body: "Um episódio ou 10 minutos. Vale igual." };
   expect(pushService.texts.map(shownByPhone)).toMatchObject([
     { title: "Vamos de pouquinho?", body: "“Dormir bem”" },
-    small,
-    { title: "Um episódio e pronto?", body: "“Dormir bem”" },
+    { title: "Do tamanho que couber hoje.", body: "Pouquinho também conta." },
+    // One of more titles than the messages without their own have.
+    { title: "Que tal algo bem fácil?", body: "“Dormir bem”" },
   ]);
   await tapOnPhone(mavie, pushService.texts[0]);
   await mavie.says("Que bom te ver!");
@@ -361,8 +365,8 @@ test("a Comeback's push has the note of the home, and its nudges offer something
   await mavie.act({ delete_fuel: 2 });
   await mavie.setUp("2026-12-26 10:30");
   expect(shownByPhone(pushService.texts.at(-1))).toMatchObject({
-    title: "Que tal um episódio hoje?",
-    body: "Na esteira, andando e assistindo.",
+    title: "Oi! Vamos no seu ritmo?",
+    body: "Tem um jeitinho fácil te esperando.",
   });
 });
 
@@ -554,7 +558,7 @@ test.describe("a tapped push, whatever the open app does,", () => {
     expect(await other.evaluate(() => window.asked)).toBe(0);
   });
 
-  test("is taken while signed out, where the welcome stays", async ({ mavie, context }) => {
+  test("is taken while signed out, where the sign-in stays", async ({ mavie, context }) => {
     await context.route("**/api/**", (route) => route.fulfill({ status: 401 }));
     await mavie.open();
     await mavie.says("Oi, eu sou Mavie!");
@@ -638,4 +642,24 @@ test("a dead subscription is told above the editor, and one tap repairs it", asy
   await expect(banner).toBeHidden();
   await mavie.setUp("2026-12-26 10:30");
   expect(pushService.pushes).toMatchObject([QUESTION]);
+});
+
+test("no push comes once the account is deleted, and the phone lets go of it", async ({ mavie, pushService }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await openSubscribed(mavie, pushService);
+  const { page } = mavie;
+  await deliver(mavie, QUESTION);
+  expect(await shown(mavie)).toHaveLength(1);
+  const saved = page.waitForResponse("**/api/push/subscription");
+  await page.goto(`${mavie.url}/delete_account`);
+  await saved;
+  await mavie.tap("Apagar tudo");
+  // One is due in a moment, by the backend's own alarm.
+  await mavie.setUp(`${FRIDAY} 10:29:56`);
+  await page.getByRole("button", { name: "Apagar para sempre" }).tap();
+  await mavie.says("Pronto, apaguei tudo.");
+  expect(pushService.hasLetGo).toBe(true);
+  expect(await shown(mavie)).toEqual([]);
+  await new Promise((resolve) => setTimeout(resolve, 4500));
+  expect(pushService.pushes).toEqual([]);
 });

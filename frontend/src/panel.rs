@@ -216,7 +216,9 @@ impl Words {
             return;
         };
         let message = holder.first_element_child();
-        let say = message.and_then(|it| it.text_content()).unwrap_or_default();
+        // What is set in the welcome changes words without saying anything new.
+        let said = |it: Element| it.get_attribute("data-said").or_else(|| it.text_content());
+        let say = message.and_then(said).unwrap_or_default();
         let copy = holder.clone_node_with_deep(true).ok();
         let Some(copy) = copy.and_then(|it| it.dyn_into::<Element>().ok()) else {
             return;

@@ -4,6 +4,7 @@
 
 use crate::{
     app::Backend,
+    clock::now,
     components::{ActionPair, QuietAction},
     i18n::*,
     slots::clock_time,
@@ -29,6 +30,8 @@ pub struct Changes {
     is_typed: RwSignal<bool>,
     /// Whether the field for the day back from a Vacation holds an uncommitted or invalid date.
     is_day_open: RwSignal<bool>,
+    /// When the owner last tapped to go on in the welcome, whose steps each have their own button.
+    pub last_step: StoredValue<f64>,
 }
 
 impl Changes {
@@ -42,13 +45,21 @@ impl Changes {
             latest: StoredValue::new(None),
             is_typed: RwSignal::new(false),
             is_day_open: RwSignal::new(false),
+            last_step: StoredValue::new(0.),
         };
         Effect::new(move |_| {
             let is_waiting = changes.waiting.with(|waiting| !waiting.is_empty());
             if backend.busy.get() {
                 return;
             }
-            changes.sent.set(None);
+            let is_lost = |sent: &Action| {
+                let screen = backend.screen;
+                screen.with_untracked(|it| it.as_ref().is_none_or(|it| it.lacks(sent, &now())))
+            };
+            let was_sent = changes.sent.try_update(Option::take).flatten();
+            if was_sent.is_some_and(|sent| is_lost(&sent)) {
+                changes.stay();
+            }
             if is_waiting {
                 changes.save_next();
             }
@@ -76,6 +87,28 @@ impl Changes {
                 after,
             })),
         });
+    }
+
+    /// What the owner last wanted of a setting, also while that isn't saved yet. Otherwise a second
+    /// quick tap would want the same as the first. `of` reads it from a setting that is about it.
+    pub fn wanted<T: PartialEq + Send + Sync + 'static>(
+        self,
+        of: impl Fn(Setting) -> Option<T> + Send + Sync + 'static,
+        saved: impl Fn(&Settings) -> T + Send + Sync + 'static,
+    ) -> Memo<Option<T>> {
+        Memo::new(move |_| {
+            let of = |action: &Action| match action {
+                Action::Set(setting) => of(*setting),
+                _ => None,
+            };
+            let waiting = self
+                .waiting
+                .with(|waiting| waiting.iter().rev().find_map(of));
+            let sent = self.sent.with(|sent| of(sent.as_ref()?));
+            let screen = self.backend.screen;
+            let saved = screen.with(|screen| Some(saved(&screen.as_ref()?.settings)));
+            waiting.or(sent).or(saved)
+        })
     }
 
     /// A Routine as the owner wants it, with what isn't saved yet. `None` once it is gone.
@@ -119,19 +152,33 @@ impl Changes {
             self.waiting.set(Vec::new());
             return;
         };
-        let next = self.waiting.try_update(|waiting| waiting.remove(0));
-        let Some(next) = next else {
+        let take_next =
+            |waiting: &mut Vec<Action>| (!waiting.is_empty()).then(|| waiting.remove(0));
+        let Some(next) = self.waiting.try_update(take_next).flatten() else {
             return;
         };
         match next {
             Action::Set(setting) if let Some(conflict) = settings.conflict(setting) => {
                 self.conflict.set(Some((setting, conflict)));
+                self.stay();
             }
             next => {
                 self.sent.set(Some(next.clone()));
                 self.backend.act(next);
             }
         }
+    }
+
+    /// The welcome doesn't go on after an answer that couldn't be, or wasn't saved.
+    fn stay(self) {
+        let is_step = |it: &Action| matches!(it, Action::Welcome(_) | Action::EndWelcome);
+        self.waiting
+            .update(|waiting| waiting.retain(|it| !is_step(it)));
+    }
+
+    /// Whether Mavie waits for an answer about something that can't be.
+    pub fn has_conflict(self) -> bool {
+        self.conflict.with(Option::is_some)
     }
 
     fn settings_now(self) -> Option<Settings> {
@@ -150,7 +197,7 @@ impl Changes {
     pub fn is_unfinished(self) -> bool {
         let is_waiting = self.waiting.with(|waiting| !waiting.is_empty());
         // All of them, so that each is followed.
-        let has_conflict = self.conflict.with(Option::is_some);
+        let has_conflict = self.has_conflict();
         self.is_typed.get() | self.is_day_open.get() | is_waiting | has_conflict
     }
 

@@ -2,6 +2,7 @@
 
 use crate::{
     fuel_editor::focus,
+    pages::Pages,
     sheet::{Elsewhere, keep_focus},
 };
 use leptos::{
@@ -25,7 +26,7 @@ pub const MENU: &str = "menu-glass pointer-events-auto w-67.5 max-w-full shrink-
 pub fn Confirmation(
     open: RwSignal<bool>,
     source: NodeRef<html::Button>,
-    title: &'static str,
+    #[prop(into)] title: String,
     go_on_label: &'static str,
     #[prop(into)] on_go_on: Callback<()>,
     children: ChildrenFn,
@@ -55,12 +56,13 @@ pub fn Confirmation(
         on_go_on.run(());
     });
     let children = StoredValue::new(children);
+    let title = StoredValue::new(title);
     let confirmation = move || {
         let source = source.get().filter(|_| open.get())?;
         let answers = children.with_value(|children| children());
         let place = source.get_bounding_client_rect();
         Some(view! {
-            <Opened place title go_on_label on_go_on=go_on>
+            <Opened place title=title.get_value() go_on_label on_go_on=go_on>
                 {answers}
             </Opened>
         })
@@ -73,7 +75,7 @@ pub fn Confirmation(
 #[component]
 fn Opened(
     place: DomRect,
-    title: &'static str,
+    title: String,
     go_on_label: &'static str,
     on_go_on: Callback<()>,
     children: Children,
@@ -104,7 +106,7 @@ fn Opened(
                     class=MENU
                     style:transform-origin=format!("{}px 0", place.width() / 2.)
                 >
-                    <p id=TITLE_ID class="px-3.5 pt-2 pb-1.5 text-small text-pretty">
+                    <p id=TITLE_ID class="px-3.5 pt-2 pb-1.5 text-small text-pretty wrap-anywhere">
                         {title}
                     </p>
                     {children()}
@@ -139,5 +141,46 @@ pub fn ConfirmationButton(
         <button class=format!("{ANSWER} {color}") on:click=on_tap>
             {label}
         </button>
+    }
+}
+
+/// A [`Confirmation`] about deleting something in a page, with one answer that does. It goes with
+/// the page.
+#[component]
+pub fn DeleteConfirmation(
+    asks: RwSignal<bool>,
+    source: NodeRef<html::Button>,
+    #[prop(into)] title: String,
+    /// Says that nothing changes.
+    keep_label: &'static str,
+    delete_label: &'static str,
+    /// While something else is on its way, the question stays, or the tap would get lost.
+    #[prop(optional, into)]
+    busy: Signal<bool>,
+    #[prop(into)] on_delete: Callback<()>,
+) -> impl IntoView {
+    let pages = expect_context::<Pages>();
+    let page = untrack(|| pages.current());
+    Effect::new(move |_| {
+        if pages.current() != page {
+            asks.set(false);
+        }
+    });
+    let keep = move |()| {
+        asks.set(false);
+        if let Some(source) = source.get_untracked() {
+            focus(&source);
+        }
+    };
+    let delete = move |_| {
+        if !busy.get_untracked() {
+            asks.set(false);
+            on_delete.run(());
+        }
+    };
+    view! {
+        <Confirmation open=asks source title go_on_label=keep_label on_go_on=keep>
+            <ConfirmationButton label=delete_label is_destructive=true on_tap=delete />
+        </Confirmation>
     }
 }

@@ -10,20 +10,26 @@ pub enum Problem {
     NoScreen(ApiError),
     /// The screen shows that the last action was not saved.
     NotSaved,
+    /// The account is still there.
+    NotDeleted,
     /// There is no signal to finish the Workout with, so it goes on.
     CannotFinish,
     /// The last action no longer makes sense, and trying again won't help.
     TooLate,
+    /// The Host invited their own address.
+    InvitedThemselves,
     /// Another device changed the same thing, so the last action changed nothing.
     Overtaken,
 }
 
 impl Problem {
     /// What happened, and what comes next. Nothing about being signed out, because the
-    /// welcome takes the place of everything else then.
+    /// sign-in takes the place of everything else then.
     pub fn words(self, i18n: I18nContext<Locale>) -> Option<(&'static str, &'static str)> {
         let words = match self {
-            Self::NoScreen(ApiError::SignedOut) => return None,
+            Self::NoScreen(ApiError::SignedOut | ApiError::Gone | ApiError::AnotherOwner) => {
+                return None;
+            }
             Self::NoScreen(ApiError::Offline) => (
                 t_string!(i18n, offline.title),
                 t_string!(i18n, offline.lead),
@@ -36,6 +42,10 @@ impl Problem {
                 t_string!(i18n, save_failed.title),
                 t_string!(i18n, save_failed.lead),
             ),
+            Self::NotDeleted => (
+                t_string!(i18n, account.not_deleted.title),
+                t_string!(i18n, account.not_deleted.lead),
+            ),
             Self::CannotFinish => (
                 t_string!(i18n, workout.cannot_finish.title),
                 t_string!(i18n, workout.cannot_finish.lead),
@@ -43,6 +53,10 @@ impl Problem {
             Self::TooLate => (
                 t_string!(i18n, fuel.too_late.title),
                 t_string!(i18n, fuel.too_late.lead),
+            ),
+            Self::InvitedThemselves => (
+                t_string!(i18n, invitations.own.title),
+                t_string!(i18n, invitations.own.lead),
             ),
             Self::Overtaken => (
                 t_string!(i18n, routine.overtaken.title),

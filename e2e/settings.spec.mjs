@@ -240,3 +240,14 @@ test("the settings fit the smallest iPhone with normal and large text", async ({
     await fieldsFit();
   }
 });
+
+test("what is measured is switched off for good", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`);
+  const page = await mavie.open("/settings");
+  await expect(mavie.switch("Anotar o uso")).toBeChecked();
+  await mavie.switch("Anotar o uso").tap();
+  await expect(mavie.switch("Anotar o uso")).not.toBeChecked();
+  expect((await mavie.settings()).measures_use).toBe(false);
+  await page.reload();
+  await expect(mavie.switch("Anotar o uso")).not.toBeChecked();
+});

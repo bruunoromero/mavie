@@ -124,6 +124,8 @@ pub struct Settings {
     /// Whether every Nudge for Movement that can carry one of the owner's notes does, and not only
     /// every second.
     pub note_in_every_nudge: bool,
+    /// Whether the Host learns that something happened ([`UsageEvent`](crate::UsageEvent)).
+    pub measures_use: bool,
 }
 
 impl Default for Settings {
@@ -139,6 +141,7 @@ impl Default for Settings {
             meals_at: time(22, 0, 0, 0),
             silence: Silence::default(),
             note_in_every_nudge: false,
+            measures_use: true,
         }
     }
 }
@@ -174,6 +177,8 @@ pub enum Setting {
     SilentUntil(Time),
     /// See [`Settings::note_in_every_nudge`].
     NoteInEveryNudge(bool),
+    /// See [`Settings::measures_use`].
+    MeasuresUse(bool),
 }
 
 impl Setting {
@@ -195,7 +200,8 @@ impl Setting {
             | Self::MovementTarget(_)
             | Self::WaterTarget(_)
             | Self::BottleMl(_)
-            | Self::NoteInEveryNudge(_) => None,
+            | Self::NoteInEveryNudge(_)
+            | Self::MeasuresUse(_) => None,
         }
     }
 
@@ -323,6 +329,7 @@ impl Settings {
             Setting::SilentFrom(at) => new.silence.from = minute(at),
             Setting::SilentUntil(at) => new.silence.until = minute(at),
             Setting::NoteInEveryNudge(in_every) => new.note_in_every_nudge = in_every,
+            Setting::MeasuresUse(measures) => new.measures_use = measures,
         }
         new
     }
@@ -409,7 +416,9 @@ fn nearest(wanted: Setting) -> Box<dyn Iterator<Item = Setting>> {
         Setting::MovementTarget(it) => numbers(MOVEMENT_TARGETS, it, Setting::MovementTarget),
         Setting::WaterTarget(it) => numbers(WATER_TARGETS, it, Setting::WaterTarget),
         Setting::BottleMl(it) => numbers(BOTTLE_SIZES, it, Setting::BottleMl),
-        Setting::Weekday { .. } | Setting::NoteInEveryNudge(_) => Box::new(std::iter::empty()),
+        Setting::Weekday { .. } | Setting::NoteInEveryNudge(_) | Setting::MeasuresUse(_) => {
+            Box::new(std::iter::empty())
+        }
     }
 }
 

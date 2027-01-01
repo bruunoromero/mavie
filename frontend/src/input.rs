@@ -17,6 +17,9 @@ use std::{cell::Cell, rc::Rc};
 const DOUBLE_TAP_MS: f64 = 350.;
 /// Max drift during a single tap before it counts as a scroll or drag, in pixels.
 const TAP_DRIFT_PX: f64 = 10.;
+/// Two taps on a button that goes on to the next thing are one if they are this close.
+const SAME_TAP_MS: f64 = 400.;
+
 /// Max distance between two taps for them to count as a double tap, in pixels.
 const DOUBLE_TAP_PX: f64 = 44.;
 
@@ -245,6 +248,14 @@ fn set_keyboard(on: bool) {
             _ = root.remove_attribute("data-keyboard");
         }
     }
+}
+
+/// Whether this tap is the second of two quick ones. It would do something to what only came with
+/// the first. `last` must outlive what a tap builds anew.
+pub fn is_same_tap(last: StoredValue<f64>) -> bool {
+    let tapped = js_sys::Date::now();
+    let last = last.try_update_value(|last| std::mem::replace(last, tapped));
+    last.is_some_and(|last| (tapped - last).abs() < SAME_TAP_MS)
 }
 
 fn is_inside(event: &Event, selector: &str) -> bool {
