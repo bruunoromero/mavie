@@ -92,6 +92,8 @@ test("a deletion that fails is said, and one whose answer got lost is found out"
   await page.unroute("**/api/account");
   await page.route("**/api/account", async (route) => {
     await route.fetch();
+    // The browser never got that answer, and so is still signed in.
+    await mavie.context.addCookies(mavie.cookies);
     await mavie.context.unroute("**/api/screen");
     await mavie.context.route("**/api/screen", (screen) => screen.abort());
     await route.abort();
@@ -106,6 +108,31 @@ test("a deletion that fails is said, and one whose answer got lost is found out"
   await page.goto(mavie.url);
   await mavie.says(DELETED);
   expect(await kept(page)).toEqual([]);
+});
+
+test("a deletion that never arrived isn't said to be done once the session is over", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 15:00`, { fuel: notes(1) });
+  const page = await mavie.open("/settings");
+  await page.evaluate(() => localStorage.setItem("fuel_draft_7", "mine"));
+  await expect(mavie.button("Apagar minha conta")).toBeVisible();
+  await page.route("**/api/**", (route) => route.abort());
+  await confirm(mavie);
+  await expect(mavie.main).toContainText("Você está sem internet.");
+  await page.unroute("**/api/**");
+  await mavie.context.clearCookies({ name: "__Host-mavie-session" });
+  await page.goto(mavie.url);
+  await mavie.says("Oi, eu sou Mavie!");
+  expect(await kept(page)).toContain("fuel_draft_7");
+
+  // Back again, they hear that it didn't work, and nothing goes unless they ask once more.
+  await mavie.context.addCookies(mavie.cookies);
+  await page.reload();
+  await expect(mavie.main).toContainText("Não consegui apagar a sua conta.");
+  expect((await mavie.state()).fuel).toHaveLength(1);
+  expect(await kept(page)).toContain("fuel_draft_7");
+  await page.reload();
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await expect(mavie.main).not.toContainText("Não consegui apagar a sua conta.");
 });
 
 test("a deletion that stops halfway is brought to its end", async ({ mavie }) => {

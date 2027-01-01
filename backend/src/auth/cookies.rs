@@ -16,6 +16,9 @@ const ATTEMPT: &str = "__Host-mavie-login";
 
 /// Counted from the last use. Browsers don't keep a cookie much longer than this.
 const SESSION_SECONDS: u64 = 365 * 24 * 60 * 60;
+/// A late answer to one owner can come after the next has signed in, and a new session in it would
+/// bring the first one back. So hardly any answer has one.
+const RENEWED_AFTER_SECONDS: u64 = 24 * 60 * 60;
 const ATTEMPT_SECONDS: u64 = 10 * 60;
 
 /// `refused_address` in frontend/src/no_screen.rs reads it; keep both ends the same.
@@ -33,10 +36,20 @@ pub fn clear_session() -> String {
     set(SESSION, "", 0)
 }
 
-/// The name of the owner's object, if the session is valid. Whether that owner is still there is
-/// up to the object.
-pub fn session_object(signer: &Signer, req: &Request) -> Result<Option<String>> {
-    signed(signer, req, SESSION, Purpose::Session)
+pub struct Session {
+    /// The name of the owner's object.
+    pub object: String,
+    /// Whether it is to be renewed.
+    pub is_due: bool,
+}
+
+/// `None` unless it is valid. Whether that owner is still there is up to the object.
+pub fn session(signer: &Signer, req: &Request) -> Result<Option<Session>> {
+    let session = signed(signer, req, SESSION, Purpose::Session)?;
+    Ok(session.map(|(object, expiry)| Session {
+        object,
+        is_due: expiry < now() + SESSION_SECONDS - RENEWED_AFTER_SECONDS,
+    }))
 }
 
 /// `seed` is the random value the login's other secrets are derived from.
@@ -48,15 +61,23 @@ pub fn new_attempt(signer: &Signer, seed: &str) -> String {
 
 /// The seed of the login this browser began, if it is still valid.
 pub fn attempt_seed(signer: &Signer, req: &Request) -> Result<Option<String>> {
-    signed(signer, req, ATTEMPT, Purpose::LoginAttempt)
+    Ok(signed(signer, req, ATTEMPT, Purpose::LoginAttempt)?.map(|(seed, _)| seed))
 }
 
-/// What a cookie of the form `value.expiry.signature` holds, if it is signed and not over.
-fn signed(signer: &Signer, req: &Request, name: &str, purpose: Purpose) -> Result<Option<String>> {
+/// The value and the expiry of a cookie of the form `value.expiry.signature`, if it is signed and
+/// not over.
+fn signed(
+    signer: &Signer,
+    req: &Request,
+    name: &str,
+    purpose: Purpose,
+) -> Result<Option<(String, u64)>> {
     Ok(get(req, name)?.and_then(|cookie| {
         let (message, signature) = cookie.rsplit_once('.')?;
         let (value, expiry) = message.split_once('.')?;
-        (signer.verify(purpose, message, signature) && is_future(expiry)).then(|| value.to_owned())
+        let is_signed = signer.verify(purpose, message, signature);
+        let expiry = expiry.parse().ok().filter(|it| is_signed && *it > now())?;
+        Some((value.to_owned(), expiry))
     }))
 }
 
@@ -69,10 +90,6 @@ pub fn refused(address: &str) -> String {
 
 pub fn clear_attempt() -> String {
     set(ATTEMPT, "", 0)
-}
-
-fn is_future(expiry: &str) -> bool {
-    expiry.parse::<u64>().is_ok_and(|expiry| expiry > now())
 }
 
 fn set(name: &str, value: &str, max_age: u64) -> String {

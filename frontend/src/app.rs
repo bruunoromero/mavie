@@ -42,7 +42,7 @@ use std::time::Duration;
 const LOOK_EVERY: Duration = Duration::from_secs(5);
 
 /// Kept on this device while nobody knows whether the account was deleted, also if the app is
-/// closed meanwhile.
+/// closed meanwhile. It only ever changes what Mavie says: nothing is deleted because of it.
 const DELETING: &str = "deleting_account";
 
 /// Where the app starts anew once an owner is gone, for `SignIn` in no_screen.rs to read: they
@@ -533,10 +533,6 @@ impl Backend {
                 self.leave_phone(DELETED).await;
                 return;
             }
-            if answer == Err(ApiError::SignedOut) {
-                // It never got that far, so nothing is deleted.
-                storage::remove(DELETING);
-            }
             self.drop_screen();
             self.problem.set(None);
             self.busy.set(false);
@@ -550,21 +546,20 @@ impl Backend {
         self,
         answer: Result<Screen, ApiError>,
     ) -> Option<Result<Screen, ApiError>> {
-        let is_deleting = storage::read(DELETING).is_some();
         match answer {
             Err(ApiError::AnotherOwner) => {
-                self.leave_phone(&location().pathname().unwrap_or_default())
-                    .await;
+                self.leave_phone("/").await;
                 None
             }
             // It left already, or a session that can't be ended would lead here again and again.
             Err(ApiError::Gone) if has_left() => Some(Err(ApiError::SignedOut)),
-            Err(error @ (ApiError::Gone | ApiError::SignedOut))
-                if is_deleting || error == ApiError::Gone =>
-            {
-                // Only the first half of it may have worked. This does the rest, and signs out.
+            // Only this proves that all is erased. A session that is over says nothing about it.
+            Err(ApiError::Gone) => {
+                // Only the first half of a deletion may have worked. This does the rest, and signs
+                // out, unless another window did so already.
                 match delete_account().await {
-                    Ok(()) | Err(ApiError::SignedOut) => {
+                    Ok(()) | Err(ApiError::SignedOut | ApiError::AnotherOwner) => {
+                        let is_deleting = storage::read(DELETING).is_some();
                         let address = if is_deleting { DELETED } else { ENDED };
                         self.leave_phone(address).await;
                         None
@@ -585,10 +580,9 @@ impl Backend {
     async fn leave_phone(self, address: &str) {
         self.drop_screen();
         self.problem.set(None);
-        storage::clear();
-        forget_phone().await;
-        // Again, because what the app holds may have been kept once more as the screen went.
-        storage::clear();
+        if storage::leave() {
+            forget_phone().await;
+        }
         // Whatever the app still holds goes too.
         _ = window().location().replace(address);
     }

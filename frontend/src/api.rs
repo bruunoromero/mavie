@@ -6,6 +6,7 @@ use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Promise;
 use leptos::prelude::window;
 use mavie_rules::{Action, HostAction, Invitation, Screen};
+use std::future::pending;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{AbortSignal, PushSubscription};
 
@@ -16,9 +17,8 @@ pub const LOGIN_URL: &str = "/api/auth/login";
 /// On a bad connection a request can hang for a minute; the owner shouldn't wait that long.
 const TIMEOUT_MS: u32 = 15_000;
 
-/// Tells the backend whose data this phone keeps, and is kept under that name here too. Only that
-/// owner gets anything through. `protect` in backend/src/auth/mod.rs has the other end; keep both
-/// the same.
+/// Tells the backend whose page this is, for which storage.rs has the value. Only that owner gets
+/// anything through. `protect` in backend/src/auth/mod.rs has the other end; keep both the same.
 const OWNER_MARK: &str = "Owner-Mark";
 
 /// How long to wait before the second try of [`send`]. The browser needs a few milliseconds.
@@ -73,7 +73,7 @@ pub async fn send_action(action: &Action) -> Result<Screen, ApiError> {
         // The screen that follows tells whether the others were saved, and they can be taken again.
         // What was typed here is gone with its field, often because a push was tapped.
         Action::Set(_) => send(request).await?,
-        _ => request()?.send().await?,
+        _ => send_once(request()?).await?,
     };
     read(response).await
 }
@@ -127,16 +127,25 @@ async fn read_invitations(response: Response) -> Result<Option<Vec<Invitation>>,
 async fn send(
     request: impl Fn() -> Result<Request, gloo_net::Error>,
 ) -> Result<Response, gloo_net::Error> {
-    match request()?.send().await {
+    match send_once(request()?).await {
         // Unlike one that took too long.
         Err(gloo_net::Error::JsError(error))
             if error.name == "TypeError" && window().navigator().on_line() =>
         {
             pause().await;
-            request()?.send().await
+            send_once(request()?).await
         }
         answer => answer,
     }
+}
+
+/// Nothing goes out any more once the app leaves the phone, and no answer comes either: the page is
+/// about to go.
+async fn send_once(request: Request) -> Result<Response, gloo_net::Error> {
+    if storage::is_leaving() {
+        pending::<()>().await;
+    }
+    request.send().await
 }
 
 async fn pause() {
@@ -152,12 +161,10 @@ async fn read(response: Response) -> Result<Screen, ApiError> {
 
 fn accept(response: Response) -> Result<Response, ApiError> {
     match response.status() {
-        200 => {
-            if let Some(mark) = response.headers().get(OWNER_MARK) {
-                storage::write(OWNER_MARK, &mark);
-            }
-            Ok(response)
-        }
+        200 => match response.headers().get(OWNER_MARK) {
+            Some(mark) if !storage::is_for_owner(&mark) => Err(ApiError::AnotherOwner),
+            _ => Ok(response),
+        },
         401 => Err(ApiError::SignedOut),
         409 => Err(ApiError::AnotherOwner),
         410 => Err(ApiError::Gone),
@@ -166,7 +173,7 @@ fn accept(response: Response) -> Result<Response, ApiError> {
 }
 
 /// Limits the wait, and tells the backend where the phone is, so that days follow it, and whose
-/// data it keeps.
+/// page this is.
 fn prepare(request: RequestBuilder) -> RequestBuilder {
     let options = js_sys::Intl::DateTimeFormat::default().resolved_options();
     let time_zone = js_sys::Reflect::get(&options, &"timeZone".into())
@@ -176,7 +183,7 @@ fn prepare(request: RequestBuilder) -> RequestBuilder {
     let request = request
         .abort_signal(Some(&AbortSignal::timeout_with_u32(TIMEOUT_MS)))
         .header("Time-Zone", &time_zone);
-    match storage::read(OWNER_MARK) {
+    match storage::owner_mark() {
         Some(mark) => request.header(OWNER_MARK, &mark),
         None => request,
     }

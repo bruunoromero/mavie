@@ -6,7 +6,6 @@ use sha2::Sha256;
 #[derive(Clone, Copy)]
 pub enum Purpose {
     Session,
-    OwnerMark,
     LoginAttempt,
     State,
     Nonce,
@@ -17,7 +16,6 @@ impl Purpose {
     fn label(self) -> &'static str {
         match self {
             Self::Session => "mavie/session/v2",
-            Self::OwnerMark => "mavie/owner-mark/v1",
             Self::LoginAttempt => "mavie/login-attempt/v1",
             Self::State => "mavie/state/v1",
             Self::Nonce => "mavie/nonce/v1",

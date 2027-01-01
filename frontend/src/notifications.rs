@@ -4,7 +4,7 @@ use crate::{
     api::{ApiError, fetch_push_key, save_subscription},
     device::is_installed,
     service_worker::is_offered,
-    storage::storage,
+    storage::{read, write},
 };
 use js_sys::{Promise, Reflect};
 use leptos::{
@@ -167,13 +167,11 @@ pub fn had_pushes() -> bool {
 }
 
 fn is_noted(key: &str) -> bool {
-    storage().is_some_and(|storage| matches!(storage.get_item(key), Ok(Some(_))))
+    read(key).is_some()
 }
 
 fn note(key: &str) {
-    if let Some(storage) = storage() {
-        _ = storage.set_item(key, "yes");
-    }
+    write(key, "yes");
 }
 
 /// Ends the subscription and takes away the pushes that the phone still shows, which may have notes

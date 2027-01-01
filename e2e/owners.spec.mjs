@@ -1,4 +1,5 @@
 // Who gets in, and that nobody ever reaches what another owner stored.
+import { createHash, createHmac } from "node:crypto";
 import { ERASED, FRIDAY, TEXT_SIZES, expect, notes, objectIn, test } from "./mavie.mjs";
 
 const SIGN_IN = "Oi, eu sou Mavie!";
@@ -89,6 +90,88 @@ test("what an owner left on the phone never reaches the next one", async ({ mavi
     await mavie.useSmallestPhone(size);
     await mavie.fits();
   }
+});
+
+/** Signs in, as an owner who is through the welcome. */
+const enter = async (mavie, query) => {
+  await mavie.signIn(query);
+  await mavie.setUp(`${FRIDAY} 15:00`);
+};
+const BIA = "as=bia@example.com&invited";
+
+test("a page that waits to leave the phone sends nothing of the owner before", async ({ mavie }) => {
+  // It never says what is subscribed.
+  await mavie.context.addInitScript(() => {
+    Object.defineProperty(ServiceWorkerContainer.prototype, "getRegistration", { value: () => new Promise(() => {}) });
+  });
+  await enter(mavie, `${ANA}&invited`);
+  const page = await mavie.open();
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await page.evaluate((day) => {
+    const workout = { id: 5, day, started: `${day}T17:00:00Z`, day_ends: "2026-12-26T07:00:00Z", exercises: [] };
+    localStorage.setItem("unsaved_workout_5", JSON.stringify(workout));
+  }, FRIDAY);
+  await enter(mavie, BIA);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("unsaved_workout_5"))).toBeNull();
+  const sent = [];
+  page.on("request", (it) => it.url().includes("/api/") && sent.push(it.url()));
+  // The app looks again all that time.
+  await page.clock.runFor(12_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(500); // real time
+  expect(sent).toEqual([]);
+  expect((await mavie.state()).workouts).toEqual([]);
+  await page.clock.runFor(5000);
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  expect((await mavie.state()).workouts).toEqual([]);
+});
+
+test("a window of the owner before gives the next one nothing, and takes nothing away", async ({ mavie }) => {
+  await enter(mavie, `${ANA}&invited`);
+  const old = await mavie.open("/fuel");
+  await mavie.tap("Escrever uma nota");
+  const field = mavie.main.getByRole("textbox");
+  await field.fill("Segredo da Ana");
+  await enter(mavie, BIA);
+  const page = await mavie.context.newPage();
+  await page.clock.install({ time: mavie.now });
+  await page.goto(mavie.url);
+  await expect(page.getByRole("button", { name: "Suas notas", exact: true })).toBeVisible();
+  const kept = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(await kept()).not.toContain("Segredo");
+  await page.evaluate(() => localStorage.setItem("fuel_draft_7", "mine"));
+
+  await field.fill("Segredo da Ana, e mais");
+  expect(await kept()).not.toContain("Segredo");
+  await mavie.tap("Salvar");
+  await expect(mavie.button("Suas notas")).toBeVisible();
+  await expect(old.getByText("Segredo")).toHaveCount(0);
+  expect((await mavie.state()).fuel).toEqual([]);
+  expect(await kept()).not.toContain("Segredo");
+  expect(await page.evaluate(() => localStorage.getItem("fuel_draft_7"))).toBe("mine");
+});
+
+test("what tells whose data a phone keeps outlives a changed session secret", async ({ mavie }) => {
+  const object = objectIn(mavie.cookies[0].value);
+  const { headers } = await fetch(`${mavie.server}/api/screen`, { headers: mavie.headers });
+  const hash = createHash("sha256").update(`mavie/owner-mark/v2\0${object}`).digest("base64url");
+  expect(headers.get("owner-mark")).toBe(hash);
+});
+
+test("a session is renewed once a day, so a late answer hardly ever brings back the one before", async ({ mavie }) => {
+  const [{ name, value }] = mavie.cookies;
+  const renewed = async (session) => {
+    const headers = { ...mavie.headers, Cookie: `${name}=${session}` };
+    const answer = await fetch(`${mavie.server}/api/screen`, { headers });
+    expect(answer.status).toBe(200);
+    return answer.headers.getSetCookie().length > 0;
+  };
+  expect(await renewed(value)).toBe(false);
+  // As it would be a day later, signed with the secret of backend/src/auth/local.rs.
+  const message = `${objectIn(value)}.${Number(value.split(".")[1]) - 25 * 60 * 60}`;
+  const signature = createHmac("sha256", "mavie-local-login").update(`mavie/session/v2\0${message}`).digest("base64url");
+  expect(await renewed(`${message}.${signature}`)).toBe(true);
 });
 
 test("an Invitation lets one account in, and from then on its ID counts", async ({ mavie }) => {
