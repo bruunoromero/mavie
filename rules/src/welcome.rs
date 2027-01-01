@@ -1,7 +1,7 @@
 //! What a new owner goes through before anything else: what Mavie keeps about them, a few
 //! questions about the settings, and pushes. Until it is over, nothing is sent, and no day counts.
 
-use crate::{Screen, State, absence::Absences};
+use crate::{Screen, Settings, State, absence::Absences};
 use jiff::{Zoned, civil::DateTime};
 use serde::{Deserialize, Serialize};
 
@@ -12,8 +12,9 @@ pub enum WelcomeStep {
     /// What is stored, and who can reach it.
     About,
     HomeDays,
-    SilentHours,
     Slots,
+    /// After the slots, because longer ones may only fit once those are later.
+    SilentHours,
     /// The bottle, and how many a day.
     Bottle,
     Pushes,
@@ -23,8 +24,8 @@ impl WelcomeStep {
     const ALL: [Self; 6] = [
         Self::About,
         Self::HomeDays,
-        Self::SilentHours,
         Self::Slots,
+        Self::SilentHours,
         Self::Bottle,
         Self::Pushes,
     ];
@@ -90,6 +91,7 @@ impl State {
     pub fn of_new_owner() -> Self {
         Self {
             welcome: Welcome::At(WelcomeStep::About),
+            settings: Settings::of_new_owner(),
             ..Self::default()
         }
     }

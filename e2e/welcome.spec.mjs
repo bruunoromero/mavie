@@ -68,25 +68,23 @@ test("each question is accepted with one tap, and a change on the way is saved f
   await expect(mavie.button("Sábado")).toHaveAttribute("aria-pressed", "false");
   await mavie.tap(USE);
 
-  await mavie.says(SILENCE);
+  await mavie.says(SLOTS);
   await looks();
-  await field("Termina").fill("09:00");
+  await field("Antes do trabalho").fill("10:00");
   // The field still has the focus, which an iPhone leaves there.
   await mavie.tap(USE);
-  await mavie.says(SLOTS);
-  expect((await mavie.settings()).silence.until).toBe("09:00:00");
+  await mavie.says(SILENCE);
+  expect((await mavie.settings()).slot_times.before_work).toBe("10:00:00");
 
   await looks();
   await page.reload();
-  await mavie.says(SLOTS);
-  await mavie.tap("Voltar");
   await mavie.says(SILENCE);
-  await expect(field("Termina")).toHaveValue("09:00");
-  await mavie.tap(USE);
+  await mavie.tap("Voltar");
   await mavie.says(SLOTS);
+  await expect(field("Antes do trabalho")).toHaveValue("10:00");
 
   // One that can't be holds the welcome up.
-  await field("Almoço").fill("18:30");
+  await field("Almoço").fill("17:30");
   await mavie.tap(USE);
   await expect(mavie.objection).toContainText("pelo menos uma hora");
   await expect(mavie.button(USE)).toBeDisabled();
@@ -96,12 +94,16 @@ test("each question is accepted with one tap, and a change on the way is saved f
   await mavie.says(SLOTS);
   await mavie.tap(USE);
 
+  await mavie.says(SILENCE);
+  await field("Termina").fill("09:00");
+  await mavie.tap(USE);
+
   await mavie.says(BOTTLE);
   await looks();
-  await field("Tamanho da garrafa").fill("500");
+  await field("Tamanho da garrafa").fill("750");
   await mavie.tap(USE);
   await mavie.says(AGREED);
-  expect((await mavie.settings()).bottle_ml).toBe(500);
+  expect((await mavie.settings()).bottle_ml).toBe(750);
 
   // Pushes come last, and the welcome ends without them.
   await expect(page.getByText(INVITATION)).toBeVisible();
@@ -138,9 +140,9 @@ test("the request for pushes is within reach on the home with large text", async
 
 test("the second of two quick taps accepts no question that nobody saw", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 12:00`);
-  await mavie.act({ welcome: "slots" });
+  await mavie.act({ welcome: "silent_hours" });
   const page = await mavie.open();
-  await mavie.says(SLOTS);
+  await mavie.says(SILENCE);
   // Right when the next question has come, which can be sooner than a second tap.
   await page.evaluate(async (use) => {
     const tap = () => [...document.querySelectorAll("main button")].find((it) => it.textContent.trim() === use).click();
@@ -163,7 +165,7 @@ test("an answer that isn't saved is asked again", async ({ mavie }) => {
   const page = await mavie.open();
   await mavie.says(BOTTLE);
   await page.route("**/api/actions", (route) => route.abort());
-  await mavie.main.getByLabel("Tamanho da garrafa", { exact: true }).fill("500");
+  await mavie.main.getByLabel("Tamanho da garrafa", { exact: true }).fill("750");
   await mavie.tap(USE);
   await mavie.says("Não consegui salvar.");
   await expect(mavie.button(USE)).toBeVisible();

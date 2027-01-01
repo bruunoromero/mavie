@@ -21,7 +21,7 @@ fn it_asks_one_thing_after_the_other_and_can_go_back() {
         mavie.owner("2026-12-24 23:30", on);
     }
     use WelcomeStep::{About, Bottle, HomeDays, Pushes, SilentHours, Slots};
-    let all = [About, HomeDays, SilentHours, Slots, Bottle, Pushes];
+    let all = [About, HomeDays, Slots, SilentHours, Bottle, Pushes];
     assert_eq!(asked, all);
     assert_eq!(mavie.situation("2026-12-24 23:30"), Situation::Night);
 
@@ -36,7 +36,7 @@ fn it_asks_one_thing_after_the_other_and_can_go_back() {
 #[test]
 fn a_reload_goes_on_at_the_same_question_with_all_that_was_said() {
     let mut mavie = new_owner();
-    let until = Setting::SilentUntil(clock("09:00"));
+    let until = Setting::SilentUntil(clock("06:30"));
     mavie.owner(
         "2026-12-25 12:00",
         Action::Welcome(WelcomeStep::SilentHours),
@@ -45,15 +45,32 @@ fn a_reload_goes_on_at_the_same_question_with_all_that_was_said() {
     mavie.event("2026-12-27 12:00", OPENED);
     let screen = mavie.screen("2026-12-27 12:00");
     assert_eq!(screen.welcome, Some(WelcomeStep::SilentHours));
-    assert_eq!(screen.settings.silence.until, clock("09:00"));
+    assert_eq!(screen.settings.silence.until, clock("06:30"));
+}
+
+#[test]
+fn what_it_suggests_goes_together() {
+    let settings = new_owner().screen("2026-12-25 12:00").settings;
+    // Anything that clashes would show whatever is set.
+    assert_eq!(settings.conflict(Setting::MeasuresUse(false)), None);
+}
+
+#[test]
+fn whoever_sleeps_longer_can_say_so_in_the_order_it_asks() {
+    let mut mavie = new_owner();
+    let at = "2026-12-25 12:00";
+    mavie.owner(at, move_slot(MovementSlot::BeforeWork, "10:00"));
+    mavie.owner(at, Action::Set(Setting::SilentUntil(clock("09:00"))));
+    let settings = mavie.screen(at).settings;
+    assert_eq!(settings.silence.until, clock("09:00"));
 }
 
 #[test]
 fn a_setting_that_conflicts_is_refused_there_too() {
     let mut mavie = new_owner();
-    mavie.owner("2026-12-25 12:00", move_slot(MovementSlot::Lunch, "18:30"));
+    mavie.owner("2026-12-25 12:00", move_slot(MovementSlot::Lunch, "17:30"));
     let settings = mavie.screen("2026-12-25 12:00").settings;
-    assert_eq!(settings.slot_times.of(MovementSlot::Lunch), clock("13:00"));
+    assert_eq!(settings.slot_times.of(MovementSlot::Lunch), clock("12:00"));
 }
 
 #[test]
@@ -140,15 +157,16 @@ fn an_owner_who_took_weeks_is_like_one_who_just_arrived() {
         "2027-01-01 08:00",
         "2027-01-01 10:30",
         "2027-01-01 14:00",
-        "2027-01-01 18:00",
+        "2027-01-01 17:00",
     ] {
         let mut slow = new_owner();
         for day in ["2026-11-02", "2026-11-03", "2026-11-20", "2026-12-10"] {
             slow.event(&format!("{day} 12:00"), OPENED);
         }
-        let mut new = Mavie::new();
+        let mut new = new_owner();
         let after_weeks = sent_after(&mut slow, end, Event::Owner(Action::EndWelcome));
-        assert_eq!(after_weeks, sent_after(&mut new, end, OPENED), "{end}");
+        let at_once = sent_after(&mut new, end, Event::Owner(Action::EndWelcome));
+        assert_eq!(after_weeks, at_once, "{end}");
         assert!(!after_weeks.iter().any(|(at, _)| at.as_str() < end));
         // Neither a Lapse nor an Absence begins sooner.
         let is_early = |(at, message): &(String, Message)| {
@@ -178,14 +196,14 @@ fn the_target_review_leaves_out_the_weeks_before() {
 fn a_slot_that_is_past_when_it_ends_brings_no_push() {
     let ended = |at: &str| {
         let mut mavie = new_owner();
-        mavie.owner("2026-12-25 18:00", Action::Welcome(WelcomeStep::Pushes));
+        mavie.owner("2026-12-25 17:00", Action::Welcome(WelcomeStep::Pushes));
         let outcome = mavie.owner(at, Action::EndWelcome);
         mavie.nudges_of("2026-12-25", outcome)
     };
-    assert_eq!(ended("2026-12-25 19:00"), []);
-    assert_eq!(ended("2026-12-25 19:20"), []);
+    assert_eq!(ended("2026-12-25 18:00"), []);
+    assert_eq!(ended("2026-12-25 18:20"), []);
     // It is still ahead.
-    assert!(!ended("2026-12-25 18:50").is_empty());
+    assert!(!ended("2026-12-25 17:50").is_empty());
 }
 
 #[test]

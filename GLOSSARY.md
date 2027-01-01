@@ -53,11 +53,11 @@ One named, ordered list of exercises in the **Workout Plan**, from which a **Wor
 _Avoid_: Template, workout (for the list), training day
 
 **Bottle**:
-The water that the owner's bottle holds, which they say with one tap that they drank. It is 890 ml, and two a day are the target, unless the owner changes either; more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
+The water that the owner's bottle holds, which they say with one tap that they drank. It is 500 ml, and four a day are the target, unless the owner changes either; more are welcome. It is no **Check-in** for **Movement**, so it opens no flower and ends no **Lapse**.
 _Avoid_: Glass, serving, intake
 
 **Behind**:
-Having had no **Bottle** by the first of the three times for Water, fewer than half the target by the second (rounded down, but at least one), or fewer than the target by the third. Unless the owner changes them, that is none by 13:00 or by 17:00, or fewer than two by 21:00. It only decides whether Mavie sends a **Nudge** for Water, and the owner never hears of it.
+Having had no **Bottle** by the first of the three times for Water, fewer than half the target by the second (rounded down, but at least one), or fewer than the target by the third. Unless the owner changes them, that is none by 13:00, fewer than two by 17:00, or fewer than four by 20:00. It only decides whether Mavie sends a **Nudge** for Water, and the owner never hears of it.
 _Avoid_: Late, missed, deficit
 
 **Celebration**:
@@ -121,7 +121,7 @@ The owner's one tap that now isn't the moment. Mavie calls again half an hour af
 _Avoid_: Meeting, snooze, delay, postponement
 
 **Meal Question**:
-What Mavie asks once a day, on every kind of day but those of a **Vacation**, at 22:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
+What Mavie asks once a day, on every kind of day but those of a **Vacation**, at 21:00 unless the owner changes it: whether the owner ate in a way that did them good. "Yes" and "kind of" both count, and "no" is thanked for. It is no **Check-in** for **Movement**, and never about what or how much they ate.
 _Avoid_: Meal log, diet, food tracking
 
 **Fuel**:
@@ -157,5 +157,5 @@ The one push a week in an **Absence**: Mavie is still there, with a **Fuel** not
 _Avoid_: Reminder, win-back, newsletter
 
 **Silent Hours**:
-The part of the night in which Mavie sends nothing, from 00:00 to 10:30 unless the owner changes it.
+The part of the night in which Mavie sends nothing, from 22:00 to 07:00 unless the owner changes it.
 _Avoid_: Quiet hours, do not disturb, bedtime
