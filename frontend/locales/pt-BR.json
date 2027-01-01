@@ -42,8 +42,8 @@
   },
   "welcome": {
     "about": "Que bom que você chegou!",
-    "about_lead": "Eu chamo, e a gente se mexe um pouquinho, bebe água e vai com calma.",
-    "about_stored": "O que você me conta fica guardado na internet. Por aqui, só você vê. Quem cuida deste app e faz os convites tecnicamente conseguiria chegar lá.",
+    "about_lead": "A gente se mexe um pouquinho, bebe água e vai com calma.",
+    "about_stored": "Aqui, só você vê o que me conta. Quem faz os convites tecnicamente também conseguiria.",
     "begin": "Vamos lá",
     "home_days": "Em que dias você costuma ficar em casa?",
     "home_days_lead": "É nesses dias que a gente se mexe.",
@@ -456,7 +456,7 @@
     "title": "Ajustes",
     "usage": "Uso do app",
     "measures_use": "Anotar o uso",
-    "usage_intro": "Para quem cuida do app ver se ele ajuda, eu anoto, sem o seu nome, quando você abre o app, se mexe e coisas assim. Nunca o que você escreve ou responde."
+    "usage_intro": "Para melhorar o app: quando você abre, se mexe e coisas assim. Nunca o seu nome, nem o que você escreve ou responde."
   },
   "account": {
     "delete": "Apagar minha conta",
