@@ -256,9 +256,15 @@ If you went through these questions before, for example because you are adding M
 
 Use Mavie yourself for a few days first. Once, before the first Invitation, publish the app at Google. Until then, Google lets in only the test users from 2C:
 
-1. Open <https://console.cloud.google.com/auth/audience>.
-2. Under **Publishing status**, click **Publish app** and confirm. It should then say **In production**.
-3. If Google asks you to send the app in for a review, stop there and don't invite anybody yet. Mavie asks only who somebody is, which normally needs none.
+1. Open <https://console.cloud.google.com/auth/branding>. Check that **App name**, **User support email** and the developer's contact at the end are filled in. Leave the logo empty: with one, Google wants to review the app.
+2. Fill in these, with your own address from step 1B:
+   - **Application home page:** `https://mavie.something.workers.dev/sobre`
+   - **Privacy policy link:** `https://mavie.something.workers.dev/privacidade`
+   - **Terms of service link:** `https://mavie.something.workers.dev/termos`
+   - **Authorized domains:** `something.workers.dev`, without `https://` and without `mavie.`
+3. Click **Save**.
+4. Open <https://console.cloud.google.com/auth/audience>. Under **Publishing status**, click **Publish app** and confirm. It should then say **In production**. If the button is still grey, wait a few minutes and load the page again.
+5. If Google asks you to send the app in for a review, stop there and don't invite anybody yet. Mavie asks only who somebody is, which normally needs none.
 
 Anyone can choose their account at Google from then on. Only you and those you invite get into Mavie.
 

@@ -8,11 +8,17 @@ const frontend = join(import.meta.dirname, "../frontend");
 const dist = join(frontend, "dist");
 const worker = "service-worker.js";
 
+// Pages beside the app, always from the network: Cloudflare serves them without their ending.
+const publicFiles = readdirSync(join(frontend, "public")).map((name) => `/${name}`);
+const publicPages = publicFiles
+  .filter((path) => path.endsWith(".html"))
+  .map((path) => path.slice(0, -".html".length));
+
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   // Trunk leaves a hidden lock file behind.
   .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
   .map((entry) => join(entry.parentPath, entry.name).slice(dist.length))
-  .filter((path) => path !== `/${worker}`)
+  .filter((path) => path !== `/${worker}` && !publicFiles.includes(path))
   .sort()
   .map((path) => {
     const hash = createHash("sha256").update(readFileSync(dist + path));
@@ -26,6 +32,7 @@ const messages = Object.entries(locale.push).map(([name, wordings]) => [name, wo
 writeFileSync(
   join(dist, worker),
   `const MESSAGES = ${JSON.stringify(Object.fromEntries(messages), null, 2)};\n\n` +
+    `const PUBLIC_PAGES = ${JSON.stringify(publicPages)};\n\n` +
     `const FILES = ${JSON.stringify(Object.fromEntries(files), null, 2)};\n\n` +
     readFileSync(join(frontend, worker), "utf8"),
 );
