@@ -49,7 +49,7 @@ fn a_plan_is_proposed_on_one_day_only_also_without_an_answer() {
         Some(WorkoutPlan),
         "until its day ends"
     );
-    // free days too, which are the calmest.
+    // Free days too, which are the calmest.
     for day in ["2026-12-26", "2026-12-28", "2027-01-04", "2027-06-07"] {
         let at = format!("{day} 09:00");
         assert_ne!(opened(&mut mavie, &at), Some(WorkoutPlan), "{day}");

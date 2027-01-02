@@ -499,6 +499,7 @@ fn putting_back(set: &Value, before: &Value) -> Option<Value> {
 /// What the owner set, in minutes from 04:00, when their day begins.
 #[derive(Clone)]
 struct Set {
+    is_comeback: bool,
     /// That of today, if it is a Movement Day.
     time: Option<i64>,
     first_nudge: i64,
@@ -528,6 +529,7 @@ impl Set {
         let all = |it: &Value, names: [&str; 3]| names.iter().map(|name| at(&it[name])).collect();
         let time = &screen["days"][0]["time"];
         Self {
+            is_comeback: screen["comeback"] == true,
             time: time.is_string().then(|| at(time)),
             first_nudge: set["first_nudge"].as_i64().unwrap(),
             water_target: set["water_target"].as_u64().unwrap(),
@@ -1501,7 +1503,7 @@ impl<'a> Life<'a> {
             let mut water = WATER.iter().zip(&set.water);
             let has_water = water.all(|(name, at)| has(name) || set.is_near_movement(*at));
             let has_movement = if set.time.is_some() {
-                nudges == 4 && comebacks <= 1
+                nudges == 4 && comebacks == usize::from(set.is_comeback)
             } else {
                 nudges + comebacks == 0
             };

@@ -139,6 +139,8 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
     nudges.sent.retain(|sent| sent.day >= day_before);
     nudges.sent.push(nudge);
     nudges.last_sent_at = Some(now.timestamp());
+    // It can be an earlier one than this, which would then follow at once.
+    nudges.planned = None;
     let push = Push {
         message,
         wording: wordings::FIRST,

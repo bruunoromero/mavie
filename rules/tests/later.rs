@@ -94,6 +94,18 @@ fn one_more_comes_if_none_was_left_each_time_the_owner_asks() {
 }
 
 #[test]
+fn a_late_alarm_after_an_early_later_brings_one_nudge() {
+    // The call would have come at 12:42, and the series has begun since.
+    let mut mavie = lunch_until("12:12");
+    mavie.owner(&on("12:12"), Later);
+    let late = mavie.event(&on("12:46"), AlarmFired);
+    assert_eq!(late.pushes.len(), 1);
+    let left = mavie.alarms_until(&on("13:30"), late.next_wake);
+    let left: Vec<_> = left.iter().map(|(at, _)| at.as_str()).collect();
+    assert_eq!(left, [on("12:55"), on("13:05"), on("13:15")]);
+}
+
+#[test]
 fn another_later_moves_what_is_left_again() {
     let mut mavie = lunch_later("12:46");
     mavie.event(&on("13:16"), AlarmFired);

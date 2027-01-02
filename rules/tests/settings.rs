@@ -20,7 +20,7 @@ use mavie_rules::{
     Weekday::{self, Friday, Monday},
 };
 
-// 2026-12-24 is a a free day by default. Then come three Movement Days.
+// 2026-12-24, a Thursday, is a free day by default. Then come three Movement Days.
 
 /// The time of Fridays, or of another day.
 fn friday(at: &str) -> Setting {
@@ -391,6 +391,42 @@ fn water_stays_in_order_and_an_hour_before_the_meal_question() {
         conflict_after(&last_one, MealsAt(clock("20:10"))),
         Some((MealsTooSoon, Some(MealsAt(clock("21:00")))))
     );
+}
+
+#[test]
+fn the_silent_hours_leave_out_no_time_that_today_kept() {
+    // Nothing else of the week is as late.
+    let mut mavie = Mavie::new();
+    let at = "2026-12-25 12:00";
+    for earlier in [Weekday::Saturday, Weekday::Sunday, Weekday::Tuesday] {
+        mavie.owner(at, Set(weekday(earlier, Some("15:00"))));
+    }
+    for setting in [
+        water(Afternoon, "14:00"),
+        water(Evening, "15:00"),
+        MealsAt(clock("17:00")),
+        friday("11:30"),
+    ] {
+        mavie.owner(at, Set(setting));
+    }
+    let screen = mavie.screen(at);
+    assert_eq!(screen.time(), Some(clock("19:00")));
+    let conflict = screen.conflict(SilentFrom(clock("18:00")), &mavie.now(at));
+    let conflict = conflict.map(|it| (it.clash, it.instead));
+    assert_eq!(conflict, Some((Silences, Some(SilentFrom(clock("19:05"))))));
+}
+
+#[test]
+fn a_time_for_today_blocks_no_setting_where_it_is_still_the_day_before() {
+    let mut mavie = Mavie::new();
+    mavie.travel_to("Pacific/Auckland");
+    // Too soon after the silent hours for any day but today.
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "10:35"));
+    mavie.travel_to("America/Los_Angeles");
+    let at = "2026-12-24 12:00";
+    let screen = mavie.screen(at);
+    assert_eq!(screen.coming_days()[0].time, Some(clock("10:35")));
+    assert_eq!(screen.conflict(FirstNudge(10), &mavie.now(at)), None);
 }
 
 #[test]

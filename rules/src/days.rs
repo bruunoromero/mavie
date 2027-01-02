@@ -162,12 +162,12 @@ pub(crate) struct Exceptions(BTreeMap<Date, Option<Time>>);
 #[serde(transparent)]
 pub(crate) struct WeeksBefore(BTreeMap<Date, Week>);
 
-/// The time that a day had when its weekday was switched off on that day. It gets that back with
-/// its weekday, also if it is over by then.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct SwitchedOff {
+/// The times that a day had by its weekday before the owner changed that on the same day, the last
+/// one at the end. It gets one back with its weekday, also if it is over by then.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct HadToday {
     day: Date,
-    had: Time,
+    times: Vec<Time>,
 }
 
 /// When the owner moves on `day`, or `None` if it is no Movement Day. Nothing else may say so.
@@ -230,18 +230,22 @@ pub(crate) fn set(state: &mut State, day: Date, to: DayChange, now: &Zoned) {
 /// Changes what the weekdays are from now on.
 pub(crate) fn change_week(state: &mut State, new: Week, now: &Zoned) {
     let today = day_of(now);
-    let switched_off = state.switched_off.filter(|it| it.day == today);
-    let had = usual(state, today).or(switched_off.map(|it| it.had));
+    let had = state.had_today.take().filter(|it| it.day == today);
+    let mut times = had.map(|it| it.times).unwrap_or_default();
+    if let Some(at) = usual(state, today) {
+        times.retain(|it| *it != at);
+        times.push(at);
+    }
+    let wanted = new.time(Weekday::of(today));
+    let had = wanted.filter(|at| times.contains(at));
+    let had = had.or(times.last().copied());
     changing_today(state, now, |state| {
         let was = std::mem::replace(&mut state.settings.week, new);
         if state.knows_week {
             keep_before(state, was, had, now);
         }
     });
-    let is_off = usual(state, today).is_none();
-    state.switched_off = had
-        .filter(|_| is_off)
-        .map(|had| SwitchedOff { day: today, had });
+    state.had_today = Some(HadToday { day: today, times });
 }
 
 /// The owner said that the week is as in the settings. No day before that was a Movement Day, so

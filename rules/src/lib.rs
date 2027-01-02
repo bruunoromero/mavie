@@ -58,7 +58,7 @@ use clock::{next_of, on_day, timestamp};
 use comeback::ComebackNotes;
 pub use counted::Undo;
 pub use days::{DayChange, PlannedDay, Week, Weekday};
-use days::{Exceptions, SwitchedOff, WeeksBefore};
+use days::{Exceptions, HadToday, WeeksBefore};
 pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
@@ -272,7 +272,7 @@ pub struct State {
     knows_week: bool,
     weeks_before: WeeksBefore,
     exceptions: Exceptions,
-    switched_off: Option<SwitchedOff>,
+    had_today: Option<HadToday>,
     /// Whether the owner said "not today".
     skips: ByDay<bool>,
     last_tiny: Option<LastTiny>,

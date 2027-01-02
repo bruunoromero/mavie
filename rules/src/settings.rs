@@ -219,21 +219,25 @@ pub struct Conflict<T = Setting> {
     pub instead: Option<T>,
 }
 
-/// The times of single dates that the owner set and that are still ahead, which must go with the
-/// settings too.
+/// The times of single dates that aren't what the settings say and that are still ahead, which must
+/// go with the settings too. One that already doesn't, after travelling, holds up no other change.
 pub(crate) struct Said {
     today: Option<Time>,
     coming: Vec<Time>,
 }
 
 impl Said {
-    fn of(all: &[PlannedDay], now: &Zoned) -> Self {
+    fn of(all: &[PlannedDay], settings: &Settings, now: &Zoned) -> Self {
         let today = day_of(now);
-        let said = all.iter().filter(|it| it.is_different());
+        let said = all
+            .iter()
+            .filter(|it| it.time != settings.week.time(Weekday::of(it.day)));
         let times = said.filter_map(|it| Some((it.day, it.time?)));
-        let is_ahead = |(day, at): &(Date, Time)| days::is_ahead(*day, *at, now);
+        let counts = |(day, at): &(Date, Time)| {
+            days::is_ahead(*day, *at, now) && settings.clash_on(*at, *day == today).is_none()
+        };
         let (todays, coming): (Vec<_>, Vec<_>) =
-            times.filter(is_ahead).partition(|(day, _)| *day == today);
+            times.filter(counts).partition(|(day, _)| *day == today);
         Self {
             today: todays.first().map(|(_, at)| *at),
             coming: coming.into_iter().map(|(_, at)| at).collect(),
@@ -450,7 +454,7 @@ fn nearest(wanted: Setting) -> Box<dyn Iterator<Item = Setting>> {
 /// Changes one setting from now on, unless it conflicts with another. What already is stays:
 /// past days, what went out, and what the owner said about today.
 pub(crate) fn change(state: &mut State, setting: Setting, now: &Zoned) {
-    let said = Said::of(&days::changeable(state, day_of(now)), now);
+    let said = Said::of(&days::changeable(state, day_of(now)), &state.settings, now);
     if state.settings.has(setting) || state.settings.conflict(setting, &said).is_some() {
         return;
     }
@@ -489,6 +493,7 @@ pub(crate) fn change(state: &mut State, setting: Setting, now: &Zoned) {
 impl Screen {
     /// Why `wanted` can't be set now, if it can't. Then everything stays as it is.
     pub fn conflict(&self, wanted: Setting, now: &Zoned) -> Option<Conflict> {
-        self.settings.conflict(wanted, &Said::of(&self.days, now))
+        let said = Said::of(&self.days, &self.settings, now);
+        self.settings.conflict(wanted, &said)
     }
 }

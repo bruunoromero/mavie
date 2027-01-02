@@ -132,10 +132,8 @@ impl Screen {
     /// For how many the hill has room: the target, once the owner said when they move. What they
     /// try out before must not move the hill.
     pub(crate) fn flowers_wanted(&self) -> u8 {
-        let is_suggested = self.asks_for_week || self.welcome.is_some();
-        let suggested = || Settings::default().movement_target();
-        if is_suggested {
-            suggested()
+        if self.asks_for_week || self.welcome.is_some() {
+            Settings::default().movement_target()
         } else {
             self.settings.movement_target()
         }

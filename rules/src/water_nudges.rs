@@ -146,19 +146,14 @@ fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     }
 }
 
-/// Until when `nudge` is worth sending if its time is `at`.
+/// Until when `nudge` is worth sending if its time is `at`: never once the next one's has come.
 fn useful_until(state: &State, nudge: Nudge, at: Timestamp, now: &Zoned) -> Option<Timestamp> {
-    Some(over_at(state, nudge, now)?.min(at + USEFUL_FOR))
-}
-
-/// When the next one's time is. After the evening's, that is when the Meal Question may come, so
-/// that the two never go out together.
-fn over_at(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
-    let next = WaterTime::ALL.into_iter().find(|part| *part > nudge.part);
-    let next = next.map_or(state.settings.meals_at, |part| {
-        state.settings.water_times.of(part)
-    });
-    timestamp(nudge.day, next, now)
+    let ends = at + USEFUL_FOR;
+    let Some(next) = WaterTime::ALL.into_iter().find(|it| *it > nudge.part) else {
+        return Some(ends);
+    };
+    let next = timestamp(nudge.day, state.settings.water_times.of(next), now)?;
+    Some(next.min(ends))
 }
 
 fn of_day(day: Date) -> [Nudge; 3] {

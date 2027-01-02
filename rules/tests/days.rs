@@ -672,6 +672,35 @@ fn a_weekday_switched_off_and_on_again_after_its_time_gives_today_back() {
 }
 
 #[test]
+fn a_weekday_put_back_to_a_time_that_is_over_gives_today_back() {
+    // Whatever it was meanwhile, and how often.
+    for detour in [
+        &["21:00"][..],
+        &["21:00", "20:30"],
+        &["12:00"],
+        &["21:00", "12:00"],
+    ] {
+        let mut mavie = Mavie::new();
+        for at in detour {
+            mavie.owner("2026-12-25 19:06", Set(weekday(Friday, Some(at))));
+        }
+        let nudges = after(&mut mavie, "19:07", Set(weekday(Friday, Some("19:00"))));
+        assert_eq!(times(nudges), ["19:15"], "{detour:?}");
+        let time = mavie.screen("2026-12-25 19:08").time();
+        assert_eq!(time, Some(clock("19:00")), "{detour:?}");
+    }
+
+    // Also one that it got today, before it is switched off or mistyped.
+    for detour in [None, Some("21:00")] {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-25 15:00", Set(weekday(Friday, Some("17:30"))));
+        mavie.owner("2026-12-25 17:40", Set(weekday(Friday, detour)));
+        let nudges = after(&mut mavie, "17:41", Set(weekday(Friday, Some("17:30"))));
+        assert_eq!(times(nudges), ["17:45"], "{detour:?}");
+    }
+}
+
+#[test]
 fn a_new_owner_who_ends_the_welcome_late_has_a_free_day() {
     // A Friday, for which Mavie suggests 18:00.
     let ended = |at: &str| {
