@@ -33,15 +33,16 @@ A push that is missing for no reason may be the fault of `wrangler dev`: once in
 `mavie` in `e2e/mavie.mjs` is an owner with data and a clock of their own, so checks run side by side.
 
 ```js
-test("the last slot comes", async ({ mavie }) => {
-  await mavie.setUp("2026-12-25 18:59", { answers: { "2026-12-25": { slot: "after_work" } } });
+test("another time comes", async ({ mavie }) => {
+  await mavie.setUp("2026-12-25 17:44", { exceptions: { "2026-12-25": "18:00:00" } });
   await mavie.open();
-  await mavie.says("Combinado: às 19:00");
-  await mavie.passUntil("2026-12-25 19:00");
+  await mavie.says("Combinado: às 18:00");
+  await mavie.passUntil("2026-12-25 18:00");
   await mavie.says("Chegou a nossa hora!");
 });
 ```
 
+- An owner moves on Tuesdays, Fridays, Saturdays and Sundays at 19:00, unless the state given to `setUp` says something else. `FRIDAY` is such a day, and `THURSDAY` is a free one.
 - An owner is through the welcome after the first `setUp`, unless `mavie.isNew` was set before (`e2e/welcome.spec.mjs`).
 - The app shows a set before it is saved. So read what such a tap stored with `await mavie.stored((state) => ...).toEqual(...)`, which waits. `mavie.state()` is for what Mavie says only once it is saved, and to prove that nothing was stored.
 - `mavie.fits()` also fails for a button that something covers, which a check of its size never shows.

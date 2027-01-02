@@ -52,7 +52,6 @@ mod settings;
 mod sheet;
 mod sign_in;
 mod sky;
-mod slots;
 mod status_bar;
 mod storage;
 mod times;

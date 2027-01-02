@@ -1,4 +1,4 @@
-// The Comeback: after three Home Days without a check-in, a note of the owner and one tiny suggestion.
+// The Comeback: after three Movement Days without a check-in, a note of the owner and one tiny suggestion.
 import { FRIDAY, TEXT_SIZES, TINY, expect, test } from "./mavie.mjs";
 
 const note = (id, text) => ({ id, text });
@@ -10,7 +10,7 @@ const routine = (name, is_tiny, exercise = "treadmill") => ({
   is_tiny,
   exercises: [{ exercise, amount: { minutes: 10 } }],
 });
-/** Friday is the fifth Home Day in a row without a check-in. */
+/** Friday is the fifth Movement Day in a row without a check-in. */
 const lapse = {
   remembers_since: "2026-12-18",
   fuel: [note(1, "Subir a serra com eles"), note(2, "Dormir bem")],
@@ -24,10 +24,10 @@ test("it leads with a Fuel note, suggests something tiny, and ends with a check-
   await expect(mavie.main.getByText(`Foi você quem escreveu isso. ${TINY}`, { exact: true })).toBeVisible();
   // Not beside it.
   await expect(mavie.main.getByText("Dormir bem", { exact: true })).toHaveCount(0);
-  const offered = ["Começar", "Hoje é diferente"];
+  const offered = ["Começar", "Mudar hoje"];
   await mavie.offers(offered);
-  await mavie.tap("Hoje é diferente");
-  await mavie.says("Como é hoje?");
+  await mavie.tap("Mudar hoje");
+  await mavie.says("O que muda hoje?");
   await expect(mavie.main.getByText("“Subir a serra com eles”")).toHaveCount(0);
   await mavie.tap("Voltar");
   await mavie.offers(offered);
@@ -46,7 +46,7 @@ test("it leads with a Fuel note, suggests something tiny, and ends with a check-
   await page.close();
   await mavie.setUp("2026-12-26 09:00");
   await mavie.open();
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
 });
 
 test("a tiny Ficha leads from the Comeback to its flower, and leaves the turn alone", async ({ mavie }) => {
@@ -88,26 +88,25 @@ test("without a tiny one, ten minutes begin without a Ficha", async ({ mavie }) 
   await expect(mavie.button("Desfazer")).toBeVisible();
 });
 
-test("it waits through the slot, and a skip can be taken back", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:44`, { ...lapse, fuel: [] });
+test("it stays with another time for today, and a skip can be taken back", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 12:00`, { ...lapse, fuel: [] });
   await mavie.open();
   await mavie.suggests(TINY);
-  await mavie.passUntil(`${FRIDAY} 19:01`);
-  await mavie.says("Que bom te ver!");
-  await mavie.tap("Hoje é diferente");
-  await mavie.offers(["Hoje não", "Escritório", "Já me mexi", "Começar agora"]);
+  await mavie.tap("Mudar hoje");
+  await mavie.offers(["Usar assim", "Hoje não", "Já me mexi"]);
+  await mavie.time.fill("17:30");
+  await mavie.tap("Usar assim");
+  await mavie.suggests(`${TINY} Combinado: às 17:30.`);
+  await mavie.passUntil(`${FRIDAY} 17:31`);
+  await mavie.suggests(TINY);
+  await mavie.tap("Mudar hoje");
   await expect(mavie.button("Voltar")).toBeVisible();
   await mavie.tap("Voltar");
   await mavie.says("Que bom te ver!");
-  await mavie.tap("Hoje é diferente");
+  await mavie.tap("Mudar hoje");
   await mavie.tap("Hoje não");
   await mavie.says("Tudo bem, hoje não.");
   await mavie.tap("Mudei de ideia");
-  await mavie.says("Que bom te ver!");
-  await mavie.tap("Hoje é diferente");
-  await mavie.tap("Escritório");
-  await mavie.says("Hoje é dia de escritório.");
-  await mavie.tap("Hoje estou em casa");
   await mavie.says("Que bom te ver!");
   await mavie.passUntil(`${FRIDAY} 20:00`);
   await mavie.says("Boa noite!");
@@ -117,7 +116,7 @@ test("it is all within reach on the smallest iPhone with normal and large text",
   await mavie.setUp(`${FRIDAY} 09:00`, { ...lapse, workout_plan: [routine("M".repeat(40), true)] });
   await mavie.open();
   await mavie.says("Que bom te ver!");
-  await mavie.offers(["Começar", "Hoje é diferente"]);
+  await mavie.offers(["Começar", "Mudar hoje"]);
   for (const textSize of TEXT_SIZES) {
     await mavie.useSmallestPhone(textSize);
     await mavie.fits();
@@ -158,8 +157,8 @@ test("a long note leaves everything in its place across phone sizes", async ({ m
 
     const bottle = async () => (await mavie.foot.getByRole("button").first().boundingBox()).y;
     const beside = await bottle();
-    await mavie.tap("Hoje é diferente");
-    await mavie.says("Como é hoje?");
+    await mavie.tap("Mudar hoje");
+    await mavie.says("O que muda hoje?");
     expect(await bottle()).toBeCloseTo(beside, 0);
     await mavie.tap("Voltar");
     await mavie.says("Que bom te ver!");

@@ -178,15 +178,16 @@ fn Root() -> impl IntoView {
         restored.remove();
     });
 
-    // A screen may be older than the subscription it calls broken, so ask again before
-    // saying so. The effect's own value is whether that request is running.
+    // A screen may be older than the subscription, and so say that it is broken, or promise no
+    // call. So ask again first. The effect's own value is whether that request is running.
     let push_repair = move || screen.with(|screen| screen.as_ref().map(Screen::push_repair));
     Effect::new(move |asking: Option<bool>| {
         let asking = asking.unwrap_or(false);
         if !notifications.just_saved.get() || busy.get() {
             return asking;
         }
-        if !asking && untrack(push_repair) == Some(PushRepair::SubscribeAnew) {
+        let is_older = || screen.with(|it| it.as_ref().is_some_and(|it| !it.gets_pushes));
+        if !asking && untrack(is_older) {
             backend.ask(None);
             return true;
         }
@@ -318,7 +319,7 @@ fn Root() -> impl IntoView {
         .into_any(),
         Page::Invitations => view! { <InvitationsPage invitations /> }.into_any(),
         Page::DeleteAccount => view! { <DeleteAccount backend invitations /> }.into_any(),
-        Page::Times => view! { <Times changes /> }.into_any(),
+        Page::Times => view! { <Times backend changes /> }.into_any(),
         Page::WorkoutPlan => view! { <WorkoutPlan backend picking open_routine /> }.into_any(),
         Page::Routine => view! { <RoutinePage open_routine picking /> }.into_any(),
         Page::RoutineExercise => view! { <RoutineExercisePage open_routine /> }.into_any(),

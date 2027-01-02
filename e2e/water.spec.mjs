@@ -1,8 +1,7 @@
 // The bottle in the foot of the home: one tap that must never get in the way of anything else.
-import { FRIDAY, TEXT_SIZES, THURSDAY, expect, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, THURSDAY, expect, movesAt, test } from "./mavie.mjs";
 
 const NOTE = "Quero subir a escada brincando.";
-const LUNCH = { answers: { [FRIDAY]: { slot: "lunch" } } };
 const response = (mavie) => mavie.foot.getByRole("status");
 /** What tells whether anything above the foot was moved or built anew. */
 const mark = (mavie) => mavie.main.locator("h1").first().evaluate((title) => (title.dataset.marked = "yes"));
@@ -39,7 +38,7 @@ test("bottles are added and undone, and are gone the day after", async ({ mavie 
 });
 
 test("the undo stays for ten seconds, and moves nothing above it", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 14:00`, LUNCH);
+  await mavie.setUp(`${FRIDAY} 14:00`, movesAt("13:00"));
   const page = await mavie.open();
   for (const size of TEXT_SIZES) {
     await mavie.says("Chegou a nossa hora!");
@@ -70,7 +69,7 @@ test("the undo stays for ten seconds, and moves nothing above it", async ({ mavi
 });
 
 test("a bottle leaves the owner where they are, also when it isn't saved", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 14:00`, LUNCH);
+  await mavie.setUp(`${FRIDAY} 14:00`, movesAt("13:00"));
   const page = await mavie.open();
   await mavie.tap("Não dá agora");
   await mavie.says("Sem problema.");

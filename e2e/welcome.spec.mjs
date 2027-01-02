@@ -2,9 +2,8 @@
 import { FRIDAY, TEXT_SIZES, expect, install, notes, test } from "./mavie.mjs";
 
 const ABOUT = "Que bom que você chegou!";
-const DAYS = "Em que dias você costuma ficar em casa?";
+const DAYS = "Em que dias a gente se mexe?";
 const SILENCE = "Quando eu fico em silêncio?";
-const SLOTS = "Que horários são bons para se mexer?";
 const BOTTLE = "E a sua garrafa de água?";
 const AGREED = "Tudo combinado!";
 const USE = "Usar assim";
@@ -47,37 +46,42 @@ test("each question is accepted with one tap, and a change on the way is saved f
   await mavie.says(DAYS);
   expect((await mavie.settings()).measures_use).toBe(true);
   await looks();
-  // Two quick taps take it back, and so does a third.
-  await mavie.button("Sábado").evaluate((it) => {
-    for (let tap = 0; tap < 3; tap++) it.click();
-  });
-  await expect(mavie.button("Sábado")).toHaveAttribute("aria-pressed", "false");
-  await mavie.tap(USE);
-
-  await mavie.says(SLOTS);
-  await looks();
-  await field("Antes do trabalho").fill("10:00");
+  // Friday is selected, switched off and on again faster than any of it is saved, and has its time
+  // back. A day that is added has that of the others.
+  await mavie.tap("Sexta, 18:00");
+  const toggle = (name, taps) =>
+    mavie.switch(name).evaluate((it, taps) => {
+      for (let tap = 0; tap < taps; tap++) it.click();
+    }, taps);
+  await toggle("Sexta", 2);
+  await expect(mavie.button("Sexta, 18:00")).toHaveAttribute("aria-pressed", "true");
+  await mavie.tap("Sábado, Livre");
+  await toggle("Sábado", 1);
+  await expect(mavie.button("Sábado, 18:00")).toBeVisible();
+  await mavie.main.locator("input[type=time]").fill("10:00");
   // The field still has the focus, which an iPhone leaves there.
   await mavie.tap(USE);
   await mavie.says(SILENCE);
-  expect((await mavie.settings()).slot_times.before_work).toBe("10:00:00");
+  const { week } = await mavie.settings();
+  expect([week[4], week[5]]).toEqual([{ at: "18:00:00" }, { at: "10:00:00" }]);
 
   await looks();
   await page.reload();
   await mavie.says(SILENCE);
   await mavie.tap("Voltar");
-  await mavie.says(SLOTS);
-  await expect(field("Antes do trabalho")).toHaveValue("10:00");
+  await mavie.says(DAYS);
+  await expect(mavie.button("Sábado, 10:00")).toBeVisible();
 
-  // One that can't be holds the welcome up.
-  await field("Almoço").fill("17:30");
-  await mavie.tap(USE);
-  await expect(mavie.objection).toContainText("pelo menos uma hora");
+  // One that can't be holds the welcome up, and its day is shown, also if another was tapped.
+  await mavie.tap("Sábado, 10:00");
+  await mavie.main.locator("input[type=time]").fill("06:00");
+  await mavie.tap("Domingo, Livre");
+  await expect(mavie.button("Sábado, 10:00")).toHaveAttribute("aria-pressed", "true");
+  await expect(mavie.objection).toContainText("Às 06:00 eu ainda estou em silêncio.");
   await expect(mavie.button(USE)).toBeDisabled();
   await looks({ mayScroll: true });
-  await mavie.tap("Pode ser");
+  await mavie.tap("Deixar como está");
   await expect(mavie.objection).toHaveCount(0);
-  await mavie.says(SLOTS);
   await mavie.tap(USE);
 
   await mavie.says(SILENCE);

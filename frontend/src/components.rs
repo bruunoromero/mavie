@@ -268,14 +268,14 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Two or three short [`Choice`]s, each as wide as the others. Once one is too long for that, they
-/// wrap. A row of them takes as much room as a [`MainAction`], so that what is below stays in
+/// Two short [`Choice`]s, each as wide as the other. Once one is too long for that, they wrap. A
+/// row of them takes as much room as a [`MainAction`], so that what is below stays in
 /// place.
 #[component]
 pub fn ShortChoices(children: Children) -> impl IntoView {
     view! {
-        // A hair less than a third each, so that rounding never parts them.
-        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
+        // A hair less than half each, so that rounding never parts them.
+        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(50%_-_--spacing(1.5))]">
             {children()}
         </div>
     }
@@ -284,12 +284,9 @@ pub fn ShortChoices(children: Children) -> impl IntoView {
 /// One of the answers. None of them is the loud one.
 #[component]
 pub fn Choice(
-    /// Of a word or two, in smaller letters, so that three fit side by side.
+    /// Of a word or two, in smaller letters, so that two fit side by side.
     #[prop(optional)]
     is_short: bool,
-    /// Whether it is what holds already. The outline and the tick take no room.
-    #[prop(optional)]
-    is_current: bool,
     #[prop(into)] label: String,
     /// What it means, or what follows.
     detail: impl IntoView + 'static,
@@ -301,9 +298,8 @@ pub fn Choice(
             class=if is_short {
                 "pressable min-h-14.5 grow rounded-choice bg-card px-1 py-1.5 text-center text-small font-medium"
             } else {
-                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-choice bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere aria-[current]:inset-ring-2 aria-[current]:inset-ring-ink"
+                "pressable min-h-14.5 min-w-0 grow basis-20 rounded-choice bg-card px-3.5 py-2 text-center text-lead font-medium wrap-anywhere"
             }
-            aria-current=is_current.then_some("true")
             disabled=disabled
             on:click=on_tap
         >
@@ -312,23 +308,7 @@ pub fn Choice(
             } else {
                 "block text-button"
             }>
-                <span class="relative">
-                    {is_current
-                        .then(|| {
-                            view! {
-                                <svg
-                                    class="absolute top-1/2 right-full mr-1 size-4 -translate-y-1/2 fill-none stroke-current"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="4"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M4 13l5 5L20 6" />
-                                </svg>
-                            }
-                        })} {label}
-                </span>
+                {label}
             </span>
             " "
             {detail}
@@ -363,7 +343,7 @@ pub fn QuietAction(
 pub fn ActionPair(children: Children) -> impl IntoView {
     view! {
         // A hair less than half each, so that rounding never parts them.
-        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:rounded-half *:min-w-max *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
+        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:rounded-half *:min-w-fit *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
             {children()}
         </div>
     }

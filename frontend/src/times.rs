@@ -1,20 +1,22 @@
 //! When Mavie may say what, on a page of its own, and the rows in the settings that show it and
-//! lead there. Beside them are the targets.
+//! lead there. Beside them is the target for water.
 
 use crate::{
+    app::Backend,
+    clock::clock_time,
     components::{SettingsFooter, SettingsGroup, SettingsNav, SettingsSection},
+    days::{MovementDays, short_of},
     i18n::*,
     pages::Pages,
     setting_fields::{Changes, NumberField, PickField, TimeField},
-    slots::clock_time,
 };
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-use mavie_rules::{MovementSlot, Setting, Settings, WaterTime};
+use mavie_rules::{Setting, Settings, WaterTime, Weekday};
 
-/// The page, with the slots first.
+/// The page, with the days first.
 #[component]
-pub fn Times(changes: Changes) -> impl IntoView {
+pub fn Times(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let pages = expect_context::<Pages>();
     Effect::new(move |_| {
@@ -43,21 +45,15 @@ pub fn Times(changes: Changes) -> impl IntoView {
 
     view! {
         <div class="grid shrink-0 grid-cols-1 gap-3">
-            <div id="times-movement" class="scroll-mt-2">
-                <SettingsSection title=t_string!(i18n, times.movement)>
-                    <SettingsGroup>
-                        <SlotFields changes />
-                        <PickField
-                            label=t_string!(i18n, times.first_nudge)
-                            changes
-                            saved=changes.saved(|settings| settings.first_nudge)
-                            choices=first_nudges.into()
-                            setting=Setting::FirstNudge
-                        />
-                    </SettingsGroup>
-                    <SettingsFooter text=t_string!(i18n, times.movement_intro) />
-                </SettingsSection>
-            </div>
+            <MovementDays backend changes>
+                <PickField
+                    label=t_string!(i18n, times.first_nudge)
+                    changes
+                    saved=changes.saved(|settings| settings.first_nudge)
+                    choices=first_nudges.into()
+                    setting=Setting::FirstNudge
+                />
+            </MovementDays>
             <div id="times-silence" class="scroll-mt-2">
                 <SettingsSection title=t_string!(i18n, times.silence)>
                     <SettingsGroup>
@@ -80,7 +76,7 @@ pub fn Times(changes: Changes) -> impl IntoView {
                 <SettingsSection title=t_string!(i18n, times.meals)>
                     <SettingsGroup>
                         <TimeField
-                            label=t_string!(i18n, times.meals_at)
+                            label=t_string!(i18n, times.at)
                             changes
                             saved=changes.saved(|settings| settings.meals_at)
                             setting=Setting::MealsAt
@@ -92,9 +88,9 @@ pub fn Times(changes: Changes) -> impl IntoView {
     }
 }
 
-/// What the times are, each row leading to their page, and the targets, which change right here.
+/// What the times are, each row leading to their page, and the target, which changes right here.
 #[component]
-pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
+pub fn TimesAndTargets(backend: Backend, changes: Changes, pages: Pages) -> impl IntoView {
     let i18n = use_i18n();
     let row = move |label, section, value: Memo<Option<String>>| {
         view! {
@@ -103,9 +99,17 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
             </SettingsNav>
         }
     };
-    let slots = changes.saved(|settings| {
-        let starts = MovementSlot::ALL.map(|slot| clock_time(settings.slot_times.of(slot)));
-        starts.join(", ")
+    let movement = Memo::new(move |_| {
+        backend.screen.with(|screen| {
+            let screen = screen.as_ref()?;
+            if screen.asks_for_week {
+                return Some(t_string!(i18n, days.to_choose).to_owned());
+            }
+            let days = Weekday::ALL.into_iter();
+            let days = days.filter(|it| screen.settings.week.time(*it).is_some());
+            let days: Vec<_> = days.map(|it| short_of(i18n, it)).collect();
+            Some(days.join(", "))
+        })
     });
     let silence = changes.saved(move |settings| {
         let (from, until) = (settings.silence.from, settings.silence.until);
@@ -117,10 +121,6 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
         times.join(", ")
     });
     let meals = changes.saved(|settings| clock_time(settings.meals_at));
-    let movement_targets = Settings::movement_targets().map(move |days| match days {
-        1 => (days, t_string!(i18n, targets.one_day).to_owned()),
-        _ => (days, t_string!(i18n, targets.days, days)),
-    });
     let total = changes.saved(move |settings| {
         let litres = litres(i18n, settings.water_target_ml());
         match settings.water_target {
@@ -133,39 +133,16 @@ pub fn TimesAndTargets(changes: Changes, pages: Pages) -> impl IntoView {
     view! {
         <SettingsSection title=t_string!(i18n, times.and_targets)>
             <SettingsGroup>
-                {row(t_string!(i18n, times.movement), "movement", slots)}
+                {row(t_string!(i18n, times.movement), "movement", movement)}
                 {row(t_string!(i18n, times.silence), "silence", silence)}
                 {row(t_string!(i18n, times.water), "water", water)}
                 {row(t_string!(i18n, times.meals), "meals", meals)}
             </SettingsGroup>
             <SettingsGroup>
-                <PickField
-                    label=t_string!(i18n, targets.movement)
-                    changes
-                    saved=changes.saved(Settings::movement_target)
-                    choices=movement_targets.collect()
-                    setting=Setting::MovementTarget
-                />
                 <WaterTargetFields changes />
             </SettingsGroup>
             <SettingsFooter text=total />
         </SettingsSection>
-    }
-}
-
-/// When the slots start, for inside a [`SettingsGroup`].
-#[component]
-pub fn SlotFields(changes: Changes) -> impl IntoView {
-    let i18n = use_i18n();
-    let slot = move |label, slot| {
-        let saved = changes.saved(move |settings| settings.slot_times.of(slot));
-        let setting = move |at| Setting::SlotTime { slot, at };
-        view! { <TimeField label changes saved setting /> }
-    };
-    view! {
-        {slot(t_string!(i18n, times.before_work), MovementSlot::BeforeWork)}
-        {slot(t_string!(i18n, times.lunch), MovementSlot::Lunch)}
-        {slot(t_string!(i18n, times.after_work), MovementSlot::AfterWork)}
     }
 }
 

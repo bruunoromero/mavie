@@ -9,7 +9,7 @@ export { expect };
 /** How many times slower everything moves, only in Chromium (docs/agents/browser-checks.md). */
 const SLOWER = Number(process.env.E2E_SLOWER ?? 1);
 
-/** A Home Day. The day before it, a Thursday, is an Office Day. */
+/** A Movement Day at 19:00, like Tuesdays, Saturdays and Sundays. The day before it, a Thursday, is free. */
 export const FRIDAY = "2026-12-25";
 export const THURSDAY = "2026-12-24";
 
@@ -18,8 +18,12 @@ export const LINE = "Subir a serra sem parar.";
 export const notes = (count) =>
   Array.from({ length: count }, (_, id) => ({ id: id + 1, text: `${LINE} ${id + 1}` }));
 
-/** Friday goes by the slot after work, at 19:00. */
-export const AFTER_WORK = { answers: { [FRIDAY]: { slot: "after_work" } } };
+const SEVEN = { at: "19:00:00" };
+const FREE = { free: null };
+const WEEK = [FREE, SEVEN, FREE, FREE, SEVEN, SEVEN, SEVEN];
+
+/** Friday has another time, such as "13:00". */
+export const movesAt = (time) => ({ exceptions: { [FRIDAY]: `${time}:00` } });
 
 /** The ways out once it is time, where no phone gets pushes and where one does. */
 export const LATER = "Mais tarde sem pressa";
@@ -221,13 +225,16 @@ class Mavie {
   /**
    * Sets the backend's time, and what is stored if `state` is given: any part of the rules'
    * `State`, as JSON. What is due by then happens, such as a push. Mavie proposes no Workout Plan
-   * unless `plan_proposal` is "to_come", or that would stand on almost every home. Whoever has no
-   * state yet gets an empty one, which is through the welcome. For a new owner, set `isNew`.
+   * unless `plan_proposal` is "to_come", or that would stand on almost every home. The owner said
+   * when they move (see `FRIDAY`), unless `state` says something else. Whoever has no state yet gets
+   * an empty one, which is through the welcome. For a new owner, set `isNew`.
    */
   async setUp(time, state) {
     this.now = at(time);
     const isFirst = !this.isNew && !this.isSetUp;
-    const stored = state ? { plan_proposal: "over", ...state } : isFirst ? {} : undefined;
+    const own = state && { plan_proposal: "over", ...state };
+    const given = own ?? (isFirst ? {} : undefined);
+    const stored = given && { knows_week: true, ...given, settings: { week: WEEK, ...given.settings } };
     this.isSetUp = true;
     return this.ask("/api/debug/setup", { now: this.now, state: stored });
   }
@@ -249,7 +256,7 @@ class Mavie {
     return this.page;
   }
 
-  /** Opens the list of these notes, on a Home Day at 15:00. */
+  /** Opens the list of these notes, on a Movement Day at 15:00. */
   async openNotes(fuel, state) {
     await this.setUp(`${FRIDAY} 15:00`, { fuel, ...state });
     await this.open();
@@ -362,7 +369,7 @@ class Mavie {
     return this.main.locator("[data-sky-note]");
   }
 
-  /** What Mavie proposes by themselves on a calm home, such as two days a week. */
+  /** What Mavie proposes by themselves on a calm home. */
   get proposal() {
     return this.main.locator("[data-proposal]:not([data-leaving] *)");
   }
@@ -467,6 +474,11 @@ class Mavie {
   /** What Mavie says to a setting that can't be. */
   get objection() {
     return this.main.getByRole("alert").filter({ hasText: /./ });
+  }
+
+  /** Where the owner picks a time for today, on the home. */
+  get time() {
+    return this.main.getByLabel("Horário", { exact: true });
   }
 
   /** A setting that is on or off, such as a Vacation. */

@@ -1,12 +1,11 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    Answer, DayKind, FuelId, Mood, MovementSlot, PushTrouble, RunningWorkout, Screen, Sky,
-    WelcomeStep, later, later::LaterShown, mood, next_moment, next_of, on_day, sky,
-    sky::NIGHT_FROM, timestamp,
+    FuelId, Mood, PushTrouble, RunningWorkout, Screen, WelcomeStep, days, later, later::LaterShown,
+    mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
 use jiff::{
-    Timestamp, Zoned,
+    Timestamp, ToSpan, Zoned,
     civil::{Date, Time},
 };
 
@@ -23,31 +22,27 @@ pub enum Situation {
     Vacation(Date),
     /// Mavie sleeps, whatever the day was. A check-in is still possible.
     Night,
-    /// Nothing is asked today, but the owner can still move.
-    OfficeDay,
-    /// Mavie asks when the owner will move. There is at least one slot left to pick.
-    Question,
-    /// The Comeback, all day until night, in place of the question and all that follows from it:
-    /// Mavie leads with a Tiny Version.
+    /// Mavie asks when the owner moves, once: they have a Mavie from before they could say so.
+    AskWeek,
+    /// Nothing is planned today, but the owner can still move, or pick a time.
+    FreeDay,
+    /// The Comeback, all day until night, in place of all that the time of the day brings: Mavie
+    /// leads with a Tiny Version.
     Comeback,
-    /// The owner picked this slot, and until it comes there is nothing to do.
-    Planned(MovementSlot),
-    /// It is time, for the slot that the owner picked or the one that stands without an answer. It
-    /// begins with the slot's first Nudge, and also follows a Later.
-    GetUp(MovementSlot),
+    /// Mavie calls at this time, and until then there is nothing to do.
+    Planned(Time),
+    /// It is time. It begins with the day's first Nudge, and also follows a Later.
+    GetUp,
     /// Now isn't the moment, and Mavie waits for half an hour.
     Later,
     /// The owner said "not today".
     Skipped,
-    /// Movement is up next. There is no slot to go by, because today became a Home Day after
-    /// the last one.
-    HomeDay,
 }
 
 impl Situation {
     /// Whether the owner can say there that they can't right now, and what fits better.
     pub fn has_ways_out(self) -> bool {
-        matches!(self, Self::GetUp(_))
+        matches!(self, Self::GetUp)
     }
 }
 
@@ -66,8 +61,10 @@ impl Screen {
                 Situation::Vacation(back)
             }
             Mood::Asleep => Situation::Night,
-            Mood::Ready if self.is_office_day() => Situation::OfficeDay,
-            Mood::Ready => self.home_day(now),
+            Mood::Ready if self.asks_for_week => Situation::AskWeek,
+            Mood::Ready => self
+                .time()
+                .map_or(Situation::FreeDay, |at| self.movement_day(at, now)),
         }
     }
 
@@ -78,7 +75,7 @@ impl Screen {
             _ if self.welcome.is_some() => Mood::Ready,
             // Not even a check-in ends it.
             _ if self.workout(now).is_some() => Mood::Ready,
-            // The slot can be late, and so can nudges after a Later.
+            // The time can be late, and so can nudges after a Later.
             Mood::Asleep if self.is_up_late(now) => Mood::Ready,
             mood => mood,
         }
@@ -87,16 +84,22 @@ impl Screen {
     /// When an open app must look again at what it shows.
     pub fn next_moment(&self, now: &Zoned) -> Timestamp {
         let of_later = self.later.map(|it| [it.back_at, it.up_until]);
-        let of_slots = MovementSlot::ALL
-            .into_iter()
-            .flat_map(|slot| [self.settings.nudged_from(slot), self.starts(slot)])
+        let of_time = self.time().into_iter();
+        let of_time = of_time
+            .flat_map(|at| [self.settings.nudged_from(at), at])
             .filter_map(|at| timestamp(self.day, at, now));
-        let of_offer = self.situation(now).has_ways_out().then(|| {
+        let situation = self.situation(now);
+        // From the last minute before silence on, no time is left to pick.
+        let last_pick = self.settings.silence.begins(self.day, now);
+        let last_pick = last_pick
+            .filter(|_| self.can_pick_time(now))
+            .map(|it| it - 1.minute());
+        let of_offer = situation.has_ways_out().then(|| {
             // What `can_call_later` goes by.
             next_of(now, later::silence_begins_and_ends(&self.settings))
         });
         let moments = of_later.into_iter().flatten().chain(of_offer);
-        let moments = moments.chain(of_slots).chain(self.up_until);
+        let moments = moments.chain(of_time).chain(last_pick).chain(self.up_until);
         let moments = moments.chain(self.workout.as_ref().map(RunningWorkout::ends_at));
         let moments = moments.chain(self.moments_of_meals(now));
         let ahead = moments.filter(|at| *at > now.timestamp());
@@ -109,7 +112,7 @@ impl Screen {
         self.gets_pushes && trouble.is_none() && later::ends_before_silence(&self.settings, now)
     }
 
-    /// Whether Mavie may say that they will call for the slot that the owner picked. `trouble`
+    /// Whether Mavie may say that they will call at the time of today. `trouble`
     /// is what the app says about pushes on this device, which must not contradict it.
     pub fn promises_nudge(&self, trouble: Option<PushTrouble>, now: &Zoned) -> bool {
         let is_ahead = self.last_nudge.is_some_and(|last| last > now.timestamp());
@@ -152,13 +155,8 @@ impl Screen {
         let is_for_later = self.later.is_some_and(|it| it.up_until > now.timestamp());
         // Not in the small hours before that day begins for Mavie.
         let is_evening = now.datetime() >= on_day(self.day, NIGHT_FROM);
-        let is_for_slot = self.up_until.is_some_and(|it| it > now.timestamp());
-        is_for_later || (is_evening && is_for_slot)
-    }
-
-    pub(crate) fn is_office_day(&self) -> bool {
-        let mut days = self.days.iter();
-        days.any(|it| it.day == self.day && it.kind == DayKind::Office)
+        let is_for_time = self.up_until.is_some_and(|it| it > now.timestamp());
+        is_for_later || (is_evening && is_for_time)
     }
 
     /// The Later that says when it is time, or that this waits for.
@@ -167,83 +165,69 @@ impl Screen {
         self.later.filter(|it| !is_over(it))
     }
 
-    fn home_day(&self, now: &Zoned) -> Situation {
+    fn movement_day(&self, at: Time, now: &Zoned) -> Situation {
         let later = self.current_later(now);
         if later.is_some_and(|it| it.is_running(now)) {
             return Situation::Later;
         }
-        let picked = match self.answer {
-            Some(Answer::Skip) => return Situation::Skipped,
-            Some(Answer::Slot(slot)) => Some(slot),
-            None => None,
-        };
+        if self.skipped {
+            return Situation::Skipped;
+        }
         if self.comeback {
             return Situation::Comeback;
         }
-        if let Some(later) = later {
-            return Situation::GetUp(later.slot);
+        if later.is_some() {
+            return Situation::GetUp;
         }
-        match picked {
-            Some(slot) if !self.is_nudged(slot, now) => Situation::Planned(slot),
-            Some(slot) => Situation::GetUp(slot),
-            None => match self.unanswered_slot {
-                Some(slot) if self.is_nudged(slot, now) => Situation::GetUp(slot),
-                _ if self.slots_left(now).is_empty() => Situation::HomeDay,
-                _ => Situation::Question,
-            },
+        if self.has_come(self.settings.nudged_from(at), now) {
+            Situation::GetUp
+        } else {
+            Situation::Planned(at)
         }
     }
 
-    /// The slots that the owner can still pick today, in order.
-    pub fn slots_left(&self, now: &Zoned) -> Vec<MovementSlot> {
-        let slots = MovementSlot::ALL.into_iter();
-        slots.filter(|slot| self.is_ahead(*slot, now)).collect()
+    /// Whether something about today can be different there: another time, "not today", or that the
+    /// owner has moved already.
+    pub fn can_change_today(&self, now: &Zoned) -> bool {
+        matches!(
+            self.situation(now),
+            Situation::Comeback | Situation::Planned(_) | Situation::Later
+        )
     }
 
-    /// What the owner can change the slot to, in order, once there is a plan. After "later", that
-    /// is another one: the slot that waits already has its new time.
-    pub fn slots_to_change_to(&self, now: &Zoned) -> Vec<MovementSlot> {
-        let mut slots = self.slots_left(now);
-        match self.situation(now) {
-            Situation::Planned(_) => {}
-            Situation::Later => slots.retain(|slot| self.slot() != Some(*slot)),
-            _ => slots.clear(),
-        }
-        slots
+    /// Whether the owner can pick a time for today there, and one is left.
+    pub fn can_pick_time(&self, now: &Zoned) -> bool {
+        let is_offered = self.situation(now) == Situation::FreeDay || self.can_change_today(now);
+        is_offered && self.suggested_time(self.day, now).is_some()
     }
 
-    /// The slot that today goes by, if any. Picking it again changes nothing.
-    pub fn slot(&self) -> Option<MovementSlot> {
-        match self.answer {
-            Some(Answer::Slot(slot)) => Some(slot),
-            Some(Answer::Skip) => None,
-            None => self.unanswered_slot,
-        }
-    }
-
-    /// Whether the slot has come for which it is time. Until then it is almost time. If a Later
-    /// ended before that, the owner wants to go long before the slot.
-    pub fn slot_came(&self, now: &Zoned) -> bool {
-        let Situation::GetUp(slot) = self.situation(now) else {
+    /// Whether the time has come, now that Mavie calls. Until then it is almost time. If a Later
+    /// ended before that, the owner wants to go long before it.
+    pub fn time_came(&self, now: &Zoned) -> bool {
+        let Some(at) = self
+            .time()
+            .filter(|_| self.situation(now) == Situation::GetUp)
+        else {
             return false;
         };
         let goes_early = self.current_later(now).is_some_and(|later| {
             let back_at = later.back_at.to_zoned(now.time_zone().clone());
-            self.is_ahead(slot, &back_at)
+            !self.has_come(at, &back_at)
         });
-        goes_early || !self.is_ahead(slot, now)
+        goes_early || self.has_come(at, now)
     }
 
-    /// Whether the question is how Mavie and the owner meet in the morning.
-    pub fn says_good_morning(&self, now: &Zoned) -> bool {
-        self.situation(now) == Situation::Question && sky(now) == Sky::Morning
+    /// Another time that the owner picked for today, until it comes, where what matters more than
+    /// it hides it: that of a Comeback.
+    pub fn new_time(&self, now: &Zoned) -> Option<Time> {
+        let today = self.today().filter(|it| it.is_different())?;
+        let is_hidden = self.situation(now) == Situation::Comeback;
+        today
+            .time
+            .filter(|at| is_hidden && !self.has_come(*at, now))
     }
 
-    fn is_nudged(&self, slot: MovementSlot, now: &Zoned) -> bool {
-        on_day(self.day, self.settings.nudged_from(slot)) <= now.datetime()
-    }
-
-    fn is_ahead(&self, slot: MovementSlot, now: &Zoned) -> bool {
-        on_day(self.day, self.starts(slot)) > now.datetime()
+    fn has_come(&self, at: Time, now: &Zoned) -> bool {
+        !days::is_ahead(self.day, at, now)
     }
 }

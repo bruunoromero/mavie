@@ -2,25 +2,19 @@
 
 use crate::common;
 
-use common::{
-    Mavie, SAO_PAULO, TOKYO, answer, ate, clock, day, go_until, pick, set_day, write_fuel,
-};
+use common::{Mavie, SAO_PAULO, TOKYO, ate, clock, day, free, go_until, move_to, write_fuel};
 use jiff::{Timestamp, ToSpan, civil::Date};
 use mavie_rules::{
-    Action::{self, AddBottle, CheckIn, EndVacation, Later, UndoCheckIn},
-    Answer::Skip,
+    Action::{self, AddBottle, CheckIn, EndVacation, Later, Skip, UndoCheckIn},
     BottleResponse::{First, More},
-    DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
-    InBloom, MealAnswer, Message, Mood,
-    MovementSlot::{AfterWork, Lunch},
-    Setting,
-    Situation::{self, GetUp, HomeDay, Moved, OfficeDay, Planned, Question, Vacation},
+    InBloom, MealAnswer, Message, Mood, Setting,
+    Situation::{self, FreeDay, GetUp, Moved, Planned, Vacation},
 };
 
-// The 24th of December is a Thursday, and so an Office Day. Fridays, Saturdays, Sundays and
-// Tuesdays are Home Days.
+// The 24th of December is a Thursday, and so a free day. Fridays, Saturdays, Sundays and
+// Tuesdays are Movement Days.
 
 /// Mavie since the 24th, with a Vacation from noon of the 25th until the 29th.
 fn away() -> Mavie {
@@ -41,13 +35,13 @@ fn sent(mavie: &mut Mavie, wake: Option<Timestamp>, until: &str) -> Vec<(String,
 #[test]
 fn nothing_is_sent_from_turning_it_on_until_the_day_back() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 11:00", pick(Lunch));
+    mavie.owner("2026-12-25 11:00", move_to("2026-12-25", "13:00"));
 
     let away = mavie.owner("2026-12-25 12:00", go_until("2026-12-27"));
 
     assert!(away.pushes.is_empty());
     let sent = sent(&mut mavie, away.next_wake, "2026-12-27 12:00");
-    assert_eq!(sent, [("2026-12-27 10:30".to_owned(), Message::Question)]);
+    assert_eq!(sent, []);
 }
 
 #[test]
@@ -57,7 +51,7 @@ fn neither_late_or_repeated_alarms_nor_another_time_zone_bring_anything() {
         "10:00", "12:44", "12:45", "13:16", "17:01", "21:59", "22:20",
     ] {
         let mut mavie = Mavie::new();
-        mavie.owner("2026-12-25 09:00", pick(Lunch));
+        mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
         let going = format!("2026-12-25 {going}");
         let away = mavie.owner(&going, go_until("2026-12-28"));
         assert!(away.pushes.is_empty());
@@ -96,7 +90,7 @@ fn it_goes_on_for_whoever_travels_back_to_the_day_before_it_began() {
     // It only just began, wherever that was.
     mavie.owner(there, EndVacation);
     assert_eq!(mavie.situation(there), Situation::Night);
-    assert_eq!(mavie.situation("2026-12-25 09:00"), Question);
+    assert_eq!(mavie.situation("2026-12-25 09:00"), Planned(clock("19:00")));
 }
 
 #[test]
@@ -118,31 +112,14 @@ fn it_ends_by_itself_at_the_start_of_the_day_back() {
 }
 
 #[test]
-fn the_question_is_back_that_morning() {
-    let mut mavie = Mavie::new();
-    mavie.event("2026-12-24 09:00", AppOpened);
-    mavie.owner("2026-12-25 12:00", go_until("2026-12-27"));
-
-    assert_eq!(mavie.situation("2026-12-27 09:00"), Question);
-}
-
-#[test]
-fn the_morning_push_comes_after_a_vacation_of_any_length() {
-    for back in ["2026-12-26", "2027-01-30", "2027-07-02", "2027-12-25"] {
-        let mut mavie = Mavie::new();
-        let away = mavie.owner("2026-12-25 12:00", go_until(back));
-
-        let sent = mavie.alarms_until(&format!("{back} 10:30"), away.next_wake);
-
-        assert_eq!(sent.len(), 1, "{back}");
-        assert_eq!(sent[0].0, format!("{back} 10:30"));
-    }
-}
-
-#[test]
-fn so_do_the_first_pushes_of_a_day_back_without_a_question() {
-    // An Office Day has only the other habits.
-    for back in ["2026-12-31", "2027-01-06"] {
+fn the_first_push_comes_after_a_vacation_of_any_length() {
+    for back in [
+        "2026-12-26",
+        "2026-12-31",
+        "2027-01-30",
+        "2027-07-02",
+        "2027-12-25",
+    ] {
         let mut mavie = Mavie::new();
         let away = mavie.owner("2026-12-25 12:00", go_until(back));
         let sent = sent(&mut mavie, away.next_wake, &format!("{back} 13:00"));
@@ -155,69 +132,26 @@ fn no_weekly_message_comes_where_the_day_back_is_still_ahead() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-04 12:00", CheckIn(Movement));
     // Without any use of the app for more than two weeks.
-    mavie.travel_to(TOKYO);
+    mavie.travel_to("Pacific/Auckland");
     let away = mavie.owner("2026-12-05 23:30", go_until("2027-01-16"));
     let wake = away.next_wake.unwrap();
-    assert_eq!(mavie.local(Some(wake)), "2027-01-16 10:30");
+    assert_eq!(mavie.local(Some(wake)), "2027-01-16 13:00");
 
-    mavie.travel_to(SAO_PAULO);
+    mavie.travel_to("Pacific/Honolulu");
     let there = mavie.local(Some(wake));
-    assert_eq!(there, "2027-01-15 22:30");
+    assert_eq!(there, "2027-01-15 14:00");
     assert_eq!(mavie.event(&there, AlarmFired).pushes, []);
-}
-
-#[test]
-fn whoever_is_back_early_goes_by_a_slot_that_is_still_ahead() {
-    let back_at = |time: &str| {
-        let mut mavie = Mavie::new();
-        // Lunch is the Usual Slot.
-        mavie.owner("2026-12-24 09:00", pick(Lunch));
-        mavie.owner("2026-12-24 12:00", go_until("2026-12-29"));
-        let time = format!("2026-12-26 {time}");
-        let back = mavie.owner(&time, EndVacation);
-        assert!(back.pushes.is_empty(), "nothing at once");
-        let situation = mavie.situation(&time);
-        let slot = mavie.screen(&time).unanswered_slot;
-        let sent = mavie.alarms_until("2026-12-27 03:59", back.next_wake);
-        let sent: Vec<_> = sent
-            .into_iter()
-            .map(|(at, _)| at[11..].to_owned())
-            .collect();
-        (situation, slot, sent.join(" "))
-    };
-
-    let (now, slot, sent) = back_at("09:00");
-    assert_eq!((now, slot), (Question, Some(Lunch)));
-    assert!(
-        sent.starts_with("10:30 12:45 12:55 13:05 13:15 17:00"),
-        "{sent}"
-    );
-
-    let (now, slot, sent) = back_at("12:50");
-    assert_eq!((now, slot), (GetUp(Lunch), Some(Lunch)));
-    assert!(sent.starts_with("12:55 13:05 13:15 17:00"), "{sent}");
-
-    let (now, slot, sent) = back_at("13:01");
-    assert_eq!((now, slot), (Question, Some(AfterWork)));
-    assert_eq!(sent, "17:00 18:45 18:55 19:05 19:15 21:00 22:00");
-
-    let (now, slot, sent) = back_at("19:30");
-    assert_eq!((now, slot), (HomeDay, None));
-    assert_eq!(sent, "21:00 22:00");
-
-    let (now, _, sent) = back_at("23:00");
-    assert_eq!((now, &sent[..]), (Situation::Night, ""));
 }
 
 #[test]
 fn turned_off_on_the_day_it_began_it_never_was() {
     let lives: [&[(&str, Action)]; 5] = [
         &[],
-        &[("12:00", pick(Lunch))],
-        &[("12:00", pick(Lunch)), ("12:50", Later)],
+        &[("12:00", move_to("2026-12-25", "13:00"))],
+        &[("12:00", move_to("2026-12-25", "13:00")), ("12:50", Later)],
         // The Meal Question and the water of the evening wait for a Later that then ended.
-        &[("20:50", Later), ("21:05", answer(Skip))],
-        &[("21:50", Later), ("22:05", answer(Skip))],
+        &[("20:50", Later), ("21:05", Skip)],
+        &[("21:50", Later), ("22:05", Skip)],
     ];
     let times = [
         "09:00", "10:29", "12:40", "12:51", "13:06", "18:50", "20:56", "21:06", "21:10", "22:06",
@@ -319,7 +253,7 @@ fn a_late_alarm_brings_nothing_whose_time_went_by_meanwhile() {
         ("2026-12-24 12:00", "2026-12-26 13:01"),
     ] {
         let mut mavie = Mavie::new();
-        mavie.owner(going, pick(AfterWork));
+        mavie.owner(going, move_to("2026-12-25", "19:00"));
         mavie.owner(going, go_until("2026-12-29"));
         mavie.owner(back, EndVacation);
 
@@ -393,7 +327,7 @@ fn repeated_requests_change_nothing() {
     };
     twice(&mut mavie, go_until("2026-12-30"));
     twice(&mut mavie, EndVacation);
-    assert_eq!(mavie.situation("2026-12-27 12:01"), Question);
+    assert_eq!(mavie.situation("2026-12-27 12:01"), Planned(clock("19:00")));
 }
 
 #[test]
@@ -407,18 +341,17 @@ fn another_one_can_follow_also_on_the_same_day() {
 
     // Only that one never was.
     mavie.owner("2026-12-27 13:10", EndVacation);
-    assert_eq!(mavie.situation("2026-12-27 13:10"), Question);
-    assert_eq!(mavie.situation("2026-12-28 09:00"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-27 13:10"), Planned(clock("19:00")));
+    assert_eq!(mavie.situation("2026-12-28 09:00"), FreeDay);
 }
 
 #[test]
 fn it_covers_whatever_the_day_was_and_ends_nothing() {
-    let office = || set_day("2026-12-25", Office);
     let days: [(&[Action], Situation); 4] = [
-        (&[], Question),
-        (&[pick(AfterWork)], Planned(AfterWork)),
+        (&[], Planned(clock("19:00"))),
+        (&[move_to("2026-12-25", "19:00")], Planned(clock("19:00"))),
         (&[Later], Situation::Later),
-        (&[answer(Skip)], Situation::Skipped),
+        (&[Skip], Situation::Skipped),
     ];
     let at = "2026-12-25 12:00";
     for (before, situation) in days {
@@ -441,9 +374,9 @@ fn it_covers_whatever_the_day_was_and_ends_nothing() {
         }
     }
     let mut mavie = away();
-    mavie.owner(at, office());
+    mavie.owner(at, free("2026-12-25"));
     assert_eq!(mavie.situation(at), AWAY);
-    mavie.owner(at, set_day("2026-12-25", Home));
+    mavie.owner(at, move_to("2026-12-25", "19:00"));
     // Mavie is up in the day.
     assert_eq!(mavie.screen(at).mood(&mavie.now(at)), Mood::Ready);
 }
@@ -501,8 +434,7 @@ fn the_home_asks_nothing() {
 
     assert_eq!(screen.meals(&now), None);
     assert_eq!(screen.way_to_meals(&now), None);
-    assert!(!screen.can_be_different(&now));
-    assert_eq!(screen.slots_to_change_to(&now), []);
+    assert!(!screen.can_change_today(&now));
     assert!(!screen.promises_nudge(None, &now));
     // The owner's own words stay.
     assert_eq!(screen.note_of_day(&now), Some("Serra"));
@@ -532,7 +464,7 @@ fn the_bottle_says_only_how_many_there_were() {
 fn the_hill_has_no_buds() {
     let mut mavie = Mavie::new();
     mavie.owner("2026-12-22 12:00", CheckIn(Movement));
-    assert_eq!(mavie.screen("2026-12-25 12:00").flowers().len(), 3);
+    assert_eq!(mavie.screen("2026-12-25 12:00").flowers().len(), 4);
 
     mavie.owner("2026-12-25 12:00", go_until("2027-01-01"));
 
@@ -542,7 +474,7 @@ fn the_hill_has_no_buds() {
     // Another week, in which there is nothing to say.
     assert!(mavie.screen("2026-12-28 12:00").flowers().is_empty());
     assert_eq!(words("2026-12-28 12:00"), None);
-    assert_eq!(words("2027-01-01 12:00"), Some(InBloom::Room(3)));
+    assert_eq!(words("2027-01-01 12:00"), Some(InBloom::Room(4)));
 }
 
 #[test]
@@ -566,11 +498,29 @@ fn a_fresh_screen_tells_whether_it_was_saved() {
     assert!(!lacks(&mavie, "2026-12-29 12:00", go_until("2026-12-29")));
 
     // What it covers was saved all the same.
-    for action in [pick(AfterWork), Later, answer(Skip)] {
+    for action in [move_to("2026-12-25", "19:00"), Later, Skip] {
         mavie.owner(at, action.clone());
         assert!(!lacks(&mavie, at, action.clone()), "{action:?}");
     }
     let meals = ate("2026-12-25", MealAnswer::Yes);
     mavie.owner(at, meals.clone());
     assert!(!lacks(&mavie, at, meals));
+}
+
+#[test]
+fn whoever_is_back_early_goes_by_the_time_of_today_if_it_is_still_ahead() {
+    let back_at = |time: &str| {
+        let mut mavie = Mavie::new();
+        mavie.owner("2026-12-24 09:00", move_to("2026-12-26", "13:00"));
+        mavie.owner("2026-12-24 12:00", go_until("2026-12-29"));
+        let time = format!("2026-12-26 {time}");
+        let back = mavie.owner(&time, EndVacation);
+        assert!(back.pushes.is_empty(), "nothing at once");
+        let situation = mavie.situation(&time);
+        (situation, mavie.nudges_of("2026-12-26", back).len())
+    };
+    assert_eq!(back_at("09:00"), (Planned(clock("13:00")), 4));
+    assert_eq!(back_at("12:50"), (GetUp, 3));
+    assert_eq!(back_at("13:01"), (FreeDay, 0));
+    assert_eq!(back_at("23:00"), (Situation::Night, 0));
 }

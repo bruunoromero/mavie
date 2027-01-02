@@ -1,22 +1,20 @@
-//! The Comeback: after three Home Days without a check-in, Mavie leads with a note of the owner
+//! The Comeback: after three Movement Days without a check-in, Mavie leads with a note of the owner
 //! and suggests something tiny.
 
 use crate::common;
 
-use common::{Mavie, answer, is_about_another_habit, set_day, with_notes, write_fuel};
+use common::{Mavie, clock, free, is_about_another_habit, move_to, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{CheckIn, DeleteFuel, TakeBackSkip, UndoCheckIn},
-    Answer::Skip,
-    DayKind::{Home, Office},
+    Action::{CheckIn, DeleteFuel, Skip, TakeBackSkip, UndoCheckIn},
     Event::{AlarmFired, AppOpened},
     FuelId,
     Habit::Movement,
     Message, Page,
-    Situation::{Comeback, Moved, Night, OfficeDay, Question, Skipped},
+    Situation::{Comeback, FreeDay, Moved, Night, Planned, Skipped},
 };
 
-// Three Home Days, from Friday the 25th to Sunday the 27th. The 28th is an Office Day and the
-// 29th a Home Day, and then come two Office Days and three Home Days from Friday the 1st on.
+// Three Movement Days, from Friday the 25th to Sunday the 27th. The 28th is a free day and the
+// 29th a Movement Day, and then come two free days and three Movement Days from Friday the 1st on.
 
 /// Mavie since the evening before the 25th.
 fn new() -> Mavie {
@@ -26,81 +24,52 @@ fn new() -> Mavie {
 }
 
 #[test]
-fn it_comes_on_the_next_home_day_after_three_without_a_check_in() {
+fn it_comes_on_the_next_movement_day_after_three_without_a_check_in() {
     let mavie = new();
 
-    assert_eq!(mavie.situation("2026-12-27 09:00"), Question);
-    assert_eq!(mavie.situation("2026-12-28 09:00"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-27 09:00"), Planned(clock("19:00")));
+    assert_eq!(mavie.situation("2026-12-28 09:00"), FreeDay);
     assert_eq!(mavie.situation("2026-12-29 09:00"), Comeback);
 }
 
 #[test]
-fn skipped_days_count_and_so_do_those_that_became_home_days() {
+fn skipped_days_count_and_so_do_those_that_became_movement_days() {
     let mut mavie = new();
-    mavie.owner("2026-12-25 09:00", answer(Skip));
-    mavie.owner("2026-12-26 09:00", answer(Skip));
-    mavie.owner("2026-12-27 09:00", set_day("2026-12-27", Office));
-    assert_eq!(mavie.situation("2026-12-29 09:00"), Question);
+    mavie.owner("2026-12-25 09:00", Skip);
+    mavie.owner("2026-12-26 09:00", Skip);
+    mavie.owner("2026-12-27 09:00", free("2026-12-27"));
+    assert_eq!(mavie.situation("2026-12-29 09:00"), Planned(clock("19:00")));
 
-    mavie.owner("2026-12-28 09:00", set_day("2026-12-28", Home));
+    mavie.owner("2026-12-28 09:00", move_to("2026-12-28", "19:00"));
 
-    assert_eq!(mavie.situation("2026-12-28 09:00"), Question);
+    assert_eq!(mavie.situation("2026-12-28 09:00"), Planned(clock("19:00")));
     assert_eq!(mavie.situation("2026-12-29 09:00"), Comeback);
 }
 
 #[test]
-fn days_to_pass_over_neither_count_nor_end_a_lapse() {
-    let mut mavie = new();
-    mavie.pass_over("2026-12-25");
-    mavie.pass_over("2026-12-26");
-    assert_eq!(mavie.situation("2026-12-29 09:00"), Question);
-
-    mavie.pass_over("2026-12-29");
-    // Only the 27th and the 1st count until then.
-    assert_eq!(mavie.situation("2027-01-02 09:00"), Question);
-    assert_eq!(mavie.situation("2027-01-03 09:00"), Comeback);
-}
-
-#[test]
-fn a_day_to_pass_over_is_no_clean_start_and_brings_no_welcome() {
-    // The 25th to the 27th are a Lapse whatever comes after them.
-    for (passed_over, today) in [
-        ("2026-12-28", "2026-12-29"),
-        ("2026-12-29", "2026-12-29"),
-        ("2027-01-01", "2027-01-02"),
-    ] {
-        let mut mavie = new();
-        mavie.pass_over(passed_over);
-        let at = format!("{today} 09:00");
-
-        assert_eq!(mavie.situation(&at), Comeback, "{passed_over}");
-        assert!(!mavie.screen(&at).greets_back(&mavie.now(&at)));
-    }
-    // Nor where there is room for a welcome.
-    let mut mavie = new();
-    mavie.pass_over("2026-12-25");
-    for at in ["2026-12-25 09:00", "2026-12-26 09:00"] {
-        assert_eq!(mavie.situation(at), Question);
-        assert!(!mavie.screen(at).greets_back(&mavie.now(at)));
-    }
-}
-
-#[test]
-fn a_check_in_ends_the_lapse_also_on_an_office_day() {
+fn a_check_in_ends_the_lapse_also_on_a_free_day() {
     for day in ["2026-12-27", "2026-12-28"] {
         let mut mavie = new();
         mavie.owner(&format!("{day} 09:00"), CheckIn(Movement));
 
-        assert_eq!(mavie.situation("2026-12-29 09:00"), Question, "{day}");
-        assert_eq!(mavie.situation("2027-01-02 09:00"), Question, "{day}");
+        assert_eq!(
+            mavie.situation("2026-12-29 09:00"),
+            Planned(clock("19:00")),
+            "{day}"
+        );
+        assert_eq!(
+            mavie.situation("2027-01-02 09:00"),
+            Planned(clock("19:00")),
+            "{day}"
+        );
         assert_eq!(mavie.situation("2027-01-03 09:00"), Comeback, "{day}");
     }
 }
 
 #[test]
-fn it_returns_on_each_home_day_until_a_check_in() {
+fn it_returns_on_each_movement_day_until_a_check_in() {
     let mut mavie = new();
-    mavie.owner("2026-12-29 09:00", answer(Skip));
+    mavie.owner("2026-12-29 09:00", Skip);
     assert_eq!(mavie.situation("2026-12-29 09:00"), Skipped);
     mavie.owner("2026-12-29 09:01", TakeBackSkip);
     assert_eq!(mavie.situation("2026-12-29 09:01"), Comeback);
@@ -112,7 +81,7 @@ fn it_returns_on_each_home_day_until_a_check_in() {
     assert_eq!(mavie.situation("2027-01-01 09:01"), Comeback);
     mavie.owner("2027-01-01 09:02", CheckIn(Movement));
 
-    assert_eq!(mavie.situation("2027-01-02 09:00"), Question);
+    assert_eq!(mavie.situation("2027-01-02 09:00"), Planned(clock("19:00")));
 }
 
 #[test]
@@ -123,9 +92,9 @@ fn it_stands_all_day_until_night() {
     }
     assert_eq!(mavie.situation("2026-12-29 20:00"), Night);
 
-    // Also when today became a Home Day after the last slot.
-    mavie.owner("2026-12-28 19:30", set_day("2026-12-28", Home));
-    assert_eq!(mavie.situation("2026-12-28 19:31"), Comeback);
+    // Also when today became a Movement Day.
+    mavie.owner("2026-12-28 12:00", move_to("2026-12-28", "19:00"));
+    assert_eq!(mavie.situation("2026-12-28 12:01"), Comeback);
 }
 
 /// The note that the Comeback leads with, if it is one that has a note.
@@ -150,7 +119,7 @@ fn the_note_of_the_day_is_not_beside_it_and_its_own_note_is_nowhere_else() {
     assert_eq!(of_day(&mavie, "2026-12-29 09:00"), None);
     assert_eq!(note(&mavie, "2026-12-29 21:00"), None);
 
-    mavie.owner("2026-12-29 09:00", answer(Skip));
+    mavie.owner("2026-12-29 09:00", Skip);
 
     assert_eq!(note(&mavie, "2026-12-29 09:00"), None);
     assert_eq!(of_day(&mavie, "2026-12-29 09:00").as_deref(), Some("Serra"));
@@ -217,7 +186,7 @@ fn expected(pushes: &[(&str, Message, Option<&str>)]) -> Vec<(String, Message, O
 }
 
 #[test]
-fn its_push_replaces_the_question_with_the_note_of_the_home_and_nudges_offer_little() {
+fn its_push_comes_in_the_morning_with_the_note_of_the_home_and_nudges_offer_little() {
     let mut mavie = with_notes(&["Serra", "Praia"]);
     let led = note(&mavie, "2026-12-29 09:00");
     assert_eq!(led.as_deref(), Some("Serra"));
@@ -256,7 +225,7 @@ fn a_long_note_is_shortened_only_in_the_push() {
 
 #[test]
 fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any() {
-    for action in [CheckIn(Movement), answer(Skip)] {
+    for action in [CheckIn(Movement), Skip] {
         let mut mavie = new();
         mavie.owner("2026-12-29 08:00", action);
         assert_eq!(pushes_of(&mut mavie, "2026-12-29"), []);
@@ -268,11 +237,27 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
     assert_eq!(
         messages,
         [
-            Message::Question,
             Message::NudgeFirst,
             Message::NudgeBefore,
             Message::NudgeAfter,
             Message::NudgeLast
         ]
     );
+}
+
+#[test]
+fn it_says_another_time_for_today_until_that_comes() {
+    let mut mavie = new();
+    let told = |mavie: &Mavie, at| mavie.screen(at).new_time(&mavie.now(at));
+    assert_eq!(told(&mavie, "2026-12-29 09:00"), None);
+
+    mavie.owner("2026-12-29 09:00", move_to("2026-12-29", "17:30"));
+
+    assert_eq!(mavie.situation("2026-12-29 09:00"), Comeback);
+    assert_eq!(told(&mavie, "2026-12-29 09:00"), Some(clock("17:30")));
+    assert_eq!(told(&mavie, "2026-12-29 17:30"), None);
+    // On any other day the home names the time anyway.
+    mavie.owner("2026-12-29 18:00", CheckIn(Movement));
+    mavie.owner("2026-12-30 09:00", move_to("2026-12-30", "17:30"));
+    assert_eq!(told(&mavie, "2026-12-30 09:00"), None);
 }

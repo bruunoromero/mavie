@@ -1,10 +1,8 @@
 // Pushes, from the rules to the notification. Apple's part of the way isn't checked.
-import { FRIDAY, LATER_CALLED, expect, show, test } from "./mavie.mjs";
+import { FRIDAY, LATER_CALLED, expect, movesAt, show, test } from "./mavie.mjs";
 import { shownByPhone } from "./push-service.mjs";
 
 test.use({ serviceWorkers: "allow", permissions: ["notifications"] });
-
-const QUESTION = { message: "question", opens: "home" };
 
 /** Taps the one notification that is there. */
 const tapNotification = (mavie) =>
@@ -83,27 +81,12 @@ const shownWords = (mavie) =>
     (await registration.getNotifications()).map(({ title, body }) => `${title} ${body}`).sort(),
   );
 
-test("the question comes at 10:30, once, and only without an answer", async ({ mavie, pushService }) => {
+test("nudges follow up around the time, until a check-in", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);
-  await mavie.setUp(`${FRIDAY} 10:29`);
-  expect(pushService.pushes).toEqual([]);
-  await mavie.setUp(`${FRIDAY} 10:30`);
-  expect(pushService.pushes).toMatchObject([{ ...QUESTION, ttl: expect.any(Number) }]);
-  // Until 18:45, when the first nudge for the Usual Slot comes.
-  expect(pushService.pushes[0].ttl).toBeGreaterThan(8.15 * 3600);
-  expect(pushService.pushes[0].ttl).toBeLessThanOrEqual(8.25 * 3600);
-  await mavie.setUp(`${FRIDAY} 10:31`);
-  await mavie.setUp("2026-12-26 09:00");
-  await mavie.act({ answer: { slot: "lunch" } });
-  await mavie.setUp("2026-12-26 10:30");
-  expect(pushService.pushes).toHaveLength(1);
-});
-
-test("nudges follow up around the slot, until a check-in", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
-  await openSubscribed(mavie, pushService);
-  await mavie.tap("13:00 Almoço");
+  await mavie.tap("Mudar hoje");
+  await mavie.time.fill("13:00");
+  await mavie.tap("Usar assim");
   await expect(mavie.main.getByText("Eu te chamo. Até lá, o dia é seu.", { exact: true })).toBeVisible();
   const sent = () => pushService.pushes.map(({ message }) => message);
   await mavie.setUp(`${FRIDAY} 12:44`);
@@ -115,8 +98,8 @@ test("nudges follow up around the slot, until a check-in", async ({ mavie, pushS
   await mavie.setUp(`${FRIDAY} 13:05`);
   await mavie.setUp(`${FRIDAY} 13:15`);
   expect(sent()).toEqual(["nudge_first", "nudge_before", "nudge_after", "nudge_last"]);
-  // Another slot has a series of its own, and the check-in ends it.
-  await mavie.act({ answer: { slot: "after_work" } });
+  // Another time has a series of its own, and the check-in ends it.
+  await mavie.act({ set_day: { day: FRIDAY, to: { at: "19:00:00" } } });
   await mavie.setUp(`${FRIDAY} 18:45`);
   expect(sent()).toHaveLength(5);
   await mavie.act({ check_in: "movement" });
@@ -138,13 +121,13 @@ test("some nudges carry a note, a long one shortened", async ({ mavie, pushServi
   await mavie.act({ write_fuel: { id: 1, text: "Custa R$& nada: subir a serra", original: "" } });
   await mavie.act({ write_fuel: { id: 2, text: "Rir alto com eles\n".repeat(200).trim(), original: "" } });
   await openSubscribed(mavie, pushService);
-  await mavie.act({ answer: { slot: "lunch" } });
+  await mavie.act({ set_day: { day: FRIDAY, to: { at: "13:00:00" } } });
   for (const time of ["12:45", "12:55", "13:05", "13:15"]) await mavie.setUp(`${FRIDAY} ${time}`);
   const long = "Rir alto com eles ".repeat(8).trim() + " Rir alto com…";
   for (const push of pushService.pushes) await deliver(mavie, push);
   await expect.poll(() => shownWords(mavie)).toEqual(
     [
-      "Daqui a pouco, a gente vai. Vai salvando o que está fazendo.",
+      "Daqui a pouco, a gente vai. Vai se preparando, sem pressa.",
       "Bora? Eu já calcei o tênis. “Custa R$& nada: subir a serra”",
       "Chegou a nossa hora! Levanta, calça o tênis e vem.",
       `Vem comigo? “${long}”`,
@@ -158,26 +141,24 @@ test("each push has other words than the last", async ({ mavie, pushService }) =
   await openSubscribed(mavie, pushService);
   for (const day of [FRIDAY, "2026-12-26"]) {
     await mavie.setUp(`${day} 09:00`);
-    await mavie.act({ answer: { slot: "lunch" } });
+    await mavie.act({ set_day: { day: day, to: { at: "13:00:00" } } });
     for (const time of ["12:45", "12:55"]) await mavie.setUp(`${day} ${time}`);
     await mavie.act({ check_in: "movement" });
   }
   const words = ({ title, body }) => `${title} ${body}`;
   expect(pushService.texts.map((text) => words(shownByPhone(text)))).toEqual([
-    "Daqui a pouco, a gente vai. Vai salvando o que está fazendo.",
+    "Daqui a pouco, a gente vai. Vai se preparando, sem pressa.",
     "Bora? Eu já calcei o tênis. “Subir a serra”",
-    "Já, já é a nossa vez. Termina essa parte com calma.",
+    "Já, já é a nossa vez. Termina o que está fazendo com calma.",
     "Vem comigo? “Subir a serra”",
   ]);
 });
 
 test("a Later moves the nudges, and it is still time for whoever taps a late one", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 19:04`, { answers: { [FRIDAY]: { slot: "after_work" } } });
+  await mavie.setUp(`${FRIDAY} 19:04`);
   await openSubscribed(mavie, pushService);
   await mavie.setUp(`${FRIDAY} 19:05`);
   await mavie.passUntil(`${FRIDAY} 19:14`);
-  // The screen from before the phone was saved offers no call yet.
-  await mavie.page.reload();
   await mavie.tap("Não dá agora");
   await mavie.tap(LATER_CALLED);
   await mavie.says("Combinado!");
@@ -206,7 +187,6 @@ test("a Later moves the nudges, and it is still time for whoever taps a late one
 test("Mavie promises to call only while pushes arrive", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);
-  await mavie.tap("19:00 Depois");
   await expect(mavie.main.getByText("Eu te chamo. Até lá, o dia é seu.", { exact: true })).toBeVisible();
   pushService.drop();
   // The push about water can't be sent.
@@ -222,21 +202,15 @@ test("iPhones can show every push by themselves", async ({ mavie, pushService })
   // The longest there can be.
   await mavie.act({ write_fuel: { id: 1, text: "\u0001".repeat(4_000), original: "" } });
   await openSubscribed(mavie, pushService);
-  await mavie.setUp(`${FRIDAY} 10:30`);
-  await mavie.act({ answer: { slot: "lunch" } });
+  await mavie.act({ set_day: { day: FRIDAY, to: { at: "13:00:00" } } });
   await mavie.setUp(`${FRIDAY} 12:45`);
   await mavie.setUp(`${FRIDAY} 12:55`);
 
   const note = "\u0001".repeat(159) + "…";
   expect(pushService.texts.map(shownByPhone)).toEqual([
     {
-      title: "Quando a gente se mexe hoje?",
-      body: "Escolhe um horário e eu te chamo.",
-      navigate: `${mavie.url}/?tapped`,
-    },
-    {
       title: "Daqui a pouco, a gente vai.",
-      body: "Vai salvando o que está fazendo.",
+      body: "Vai se preparando, sem pressa.",
       navigate: `${mavie.url}/?tapped`,
     },
     {
@@ -246,14 +220,13 @@ test("iPhones can show every push by themselves", async ({ mavie, pushService })
     },
   ]);
   // What the service worker reads next to the words, if a phone leaves them to it.
-  expect(pushService.pushes[0]).toMatchObject(QUESTION);
-  expect(pushService.pushes[2]).toMatchObject({ message: "nudge_before", opens: "home" });
+  expect(pushService.pushes[1]).toMatchObject({ message: "nudge_before", opens: "home" });
 });
 
 test("the question about meals comes at 22:00, once, and leads straight to it", async ({ mavie, pushService }) => {
   // With enough water, nothing else comes.
   const bottles = { [FRIDAY]: 2, "2026-12-26": 2 };
-  await mavie.setUp(`${FRIDAY} 09:00`, { answers: { [FRIDAY]: "skip" }, bottles });
+  await mavie.setUp(`${FRIDAY} 09:00`, { skips: { [FRIDAY]: true }, bottles });
   await openSubscribed(mavie, pushService);
   await mavie.setUp(`${FRIDAY} 21:59`);
   expect(pushService.pushes).toEqual([]);
@@ -302,8 +275,8 @@ test("the question about meals comes at 22:00, once, and leads straight to it", 
   // An old one leads to the home, and a day that has its answer gets none.
   await mavie.passUntil("2026-12-26 09:00");
   await tapOnPhone(mavie, push);
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
-  await mavie.act({ answer: "skip" });
+  await mavie.says("Combinado: às 19:00");
+  await mavie.act("skip");
   await mavie.setUp("2026-12-26 21:00");
   await mavie.act({ answer_meals: { day: "2026-12-26", answer: "no" } });
   await mavie.setUp("2026-12-26 22:30");
@@ -311,7 +284,7 @@ test("the question about meals comes at 22:00, once, and leads straight to it", 
 });
 
 test("water is nudged about only while the owner is behind, and leads to the bottle", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 12:00`, { answers: { [FRIDAY]: "skip" } });
+  await mavie.setUp(`${FRIDAY} 12:00`, { skips: { [FRIDAY]: true } });
   await openSubscribed(mavie, pushService);
   const sent = () => pushService.pushes.map(({ message }) => message);
   await mavie.setUp(`${FRIDAY} 12:59`);
@@ -335,7 +308,7 @@ test("water is nudged about only while the owner is behind, and leads to the bot
   await mavie.passUntil(`${FRIDAY} 21:00`);
   expect(sent()).toEqual(["water_midday", "water_evening"]);
   await mavie.setUp("2026-12-26 11:00");
-  await mavie.act({ answer: "skip" });
+  await mavie.act("skip");
   await mavie.act({ add_bottle: { day: "2026-12-26", makes: 2 } });
   const before = sent().length;
   for (const time of ["13:00", "17:00", "21:00"]) await mavie.setUp(`2026-12-26 ${time}`);
@@ -405,16 +378,16 @@ test("after two weeks one message a week comes, until the app is opened", async 
 });
 
 test("a service worker shows a declarative push once, with the same words", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 10:29`);
+  await mavie.setUp(`${FRIDAY} 18:44`);
   await openSubscribed(mavie, pushService);
-  await mavie.setUp(`${FRIDAY} 10:30`);
+  await mavie.setUp(`${FRIDAY} 18:45`);
   await deliver(mavie, JSON.parse(pushService.texts[0]));
   const { title, body } = shownByPhone(pushService.texts[0]);
   await expect.poll(() => shownWords(mavie)).toEqual([`${title} ${body}`]);
 });
 
 test("a push tapped on an iPhone opens its page, and keeps a draft", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 18:44`, { answers: { [FRIDAY]: { slot: "after_work" } } });
+  await mavie.setUp(`${FRIDAY} 18:44`);
   await openSubscribed(mavie, pushService);
   await mavie.passUntil(`${FRIDAY} 18:45`);
   const [nudge] = pushService.texts;
@@ -455,7 +428,7 @@ test.describe("a tapped push, whatever the open app does,", () => {
   let push;
 
   test.beforeEach(async ({ mavie }) => {
-    await mavie.setUp(`${FRIDAY} 22:00`, { answers: { [FRIDAY]: "skip" } });
+    await mavie.setUp(`${FRIDAY} 22:00`, { skips: { [FRIDAY]: true } });
     push = JSON.stringify({
       web_push: 8030,
       notification: { title: QUESTION_TITLE, body: "Me conta com um toque.", navigate: `${mavie.url}/meals?tapped` },
@@ -569,29 +542,14 @@ test.describe("a tapped push, whatever the open app does,", () => {
 });
 
 test("a due push goes out by the backend's own alarm", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.setUp(`${FRIDAY} 09:00`, { bottles: { [FRIDAY]: 2 } });
   await openSubscribed(mavie, pushService);
-  await mavie.setUp(`${FRIDAY} 10:29:59`);
+  await mavie.setUp(`${FRIDAY} 18:44:59`);
   await expect.poll(() => pushService.pushes.length).toBe(1);
 });
 
-test("a tapped question opens the home over any page, and keeps a draft", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 10:40`);
-  await openSubscribed(mavie, pushService);
-  await mavie.tap("Suas notas");
-  await mavie.tap("Escrever uma nota");
-  await mavie.page.locator("#fuel").fill("Quero subir a serra");
-  await deliver(mavie, QUESTION);
-  await expect.poll(() => shown(mavie)).toEqual(["Quando a gente se mexe hoje?"]);
-  await tapNotification(mavie);
-  await expect(mavie.button("13:00 Almoço")).toBeVisible();
-  await mavie.tap("Suas notas");
-  await mavie.tap("Escrever uma nota");
-  await expect(mavie.page.locator("#fuel")).toHaveValue("Quero subir a serra");
-});
-
 test("a tapped nudge leads to what it is about, also from the way out", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 18:44`, { answers: { [FRIDAY]: { slot: "after_work" } } });
+  await mavie.setUp(`${FRIDAY} 18:44`);
   await openSubscribed(mavie, pushService);
   await mavie.passUntil(`${FRIDAY} 18:45`);
   await mavie.tap("Não dá agora");
@@ -640,22 +598,22 @@ test("a dead subscription is told above the editor, and one tap repairs it", asy
 
   await mavie.tap("Consertar");
   await expect(banner).toBeHidden();
-  await mavie.setUp("2026-12-26 10:30");
-  expect(pushService.pushes).toMatchObject([QUESTION]);
+  await mavie.setUp(`${FRIDAY} 18:45`);
+  expect(pushService.pushes.at(-1)).toMatchObject({ message: "nudge_first" });
 });
 
 test("no push comes once the account is deleted, and the phone lets go of it", async ({ mavie, pushService }) => {
-  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.setUp(`${FRIDAY} 09:00`, { bottles: { [FRIDAY]: 2 } });
   await openSubscribed(mavie, pushService);
   const { page } = mavie;
-  await deliver(mavie, QUESTION);
+  await deliver(mavie, { message: "nudge_first", opens: "home" });
   expect(await shown(mavie)).toHaveLength(1);
   const saved = page.waitForResponse("**/api/push/subscription");
   await page.goto(`${mavie.url}/delete_account`);
   await saved;
   await mavie.tap("Apagar tudo");
   // One is due in a moment, by the backend's own alarm.
-  await mavie.setUp(`${FRIDAY} 10:29:56`);
+  await mavie.setUp(`${FRIDAY} 18:44:56`);
   await page.getByRole("button", { name: "Apagar para sempre" }).tap();
   await mavie.says("Pronto, apaguei tudo.");
   expect(pushService.hasLetGo).toBe(true);

@@ -16,7 +16,6 @@ Ideas parked on purpose. Nothing here is considered until Movement, Water and Me
 - Medication
 - Weight, and food in more detail. Both clash with having no scores, history or diet advice, so decide that first
 - Medical check-ups
-- Movement on office days. Blocked by a late sleep rhythm, so look at it together with Sleep
 
 ### Capabilities
 - Real stakes: money on the line, or a friend being told

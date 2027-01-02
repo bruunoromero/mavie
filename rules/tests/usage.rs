@@ -43,7 +43,7 @@ fn nothing_is_told_before_the_first_screen_of_the_welcome_is_left() {
     for event in [OPENED, PHONE, Event::AlarmFired] {
         assert_eq!(mavie.event("2026-12-24 12:00", event).usage, []);
     }
-    let on = Action::Welcome(WelcomeStep::HomeDays);
+    let on = Action::Welcome(WelcomeStep::MovementDays);
     let left = mavie.owner("2026-12-24 12:01", on.clone());
     // The phone allowed them before, which holds still.
     assert_eq!(left.usage, [Joined, PushesAllowed]);
@@ -58,7 +58,7 @@ fn nothing_is_told_before_the_first_screen_of_the_welcome_is_left() {
 #[test]
 fn whoever_goes_back_to_the_first_screen_is_measured_still() {
     let mut mavie = new_owner();
-    for step in [WelcomeStep::HomeDays, WelcomeStep::About] {
+    for step in [WelcomeStep::MovementDays, WelcomeStep::About] {
         mavie.owner("2026-12-24 12:00", Action::Welcome(step));
     }
     assert_eq!(mavie.event("2026-12-24 12:01", OPENED).usage, [AppOpened]);
@@ -217,9 +217,9 @@ fn an_answer_about_meals_is_told_once_and_not_which() {
 #[test]
 fn a_comeback_is_told_on_the_days_on_which_the_owner_sees_it() {
     let mut mavie = owner();
-    // A Lapse begins after three Home Days, whichever those are.
-    let first = (25..32)
-        .map(|day| format!("2026-12-{day} 12:00"))
+    // A Lapse begins after three Movement Days, whichever those are.
+    let first = (28..36)
+        .map(|day| format!("{} 12:00", self::day("2026-12-01") + (day - 1).days()))
         .find(|at| mavie.situation(at) == Situation::Comeback)
         .unwrap();
     let alarm = mavie.event(&first, Event::AlarmFired);

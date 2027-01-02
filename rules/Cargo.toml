@@ -12,8 +12,6 @@ path = "tests/main.rs"
 [dependencies]
 jiff = { workspace = true, features = ["serde"] }
 serde.workspace = true
-
-[dev-dependencies]
 serde_json.workspace = true
 
 [lints]

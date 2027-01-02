@@ -21,7 +21,7 @@ The **Host**'s word that one person may become an **Owner**, tied to the address
 _Avoid_: Sign-up, invite code, access request
 
 **Welcome**:
-What a new **Owner**, the **Host** included, goes through once before anything else: what is stored and who could reach it, the **Home Days**, the **Silent Hours**, the times of the **Movement Slots**, the **Bottle**, and pushes. Until it is over, Mavie sends nothing, and no day counts.
+What a new **Owner**, the **Host** included, goes through once before anything else: what is stored and who could reach it, the **Movement Days** with their **Movement Times**, the **Silent Hours**, the **Bottle**, and pushes. Until it is over, Mavie sends nothing, and no day counts.
 _Avoid_: Onboarding, setup, tutorial
 
 **Tour**:
@@ -89,39 +89,31 @@ One episode of whatever the owner likes to watch, seen while walking on the trea
 _Avoid_: Cardio, treadmill session
 
 **Conscious Skip**:
-The owner's explicit choice not to act on a **Nudge**, or not to move today when Mavie asks for a **Movement Slot**. It is always free of guilt. Ignoring a **Nudge** or the question is not a Conscious Skip.
+The owner's explicit choice not to act on a **Nudge**, or not to move today. It is always free of guilt. Ignoring a **Nudge** is not a Conscious Skip.
 _Avoid_: Fail, miss, dismiss
 
 **Lapse**:
-A run of days in which a **Habit** has gone quiet. For **Movement** that is three **Home Days** in a row without a **Check-in**, also if skipped. A **Vacation** is a clean start: no day before the owner is back counts. It is expected, and measured by how soon the owner returns.
+A run of days in which a **Habit** has gone quiet. For **Movement** that is three **Movement Days** in a row without a **Check-in**, also if skipped. A **Vacation** is a clean start: no day before the owner is back counts. It is expected, and measured by how soon the owner returns.
 _Avoid_: Broken streak, failure
 
-**Home Day**:
-A day the owner does not go to the office, and so a day the app asks for **Movement**.
-_Avoid_: Gym day, free day, day off
+**Movement Day**:
+A day on which Mavie calls the owner for **Movement**: one of the weekdays that the owner chose, unless they said otherwise about that date. How many weekdays they chose is the target for a week, whatever they say about single dates. On any other day Mavie doesn't ask why it is free, and a **Check-in** counts all the same.
+_Avoid_: Home day, office day, gym day, workday, rest day
 
-**Office Day**:
-A day the owner works from the office. The app does not ask for **Movement**; Water and Meals carry on as usual.
-_Avoid_: Workday, rest day
+**Free Day**:
+Any day that is no **Movement Day**: its weekday wasn't chosen, or the owner freed that date beforehand. Mavie asks nothing of the owner on it, so it doesn't count toward a **Lapse**. A **Conscious Skip** is something else: the day stays a **Movement Day** and counts. The owner can still move, or pick a time and so make it a **Movement Day**.
+_Avoid_: Rest day, day off, skipped day
 
-**Movement Slot**:
-The rough part of a **Home Day** the owner picks that morning for **Movement**: before work, lunch or after work.
-_Avoid_: Schedule, appointment, workout time
-
-**Different Day**:
-What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already moved. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
-_Avoid_: Exception, special day, more options
+**Movement Time**:
+The time at which the owner wants to move on a **Movement Day**. Each weekday they chose has one, and the owner can give a single date another.
+_Avoid_: Slot, schedule, appointment, workout time
 
 **Movement Place**:
 Where a **Routine** is done: at the gym, at home or outside. Each has exactly one, the gym until the owner chooses another. It says which exercises they are offered for it, and what the picture and the pushes about it show and name. The treadmill is an exercise and not a place. Where Mavie stands while no **Workout** runs is something else.
 _Avoid_: Place (alone), location, venue
 
-**Usual Slot**:
-The **Movement Slot** the owner picked on most days, or after work until they picked one. It stands when Mavie's question gets no answer.
-_Avoid_: Default slot, silent slot, fallback
-
 **Later**:
-The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** still to come wait until then. Mavie never asks why, and it is not a **Conscious Skip**.
+The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** for **Movement** still to come wait until then. One for Water that falls into that time is left out. Mavie never asks why, and it is not a **Conscious Skip**.
 _Avoid_: Meeting, snooze, delay, postponement
 
 **Meal Question**:
@@ -137,15 +129,11 @@ The one **Fuel** note the home shows today. It is another one tomorrow when ther
 _Avoid_: Quote of the day, daily motivation
 
 **Proposal**:
-Something small that Mavie suggests by themselves on a calm home. There are two: that of the **Target Review**, and once ever that of making a **Workout Plan**, while there is no **Routine** but those marked as a **Tiny Version**. There is at most one a day, never by a push, and no answer is fine too.
+Something small that Mavie suggests by themselves on a calm home. There is one: once ever, that of making a **Workout Plan**, while there is no **Routine** but those marked as a **Tiny Version**. It never comes by a push, and no answer is fine too.
 _Avoid_: Suggestion (which leads a **Workout**), tip, offer (as its name)
 
-**Target Review**:
-The one time that Mavie looks at the target for **Movement**, after four full weeks, Monday to Sunday, without a **Vacation** or an **Absence** in them. If it was met in fewer than half of them, Mavie makes a **Proposal** of two days a week, and otherwise says nothing. An owner who has set the target has none. It is about the target, never about the owner, who doesn't hear what it goes by.
-_Avoid_: Assessment, evaluation, progress
-
 **Comeback**:
-What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**, which then comes before the next **Routine**. It takes the place of the question on each **Home Day** until a **Check-in**.
+What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**, which then comes before the next **Routine**. It comes on each **Movement Day** until a **Check-in**, with a push in the morning, the only one for **Movement** that doesn't wait for the **Movement Time**.
 _Avoid_: Restart, reset, penalty
 
 **Absence**:

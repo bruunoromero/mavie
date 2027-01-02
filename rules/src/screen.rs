@@ -1,12 +1,12 @@
 //! What the owner sees.
 
 use crate::{
-    Action, Answer, Celebration, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
-    MovementSlot, Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine,
-    RoutineChange, RoutineDraft, RoutineId, Settings, State, WelcomeStep, WorkoutId, comeback,
-    counted, counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
-    own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, unanswered_slot,
-    vacation, water, workout, workout::RunningWorkout,
+    Action, Celebration, Exercise, Fuel, FuelDraft, FuelId, FuelRefusal, Habit, MealAnswer,
+    Permission, PlannedDay, Proposal, PushRepair, PushTrouble, Routine, RoutineChange,
+    RoutineDraft, RoutineId, Settings, State, WelcomeStep, WorkoutId, comeback, counted,
+    counted::Counted, day_of, days, days_moved, fuel, later, later::LaterShown, nudges,
+    own_exercises, proposal, routine, sky::NIGHT_FROM, timestamp, tiny_version, vacation, water,
+    workout, workout::RunningWorkout,
 };
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -56,27 +56,26 @@ pub struct Screen {
     /// That of the newest check-in. When to show it is up to [`Screen::celebration`]
     /// and [`Screen::todays_celebration`].
     last_celebration: Option<Celebration>,
-    /// Today and the next six days, in order, which are all the owner can flip.
-    pub days: Vec<PlannedDay>,
-    /// What the owner said about moving today, also while something else matters more.
-    pub answer: Option<Answer>,
+    /// Today and the next seven days, in order, which are all the owner can change.
+    pub(crate) days: Vec<PlannedDay>,
+    /// Whether the owner still has to say when they move, with [`Action::ConfirmWeek`]. Until then
+    /// the week in `settings` is what Mavie suggests.
+    pub asks_for_week: bool,
+    /// Whether the owner said "not today", also while something else matters more.
+    pub skipped: bool,
     /// The first day after the Vacation that today belongs to, if there is one.
     pub(crate) back_on: Option<Date>,
     /// Whether today is the day back from one, and the greeting isn't over. When to say it is up to
     /// [`Screen::greets_back`].
     pub(crate) is_greeting_due: bool,
-    /// The slot that today goes by if it gets no answer: the Usual Slot, or the next one left
-    /// if today became a Home Day, or a skip was taken back, too late for that. `None` if none
-    /// was left.
-    pub unanswered_slot: Option<MovementSlot>,
     /// Whether there is a phone that gets pushes, as far as the backend knows.
-    pub(crate) gets_pushes: bool,
+    pub gets_pushes: bool,
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
     pub(crate) last_nudge: Option<Timestamp>,
     /// The last Later, for as long as it matters when it is time.
     pub(crate) later: Option<LaterShown>,
-    /// Whether today is a Home Day in a Lapse.
+    /// Whether today is a Movement Day in a Lapse.
     pub(crate) comeback: bool,
     /// The one of `routines` that a Comeback suggests, whether or not there is one today.
     pub(crate) tiny_routine: Option<RoutineId>,
@@ -88,7 +87,7 @@ pub struct Screen {
     pub meal_answer: Option<MealAnswer>,
     /// What the owner can set.
     pub settings: Settings,
-    /// Until when Mavie doesn't sleep because of the slot that today goes by, if that is late.
+    /// Until when Mavie doesn't sleep because of the time of today, if that is late.
     pub(crate) up_until: Option<Timestamp>,
     /// What waits for an answer today. When to show it is up to [`Screen::proposal`].
     pub(crate) proposal: Option<Proposal>,
@@ -125,9 +124,19 @@ impl Screen {
         let places = if self.is_on_vacation() {
             self.days_moved
         } else {
-            usize::from(self.settings.movement_target()).max(self.days_moved + today)
+            usize::from(self.flowers_wanted()).max(self.days_moved + today)
         };
         (0..places).map(|place| place < self.days_moved).collect()
+    }
+
+    /// For how many the hill has room: the target, once the owner said when they move. What they
+    /// try out before must not move the hill.
+    pub(crate) fn flowers_wanted(&self) -> u8 {
+        if self.asks_for_week || self.welcome.is_some() {
+            Settings::default().movement_target()
+        } else {
+            self.settings.movement_target()
+        }
     }
 
     /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was
@@ -237,10 +246,8 @@ impl Screen {
             Action::WriteFuel(draft) => !self.has_fuel(draft),
             Action::DeleteFuel(id) => self.notes().any(|note| note.id == *id),
             Action::RestoreFuel(id) => !self.notes().any(|note| note.id == *id),
-            Action::SetDay { day, kind } => self
-                .days
-                .iter()
-                .any(|it| it.day == *day && it.kind != *kind),
+            Action::SetDay { day, to } => self.lacks_day(*day, *to),
+            Action::ConfirmWeek => self.asks_for_week,
             Action::AddBottle { day, makes: count } | Action::UndoBottle { day, leaves: count } => {
                 *day == self.day && self.bottles != water::bounded(*count)
             }
@@ -277,10 +284,10 @@ impl Screen {
                 *habit == self.habit && self.counted.contains(&Counted::CheckIn)
             }
             Action::UndoWorkout(id) => self.counts_workout(*id),
-            Action::Answer(answer) => self.answer != Some(*answer),
-            Action::TakeBackSkip => self.answer == Some(Answer::Skip),
+            Action::Skip => !self.skipped,
+            Action::TakeBackSkip => self.skipped,
             // These hide a Later, so nothing proves that it is missing.
-            Action::Later if self.checked_in || self.is_on_vacation() || self.is_office_day() => {
+            Action::Later if self.checked_in || self.is_on_vacation() || self.time().is_none() => {
                 false
             }
             Action::Later => self.later.is_none_or(|later| !later.is_running(at)),
@@ -316,7 +323,7 @@ impl Screen {
     }
 }
 
-/// When the last nudge of today's slot is over, if that is after Mavie would go to sleep.
+/// When the last nudge of today is over, if that is after Mavie would go to sleep.
 fn up_until(state: &State, now: &Zoned) -> Option<Timestamp> {
     let night = timestamp(day_of(now), NIGHT_FROM, now)?;
     nudges::last_useful_until(state, now).filter(|until| *until > night)
@@ -349,11 +356,11 @@ pub fn screen(state: &State, now: &Zoned) -> Screen {
         days_moved: days_moved(state, day_of(now)),
         note_of_day: state.notes_of_days.on(day_of(now), &state.fuel),
         last_celebration: state.last_celebration,
-        days: days::flippable(state, day_of(now)),
-        answer: state.answers.on(day_of(now)),
+        days: days::changeable(state, day_of(now)),
+        asks_for_week: !state.knows_week && state.welcome.step().is_none(),
+        skipped: state.skips.on(day_of(now)) == Some(true),
         back_on: vacation::back_on(state, day_of(now)),
         is_greeting_due: vacation::greets_on(state, day_of(now)),
-        unanswered_slot: unanswered_slot(state, day_of(now)),
         gets_pushes,
         last_nudge: nudges::last_today(state, now).filter(|_| gets_pushes),
         later: later::shown(state, gets_pushes, now),

@@ -4,8 +4,8 @@
 use crate::common;
 
 use common::{
-    Mavie, SAO_PAULO, TOKYO, discard, finish, go_until, is_about_another_habit, next_set, pick,
-    start, start_with, write,
+    Mavie, SAO_PAULO, TOKYO, clock, discard, finish, go_until, is_about_another_habit, move_to,
+    next_set, start, start_with, write,
 };
 use mavie_rules::{
     Action::{CheckIn, SaveWorkout, UndoCheckIn, UndoWorkout},
@@ -14,11 +14,11 @@ use mavie_rules::{
     Exercise::LegPress,
     Habit::Movement,
     Message, Outcome, Routine, RoutineId, Screen,
-    Situation::{self, Moved, Question, Vacation, Workout},
+    Situation::{self, Moved, Planned, Vacation, Workout},
     WorkoutId,
 };
 
-// The 25th is a Friday, a Home Day.
+// The 25th is a Friday, a Movement Day.
 
 fn routine(id: u64) -> Routine {
     let amount = Repetitions {
@@ -62,8 +62,8 @@ fn seen(mavie: &Mavie, at: &str, kept: &Screen) -> (Situation, Vec<bool>) {
     seen
 }
 
-const NO_FLOWER: [bool; 3] = [false; 3];
-const ONE_FLOWER: [bool; 3] = [true, false, false];
+const NO_FLOWER: [bool; 4] = [false; 4];
+const ONE_FLOWER: [bool; 4] = [true, false, false, false];
 
 // Forgotten
 
@@ -99,7 +99,7 @@ fn a_set_that_was_taken_back_makes_nothing_count() {
     mavie.owner("2026-12-25 14:30", SaveWorkout(workout));
     let kept = mavie.screen("2026-12-25 14:30");
 
-    let after = (Question, NO_FLOWER.to_vec());
+    let after = (Planned(clock("19:00")), NO_FLOWER.to_vec());
     assert_eq!(seen(&mavie, "2026-12-25 17:30", &kept), after);
 }
 
@@ -159,10 +159,7 @@ fn a_forgotten_one_counts_for_the_day_of_its_start_in_another_time_zone() {
 #[test]
 fn a_forgotten_one_stops_the_nudges_of_its_day() {
     let mut mavie = Mavie::new();
-    mavie.owner(
-        "2026-12-25 09:00",
-        pick(mavie_rules::MovementSlot::AfterWork),
-    );
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "19:00"));
     // Until 18:56, between two of them.
     let tracked = train(&mut mavie, 1, "2026-12-25 15:56");
 
@@ -174,7 +171,7 @@ fn a_forgotten_one_keeps_a_lapse_away() {
     let comes_back = |tracks: bool| {
         let mut mavie = Mavie::new();
         mavie.owner("2026-12-20 11:00", CheckIn(Movement));
-        // The 25th to the 27th are Home Days, and so is the 28th.
+        // The 25th to the 27th are Movement Days, and so is the 28th.
         for (id, day) in [(1, 25), (2, 26), (3, 27)] {
             let at = format!("2026-12-{day} 14:00");
             mavie.owner(&at, start_with(id, &routine(id)));
@@ -332,7 +329,7 @@ fn undoing_gives_the_turn_back() {
     assert_eq!(next(&mavie), RoutineId(2));
     assert!(undo(&mut mavie, "2026-12-25 12:00"));
     assert_eq!(next(&mavie), RoutineId(1));
-    assert_eq!(mavie.situation("2026-12-25 12:00"), Question);
+    assert_eq!(mavie.situation("2026-12-25 12:00"), Planned(clock("19:00")));
 }
 
 #[test]
@@ -354,7 +351,7 @@ fn undoing_a_workout_leaves_one_that_runs_and_those_of_other_days() {
 #[test]
 fn the_nudges_still_to_come_do_after_undoing() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(mavie_rules::MovementSlot::Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     train(&mut mavie, 1, "2026-12-25 12:30");
     mavie.owner("2026-12-25 12:40", finish(1, "2026-12-25"));
     let undone = mavie.owner("2026-12-25 12:50", UndoWorkout(WorkoutId(1)));

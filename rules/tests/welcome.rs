@@ -2,8 +2,9 @@
 
 use crate::common::*;
 use mavie_rules::{
-    Action, DayKind, Event, Message, MovementSlot, Proposal, Setting, Situation,
-    SubscriptionFingerprint, Weekday, WelcomeStep,
+    Action, Event, Message, Setting, Situation, SubscriptionFingerprint,
+    Weekday::{Friday, Monday, Wednesday},
+    WelcomeStep,
 };
 
 const OPENED: Event = Event::AppOpened;
@@ -20,8 +21,8 @@ fn it_asks_one_thing_after_the_other_and_can_go_back() {
         // Repeating it changes nothing.
         mavie.owner("2026-12-24 23:30", on);
     }
-    use WelcomeStep::{About, Bottle, HomeDays, Pushes, SilentHours, Slots};
-    let all = [About, HomeDays, Slots, SilentHours, Bottle, Pushes];
+    use WelcomeStep::{About, Bottle, MovementDays, Pushes, SilentHours};
+    let all = [About, MovementDays, SilentHours, Bottle, Pushes];
     assert_eq!(asked, all);
     assert_eq!(mavie.situation("2026-12-24 23:30"), Situation::Night);
 
@@ -29,7 +30,7 @@ fn it_asks_one_thing_after_the_other_and_can_go_back() {
     assert_eq!(before[0], None);
     assert_eq!(
         before[1..],
-        all[..5].iter().copied().map(Some).collect::<Vec<_>>()
+        all[..4].iter().copied().map(Some).collect::<Vec<_>>()
     );
 }
 
@@ -50,27 +51,29 @@ fn a_reload_goes_on_at_the_same_question_with_all_that_was_said() {
 
 #[test]
 fn what_it_suggests_goes_together() {
-    let settings = new_owner().screen("2026-12-25 12:00").settings;
+    let mavie = new_owner();
+    let (screen, now) = (
+        mavie.screen("2026-12-25 12:00"),
+        mavie.now("2026-12-25 12:00"),
+    );
     // Anything that clashes would show whatever is set.
-    assert_eq!(settings.conflict(Setting::MeasuresUse(false)), None);
-}
-
-#[test]
-fn whoever_sleeps_longer_can_say_so_in_the_order_it_asks() {
-    let mut mavie = new_owner();
-    let at = "2026-12-25 12:00";
-    mavie.owner(at, move_slot(MovementSlot::BeforeWork, "10:00"));
-    mavie.owner(at, Action::Set(Setting::SilentUntil(clock("09:00"))));
-    let settings = mavie.screen(at).settings;
-    assert_eq!(settings.silence.until, clock("09:00"));
+    assert_eq!(screen.conflict(Setting::MeasuresUse(false), &now), None);
+    let week = screen.settings.week;
+    for (day, at) in [(Monday, "18:00"), (Wednesday, "18:00"), (Friday, "18:00")] {
+        assert_eq!(week.time(day), Some(clock(at)));
+    }
+    assert_eq!(screen.settings.movement_target(), 3);
 }
 
 #[test]
 fn a_setting_that_conflicts_is_refused_there_too() {
     let mut mavie = new_owner();
-    mavie.owner("2026-12-25 12:00", move_slot(MovementSlot::Lunch, "17:30"));
+    mavie.owner(
+        "2026-12-25 12:00",
+        Action::Set(weekday(Friday, Some("03:00"))),
+    );
     let settings = mavie.screen("2026-12-25 12:00").settings;
-    assert_eq!(settings.slot_times.of(MovementSlot::Lunch), clock("12:00"));
+    assert_eq!(settings.week.time(Friday), Some(clock("18:00")));
 }
 
 #[test]
@@ -83,7 +86,10 @@ fn what_is_stored_from_before_is_through_it() {
 fn nothing_brings_it_back() {
     let mut mavie = new_owner();
     mavie.owner("2026-12-25 12:00", Action::EndWelcome);
-    mavie.owner("2026-12-25 12:00", Action::Welcome(WelcomeStep::Slots));
+    mavie.owner(
+        "2026-12-25 12:00",
+        Action::Welcome(WelcomeStep::MovementDays),
+    );
     assert_eq!(mavie.screen("2026-12-25 12:00").welcome, None);
 }
 
@@ -91,7 +97,7 @@ fn nothing_brings_it_back() {
 fn an_answer_that_was_lost_is_noticed() {
     let mut mavie = new_owner();
     let now = mavie.now("2026-12-25 12:00");
-    let on = Action::Welcome(WelcomeStep::HomeDays);
+    let on = Action::Welcome(WelcomeStep::MovementDays);
     assert!(mavie.screen_at(&now).lacks(&on, &now));
     assert!(mavie.screen_at(&now).lacks(&Action::EndWelcome, &now));
     mavie.event_at(&now, Event::Owner(on.clone()));
@@ -132,7 +138,7 @@ fn whoever_stops_halfway_gets_nothing_however_long_it_takes() {
         let event = match number % 97 {
             3 => OPENED,
             5 => Event::PhoneSaved(SubscriptionFingerprint(1)),
-            7 => Event::Owner(Action::Welcome(WelcomeStep::Slots)),
+            7 => Event::Owner(Action::Welcome(WelcomeStep::MovementDays)),
             _ => Event::AlarmFired,
         };
         let outcome = mavie.event_at(&now, event);
@@ -153,7 +159,7 @@ fn sent_after(mavie: &mut Mavie, at: &str, event: Event) -> Vec<(String, Message
 
 #[test]
 fn an_owner_who_took_weeks_is_like_one_who_just_arrived() {
-    // Before all slots of a Home Day, whatever else is over by then.
+    // Before the time of a Movement Day, whatever else is over by then.
     for end in [
         "2027-01-01 08:00",
         "2027-01-01 10:30",
@@ -178,23 +184,7 @@ fn an_owner_who_took_weeks_is_like_one_who_just_arrived() {
 }
 
 #[test]
-fn the_target_review_leaves_out_the_weeks_before() {
-    let mut mavie = new_owner();
-    // Without an Absence, which would leave them out as well.
-    for day in ["11-02", "11-09", "11-16", "11-23", "11-30", "12-07"] {
-        mavie.event(&format!("2026-{day} 12:00"), OPENED);
-    }
-    mavie.owner("2026-12-08 12:00", Action::EndWelcome);
-    for day in 9..30 {
-        let at = format!("2026-12-{day:02} 12:00");
-        mavie.event(&at, OPENED);
-        let proposal = mavie.screen(&at).proposal(&mavie.now(&at));
-        assert_ne!(proposal, Some(Proposal::TwoDays), "{at}");
-    }
-}
-
-#[test]
-fn a_slot_that_is_past_when_it_ends_brings_no_push() {
+fn a_time_that_is_past_when_it_ends_brings_no_push() {
     let ended = |at: &str| {
         let mut mavie = new_owner();
         mavie.owner("2026-12-25 17:00", Action::Welcome(WelcomeStep::Pushes));
@@ -205,22 +195,4 @@ fn a_slot_that_is_past_when_it_ends_brings_no_push() {
     assert_eq!(ended("2026-12-25 18:20"), []);
     // It is still ahead.
     assert!(!ended("2026-12-25 17:50").is_empty());
-}
-
-#[test]
-fn a_slot_that_was_moved_there_counts_from_its_new_time() {
-    let mut mavie = new_owner();
-    mavie.owner(
-        "2026-12-25 18:50",
-        move_slot(MovementSlot::AfterWork, "20:00"),
-    );
-    let weekday = Weekday::Friday;
-    let kind = DayKind::Home;
-    mavie.owner(
-        "2026-12-25 18:51",
-        Action::Set(Setting::Weekday { weekday, kind }),
-    );
-    let outcome = mavie.owner("2026-12-25 18:55", Action::EndWelcome);
-    let nudges = mavie.nudges_of("2026-12-25", outcome);
-    assert_eq!(nudges[0].0, "19:45");
 }

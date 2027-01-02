@@ -3,11 +3,9 @@
 
 use crate::common;
 
-use common::{Mavie, answer, is_about_another_habit, set_day, with_notes, write_fuel};
+use common::{Mavie, free, is_about_another_habit, with_notes, write_fuel};
 use mavie_rules::{
-    Action::{self, CheckIn},
-    Answer::Skip,
-    DayKind::Office,
+    Action::{self, CheckIn, Skip},
     Event::{AlarmFired, AppOpened, Owner, PhoneGone, PhoneSaved},
     Habit::Movement,
     Message::{self, Weekly},
@@ -18,7 +16,7 @@ use mavie_rules::{
 use std::time::Duration;
 
 // The 24th of December is a Thursday, and so is the 7th of January, 14 days later. Thursdays are
-// Office Days, and Fridays, Saturdays, Sundays and Tuesdays are Home Days.
+// free days, and Fridays, Saturdays, Sundays and Tuesdays are Movement Days.
 
 const PHONE: SubscriptionFingerprint = SubscriptionFingerprint(1);
 const WEEKLY: [&str; 3] = ["2027-01-08 10:30", "2027-01-15 10:30", "2027-01-22 10:30"];
@@ -63,7 +61,7 @@ fn after_two_weeks_only_one_message_a_week_goes_out() {
 }
 
 #[test]
-fn it_begins_with_the_first_home_day_from_the_14th_day_on() {
+fn it_begins_with_the_first_movement_day_from_the_14th_day_on() {
     for (used, first) in [
         ("2026-12-25", "2027-01-08 10:30"),
         ("2026-12-26", "2027-01-09 10:30"),
@@ -116,9 +114,9 @@ fn a_late_alarm_sends_it_once_and_waits_for_the_end_of_the_silent_hours() {
 fn any_use_of_the_app_puts_it_off() {
     let of_the_owner: [Action; 4] = [
         CheckIn(Movement),
-        answer(Skip),
+        Skip,
         write_fuel(1, "Serra"),
-        set_day("2026-12-28", Office),
+        free("2026-12-28"),
     ];
     let uses = of_the_owner.map(Owner).into_iter().chain([AppOpened]);
     for event in uses {
@@ -151,7 +149,7 @@ fn using_the_app_again_brings_the_others_back_at_once() {
     let nudges = ["18:45", "18:55", "19:05", "19:15"];
     for (back, expected) in [
         ("09:00", vec!["10:30", "18:45", "18:55", "19:05", "19:15"]),
-        // The weekly one went out that day, and the question doesn't follow it.
+        // The weekly one went out that day, and nothing follows it.
         ("11:00", nudges.to_vec()),
         ("18:50", nudges[1..].to_vec()),
     ] {
@@ -230,7 +228,7 @@ fn it_carries_another_note_each_week_the_one_that_the_home_shows() {
     assert_eq!(home_note(&mavie, "2027-01-22 15:00"), note);
 }
 
-/// The day after one of `WEEKLY`, which is a Home Day too.
+/// The day after one of `WEEKLY`, which is a Movement Day too.
 fn next_day(weekly: &str) -> String {
     let day: jiff::civil::Date = weekly[..10].parse().unwrap();
     format!("{} 09:00", day.tomorrow().unwrap())

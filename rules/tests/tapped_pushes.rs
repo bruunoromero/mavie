@@ -35,7 +35,7 @@ fn a_push_opens_its_page_with_a_sign_that_it_was_tapped() {
     let sent = sent_on("2026-12-25", &[]);
     let of = |message| &sent.iter().find(|(_, it)| it.message == message).unwrap().1;
 
-    assert_eq!(of(Message::Question).address(), "/?tapped");
+    assert_eq!(of(Message::NudgeFirst).address(), "/?tapped");
     assert_eq!(of(Message::Meals).address(), "/meals?tapped");
     for (_, push) in &sent {
         assert_eq!(

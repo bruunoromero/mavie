@@ -21,7 +21,7 @@ impl Screen {
     /// The flowers of this week, whichever day opened them. `None` if there is nothing to say, not
     /// even that there is room for some.
     pub fn in_bloom(&self) -> Option<InBloom> {
-        let target = self.settings.movement_target();
+        let target = self.flowers_wanted();
         // A week has seven days.
         let moved = self.days_moved.min(7) as u8;
         if moved == 0 && self.is_on_vacation() {

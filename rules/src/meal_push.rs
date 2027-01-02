@@ -53,17 +53,21 @@ pub(crate) fn follow_silence(state: &mut State, now: &Zoned) {
 }
 
 /// Call it once the time to ask has changed. In a Vacation, today's stays planned as it was, and
-/// whoever then turns that off would still be asked at the time from before.
+/// whoever then turns that off would still be asked at the time from before. Apart from that, one
+/// whose new time is over still waits for Movement, as if it had always had that time.
 pub(crate) fn follow_time(state: &mut State, now: &Zoned) {
-    let Some(kept) = state
-        .meal_push
-        .planned
-        .filter(|it| is_kept(state, *it, now))
-    else {
+    let Some(planned) = state.meal_push.planned else {
         return;
     };
-    if let Some(at) = time_on(state, kept.day, now) {
-        state.meal_push.planned = Some(Planned { at, ..kept });
+    let at = if is_kept(state, planned, now) {
+        time_on(state, planned.day, now)
+    } else {
+        timestamp(planned.day, state.settings.meals_at, now)
+            .map(|at| giving_way::first_free(state, planned.day, at.max(now.timestamp()), now))
+            .filter(|at| *at > now.timestamp())
+    };
+    if let Some(at) = at {
+        state.meal_push.planned = Some(Planned { at, ..planned });
     }
 }
 

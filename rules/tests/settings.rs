@@ -3,30 +3,28 @@
 
 use crate::common;
 
-use common::{Mavie, SAO_PAULO, clock, pick, set_day};
+use common::{Mavie, clock, move_to, weekday};
 use mavie_rules::{
-    Action::{AddBottle, CheckIn, Set, UndoCheckIn},
+    Action::{AddBottle, CheckIn, Set},
     Clash::{self, *},
-    DayKind::{self, Home, Office},
+    Conflict,
     Event::AlarmFired,
     Habit::Movement,
     InBloom, MealAnswer,
     MealView::{self, Counts, CountsAndGoodNight, CountsByDay},
-    Message,
-    MovementSlot::{AfterWork, BeforeWork, Lunch},
-    Screen,
+    Message, Screen,
     Setting::{self, *},
     Settings,
-    Situation::{self, GetUp, Night, OfficeDay, Planned, Question},
+    Situation::{GetUp, Night, Planned},
     WaterTime::{Afternoon, Evening, Midday},
-    Weekday::{self, Friday, Monday, Thursday, Wednesday},
+    Weekday::{self, Friday, Monday},
 };
 
-// 2026-12-24 is a Thursday, an Office Day by default. Then come three Home Days.
+// 2026-12-24, a Thursday, is a free day by default. Then come three Movement Days.
 
-fn slot(slot: mavie_rules::MovementSlot, at: &str) -> Setting {
-    let at = clock(at);
-    SlotTime { slot, at }
+/// The time of Fridays, or of another day.
+fn friday(at: &str) -> Setting {
+    weekday(Friday, Some(at))
 }
 
 fn water(which: mavie_rules::WaterTime, at: &str) -> Setting {
@@ -34,19 +32,20 @@ fn water(which: mavie_rules::WaterTime, at: &str) -> Setting {
     Setting::WaterTime { which, at }
 }
 
-fn weekday(weekday: Weekday, kind: DayKind) -> Setting {
-    Setting::Weekday { weekday, kind }
-}
-
 fn settings(mavie: &Mavie) -> Settings {
     mavie.screen("2026-12-24 09:00").settings
+}
+
+fn conflict_of(mavie: &Mavie, wanted: Setting) -> Option<Conflict> {
+    let now = mavie.now("2026-12-24 09:00");
+    mavie.screen_at(&now).conflict(wanted, &now)
 }
 
 /// Mavie after the owner set these, one after the other.
 fn having_set(all: &[Setting]) -> Mavie {
     let mut mavie = Mavie::new();
     for setting in all {
-        let conflict = settings(&mavie).conflict(*setting);
+        let conflict = conflict_of(&mavie, *setting);
         assert_eq!(conflict, None, "{setting:?}");
         mavie.owner("2026-12-24 09:00", Set(*setting));
         assert!(!lacks(&mavie, *setting), "{setting:?}");
@@ -84,13 +83,13 @@ fn times_on(day: &str, all: &[Setting]) -> Vec<String> {
 fn conflict_after(all: &[Setting], wanted: Setting) -> Option<(Clash, Option<Setting>)> {
     let mut mavie = having_set(all);
     let before = settings(&mavie);
-    let conflict = before.conflict(wanted)?;
+    let conflict = conflict_of(&mavie, wanted)?;
 
     mavie.owner("2026-12-24 09:00", Set(wanted));
     assert_eq!(settings(&mavie), before, "it changes nothing");
     assert!(lacks(&mavie, wanted));
     if let Some(instead) = conflict.instead {
-        assert_eq!(before.conflict(instead), None);
+        assert_eq!(conflict_of(&mavie, instead), None);
     }
     Some((conflict.clash, conflict.instead))
 }
@@ -104,13 +103,13 @@ fn without_settings_everything_is_as_it_was() {
     let mavie = Mavie::new();
     let settings = settings(&mavie);
 
-    assert_eq!(settings.movement_target(), 3);
+    assert_eq!(settings.movement_target(), 4);
     assert_eq!((settings.water_target, settings.bottle_ml), (2, 890));
     assert_eq!(settings.water_target_ml(), 1780);
     assert_eq!(
         times_on("2026-12-25", &[]),
         [
-            "10:30", "13:00", "17:00", "18:45", "18:55", "19:05", "19:15", "21:00", "22:00"
+            "13:00", "17:00", "18:45", "18:55", "19:05", "19:15", "21:00", "22:00"
         ]
     );
 }
@@ -120,7 +119,7 @@ fn a_whole_day_follows_the_times_that_are_set() {
     let all = [
         SilentUntil(clock("09:00")),
         SilentFrom(clock("23:00")),
-        slot(AfterWork, "18:00"),
+        friday("18:00"),
         FirstNudge(30),
         water(Midday, "12:00"),
         water(Afternoon, "15:00"),
@@ -130,7 +129,6 @@ fn a_whole_day_follows_the_times_that_are_set() {
     let sent = pushes_on("2026-12-25", &all);
 
     let expected = [
-        ("09:00", Message::Question),
         ("12:00", Message::WaterMidday),
         ("15:00", Message::WaterAfternoon),
         ("17:30", Message::NudgeFirst),
@@ -150,17 +148,16 @@ fn a_day_can_go_on_after_midnight() {
         SilentFrom(clock("02:00")),
         MealsAt(clock("00:30")),
         water(Evening, "22:00"),
-        slot(AfterWork, "23:50"),
+        friday("23:50"),
     ];
     let sent = times_on("2026-12-25", &all);
 
     let late = ["23:35", "23:45", "23:55", "00:05", "00:35"];
     assert_eq!(sent[sent.len() - 5..], late, "{sent:?}");
 
-    let mut mavie = having_set(&all);
-    mavie.owner("2026-12-25 09:00", pick(AfterWork));
-    assert_eq!(mavie.situation("2026-12-25 23:00"), Planned(AfterWork));
-    assert_eq!(mavie.situation("2026-12-26 00:34"), GetUp(AfterWork));
+    let mavie = having_set(&all);
+    assert_eq!(mavie.situation("2026-12-25 23:00"), Planned(clock("23:50")));
+    assert_eq!(mavie.situation("2026-12-26 00:34"), GetUp);
     assert_eq!(mavie.situation("2026-12-26 00:35"), Night);
 }
 
@@ -175,133 +172,37 @@ fn no_push_is_worth_delivering_into_the_silent_hours() {
 }
 
 #[test]
-fn a_late_slot_keeps_mavie_up_until_its_last_nudge_is_over() {
-    let mut mavie = having_set(&[slot(AfterWork, "21:00")]);
+fn a_late_time_keeps_mavie_up_until_its_last_nudge_is_over() {
+    let mut mavie = having_set(&[friday("21:00")]);
     let at = |mavie: &Mavie, time: &str| mavie.situation(&format!("2026-12-25 {time}"));
 
-    assert_eq!(at(&mavie, "20:30"), Question);
-    assert_eq!(at(&mavie, "20:45"), GetUp(AfterWork));
-    assert_eq!(at(&mavie, "21:44"), GetUp(AfterWork));
+    assert_eq!(at(&mavie, "20:30"), Planned(clock("21:00")));
+    assert_eq!(at(&mavie, "20:45"), GetUp);
+    assert_eq!(at(&mavie, "21:44"), GetUp);
     assert_eq!(at(&mavie, "21:45"), Night);
     // An open app looks again by itself.
     let now = mavie.now("2026-12-25 21:01");
     let next = mavie.screen("2026-12-25 21:01").next_moment(&now);
     assert_eq!(next, mavie.now("2026-12-25 21:45").timestamp());
 
-    // There is nothing to stay up for with another slot, or once it was skipped.
-    mavie.owner("2026-12-25 12:00", pick(Lunch));
+    // There is nothing to stay up for with another time.
+    mavie.owner("2026-12-25 12:00", move_to("2026-12-25", "13:00"));
     assert_eq!(at(&mavie, "20:30"), Night);
     assert_eq!(mavie.situation("2026-12-24 20:30"), Night);
 }
 
 #[test]
-fn changing_the_weekdays_leaves_the_past_and_flipped_days_alone() {
-    let mut mavie = Mavie::new();
-    mavie.event("2026-12-14 09:00", AlarmFired);
-    // Monday the 28th.
-    mavie.owner("2026-12-24 09:00", set_day("2026-12-28", Home));
-    mavie.owner("2026-12-24 09:00", Set(weekday(Wednesday, Home)));
-    mavie.owner("2026-12-24 09:01", Set(weekday(Monday, Office)));
-    mavie.owner("2026-12-24 09:01", Set(weekday(Friday, Office)));
-
-    let screen = mavie.screen("2026-12-24 09:02");
-    let kinds: Vec<_> = screen.days.iter().map(|it| it.kind).collect();
-    assert_eq!(kinds, [Office, Office, Home, Home, Home, Home, Home]);
-    assert_eq!(screen.settings.home_weekdays.kind(Friday), Office);
-}
-
-/// Whether that Monday, a Home Day by the owner's word, follows a Lapse.
-fn is_comeback(mavie: &Mavie) -> bool {
-    mavie.situation("2026-12-28 09:00") == Situation::Comeback
-}
-
-#[test]
-fn changing_the_weekdays_brings_no_comeback_and_hides_none() {
-    // Tuesday to Thursday: one Home Day went by without a check-in.
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-22 09:00", set_day("2026-12-28", Home));
-    let mut unchanged = mavie.clone();
-    for it in [Wednesday, Thursday] {
-        mavie.owner("2026-12-25 09:00", Set(weekday(it, Home)));
-    }
-    mavie.owner("2026-12-25 12:00", CheckIn(Movement));
-    unchanged.owner("2026-12-25 12:00", CheckIn(Movement));
-    // Two Home Days since the check-in, with either.
-    assert!(!is_comeback(&mavie) && !is_comeback(&unchanged));
-
-    // If Wednesday and Thursday had become Home Days in the past too, Friday would be in a Lapse.
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-22 09:00", pick(Lunch));
-    for it in [Wednesday, Thursday] {
-        mavie.owner("2026-12-25 04:30", Set(weekday(it, Home)));
-    }
-    assert_eq!(mavie.situation("2026-12-25 09:00"), Question);
-
-    // Three Home Days went by, and stay what they were.
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", set_day("2026-12-28", Home));
-    for it in [Friday, Weekday::Saturday, Weekday::Sunday] {
-        mavie.owner("2026-12-28 05:00", Set(weekday(it, Office)));
-    }
-    assert!(is_comeback(&mavie));
-}
-
-#[test]
-fn making_today_a_home_day_is_like_flipping_it() {
-    let mut set = Mavie::new();
-    set.event("2026-12-24 09:00", AlarmFired);
-    let mut flipped = set.clone();
-    assert_eq!(set.situation("2026-12-24 12:59"), OfficeDay);
-
-    set.owner("2026-12-24 13:01", Set(weekday(Thursday, Home)));
-    flipped.owner("2026-12-24 13:01", set_day("2026-12-24", Home));
-
-    let shown = |mavie: &Mavie| mavie.screen("2026-12-24 13:02").unanswered_slot;
-    assert_eq!(shown(&set), Some(AfterWork));
-    assert_eq!(shown(&set), shown(&flipped));
-    assert_eq!(set.situation("2026-12-24 13:02"), Question);
-}
-
-#[test]
-fn weekdays_changed_twice_across_a_date_line_keep_the_oldest_past() {
-    let mut mavie = Mavie::new();
-    mavie.travel_to("Pacific/Auckland");
-    // Still the 23rd in São Paulo.
-    mavie.owner("2026-12-24 09:00", Set(weekday(Monday, Home)));
-    mavie.travel_to(SAO_PAULO);
-    mavie.owner("2026-12-23 18:00", Set(weekday(Wednesday, Home)));
-
-    let screen = mavie.screen("2026-12-23 18:00");
-    let kinds: Vec<_> = screen.days.iter().map(|it| it.kind).collect();
-    assert_eq!(kinds, [Home, Office, Home, Home, Home, Home, Home]);
-}
-
-#[test]
-fn without_any_home_day_mavie_still_writes_once_a_week_in_an_absence() {
-    let mut mavie = Mavie::new();
-    for it in Weekday::ALL {
-        mavie.owner("2026-12-24 09:00", Set(weekday(it, Office)));
-    }
-    let last = mavie.owner("2026-12-24 09:00", CheckIn(Movement));
-
-    let sent = mavie.alarms_until("2027-01-20 23:59", last.next_wake);
-
-    let weekly: Vec<_> = sent
-        .iter()
-        .filter(|(_, push)| push.message == Message::Weekly)
-        .map(|(at, _)| at.as_str())
-        .collect();
-    assert_eq!(weekly, ["2027-01-07 10:30", "2027-01-14 10:30"]);
-}
-
-#[test]
-fn the_hill_has_as_many_places_as_the_target() {
-    for (target, hill, words) in [
-        (1, "*", InBloom::Target(1)),
-        (2, "*.", InBloom::Open(1)),
-        (5, "*....", InBloom::Open(1)),
+fn the_target_is_the_number_of_weekdays_and_the_hill_has_as_many_places() {
+    let only_friday =
+        [Weekday::Tuesday, Weekday::Saturday, Weekday::Sunday].map(|it| weekday(it, None));
+    let five = [weekday(Monday, Some("12:00"))];
+    for (all, target, hill, words) in [
+        (&only_friday[..], 1, "*", InBloom::Target(1)),
+        (&only_friday[..2], 2, "*.", InBloom::Open(1)),
+        (&five, 5, "*....", InBloom::Open(1)),
     ] {
-        let mut mavie = having_set(&[MovementTarget(target)]);
+        let mut mavie = having_set(all);
+        assert_eq!(settings(&mavie).movement_target(), target);
         let words_before = mavie.screen("2026-12-24 12:00").in_bloom();
         assert_eq!(words_before, Some(InBloom::Room(target)));
 
@@ -315,24 +216,6 @@ fn the_hill_has_as_many_places_as_the_target() {
             .collect();
         assert_eq!((shown.as_str(), screen.in_bloom()), (hill, Some(words)));
     }
-}
-
-#[test]
-fn another_target_counts_from_this_week_on_and_celebrates_nothing_again() {
-    let mut mavie = Mavie::new();
-    mavie.owner("2026-12-24 12:00", CheckIn(Movement));
-    mavie.owner("2026-12-24 12:01", UndoCheckIn(Movement));
-    mavie.owner("2026-12-24 12:02", CheckIn(Movement));
-
-    let set = Set(MovementTarget(1));
-    let screen = mavie.owner("2026-12-24 12:02", set.clone());
-    assert!(screen.pushes.is_empty());
-
-    let screen = mavie.screen("2026-12-24 12:02");
-    let now = mavie.now("2026-12-24 12:02");
-    assert_eq!(screen.opened_today(), Some(InBloom::Target(1)));
-    assert_eq!(screen.celebration(&set, &now, &now), None);
-    assert_eq!(screen.bottle_response(&set), None);
 }
 
 #[test]
@@ -416,20 +299,21 @@ fn the_way_to_the_meal_question_opens_two_hours_before_an_early_push() {
 
 #[test]
 fn a_time_in_silence_comes_with_the_nearest_that_works() {
-    // The first nudge comes a quarter of an hour before, and the question as long before that.
-    let later = [slot(BeforeWork, "11:30")];
-    let eleven = Some(slot(BeforeWork, "11:00"));
-    let wanted = |at| conflict_after(&later, slot(BeforeWork, at));
+    // The first nudge comes a quarter of an hour before, and the silent hours end as long before
+    // that.
+    let later = [friday("11:30")];
+    let eleven = Some(friday("11:00"));
+    let wanted = |at| conflict_after(&later, friday(at));
     assert_eq!(wanted("10:00"), Some((StillSilent, eleven)));
     assert_eq!(wanted("10:40"), Some((CallsTooEarly, eleven)));
     assert_eq!(wanted("11:00"), None);
     // The one there is works best.
-    let wanted = conflict(slot(BeforeWork, "10:00"));
+    let wanted = conflict_after(&[friday("11:00")], friday("10:00"));
     assert_eq!(wanted, Some((StillSilent, None)));
 
     // The last one comes a quarter of an hour after.
-    let wanted = |at| conflict(slot(AfterWork, at));
-    let twenty_to_midnight = Some(slot(AfterWork, "23:40"));
+    let wanted = |at| conflict(friday(at));
+    let twenty_to_midnight = Some(friday("23:40"));
     assert_eq!(wanted("23:50"), Some((CallsTooLate, twenty_to_midnight)));
     assert_eq!(wanted("00:30"), Some((SilentAgain, twenty_to_midnight)));
     assert_eq!(wanted("23:44"), None);
@@ -443,18 +327,16 @@ fn a_time_in_silence_comes_with_the_nearest_that_works() {
 }
 
 #[test]
-fn the_question_always_has_a_quarter_of_an_hour_before_the_first_nudge() {
-    let later = [slot(BeforeWork, "11:10")];
-    let eleven = Some(slot(BeforeWork, "11:00"));
+fn a_quarter_of_an_hour_is_between_the_silent_hours_and_the_first_nudge() {
+    let later = [friday("11:10")];
+    let eleven = Some(friday("11:00"));
     for at in ["10:45", "10:55"] {
-        let wanted = conflict_after(&later, slot(BeforeWork, at));
-        assert_eq!(wanted, Some((AsksFirst, eleven)), "{at}");
+        let wanted = conflict_after(&later, friday(at));
+        assert_eq!(wanted, Some((CallsTooSoon, eleven)), "{at}");
     }
 
     let wanted = conflict_after(&later, FirstNudge(30));
-    assert_eq!(wanted, Some((AsksFirst, Some(FirstNudge(20)))));
-    // The one there is works best.
-    assert_eq!(conflict(FirstNudge(20)), Some((AsksFirst, None)));
+    assert_eq!(wanted, Some((CallsTooSoon, Some(FirstNudge(20)))));
 
     let until = |at| conflict_after(&later, SilentUntil(clock(at)));
     let twenty_to_eleven = Some(SilentUntil(clock("10:40")));
@@ -464,43 +346,34 @@ fn the_question_always_has_a_quarter_of_an_hour_before_the_first_nudge() {
 
 #[test]
 fn an_earlier_first_nudge_must_not_come_in_silence() {
-    let early = [FirstNudge(10), slot(BeforeWork, "10:55")];
+    let early = [FirstNudge(10), friday("10:55")];
     let wanted = conflict_after(&early, FirstNudge(30));
     assert_eq!(wanted, Some((CallsTooEarly, None)));
 }
 
 #[test]
-fn the_meal_question_never_waits_for_a_slot_until_the_silent_hours() {
+fn the_meal_question_never_waits_for_a_nudge_until_the_silent_hours() {
     let silent_from = |at| SilentFrom(clock(at));
     // The last nudge comes at 22:00, and the question half an hour later.
-    let late_slot = slot(AfterWork, "21:45");
+    let late_time = friday("21:45");
 
-    let wanted = conflict_after(&[silent_from("22:30")], late_slot);
+    let wanted = conflict_after(&[silent_from("22:30")], late_time);
     // At 21:40 it can still come at 22:25.
-    let earlier = Some(slot(AfterWork, "21:40"));
+    let earlier = Some(friday("21:40"));
     assert_eq!(wanted, Some((HoldsUpMeals, earlier)));
 
-    let wanted = conflict_after(&[late_slot], silent_from("22:30"));
+    let wanted = conflict_after(&[late_time], silent_from("22:30"));
     let later = Some(silent_from("22:35"));
     assert_eq!(wanted, Some((Silences, later)));
 
-    let before_the_slot = [
+    let before_it = [
         water(Evening, "20:00"),
         MealsAt(clock("21:00")),
-        late_slot,
+        late_time,
         silent_from("22:30"),
     ];
-    let wanted = conflict_after(&before_the_slot, MealsAt(clock("22:00")));
+    let wanted = conflict_after(&before_it, MealsAt(clock("22:00")));
     assert_eq!(wanted, Some((HoldsUpMeals, None)));
-}
-
-#[test]
-fn slots_stay_an_hour_apart_and_in_order() {
-    let noon = Some(slot(Lunch, "12:00"));
-    assert_eq!(conflict(slot(Lunch, "11:59")), Some((SlotsTooClose, noon)));
-    assert_eq!(conflict(slot(Lunch, "12:00")), None);
-    let six = Some(slot(Lunch, "18:00"));
-    assert_eq!(conflict(slot(Lunch, "20:00")), Some((SlotsTooClose, six)));
 }
 
 #[test]
@@ -521,10 +394,44 @@ fn water_stays_in_order_and_an_hour_before_the_meal_question() {
 }
 
 #[test]
+fn the_silent_hours_leave_out_no_time_that_today_kept() {
+    // Nothing else of the week is as late.
+    let mut mavie = Mavie::new();
+    let at = "2026-12-25 12:00";
+    for earlier in [Weekday::Saturday, Weekday::Sunday, Weekday::Tuesday] {
+        mavie.owner(at, Set(weekday(earlier, Some("15:00"))));
+    }
+    for setting in [
+        water(Afternoon, "14:00"),
+        water(Evening, "15:00"),
+        MealsAt(clock("17:00")),
+        friday("11:30"),
+    ] {
+        mavie.owner(at, Set(setting));
+    }
+    let screen = mavie.screen(at);
+    assert_eq!(screen.time(), Some(clock("19:00")));
+    let conflict = screen.conflict(SilentFrom(clock("18:00")), &mavie.now(at));
+    let conflict = conflict.map(|it| (it.clash, it.instead));
+    assert_eq!(conflict, Some((Silences, Some(SilentFrom(clock("19:05"))))));
+}
+
+#[test]
+fn a_time_for_today_blocks_no_setting_where_it_is_still_the_day_before() {
+    let mut mavie = Mavie::new();
+    mavie.travel_to("Pacific/Auckland");
+    // Too soon after the silent hours for any day but today.
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "10:35"));
+    mavie.travel_to("America/Los_Angeles");
+    let at = "2026-12-24 12:00";
+    let screen = mavie.screen(at);
+    assert_eq!(screen.coming_days()[0].time, Some(clock("10:35")));
+    assert_eq!(screen.conflict(FirstNudge(10), &mavie.now(at)), None);
+}
+
+#[test]
 fn the_silent_hours_cover_the_night_and_nothing_that_mavie_says() {
     let until = |at| conflict(SilentUntil(clock(at)));
-    // The question comes at 10:30, and the first nudge before work at 10:45.
-    assert_eq!(until("11:30"), Some((Silences, None)));
     let five = Some(SilentUntil(clock("05:00")));
     assert_eq!(until("03:00"), Some((LeavesOutNight, five)));
     assert_eq!(until("05:00"), None);
@@ -541,8 +448,6 @@ fn the_silent_hours_cover_the_night_and_nothing_that_mavie_says() {
 #[test]
 fn numbers_have_limits() {
     for (wanted, nearest) in [
-        (MovementTarget(0), MovementTarget(1)),
-        (MovementTarget(8), MovementTarget(7)),
         (WaterTarget(9), WaterTarget(6)),
         (BottleMl(20), BottleMl(100)),
         (BottleMl(9000), BottleMl(3000)),

@@ -16,6 +16,7 @@
   "retry": "Tentar de novo",
   "close": "Fechar",
   "back": "Voltar",
+  "use_this": "Usar assim",
   "login": {
     "title": "Oi, eu sou Mavie!",
     "lead": "Este app é particular. Para continuar, é só entrar com a sua conta.",
@@ -56,14 +57,11 @@
     "about_lead": "A gente se mexe um pouquinho, bebe água e vai com calma.",
     "about_stored": "Aqui, só você vê o que me conta. Quem faz os convites tecnicamente também conseguiria.",
     "begin": "Vamos lá",
-    "home_days": "Em que dias você costuma ficar em casa?",
-    "home_days_lead": "É nesses dias que a gente se mexe.",
+    "movement_days": "Em que dias a gente se mexe?",
+    "movement_days_lead": "Cada dia tem o seu horário. Toca em um para mudar.",
     "silence": "Quando eu fico em silêncio?",
-    "slots": "Que horários são bons para se mexer?",
-    "slots_lead": "A cada dia em casa, a gente escolhe um deles.",
     "bottle": "E a sua garrafa de água?",
     "bottle_lead": "Me conta o tamanho dela e quantas são por dia.",
-    "use_this": "Usar assim",
     "agreed": "Tudo combinado!",
     "agreed_lead": "Para mudar alguma coisa depois, é só ir nos ajustes.",
     "end": "Bora!"
@@ -82,8 +80,6 @@
     "end": "Pronto"
   },
   "check_in": {
-    "invite": "Bora se mexer hoje?",
-    "invite_lead": "Do jeito que der. Pouquinho já vale.",
     "night": "Boa noite!",
     "night_lead": "Descansar também faz parte. Se rolar algo agora, vale igual.",
     "moved_already": "Já me mexi",
@@ -187,29 +183,23 @@
     "discard_action": "Descartar",
     "keep_going": "Continuar treinando"
   },
-  "question": {
-    "good_morning": "Bom dia! Quando a gente se mexe hoje?",
-    "ask": "Quando a gente se mexe hoje?",
-    "ask_again": "Qual horário fica melhor?",
-    "lead": "Dá para mudar depois.",
-    "unanswered_lead": "Sem resposta, fica às {{ time }}.",
-    "before_work": "Antes",
-    "lunch": "Almoço",
-    "after_work": "Depois",
-    "different": "Hoje é diferente",
-    "how_different": "Como é hoje?",
-    "how_different_lead": "Eu me ajeito.",
-    "not_today": "Hoje não",
-    "at_office": "Escritório",
-    "back": "Voltar",
+  "today": {
     "planned": "Combinado: às {{ time }}",
     "planned_lead": "Até lá, o dia é seu.",
     "planned_nudged_lead": "Eu te chamo. Até lá, o dia é seu.",
-    "change": "Mudar o horário",
-    "keep": "Deixar como está",
+    "change": "Mudar hoje",
+    "changing": "O que muda hoje?",
+    "changing_lead": "Eu me ajeito.",
+    "not_today": "Hoje não",
+    "back": "Voltar",
     "skipped": "Tudo bem, hoje não.",
     "skipped_lead": "Amanhã é outro dia.",
-    "take_back": "Mudei de ideia"
+    "take_back": "Mudei de ideia",
+    "free": "Hoje não tem nada marcado.",
+    "free_lead": "Se der vontade, pouquinho já vale.",
+    "pick": "Quero me mexer hoje",
+    "picking": "Que horas a gente se mexe?",
+    "picking_lead": "Dá para mudar depois."
   },
   "time_to_move": {
     "almost_time": "Está quase na hora!",
@@ -234,7 +224,8 @@
   },
   "comeback": {
     "title": "Que bom te ver!",
-    "written": "Foi você quem escreveu isso."
+    "written": "Foi você quem escreveu isso.",
+    "planned": "Combinado: às {{ time }}."
   },
   "water": {
     "count_of": "{{ bottles }} de {{ target }}",
@@ -264,14 +255,6 @@
     "tap_to_tell": "Toca para contar",
     "change_short": "Mudar resposta"
   },
-  "two_days": {
-    "title": "Que tal dois dias por semana?",
-    "about": "Dois já fazem diferença, e o resto é bônus.",
-    "accept": "Bora de dois",
-    "decline": "Fico com três",
-    "accepted": "Combinado! Dois dias por semana.",
-    "declined": "Combinado! Seguimos com três."
-  },
   "make_plan": {
     "title": "Que tal montar uma ficha?",
     "about": "Você escolhe os exercícios, e eu te acompanho.",
@@ -281,23 +264,32 @@
     "declined": "Combinado! Se der vontade, é no halter, lá em cima."
   },
   "days": {
-    "title": "Seus dias",
-    "intro": "Nos dias em casa, a gente se mexe.",
-    "to_office": "Vou ao escritório",
-    "to_home": "Hoje estou em casa",
-    "office": "Hoje é dia de escritório.",
-    "office_lead": "Hoje a gente só cuida da água e da comida.",
-    "at_home": "Em casa",
-    "at_office": "No escritório",
+    "to_choose": "Me conta quais são os seus dias",
+    "ask_lead": "Agora cada dia tem o seu horário. Toca em um para mudar.",
+    "confirm_intro": "Está bom assim? Só vale depois que você confirmar.",
+    "one_a_week": "1 dia por semana.",
+    "a_week": "{{ days }} dias por semana.",
+    "coming": "Próximos 7 dias",
+    "coming_intro": "O que muda aqui vale só para aquele dia.",
+    "free": "Livre",
+    "to_normal": "Voltar ao normal",
     "date": "{{ name }}, {{ day }}/{{ month }}",
-    "today": "Hoje",
     "monday": "Segunda",
     "tuesday": "Terça",
     "wednesday": "Quarta",
     "thursday": "Quinta",
     "friday": "Sexta",
     "saturday": "Sábado",
-    "sunday": "Domingo"
+    "sunday": "Domingo",
+    "short": {
+      "monday": "Seg",
+      "tuesday": "Ter",
+      "wednesday": "Qua",
+      "thursday": "Qui",
+      "friday": "Sex",
+      "saturday": "Sáb",
+      "sunday": "Dom"
+    }
   },
   "vacation": {
     "title": "Boas férias!",
@@ -326,19 +318,6 @@
     "running_intro": "Boas férias! Até o dia da volta, eu não pergunto nada nem mando avisos.",
     "back": "Dia da volta",
     "cannot_be": "Esse dia não dá. Pode ser de amanhã até daqui a um ano."
-  },
-  "weekdays": {
-    "title": "Dias em casa",
-    "intro": "Os dias em que você costuma ficar em casa.",
-    "short": {
-      "monday": "Seg",
-      "tuesday": "Ter",
-      "wednesday": "Qua",
-      "thursday": "Qui",
-      "friday": "Sex",
-      "saturday": "Sáb",
-      "sunday": "Dom"
-    }
   },
   "movement_place": {
     "title": "Lugar",
@@ -536,9 +515,6 @@
     "and_targets": "Horários e metas",
     "movement": "Para se mexer",
     "movement_intro": "Eu te chamo um pouco antes, e mais algumas vezes se precisar.",
-    "before_work": "Antes do trabalho",
-    "lunch": "Almoço",
-    "after_work": "Depois do trabalho",
     "first_nudge": "Primeiro aviso",
     "minutes_before": "{{ minutes }} minutos antes",
     "silence": "Silêncio",
@@ -552,12 +528,9 @@
     "second": "Segundo",
     "third": "Terceiro",
     "meals": "Pergunta da comida",
-    "meals_at": "Horário"
+    "at": "Horário"
   },
   "targets": {
-    "movement": "Movimento",
-    "one_day": "1 dia por semana",
-    "days": "{{ days }} dias por semana",
     "water": "Água",
     "one_bottle": "1 garrafa por dia",
     "bottles": "{{ bottles }} garrafas por dia",
@@ -573,10 +546,11 @@
     "still_silent": "Às {{ time }} eu ainda estou em silêncio.",
     "silent_again": "Às {{ time }} eu já estou em silêncio.",
     "calls_too_early": "Eu começo a te chamar um pouco antes, e aí ainda é hora de silêncio.",
-    "asks_first": "Antes disso, eu pergunto quando a gente se mexe.",
+    "calls_too_soon": "Depois do silêncio, eu preciso de um tempinho antes de te chamar.",
     "calls_too_late": "Eu ainda te chamo um pouco depois, e aí já é hora de silêncio.",
     "first_nudge": "Assim eu te chamaria ainda na hora do silêncio.",
-    "slots_too_close": "Entre um horário e outro, eu preciso de pelo menos uma hora.",
+    "last_day": "Preciso de pelo menos um dia por semana. Para uma pausa, tem as férias nos ajustes.",
+    "past": "Esse horário já passou.",
     "water_out_of_order": "Os convites para a água vêm um depois do outro.",
     "meals_too_soon": "A pergunta da comida vem pelo menos uma hora depois do último convite para a água.",
     "holds_up_meals": "A pergunta da comida precisa de um espaço depois que eu te chamo.",
@@ -654,44 +628,22 @@
     "turn_on_again": "Ligar de novo"
   },
   "push": {
-    "question": {
-      "wording_1": {
-        "title": "Quando a gente se mexe hoje?",
-        "body": "Escolhe um horário e eu te chamo."
-      },
-      "wording_2": {
-        "title": "Que horas fica bom hoje?",
-        "body": "Um toque e eu cuido de lembrar."
-      },
-      "wording_3": {
-        "title": "Qual é a nossa hora hoje?",
-        "body": "Você escolhe, eu te chamo."
-      },
-      "wording_4": {
-        "title": "Bora combinar o dia?",
-        "body": "Só falta escolher o horário."
-      },
-      "wording_5": {
-        "title": "Hoje tem a gente!",
-        "body": "Qual horário combina com o seu dia?"
-      }
-    },
     "nudge_first": {
       "wording_1": {
         "title": "Daqui a pouco, a gente vai.",
-        "body": "Vai salvando o que está fazendo."
+        "body": "Vai se preparando, sem pressa."
       },
       "wording_2": {
         "title": "Já, já é a nossa vez.",
-        "body": "Termina essa parte com calma."
+        "body": "Termina o que está fazendo com calma."
       },
       "wording_3": {
-        "title": "Vai fechando as abas?",
+        "title": "Vai pegando a garrafa?",
         "body": "Daqui a pouco, a gente se mexe."
       },
       "wording_4": {
         "title": "Nosso horário está chegando.",
-        "body": "Deixa um bilhetinho de onde você parou."
+        "body": "Já estou me alongando aqui."
       },
       "wording_5": {
         "title": "Pausa à vista!",
@@ -739,11 +691,11 @@
       },
       "wording_4": {
         "title": "Vem comigo?",
-        "body": "A academia é logo ali."
+        "body": "É só um pé depois do outro."
       },
       "wording_5": {
         "title": "Só o primeiro passo.",
-        "body": "Levantar da cadeira já é começar."
+        "body": "Ficar de pé já é começar."
       },
       "wording_6": {
         "title": "Eu já estou de tênis!",
