@@ -52,8 +52,6 @@ pub(crate) struct Nudge {
 struct Planned {
     nudge: Nudge,
     at: Timestamp,
-    /// Whether it waits for the end of a Later, which can also have ended early since.
-    was_moved: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -88,16 +86,9 @@ pub(crate) fn plan(state: &mut State, now: &Zoned) {
         .filter(|nudge| is_open(state, *nudge))
         .find_map(|nudge| {
             let time = time_of(state, nudge, now)?;
-            let is_worth_it = now.timestamp() < useful_until(state, nudge, time, now)?;
-            let at = giving_way::after_later(state, time.max(now.timestamp()));
-            let is_ahead = at > now.timestamp() && at < over_at(state, nudge, now)?;
-            let is_free = !giving_way::is_for_movement(state, nudge.day, at, now);
-            let was_moved = at != usual_time(state, nudge, now)?;
-            (is_worth_it && is_ahead && is_free).then_some(Planned {
-                nudge,
-                at,
-                was_moved,
-            })
+            let is_ahead = time > now.timestamp();
+            let is_free = !giving_way::is_for_movement(state, nudge.day, time, now);
+            (is_ahead && is_free).then_some(Planned { nudge, at: time })
         });
 }
 
@@ -126,8 +117,7 @@ fn due(state: &State, now: &Zoned) -> Option<(Nudge, Duration)> {
     let has_come =
         |nudge: &Nudge| time_of(state, *nudge, now).is_some_and(|at| at <= now.timestamp());
     let newest = of_day(day_of(now)).into_iter().rfind(has_come)?;
-    let is_free = giving_way::after_later(state, now.timestamp()) == now.timestamp()
-        && !giving_way::is_for_movement(state, newest.day, now.timestamp(), now);
+    let is_free = !giving_way::is_for_movement(state, newest.day, now.timestamp(), now);
     if state.settings.silence.is_at(now) || !is_open(state, newest) || !is_free {
         return None;
     }
@@ -141,8 +131,7 @@ fn usual_time(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     timestamp(nudge.day, state.settings.water_times.of(nudge.part), now)
 }
 
-/// When the time of `nudge` is, or was if its alarm is still to come. A Later that ended early
-/// leaves it where it moved it.
+/// When the time of `nudge` is, or was if its alarm is still to come.
 fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     let usual = usual_time(state, nudge, now)?;
     if usual > now.timestamp() {
@@ -151,7 +140,7 @@ fn time_of(state: &State, nudge: Nudge, now: &Zoned) -> Option<Timestamp> {
     let planned = state.water_nudges.planned?;
     let has_come = planned.at <= now.timestamp();
     match nudge.cmp(&planned.nudge) {
-        Ordering::Equal if has_come || planned.was_moved => Some(planned.at),
+        Ordering::Equal if has_come => Some(planned.at),
         Ordering::Greater if has_come => Some(usual),
         _ => None,
     }

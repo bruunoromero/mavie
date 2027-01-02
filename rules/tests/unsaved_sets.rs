@@ -3,7 +3,7 @@
 
 use crate::common;
 
-use common::{Mavie, discard, finish, is_about_another_habit, start_with, write};
+use common::{Mavie, clock, discard, finish, is_about_another_habit, start_with, write};
 use mavie_rules::{
     Action::{AnswerPlanProposal, CheckIn, Later, SaveWorkout, UndoWorkout},
     Amount::Repetitions,
@@ -11,11 +11,11 @@ use mavie_rules::{
     Exercise::{LegPress, Plank},
     Habit::Movement,
     Routine, RoutineId, RunningWorkout, Screen,
-    Situation::{self, Moved, Question, Workout},
+    Situation::{self, Moved, Planned, Workout},
     TrackedSet, WorkoutId,
 };
 
-// The 25th is a Friday, a Home Day.
+// The 25th is a Friday, a Movement Day.
 const START: &str = "2026-12-25 14:00";
 
 fn routine(id: u64) -> Routine {
@@ -131,7 +131,7 @@ fn what_arrives_days_later_counts_for_its_own_day_without_a_celebration() {
             assert_eq!(late.pushes, []);
             let today = mavie.screen("2026-12-27 10:00");
             assert!(!today.checked_in);
-            assert_eq!(today.flowers(), [true, false, false]);
+            assert_eq!(today.flowers(), [true, false, false, false]);
             let its_day = mavie.screen("2026-12-25 23:00");
             assert!(its_day.checked_in);
             assert_eq!(its_day.todays_celebration(), None);
@@ -317,7 +317,7 @@ fn a_late_set_brings_back_nothing_that_the_owner_deleted_after_it() {
         mavie.owner("2026-12-25 14:21", SaveWorkout(phone.clone()));
         // Nor does its start, if that was long on its way.
         mavie.owner("2026-12-25 14:21", start_with(1, &routine(1)));
-        assert_eq!(mavie.situation("2026-12-25 14:21"), Question);
+        assert_eq!(mavie.situation("2026-12-25 14:21"), Planned(clock("19:00")));
 
         // But whoever goes on with it on the other device does.
         does(&mut phone, &mavie, "2026-12-25 14:30", 9);
@@ -355,7 +355,7 @@ fn a_set_before_that_brings_nothing_back_also_if_the_clock_of_the_phone_is_ahead
         does(&mut phone, &mavie, "2026-12-25 14:20", 10);
         delete(&mut mavie, &phone);
         mavie.owner("2026-12-25 14:12", SaveWorkout(phone));
-        assert_eq!(mavie.situation("2026-12-25 14:12"), Question);
+        assert_eq!(mavie.situation("2026-12-25 14:12"), Planned(clock("19:00")));
     }
 }
 
@@ -460,7 +460,7 @@ fn discarding_one_that_the_backend_took_as_ended_leaves_nothing_of_it() {
     mavie.owner(at, SaveWorkout(phone));
     let screen = mavie.screen(at);
     assert!(!screen.lacks(&discard, &mavie.now(at)));
-    assert_eq!(screen.situation(&mavie.now(at)), Question);
+    assert_eq!(screen.situation(&mavie.now(at)), Planned(clock("19:00")));
     assert!(!screen.checked_in);
 }
 

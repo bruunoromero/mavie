@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::{Mavie, pick, with_notes, write};
+use common::{Mavie, move_to, with_notes, write};
 use mavie_rules::{
     Action::{CheckIn, DeleteFuel, Later},
     Amount::Minutes,
@@ -12,13 +12,12 @@ use mavie_rules::{
     Habit::Movement,
     Message::{self, Meals, NudgeAfter, NudgeBefore, NudgeComeback, NudgeFirst, NudgeLast},
     MovementPlace::{self, Gym, Home, Outside},
-    MovementSlot::Lunch,
     Push, Routine,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::sync::LazyLock;
 
-/// Home Days.
+/// Movement Days.
 const DAYS: [&str; 7] = [
     "2026-12-25",
     "2026-12-26",
@@ -33,7 +32,7 @@ const DAYS: [&str; 7] = [
 fn sent(mavie: &mut Mavie, days: &[&str]) -> Vec<Push> {
     let mut sent = Vec::new();
     for day in days {
-        let picked = mavie.owner(&format!("{day} 09:00"), pick(Lunch));
+        let picked = mavie.owner(&format!("{day} 09:00"), move_to(day, "13:00"));
         sent.extend(mavie.alarms_until(&format!("{day} 13:30"), picked.next_wake));
         let moved = mavie.owner(&format!("{day} 13:31"), CheckIn(Movement));
         sent.extend(mavie.alarms_until(&format!("{day} 23:59"), moved.next_wake));
@@ -53,8 +52,7 @@ fn each_message_says_all_it_can_before_it_repeats_itself() {
 
     assert_eq!(wordings(&sent, NudgeFirst), [1, 2, 3, 4, 5, 1, 2]);
     assert_eq!(wordings(&sent, NudgeBefore), [1, 2, 3, 4, 5, 6, 1]);
-    // The fourth names the gym, and there is no next Routine.
-    assert_eq!(wordings(&sent, NudgeAfter), [1, 2, 3, 5, 6, 7, 1]);
+    assert_eq!(wordings(&sent, NudgeAfter), [1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(wordings(&sent, Meals), [1, 2, 3, 4, 1, 2, 3]);
 }
 
@@ -79,7 +77,7 @@ fn the_words_that_messages_share_with_a_note_take_turns_of_their_own() {
 
     // Without a note, they start with their own first words.
     mavie.owner("2026-12-29 09:00", DeleteFuel(FuelId(1)));
-    mavie.owner("2026-12-29 09:00", pick(Lunch));
+    mavie.owner("2026-12-29 09:00", move_to("2026-12-29", "13:00"));
     mavie.event("2026-12-29 12:45", AlarmFired);
     let push = mavie.event("2026-12-29 12:55", AlarmFired).pushes.remove(0);
     assert_eq!((push.message, push.wording), (NudgeBefore, 1));
@@ -95,7 +93,7 @@ fn a_message_with_a_title_of_its_own_above_a_note_has_one_turn_with_and_without(
     };
     mavie.owner("2026-12-25 09:00", write(tiny));
     // Nobody checks in, so every day from the 29th on is in a Lapse.
-    let picked = mavie.owner("2026-12-25 09:00", pick(Lunch));
+    let picked = mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
 
     let sent = mavie.alarms_until("2027-01-03 23:59", picked.next_wake);
 
@@ -113,7 +111,7 @@ fn a_message_with_a_title_of_its_own_above_a_note_has_one_turn_with_and_without(
 #[test]
 fn only_a_push_that_goes_out_uses_up_a_turn() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     mavie.event("2026-12-25 12:45", AlarmFired);
     // The alarm is so late that the others are over, and it repeats.
     mavie.event("2026-12-25 13:50", AlarmFired);
@@ -144,10 +142,10 @@ fn no_text_and_no_push_names_a_meeting() {
 }
 
 #[test]
-fn only_the_question_asks_the_owner_to_choose() {
+fn no_push_asks_the_owner_to_choose() {
     for (name, words) in locale().as_object().unwrap() {
-        let asks = words.to_string().to_lowercase().contains("escolh");
-        assert_eq!(asks, name == "question", "{name}");
+        let words = words.to_string().to_lowercase();
+        assert!(!words.contains("escolh"), "{name}");
     }
 }
 
@@ -313,8 +311,7 @@ fn sent_about(about: Option<&Routine>, notes: &[&str]) -> [Vec<Push>; 4] {
     for day in DAYS {
         let mut wake = called.event(&format!("{day} 09:00"), AppOpened).next_wake;
         for (at, action) in [
-            // After the question, which so comes too.
-            ("10:45", pick(Lunch)),
+            ("10:45", move_to(day, "13:00")),
             ("12:44", Later),
             ("13:50", CheckIn(Movement)),
         ] {
@@ -402,32 +399,22 @@ fn the_words_that_messages_share_and_those_of_a_test_name_no_place() {
 
 #[test]
 fn another_place_later_leaves_out_only_its_own_words() {
-    let mut mavie = Mavie::new();
-    let mut said_on = |day: &str, place| {
-        let routines = serde_json::to_value([routine(place, &[Walk])]).unwrap();
-        mavie.store("workout_plan", routines);
-        wordings(&sent(&mut mavie, &[day]), NudgeAfter)
-    };
-    let said: Vec<_> = [
-        ("2026-12-25", Gym),
-        ("2026-12-26", Gym),
-        ("2026-12-27", Gym),
-        // The fourth names the gym.
-        ("2026-12-29", Outside),
-        ("2027-01-01", Gym),
-        ("2027-01-02", Gym),
-        // The eighth is a walk, and the ninth is about home.
-        ("2027-01-03", Outside),
-        ("2027-01-05", Home),
-        ("2027-01-08", Home),
-        ("2027-01-09", Gym),
-        ("2027-01-10", Gym),
-        ("2027-01-12", Gym),
-    ]
-    .into_iter()
-    .flat_map(|(day, place)| said_on(day, place))
-    .collect();
-    assert_eq!(said, [1, 2, 3, 5, 6, 7, 8, 9, 1, 2, 3, 4]);
+    // The eighth is a walk, and the ninth is about home.
+    let lives: [(&[_], &[u8]); 3] = [
+        (&[Gym, Outside, Home, Gym], &[7, 8, 9, 1]),
+        (&[Gym, Home, Outside], &[7, 9, 1]),
+        (&[Gym, Gym, Gym], &[7, 1, 2]),
+    ];
+    for (places, expected) in lives {
+        let mut mavie = Mavie::new();
+        mavie.store("wordings", json!({ "own": { "nudge_after": 6 } }));
+        let said = places.iter().zip(DAYS).flat_map(|(place, day)| {
+            let routines = serde_json::to_value([routine(*place, &[Walk])]).unwrap();
+            mavie.store("workout_plan", routines);
+            wordings(&sent(&mut mavie, &[day]), NudgeAfter)
+        });
+        assert_eq!(said.collect::<Vec<_>>(), expected, "{places:?}");
+    }
 }
 
 #[test]
@@ -438,16 +425,12 @@ fn a_nudge_goes_by_the_routine_whose_turn_it_is() {
     let gym = routine(Gym, &[Plank]);
     let plan = serde_json::to_value([&gym, &home]).unwrap();
     mavie.store("workout_plan", plan);
-    let last = serde_json::json!({ "own": { "nudge_after": 3 } });
+    let last = json!({ "own": { "nudge_after": 7 } });
     mavie.store("wordings", last);
     let mut after = mavie.clone();
-    assert_eq!(wordings(&sent(&mut mavie, &DAYS[..1]), NudgeAfter), [4]);
+    assert_eq!(wordings(&sent(&mut mavie, &DAYS[..1]), NudgeAfter), [1]);
 
     after.owner("2026-12-24 09:00", common::start_with(1, &gym));
     after.owner("2026-12-24 10:00", common::finish(1, "2026-12-24"));
-    after.store(
-        "wordings",
-        serde_json::json!({ "own": { "nudge_after": 7 } }),
-    );
     assert_eq!(wordings(&sent(&mut after, &DAYS[..1]), NudgeAfter), [9]);
 }

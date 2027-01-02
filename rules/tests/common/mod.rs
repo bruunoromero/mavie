@@ -8,10 +8,11 @@ use jiff::{
     civil::{Date, Time},
 };
 use mavie_rules::{
-    Action, Amount, Answer, DayKind, Event, Exercise, FuelDraft, FuelId, MealAnswer, Message,
-    MovementPlace, MovementSlot, Outcome, Push, Routine, RoutineChange, RoutineExercise, RoutineId,
-    Screen, Setting, Situation, State, TrackedSet, WorkoutExercise, WorkoutId, handle, screen,
+    Action, Amount, DayChange, Event, Exercise, FuelDraft, FuelId, MealAnswer, Message,
+    MovementPlace, Outcome, Push, Routine, RoutineChange, RoutineExercise, RoutineId, Screen,
+    Setting, Situation, State, TrackedSet, Weekday, WorkoutExercise, WorkoutId, handle, screen,
 };
+use serde_json::json;
 
 pub const SAO_PAULO: &str = "America/Sao_Paulo";
 /// Twelve hours ahead of it.
@@ -27,18 +28,25 @@ pub fn day(day: &str) -> Date {
     day.parse().unwrap()
 }
 
-/// Says what a day is, such as `2026-12-24`.
-pub fn set_day(day: &str, kind: DayKind) -> Action {
+/// Gives a day such as `2026-12-24` a time such as `11:00`.
+pub fn move_to(day: &str, at: &str) -> Action {
+    set_day(day, DayChange::At(clock(at)))
+}
+
+/// Makes it a free day.
+pub fn free(day: &str) -> Action {
+    set_day(day, DayChange::Free)
+}
+
+pub fn set_day(day: &str, to: DayChange) -> Action {
     let day = self::day(day);
-    Action::SetDay { day, kind }
+    Action::SetDay { day, to }
 }
 
-pub fn answer(answer: Answer) -> Action {
-    Action::Answer(answer)
-}
-
-pub fn pick(slot: MovementSlot) -> Action {
-    answer(Answer::Slot(slot))
+/// Gives a weekday another time such as `11:00`, or none.
+pub fn weekday(weekday: Weekday, at: Option<&str>) -> Setting {
+    let at = at.map(clock);
+    Setting::Weekday { weekday, at }
 }
 
 /// Starts a Workout without a Routine.
@@ -115,12 +123,6 @@ pub fn clock(at: &str) -> Time {
     at.parse().unwrap()
 }
 
-/// Moves a slot of every day to a time such as `11:00`.
-pub fn move_slot(slot: MovementSlot, at: &str) -> Action {
-    let at = clock(at);
-    Action::Set(Setting::SlotTime { slot, at })
-}
-
 /// Whether it is about another habit than Movement. Tests about Movement leave those out.
 pub fn is_about_another_habit(push: &Push) -> bool {
     push.message == Message::Meals || is_about_water(push)
@@ -178,8 +180,15 @@ pub struct Mavie {
 }
 
 impl Mavie {
+    /// That of an owner who moves on Tuesdays and from Friday to Sunday at 19:00, and who said so
+    /// long ago.
     pub fn new() -> Self {
-        Self::stored(&serde_json::to_string(&State::default()).unwrap())
+        let mut mavie = Self::stored(&serde_json::to_string(&State::default()).unwrap());
+        mavie.store("knows_week", true.into());
+        let (at, free) = (json!({ "at": "19:00:00" }), json!({ "free": null }));
+        let week = [&free, &at, &free, &free, &at, &at, &at];
+        mavie.store("settings", json!({ "week": week }));
+        mavie
     }
 
     /// Mavie with what is already stored.
@@ -190,14 +199,6 @@ impl Mavie {
             time_zone: SAO_PAULO,
             zone: jiff::tz::TimeZone::get(SAO_PAULO).unwrap(),
         }
-    }
-
-    /// Has `day` stored as one to pass over, which the owner can't say.
-    pub fn pass_over(&mut self, day: &str) {
-        let mut state: serde_json::Value = serde_json::from_str(&self.stored).unwrap();
-        let mut days = state["passed_over"].take();
-        days.as_array_mut().unwrap().push(day.into());
-        self.store("passed_over", days);
     }
 
     /// Has this stored as one part of the state, whatever was there.
@@ -257,10 +258,8 @@ impl Mavie {
         let sent = self.alarms_until(&format!("{day} 23:59"), after.next_wake);
         let nudges = sent.into_iter().filter_map(|(at, push)| {
             let at = at.strip_prefix(day)?.trim().to_owned();
-            let is_nudge = !matches!(
-                push.message,
-                Message::Question | Message::Comeback | Message::Weekly
-            ) && !is_about_another_habit(&push);
+            let is_nudge = !matches!(push.message, Message::Comeback | Message::Weekly)
+                && !is_about_another_habit(&push);
             is_nudge.then_some((at, push.message))
         });
         nudges.collect()

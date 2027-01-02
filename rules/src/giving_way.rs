@@ -13,7 +13,7 @@ pub(crate) fn gets_none(state: &State, day: Date) -> bool {
 }
 
 /// `at`, or the end of the Later that runs then.
-pub(crate) fn after_later(state: &State, at: Timestamp) -> Timestamp {
+fn after_later(state: &State, at: Timestamp) -> Timestamp {
     later::end_at(state, at).unwrap_or(at)
 }
 
@@ -31,12 +31,13 @@ pub(crate) fn close_nudge(
         .max()
 }
 
-/// Whether `at`, a time on `day`, belongs to Movement: a Nudge for it is close, or the slot has
-/// begun to call and its last time is hardly over, whether or not those Nudges went out.
+/// Whether `at`, a time on `day`, belongs to Movement: a Later runs, a Nudge is close, or Mavie has
+/// begun to call and the last time is hardly over, whether or not those Nudges went out.
 pub(crate) fn is_for_movement(state: &State, day: Date, at: Timestamp, now: &Zoned) -> bool {
-    let is_under_way = nudges::calls_for_slot(state, day, now.time_zone())
+    let is_under_way = nudges::calls_of_day(state, day, now.time_zone())
         .is_some_and(|(first, last)| first <= at && at < last + APART);
-    is_under_way || close_nudge(state, day, at, now).is_some()
+    let waits = later::end_at(state, at).is_some();
+    waits || is_under_way || close_nudge(state, day, at, now).is_some()
 }
 
 /// The first time from `at` on, a time on `day`, that is in no Later and far enough from every

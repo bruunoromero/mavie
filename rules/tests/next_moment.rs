@@ -7,15 +7,11 @@ use common::Mavie;
 use mavie_rules::next_moment;
 
 #[test]
-fn it_is_when_a_sky_a_slot_or_the_first_nudge_comes() {
+fn it_is_when_a_sky_the_time_or_the_first_nudge_comes() {
     let mavie = Mavie::new();
     let day = [
         "2026-12-25 05:00",
-        "2026-12-25 10:45",
-        "2026-12-25 11:00",
         "2026-12-25 12:00",
-        "2026-12-25 12:45",
-        "2026-12-25 13:00",
         "2026-12-25 17:30",
         "2026-12-25 18:45",
         "2026-12-25 19:00",
@@ -27,9 +23,9 @@ fn it_is_when_a_sky_a_slot_or_the_first_nudge_comes() {
         let next = screen.next_moment(&mavie.now(pair[0]));
         assert_eq!(next, mavie.now(pair[1]).timestamp(), "after {}", pair[0]);
     }
-    let screen = mavie.screen("2026-12-25 10:59:59");
-    let just_before = screen.next_moment(&mavie.now("2026-12-25 10:59:59"));
-    assert_eq!(just_before, mavie.now("2026-12-25 11:00").timestamp());
+    let screen = mavie.screen("2026-12-25 18:59:59");
+    let just_before = screen.next_moment(&mavie.now("2026-12-25 18:59:59"));
+    assert_eq!(just_before, mavie.now("2026-12-25 19:00").timestamp());
 }
 
 #[test]

@@ -71,12 +71,8 @@ pub(crate) fn end_of_day(now: &Zoned) -> Timestamp {
 
 /// The day the owner is living, which ends at 04:00 local time instead of midnight.
 pub fn day_of(now: &Zoned) -> Date {
-    day_at(now.datetime())
-}
-
-pub(crate) fn day_at(local_time: DateTime) -> Date {
     let hours = i64::from(DAY_ENDS_AT.hour()).hours();
-    local_time.saturating_sub(hours).date()
+    now.datetime().saturating_sub(hours).date()
 }
 
 pub(crate) fn minutes_into_day(at: Time) -> i64 {

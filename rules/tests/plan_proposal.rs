@@ -2,20 +2,17 @@
 
 use crate::common;
 
-use common::{Mavie, go_until, pick, set_day, start, write};
+use common::{Mavie, free, go_until, move_to, start, write};
 use mavie_rules::{
-    Action::{self, AnswerPlanProposal, CheckIn, DeleteRoutine, WriteRoutine},
-    Answer::Skip,
-    DayKind::{Home, Office},
+    Action::{self, AnswerPlanProposal, CheckIn, DeleteRoutine, Skip, WriteRoutine},
     Event::{AlarmFired, AppOpened},
     Exercise,
     Habit::Movement,
-    MovementSlot::AfterWork,
-    Proposal::{self, TwoDays, WorkoutPlan},
+    Proposal::{self, WorkoutPlan},
     Routine, RoutineChange, RoutineId,
 };
 
-// A Friday, and so a Home Day.
+// A Friday, and so a Movement Day.
 const DAY: &str = "2026-12-25";
 const AT: &str = "2026-12-25 09:00";
 
@@ -52,7 +49,7 @@ fn a_plan_is_proposed_on_one_day_only_also_without_an_answer() {
         Some(WorkoutPlan),
         "until its day ends"
     );
-    // Office Days too, which are the calmest.
+    // free days too, which are the calmest.
     for day in ["2026-12-26", "2026-12-28", "2027-01-04", "2027-06-07"] {
         let at = format!("{day} 09:00");
         assert_ne!(opened(&mut mavie, &at), Some(WorkoutPlan), "{day}");
@@ -128,7 +125,7 @@ fn it_waits_for_a_calm_home_and_the_owner() {
 
     let busy: [(&str, &[Action]); 5] = [
         ("04:30", &[]),
-        ("19:30", &[pick(AfterWork)]),
+        ("19:30", &[move_to("2026-12-25", "19:00")]),
         ("12:00", &[Action::Later]),
         ("12:00", &[start(1)]),
         ("12:00", &[go_until("2026-12-28"), CheckIn(Movement)]),
@@ -145,7 +142,7 @@ fn it_waits_for_a_calm_home_and_the_owner() {
         let monday = opened(&mut mavie, "2026-12-28 09:00");
         assert_eq!(monday, Some(WorkoutPlan), "{time} {actions:?}");
     }
-    for action in [pick(AfterWork), Action::Answer(Skip), CheckIn(Movement)] {
+    for action in [move_to("2026-12-25", "19:00"), Skip, CheckIn(Movement)] {
         let mut mavie = Mavie::new();
         mavie.owner(AT, action.clone());
         assert_eq!(proposed(&mavie, AT), Some(WorkoutPlan), "{action:?}");
@@ -154,12 +151,12 @@ fn it_waits_for_a_calm_home_and_the_owner() {
 
 #[test]
 fn it_never_comes_in_a_comeback() {
-    // The first event is an alarm, so three quiet Home Days go by without a proposal: the 25th
-    // to the 27th. Monday is an Office Day, and Tuesday a Home Day.
+    // The first event is an alarm, so three quiet Movement Days go by without a proposal: the 25th
+    // to the 27th. Monday is a free day, and Tuesday a Movement Day.
     let mut lapsed = Mavie::new();
     lapsed.event("2026-12-25 09:00", AlarmFired);
     let tuesday = "2026-12-29 09:00";
-    for action in [pick(AfterWork), Action::Answer(Skip), CheckIn(Movement)] {
+    for action in [move_to("2026-12-25", "19:00"), Skip, CheckIn(Movement)] {
         let mut mavie = lapsed.clone();
         assert_eq!(opened(&mut mavie, tuesday), None);
         // It still is one, although the home shows something else.
@@ -167,29 +164,13 @@ fn it_never_comes_in_a_comeback() {
         assert_eq!(proposed(&mavie, tuesday), None, "{action:?}");
     }
 
-    // One that came on an Office Day gives way once the owner stays at home.
+    // One that came on a free day gives way once that day has a time.
     let mut mavie = lapsed.clone();
     let monday = "2026-12-28 09:00";
     assert_eq!(opened(&mut mavie, monday), Some(WorkoutPlan));
-    mavie.owner(monday, set_day("2026-12-28", Home));
-    mavie.owner(monday, Action::Answer(Skip));
+    mavie.owner(monday, move_to("2026-12-28", "19:00"));
+    mavie.owner(monday, Skip);
     assert_eq!(proposed(&mavie, monday), None);
-    mavie.owner(monday, set_day("2026-12-28", Office));
+    mavie.owner(monday, free("2026-12-28"));
     assert_eq!(proposed(&mavie, monday), Some(WorkoutPlan));
-}
-
-#[test]
-fn two_days_a_week_come_first_and_have_their_day_alone() {
-    // Four full weeks without Movement, and no use on a calm day before the Monday after them.
-    let mut mavie = Mavie::new();
-    for week in ["2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18"] {
-        mavie.event(&format!("{week} 04:30"), AppOpened);
-    }
-    mavie.event("2027-01-24 04:30", AppOpened);
-    let review = "2027-01-25 09:00";
-    assert_eq!(opened(&mut mavie, review), Some(TwoDays));
-    mavie.owner(review, Action::Set(mavie_rules::Setting::TWO_DAYS));
-    assert_eq!(opened(&mut mavie, "2027-01-25 12:00"), None);
-    // Wednesday is the next Office Day.
-    assert_eq!(opened(&mut mavie, "2027-01-27 09:00"), Some(WorkoutPlan));
 }

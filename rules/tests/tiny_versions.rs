@@ -3,11 +3,10 @@
 
 use crate::common;
 
-use common::{Mavie, finish, go_until, set_day, start_with, write};
+use common::{Mavie, clock, finish, go_until, move_to, start_with, write};
 use mavie_rules::{
     Action::{CheckIn, DeleteRoutine, UndoCheckIn, UndoWorkout},
     Amount::{Minutes, Repetitions},
-    DayKind::Home as HomeDay,
     Event::AppOpened,
     Exercise::{self, LegPress, Plank, PushUp, Treadmill, Walk},
     Habit::Movement,
@@ -19,7 +18,7 @@ use mavie_rules::{
 };
 
 // The 24th is a Thursday, and nobody checks in from Friday the 25th on. So there is a Comeback on
-// the Home Days from Tuesday the 29th on: that day, and Friday the 1st to Sunday the 3rd.
+// the Movement Days from Tuesday the 29th on: that day, and Friday the 1st to Sunday the 3rd.
 const COMEBACKS: [&str; 5] = [
     "2026-12-29",
     "2027-01-01",
@@ -92,7 +91,7 @@ fn a_comeback_begins_with_the_tiny_one_and_any_other_day_with_the_next() {
     let of = |first: &str, others: [&str; 4]| (first.to_owned(), others.map(str::to_owned).into());
     let on_other_days = of("4", ["2", "5", "1", "3"]);
     assert_eq!(offered(&mavie, "2026-12-25 11:00"), on_other_days);
-    // An Office Day in a Lapse has no Comeback.
+    // A free day in a Lapse has no Comeback.
     assert_eq!(offered(&mavie, "2026-12-28 11:00"), on_other_days);
     let in_comeback = of("1", ["4", "2", "5", "3"]);
     assert_eq!(offered(&mavie, "2026-12-29 11:00"), in_comeback);
@@ -129,8 +128,11 @@ fn a_tiny_one_leaves_the_turn_alone_and_counts_as_any_other_with_nothing_tracked
     let screen = mavie.screen("2026-12-29 11:10");
     assert!(screen.checked_in);
     assert!(screen.todays_celebration().is_some());
-    assert_eq!(screen.flowers(), [true, false, false]);
-    assert_eq!(mavie.situation("2027-01-01 11:00"), Situation::Question);
+    assert_eq!(screen.flowers(), [true, false, false, false]);
+    assert_eq!(
+        mavie.situation("2027-01-01 11:00"),
+        Situation::Planned(clock("19:00"))
+    );
 }
 
 #[test]
@@ -288,10 +290,10 @@ fn a_push_of_a_comeback_names_only_what_the_suggestion_is() {
 }
 
 #[test]
-fn an_office_day_that_becomes_a_home_day_has_one_too() {
+fn a_free_day_that_has_a_time_for_once_has_one_too() {
     let mut mavie = with(&[tiny(1, &[Plank])]);
     let at = "2026-12-28 11:00";
     assert_eq!(first(&mavie, at), "Anything");
-    mavie.owner(at, set_day("2026-12-28", HomeDay));
+    mavie.owner(at, move_to("2026-12-28", "19:00"));
     assert_eq!(first(&mavie, at), "1");
 }

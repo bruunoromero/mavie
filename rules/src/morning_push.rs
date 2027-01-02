@@ -1,16 +1,17 @@
-//! The push that brings the question of a Home Day, or its Comeback. In an Absence, the Weekly
-//! Message goes out in its place.
+//! The push that comes as soon as silence ends: that of a Comeback, and in an Absence the Weekly
+//! Message.
 
 use crate::{
-    DayKind, Message, Page, Push, State, absence, comeback, day_of, days, later, timestamp,
-    unanswered_slot, vacation, wants_movement, wordings,
+    Message, Page, Push, State, absence, comeback, day_of, days, later, timestamp, vacation,
+    wants_movement, wordings,
 };
 use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 /// How far to look for the next day with one. In an Absence that is at most a week after the last
-/// one, then up to a week until the only Home Day of a week, and one more if that one was flipped.
+/// one, then up to a week until the only Movement Day of a week, and one more if that one was
+/// freed.
 const DAYS_TO_SEARCH: usize = 22;
 /// The least number of days from one Weekly Message to the next.
 const WEEK: i64 = 7;
@@ -32,9 +33,9 @@ impl MorningPush {
     }
 }
 
-/// Plans the next push again, because anything may have changed what to ask and where. A
-/// push whose time has come is left for its alarm. Any other time is in the future, so that a
-/// day can't be asked about at once when it becomes a Home Day after the time for it.
+/// Plans the next push again, because anything may have changed whether there is one. A
+/// push whose time has come is left for its alarm. Any other time is in the future, so that
+/// nothing is sent at once when a day becomes a Movement Day after the time for it.
 pub(crate) fn plan(state: &mut State, now: &Zoned) {
     if due(state, now).is_some() {
         return;
@@ -54,23 +55,18 @@ pub(crate) fn take_due(state: &mut State, now: &Zoned) -> Option<Push> {
         state.morning_push.last_weekly = Some(today);
         comeback::take_note(state, today);
     }
-    let note = match message {
-        Message::Question => None,
-        _ => comeback::note_in_push(state, today),
-    };
     let push = Push {
         message,
         wording: wordings::FIRST,
         opens: Page::Home,
         useful_for,
-        note,
+        note: comeback::note_in_push(state, today),
     };
     Some(push.only_before(state.settings.silence, now))
 }
 
-/// The push whose time has come, and how long it is still worth sending. The question is until
-/// the first Nudge of the slot that the day goes by without an answer, and the Weekly Message all
-/// day.
+/// The push whose time has come, and how long it is still worth sending. That of a Comeback
+/// is until the first Nudge of the day, and the Weekly Message all day.
 fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     let planned = state.morning_push.planned?;
     let is_kept_away = state.settings.silence.is_at(now) || !state.workouts.leave_free(planned);
@@ -82,7 +78,7 @@ fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
     if message == Message::Weekly {
         return Some((message, state.settings.silence.begins_in(now)));
     }
-    let first_nudge = state.settings.nudged_from(unanswered_slot(state, today)?);
+    let first_nudge = state.settings.nudged_from(days::time_on(state, today)?);
     let begins = timestamp(today, first_nudge, now)?;
     let left = Duration::try_from(begins.duration_since(now.timestamp())).ok()?;
     (!left.is_zero()).then_some((message, left))
@@ -92,28 +88,25 @@ fn due(state: &State, now: &Zoned) -> Option<(Message, Duration)> {
 fn message(state: &State, day: Date) -> Option<Message> {
     if is_weekly_due(state, day) {
         Some(Message::Weekly)
-    } else if !is_open(state, day) {
-        None
-    } else if comeback::is_due(state, day) {
-        Some(Message::Comeback)
     } else {
-        Some(Message::Question)
+        is_open(state, day).then_some(Message::Comeback)
     }
 }
 
-/// On a Home Day, because the home it opens then offers something tiny. If no week has one, on any.
+/// On a Movement Day, because the home it opens then offers something tiny. On any as long as the
+/// owner hasn't said which those are.
 fn is_weekly_due(state: &State, day: Date) -> bool {
     let last = state.morning_push.last_weekly;
     absence::is_absent(state, day)
-        && (days::kind(state, day) == DayKind::Home || !state.settings.home_weekdays.has_any())
+        && (days::time_on(state, day).is_some() || !state.knows_week)
         && last.is_none_or(|last| day >= last.saturating_add(WEEK.days()))
 }
 
-/// Whether there is something to ask about `day` that no push asked yet. Whoever
+/// Whether `day` has a Comeback that no push told of yet. Whoever
 /// asked for Later already said that they will move.
 fn is_open(state: &State, day: Date) -> bool {
     wants_movement(state, day)
-        && state.answers.on(day).is_none()
-        && later::slot_on(state, day).is_none()
+        && comeback::is_due(state, day)
+        && later::later_on(state, day).is_none()
         && state.morning_push.last_sent.is_none_or(|last| day > last)
 }

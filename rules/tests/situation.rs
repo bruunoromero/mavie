@@ -2,21 +2,20 @@
 
 use crate::common;
 
-use common::{Mavie, set_day};
+use common::{Mavie, clock, free, move_to};
 use mavie_rules::{
     Action::{CheckIn, UndoCheckIn},
-    DayKind::{Home, Office},
     Habit::Movement,
-    Situation::{Moved, Night, OfficeDay, Question},
+    Situation::{FreeDay, Moved, Night, Planned},
 };
 
 #[test]
-fn only_a_home_day_asks_for_movement() {
+fn only_a_movement_day_asks_for_movement() {
     let mavie = Mavie::new();
 
     // A Thursday, and then a Friday.
-    assert_eq!(mavie.situation("2026-12-24 11:00"), OfficeDay);
-    assert_eq!(mavie.situation("2026-12-25 11:00"), Question);
+    assert_eq!(mavie.situation("2026-12-24 11:00"), FreeDay);
+    assert_eq!(mavie.situation("2026-12-25 11:00"), Planned(clock("19:00")));
 }
 
 #[test]
@@ -24,11 +23,11 @@ fn flipping_today_changes_what_matters_at_once() {
     let mut mavie = Mavie::new();
     let day = "2026-12-24";
 
-    mavie.owner("2026-12-24 11:00", set_day(day, Home));
-    assert_eq!(mavie.situation("2026-12-24 11:00"), Question);
+    mavie.owner("2026-12-24 11:00", move_to(day, "19:00"));
+    assert_eq!(mavie.situation("2026-12-24 11:00"), Planned(clock("19:00")));
 
-    mavie.owner("2026-12-24 11:01", set_day(day, Office));
-    assert_eq!(mavie.situation("2026-12-24 11:01"), OfficeDay);
+    mavie.owner("2026-12-24 11:01", free(day));
+    assert_eq!(mavie.situation("2026-12-24 11:01"), FreeDay);
 }
 
 #[test]
@@ -40,7 +39,7 @@ fn a_check_in_wins_on_any_day_until_it_is_undone() {
     assert_eq!(mavie.situation("2026-12-25 03:59"), Moved);
 
     mavie.owner("2026-12-24 12:00", UndoCheckIn(Movement));
-    assert_eq!(mavie.situation("2026-12-24 12:00"), OfficeDay);
+    assert_eq!(mavie.situation("2026-12-24 12:00"), FreeDay);
 }
 
 #[test]

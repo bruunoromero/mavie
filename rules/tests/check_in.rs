@@ -1,14 +1,11 @@
 use crate::common;
 
-use common::{Mavie, SAO_PAULO, answer, is_about_another_habit, pick, set_day};
+use common::{Mavie, SAO_PAULO, clock, is_about_another_habit, move_to};
 use mavie_rules::{
-    Action::{self, CheckIn, Later, UndoCheckIn},
-    Answer::Skip,
-    DayKind::Home,
+    Action::{self, CheckIn, Later, Skip, UndoCheckIn},
     Event,
     Habit::Movement,
-    MovementSlot::{AfterWork, Lunch},
-    Situation::{self, GetUp, HomeDay, Moved, Night, OfficeDay, Planned, Question, Skipped},
+    Situation::{self, FreeDay, GetUp, Moved, Night, Planned, Skipped},
 };
 
 #[test]
@@ -145,23 +142,21 @@ fn start_from(
 fn a_check_in_ends_the_pushes_of_the_day_whatever_was_shown() {
     let friday = "2026-12-25";
     let thursday = "2026-12-24";
-    let lunch = ("09:00", pick(Lunch));
+    let lunch = ("09:00", move_to("2026-12-25", "13:00"));
     let later = ("12:50", Later);
     let evening = ["18:45", "18:55", "19:05", "19:15"];
     // Undone, it leaves only what is still to come.
     #[rustfmt::skip]
-    let days: [(_, Before, _, _, _, &[&str]); 11] = [
-        (friday, &[], Question, "09:00", "10:29", &["10:30", "18:45", "18:55", "19:05", "19:15"]),
-        (friday, &[], Question, "09:00", "10:31", &evening),
-        (friday, &[], Question, "15:00", "18:50", &evening[1..]),
-        (friday, &[], GetUp(AfterWork), "18:50", "19:00", &evening[2..]),
+    let days: [(_, Before, _, _, _, &[&str]); 9] = [
+        (friday, &[], Planned(clock("19:00")), "09:00", "10:29", &evening),
+        (friday, &[], Planned(clock("19:00")), "15:00", "18:50", &evening[1..]),
+        (friday, &[], GetUp, "18:50", "19:00", &evening[2..]),
         (friday, &[], Night, "21:00", "21:01", &[]),
-        (friday, std::slice::from_ref(&lunch), Planned(Lunch), "10:00", "13:00", &["13:05", "13:15"]),
-        (friday, std::slice::from_ref(&lunch), GetUp(Lunch), "12:50", "13:10", &["13:15"]),
+        (friday, std::slice::from_ref(&lunch), Planned(clock("13:00")), "10:00", "13:00", &["13:05", "13:15"]),
+        (friday, std::slice::from_ref(&lunch), GetUp, "12:50", "13:10", &["13:15"]),
         (friday, &[lunch.clone(), later], Situation::Later, "13:00", "13:25", &["13:30", "13:40"]),
-        (friday, &[("09:00", answer(Skip))], Skipped, "15:00", "15:01", &[]),
-        (thursday, &[], OfficeDay, "12:00", "12:01", &[]),
-        (thursday, &[("19:10", set_day(thursday, Home))], HomeDay, "19:20", "19:21", &[]),
+        (friday, &[("09:00", Skip)], Skipped, "15:00", "15:01", &[]),
+        (thursday, &[], FreeDay, "12:00", "12:01", &[]),
     ];
     for (day, before, shown, started, undone, still_ahead) in days {
         let (was_shown, if_it_stands, if_undone) = start_from(day, before, started, undone);

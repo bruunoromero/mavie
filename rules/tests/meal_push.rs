@@ -2,18 +2,16 @@
 
 use crate::common;
 
-use common::{Mavie, ate, sent_on, set_day};
+use common::{Mavie, ate, free, move_to, sent_on};
 use mavie_rules::{
     Action::{self, CheckIn, Later},
-    Answer::Skip,
-    DayKind::{Home, Office},
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
     MealAnswer, Message, Outcome, Page, Push,
 };
 use std::time::Duration;
 
-// The 24th of December 2026 is a Thursday and an Office Day, the 25th a Friday and a Home Day.
+// The 24th of December 2026 is a Thursday and a free day, the 25th a Friday and a Movement Day.
 
 const FRIDAY: &str = "2026-12-25";
 
@@ -78,7 +76,7 @@ fn any_answer_from_before_keeps_it_away_that_day() {
 
 #[test]
 fn it_comes_after_not_today_too_which_is_only_about_movement() {
-    let skipped = friday(&[("12:00", Action::Answer(Skip))]);
+    let skipped = friday(&[("12:00", Action::Skip)]);
     assert_eq!(skipped.as_deref(), Some("22:00"));
 }
 
@@ -101,22 +99,9 @@ fn in_a_later_it_waits_for_its_end() {
     // Mavie calls for Movement at the end, and that comes first.
     let told = friday(&[("21:40", Later)]);
     assert_eq!(told.as_deref(), Some("22:40"));
-    // Not on what became an Office Day.
-    let office = [("21:40", Later), ("21:41", set_day(FRIDAY, Office))];
-    assert_eq!(friday(&office).as_deref(), Some("22:10"));
-}
-
-#[test]
-fn ending_a_later_leaves_it_where_that_moved_it() {
-    let office = [("21:40", Later), ("21:41", set_day(FRIDAY, Office))];
-    let ended = |at| {
-        let mut steps = office.to_vec();
-        steps.push((at, CheckIn(Movement)));
-        friday(&steps)
-    };
-    assert_eq!(ended("22:05").as_deref(), Some("22:10"));
-    // It ended before anything had to wait.
-    assert_eq!(ended("21:50").as_deref(), Some("22:00"));
+    // A day that becomes free ends it.
+    let freed = [("21:40", Later), ("21:41", free(FRIDAY))];
+    assert_eq!(friday(&freed).as_deref(), Some("22:00"));
 }
 
 #[test]
@@ -141,7 +126,7 @@ fn what_no_longer_keeps_it_away_doesnt_lose_it() {
     // It waits until 22:40, and at 22:20 nothing is left to wait for.
     let steps = [("21:40", Later), ("22:20", CheckIn(Movement))];
     assert_eq!(friday(&steps).as_deref(), Some("22:40"));
-    let steps = [("21:40", Later), ("22:05", Action::Answer(Skip))];
+    let steps = [("21:40", Later), ("22:05", Action::Skip)];
     assert_eq!(friday(&steps).as_deref(), Some("22:40"));
 }
 
@@ -166,7 +151,7 @@ fn past_midnight_it_doesnt_come() {
     mavie.event("2026-12-25 23:10", AlarmFired);
     let told = mavie.owner("2026-12-25 23:15", Later);
     let called = mavie.clone().event("2026-12-25 23:45", AlarmFired);
-    assert_eq!(mavie.local(called.next_wake), "2026-12-26 10:30");
+    assert_eq!(mavie.local(called.next_wake), "2026-12-26 13:00");
     assert_eq!(time_on_friday(&mut mavie, told), None);
 }
 
@@ -179,7 +164,7 @@ fn a_late_alarm_still_brings_it_until_midnight_and_only_once() {
     assert_eq!(late.pushes[0].useful_for, Duration::from_secs(30 * 60));
     let again = mavie.event("2026-12-24 23:30", AlarmFired);
     assert!(again.pushes.is_empty());
-    assert_eq!(mavie.local(again.next_wake), "2026-12-25 10:30");
+    assert_eq!(mavie.local(again.next_wake), "2026-12-25 13:00");
 
     let mut mavie = Mavie::new();
     mavie.event("2026-12-24 21:00", AppOpened);
@@ -200,10 +185,10 @@ fn a_late_alarm_waits_for_the_later_that_runs_by_then() {
     let mut mavie = Mavie::new();
     mavie.event("2026-12-24 21:00", AppOpened);
     // Its alarm hasn't fired yet. Mavie would call for Movement at 22:32.
-    mavie.owner("2026-12-24 22:01", set_day("2026-12-24", Home));
+    mavie.owner("2026-12-24 22:01", move_to("2026-12-24", "19:00"));
     mavie.owner("2026-12-24 22:02", Later);
-    let office = mavie.owner("2026-12-24 22:03", set_day("2026-12-24", Office));
-    assert_eq!(mavie.local(office.next_wake), "2026-12-24 23:02");
+    let freed = mavie.owner("2026-12-24 22:03", free("2026-12-24"));
+    assert_eq!(mavie.local(freed.next_wake), "2026-12-24 23:02");
 }
 
 #[test]

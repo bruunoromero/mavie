@@ -9,21 +9,19 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Message {
-    /// When the owner will move today.
-    Question,
-    /// The Comeback, in place of the question.
+    /// The Comeback, in the morning.
     Comeback,
     /// The only one that comes in an Absence, once a week.
     Weekly,
-    /// The first Nudge of a day, so that the owner can come to an end with their work.
+    /// The first Nudge of a day, so that the owner can come to an end with what they do.
     NudgeFirst,
-    /// Another one before the slot.
+    /// Another one before the Movement Time.
     NudgeBefore,
-    /// Another one once it is time to go, because the slot started or because of a Later.
+    /// Another one once it is time to go, because that came or because of a Later.
     NudgeAfter,
     /// The first one after a Later that the owner didn't end.
     NudgeAfterLater,
-    /// The last one of the series. More come for this slot only if the owner asks, by asking
+    /// The last one of the series. More come that day only if the owner asks, by asking
     /// for a Later.
     NudgeLast,
     /// Any of them in a Lapse.

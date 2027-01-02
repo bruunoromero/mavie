@@ -178,11 +178,11 @@ fn a_fresh_screen_tells_whether_a_lost_tap_was_saved() {
 
 #[test]
 fn a_bottle_changes_nothing_about_movement() {
-    // A Lapse: the fourth Home Day without a check-in.
+    // A Lapse: the fourth Movement Day without a check-in.
     let mut with = Mavie::new();
     with.event("2026-12-24 20:00", AppOpened);
     let mut without = with.clone();
-    for at in ["2026-12-25 18:50", "2026-12-26 12:00", "2026-12-29 09:00"] {
+    for at in ["2026-12-25 18:50", "2026-12-29 09:00"] {
         let action = with.screen(at).add_bottle();
         let after = with.owner(at, action.clone());
         let opened = without.event(at, AppOpened);

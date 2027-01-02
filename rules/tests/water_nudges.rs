@@ -3,20 +3,17 @@
 
 use crate::common;
 
-use common::{Mavie, is_about_water, pick, sent_on, set_day};
+use common::{Mavie, is_about_water, move_to, sent_on};
 use mavie_rules::{
     Action::{self, AddBottle, CheckIn},
-    Answer::Skip,
-    DayKind::Home,
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
     Message::{self, WaterAfternoon, WaterEvening, WaterMidday},
-    MovementSlot::{AfterWork, BeforeWork, Lunch},
     Outcome, Page, Push,
 };
 use std::time::Duration;
 
-// The 24th of December 2026 is a Thursday and an Office Day, the 25th a Friday and a Home Day.
+// The 24th of December 2026 is a Thursday and a free day, the 25th a Friday and a Movement Day.
 
 const THURSDAY: &str = "2026-12-24";
 const FRIDAY: &str = "2026-12-25";
@@ -39,7 +36,7 @@ fn about_water(pushes: &[Push]) -> Vec<Message> {
 }
 
 #[test]
-fn it_comes_at_most_three_times_on_home_days_and_office_days() {
+fn it_comes_at_most_three_times_on_movement_days_and_free_days() {
     for day in [THURSDAY, FRIDAY] {
         assert_eq!(times(day, &[]), ["13:00", "17:00", "21:00"]);
     }
@@ -98,7 +95,7 @@ fn each_one_of_a_day_says_something_else_and_leads_to_the_bottle() {
 
 #[test]
 fn they_come_after_not_today_too_which_is_only_about_movement() {
-    let skipped = [("10:00", Action::Answer(Skip))];
+    let skipped = [("10:00", Action::Skip)];
     assert_eq!(times(FRIDAY, &skipped), ["13:00", "17:00", "21:00"]);
 }
 
@@ -201,156 +198,80 @@ fn travelling_brings_each_at_most_once_a_day_by_the_phones_clock() {
 }
 
 #[test]
-fn in_a_later_it_waits_for_its_end() {
-    let told = |steps: &[_]| times(THURSDAY, steps);
-    assert_eq!(
-        told(&[("12:50", Action::Later)]),
-        ["13:20", "17:00", "21:00"]
-    );
-    assert_eq!(
-        told(&[("12:30", Action::Later)]),
-        ["13:00", "17:00", "21:00"]
-    );
-    // It ended before anything had to wait.
-    let early = [
-        ("12:50", Action::Later),
-        ("12:55", Action::CheckIn(Movement)),
-    ];
-    assert_eq!(told(&early), ["13:00", "17:00", "21:00"]);
-    // Like the Nudges for Movement, it stays where the Later moved it.
-    let ended = [
-        ("12:50", Action::Later),
-        ("13:05", Action::CheckIn(Movement)),
-    ];
-    assert_eq!(told(&ended), ["13:20", "17:00", "21:00"]);
-    let again = [
-        ("12:50", Action::Later),
-        ("13:05", Action::CheckIn(Movement)),
-        ("13:10", Action::Later),
-    ];
-    assert_eq!(told(&again), ["13:40", "17:00", "21:00"]);
-    // A bottle in the meantime counts.
-    let drank = [("12:50", Action::Later), ("13:05", bottles(THURSDAY, 1))];
-    assert_eq!(told(&drank), ["21:00"]);
-}
-
-#[test]
-fn a_later_that_goes_on_never_moves_it_to_a_later_ones_time() {
-    let steps = [
-        ("16:50", Action::Later),
-        ("17:20", Action::Later),
-        ("17:50", Action::Later),
-    ];
-    assert_eq!(times(THURSDAY, &steps), ["13:00", "18:20", "21:00"]);
-    let all_afternoon = [
-        "12:45", "13:15", "13:45", "14:15", "14:45", "15:15", "15:45", "16:15", "16:45",
-    ];
-    let steps = all_afternoon.map(|at| (at, Action::Later));
-    assert_eq!(times(THURSDAY, &steps), ["17:15", "21:00"]);
-    let evening = [
-        "20:45", "21:15", "21:45", "22:15", "22:45", "23:15", "23:45",
-    ];
-    let steps = evening.map(|at| (at, Action::Later));
-    assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00"]);
-}
-
-#[test]
-fn the_evenings_one_never_comes_once_the_meal_question_may() {
-    let steps = [
-        ("20:45", Action::Later),
-        ("21:15", Action::Later),
-        ("21:29", Action::Later),
-    ];
-    assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00", "21:45"]);
-    let steps = [
-        ("20:45", Action::Later),
-        ("21:15", Action::Later),
-        ("21:45", Action::Later),
-    ];
-    assert_eq!(times(THURSDAY, &steps), ["13:00", "17:00"]);
-
-    // A Later moved it to 21:20.
-    let mut mavie = Mavie::new();
-    mavie.event("2026-12-24 20:00", AppOpened);
-    mavie.owner("2026-12-24 20:50", Action::Later);
-    let late = mavie.clone().event("2026-12-24 21:50", AlarmFired);
-    assert_eq!(about_water(&late.pushes), [WaterEvening]);
-    assert_eq!(late.pushes[0].useful_for, Duration::from_secs(10 * 60));
-    let later = mavie.event("2026-12-24 22:05", AlarmFired);
-    let messages: Vec<_> = later.pushes.iter().map(|push| push.message).collect();
-    assert_eq!(messages, [Message::Meals]);
-}
-
-#[test]
-fn a_late_alarm_waits_for_the_later_that_runs_by_then() {
-    let after = |began: &str, at: &str| {
-        let mut mavie = Mavie::new();
-        mavie.event("2026-12-24 12:00", AppOpened);
-        mavie.owner(began, Action::Later);
-        let late = mavie.event(at, AlarmFired);
-        assert!(late.pushes.is_empty());
-        mavie.local(late.next_wake)
-    };
-    assert_eq!(
-        after("2026-12-24 13:20", "2026-12-24 13:30"),
-        "2026-12-24 13:50"
-    );
-    assert_eq!(
-        after("2026-12-24 17:05", "2026-12-24 17:10"),
-        "2026-12-24 17:35"
-    );
-    // Too late to be worth it.
-    assert_eq!(
-        after("2026-12-24 14:10", "2026-12-24 14:20"),
-        "2026-12-24 17:00"
-    );
-}
-
-#[test]
 fn close_to_a_nudge_for_movement_it_is_dropped() {
     // Lunch calls four times from 12:45 to 13:15.
-    let lunch = [("10:00", pick(Lunch))];
+    let lunch = [("10:00", move_to("2026-12-25", "13:00"))];
     assert_eq!(times(FRIDAY, &lunch), ["17:00", "21:00"]);
     // One that went out counts also once the owner moved.
-    let moved = [("10:00", pick(Lunch)), ("12:46", CheckIn(Movement))];
+    let moved = [
+        ("10:00", move_to("2026-12-25", "13:00")),
+        ("12:46", CheckIn(Movement)),
+    ];
     assert_eq!(times(FRIDAY, &moved), ["17:00", "21:00"]);
     // One that will not come doesn't.
-    let moved = [("10:00", pick(Lunch)), ("12:44", CheckIn(Movement))];
+    let moved = [
+        ("10:00", move_to("2026-12-25", "13:00")),
+        ("12:44", CheckIn(Movement)),
+    ];
     assert_eq!(times(FRIDAY, &moved), ["13:00", "17:00", "21:00"]);
     // A Later makes both wait for its end, or moves Movement next to it.
-    let after = |at| times(FRIDAY, &[("10:00", pick(AfterWork)), (at, Action::Later)]);
+    let after = |at| {
+        times(
+            FRIDAY,
+            &[
+                ("10:00", move_to("2026-12-25", "19:00")),
+                (at, Action::Later),
+            ],
+        )
+    };
     assert_eq!(after("16:50"), ["13:00", "21:00"]);
     assert_eq!(after("16:10"), ["13:00", "21:00"]);
     assert_eq!(after("16:00"), ["13:00", "17:00", "21:00"]);
 }
 
 #[test]
-fn around_a_slot_it_is_dropped_also_if_nothing_called_for_that() {
-    // At lunch time the day becomes a Home Day, and lunch is picked just as its last call is over.
-    let picked = |at| {
-        let steps = [
-            ("12:50", Action::Later),
-            ("13:15", Action::Answer(Skip)),
-            ("13:16", set_day(THURSDAY, Home)),
-            (at, pick(Lunch)),
-        ];
-        times(THURSDAY, &steps)
-    };
-    assert_eq!(picked("13:17"), ["17:00", "21:00"]);
-    // The one at 13:20 was out by then.
-    assert_eq!(picked("13:21"), ["13:20", "17:00", "21:00"]);
-
+fn a_time_that_nobody_responds_to_stops_nothing_later() {
     // One that nobody responds to stays on the home for hours, and stops nothing.
-    let ignored = [("10:00", pick(BeforeWork))];
+    let ignored = [("10:00", move_to("2026-12-25", "11:00"))];
     assert_eq!(times(FRIDAY, &ignored), ["13:00", "17:00", "21:00"]);
 }
 
 #[test]
 fn a_late_alarm_for_both_sends_only_the_one_for_movement() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 11:30", pick(Lunch));
+    mavie.owner("2026-12-25 11:30", move_to("2026-12-25", "13:00"));
     let late = mavie.event("2026-12-25 13:25", AlarmFired);
     let messages: Vec<_> = late.pushes.iter().map(|push| push.message).collect();
     assert_eq!(messages, [Message::NudgeLast]);
     assert_eq!(mavie.local(late.next_wake), "2026-12-25 17:00");
+}
+
+#[test]
+fn in_a_later_it_is_dropped_because_movement_comes_at_its_end() {
+    for (told, left) in [
+        ("12:50", ["17:00", "21:00"]),
+        ("16:40", ["13:00", "21:00"]),
+        ("20:50", ["13:00", "17:00"]),
+    ] {
+        assert_eq!(times(FRIDAY, &[(told, Action::Later)]), left, "{told}");
+        // Also if it ends early: what was dropped stays away.
+        let after = ["13:05", "17:01", "21:05"];
+        let ended = after.into_iter().find(|at| *at > told).unwrap();
+        let steps = [(told, Action::Later), (ended, CheckIn(Movement))];
+        assert_eq!(times(FRIDAY, &steps), left, "{told}");
+    }
+    // It ends long before.
+    let early = [("12:00", Action::Later)];
+    assert_eq!(times(FRIDAY, &early), ["13:00", "17:00", "21:00"]);
+}
+
+#[test]
+fn a_late_alarm_brings_none_in_a_later_or_after_it() {
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-25 12:00", AppOpened);
+    mavie.owner("2026-12-25 13:20", Action::Later);
+    for at in ["2026-12-25 13:30", "2026-12-25 13:50"] {
+        let late = mavie.event(at, AlarmFired);
+        assert!(about_water(&late.pushes).is_empty(), "{at}");
+    }
 }

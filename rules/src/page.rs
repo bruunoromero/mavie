@@ -19,7 +19,7 @@ pub enum Page {
     DeletedFuel,
     /// Where the owner writes one of them.
     WriteFuel,
-    /// Where the owner sets the times of all pushes, those of the Movement Slots first.
+    /// Where the owner sets the times of all pushes, those for Movement first.
     Times,
     /// The owner's Workout Plan.
     WorkoutPlan,

@@ -1,10 +1,7 @@
 //! A Vacation: until the day that the owner said, Mavie asks nothing and sends nothing.
 
-use crate::{Screen, Situation, State, day_of, meal_push, screen, water_nudges};
-use jiff::{
-    Timestamp, ToSpan, Zoned,
-    civil::{Date, DateTime},
-};
+use crate::{Screen, Situation, State, day_of, days, meal_push, screen, water_nudges};
+use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 
@@ -22,9 +19,6 @@ struct Vacation {
     from: Date,
     /// The first day after it.
     back: Date,
-    /// When the owner ended it early, by the phone's clock.
-    #[serde(default)]
-    ended: Option<DateTime>,
     /// Whether the owner did something on the day back that changed the situation. Whoever
     /// then takes it back isn't greeted again.
     #[serde(default)]
@@ -46,13 +40,11 @@ pub(crate) fn go(state: &mut State, back: Date, now: &Zoned) {
     match vacations.last_mut().filter(|last| today < last.back) {
         Some(running) => {
             running.back = back;
-            running.ended = None;
             running.welcomed = false;
         }
         None => vacations.push(Vacation {
             from: today,
             back,
-            ended: None,
             welcomed: false,
         }),
     }
@@ -70,8 +62,8 @@ pub(crate) fn end(state: &mut State, now: &Zoned) {
         vacations.pop();
     } else {
         running.back = today;
-        running.ended = Some(now.datetime());
         running.welcomed = false;
+        days::leave_out_past(state, now);
     }
     // A late alarm must not bring what went by meanwhile.
     if water_nudges::due_now(state, now).is_some() {
@@ -105,12 +97,6 @@ pub(crate) fn last_begin(state: &State) -> Option<Date> {
     Some(state.vacations.0.last()?.from)
 }
 
-/// Whether one of `days`, which are over, went by in one.
-pub(crate) fn touches(state: &State, days: &RangeInclusive<Date>) -> bool {
-    let mut all = state.vacations.0.iter();
-    all.any(|it| it.from <= *days.end() && it.back > *days.start())
-}
-
 /// The next `count` days that can have pushes: from today on, or in a Vacation from the day back
 /// on. Pushes are planned on these, or a Vacation that is longer than they look ahead would leave
 /// them without an alarm.
@@ -130,11 +116,6 @@ pub(crate) fn days_to_plan(
 pub(crate) fn keeps_plan(state: &State, day: Date, at: Timestamp, now: &Zoned) -> bool {
     let today = day_of(now);
     is_on_vacation(state, today) && day == today && at > now.timestamp()
-}
-
-/// When the owner ended the last one early, by the phone's clock.
-pub(crate) fn ended_at(state: &State) -> Option<DateTime> {
-    state.vacations.0.last()?.ended
 }
 
 /// Whether the owner is still to be greeted on `today`.
@@ -165,7 +146,7 @@ impl Screen {
     pub fn greets_back(&self, now: &Zoned) -> bool {
         let has_room = matches!(
             self.situation(now),
-            Situation::Question | Situation::OfficeDay | Situation::HomeDay
+            Situation::FreeDay | Situation::Planned(_)
         );
         self.is_greeting_due && has_room
     }

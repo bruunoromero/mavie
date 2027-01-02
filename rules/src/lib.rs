@@ -13,7 +13,6 @@ mod clock;
 mod comeback;
 mod counted;
 mod days;
-mod different_day;
 mod exercise;
 mod fuel;
 mod giving_way;
@@ -23,7 +22,6 @@ mod later;
 mod meal_push;
 mod meals;
 mod morning_push;
-mod moved_slot;
 mod movement_place;
 mod note_of_day;
 mod nudge_notes;
@@ -33,14 +31,13 @@ mod page;
 mod proposal;
 mod push;
 mod push_permission;
-mod question;
 mod routine;
 mod screen;
 mod settings;
 mod situation;
 mod skip;
 mod sky;
-mod target_review;
+mod stored_names;
 mod tiny_version;
 mod tour;
 mod turns;
@@ -53,30 +50,26 @@ mod welcome;
 mod wordings;
 mod workout;
 
-use absence::Absences;
+use by_day::ByDay;
 pub use celebration::Celebration;
 pub use clock::Silence;
 pub use clock::day_of;
-use clock::{day_at, next_of, on_day, timestamp};
+use clock::{next_of, on_day, timestamp};
 use comeback::ComebackNotes;
 pub use counted::Undo;
-pub use days::{DayKind, HomeWeekdays, PlannedDay, Weekday};
-use days::{Days, HomeWeekdaysBefore};
+pub use days::{DayChange, PlannedDay, Week, Weekday};
+use days::{Exceptions, WeeksBefore};
 pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
 pub use in_bloom::InBloom;
 pub use invitation::{HostAction, Invitation, address_to_invite, is_same_address};
-use jiff::{
-    Timestamp, ToSpan, Zoned,
-    civil::{Date, DateTime},
-};
+use jiff::{Timestamp, ToSpan, Zoned, civil::Date};
 use later::Later;
 use meal_push::MealPush;
 use meals::Meals;
 pub use meals::{MealAnswer, MealView, WayToMeals};
 use morning_push::MorningPush;
-use moved_slot::SetAside;
 pub use movement_place::MovementPlace;
 use note_of_day::NotesOfDays;
 use nudge_notes::NudgeNotes;
@@ -88,16 +81,13 @@ pub use proposal::Proposal;
 use proposal::{PlanProposal, Proposed};
 pub use push::{Message, Push};
 pub use push_permission::{Permission, PushInvitation, PushRepair, PushTrouble};
-use question::Answers;
-pub use question::{Answer, MovementSlot};
 use routine::WorkoutPlan;
 pub use routine::{Routine, RoutineChange, RoutineDraft, RoutineExercise, RoutineId};
 pub use screen::{BOTTLE_UNDO_OFFERED_FOR, Screen, screen};
 use serde::{Deserialize, Serialize};
-pub use settings::{Clash, Conflict, Setting, Settings, SlotTimes, WaterTimes};
+pub use settings::{Clash, Conflict, Setting, Settings, WaterTimes};
 pub use situation::Situation;
 pub use sky::{Mood, Sky, mood, next_moment, sky};
-use std::collections::BTreeSet;
 use tiny_version::LastTiny;
 use tour::Tour;
 use usage::Usage;
@@ -156,16 +146,19 @@ pub enum Action {
         /// ahead.
         last_change: Timestamp,
     },
-    /// Says what one day is, and nothing about the same day of other weeks. It names the
-    /// wanted kind instead of switching it, so that a repeated request changes nothing.
+    /// Says what one date is, and nothing about the same day of other weeks. It is today or one of
+    /// [`Screen::coming_days`], and changes nothing if there is a [`Screen::day_conflict`]. A time
+    /// for today takes back a skip.
     SetDay {
         day: Date,
-        kind: DayKind,
+        to: DayChange,
     },
-    /// Says when the owner will move today, or that they won't. It replaces any answer
-    /// from before.
-    Answer(Answer),
-    /// Takes back today's skip. After "not today", the day has no answer again.
+    /// Says that the week in the settings is when the owner moves, which Mavie asks an owner from
+    /// before they could say so ([`Screen::asks_for_week`]).
+    ConfirmWeek,
+    /// Says "not today". It stays a Movement Day.
+    Skip,
+    /// Takes that back.
     TakeBackSkip,
     /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
     /// wait for half an hour, and then it is time.
@@ -201,7 +194,7 @@ pub enum Action {
         leaves: u8,
     },
     /// Changes one of the settings from now on. It changes nothing if there is a
-    /// [`Settings::conflict`].
+    /// [`Screen::conflict`].
     Set(Setting),
     /// Adds a Routine to the Workout Plan, or changes one that is still as it was before. It
     /// changes nothing if that would leave it without exercises or without a name.
@@ -261,7 +254,7 @@ impl Event {
 /// It outlives every version of this code, so what is stored must stay readable: a new field needs
 /// a default, and a name that changes needs a step that moves what is stored (`AGENTS.md`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, remote = "Self")]
 pub struct State {
     welcome: Welcome,
     tour: Tour,
@@ -274,20 +267,15 @@ pub struct State {
     workouts: Workouts,
     deleted_workouts: workout::Deleted,
     settings: Settings,
-    home_weekdays_before: HomeWeekdaysBefore,
-    days: Days,
-    /// When an Office Day last became a Home Day on that day itself, by the phone's clock.
-    home_since: Option<DateTime>,
-    /// When the owner last took back "not today", by the phone's clock.
-    skip_taken_back: Option<DateTime>,
-    answers: Answers,
+    /// Whether the owner said that the week in `settings` is theirs. Until then it is only what
+    /// Mavie suggests, and no day is a Movement Day.
+    knows_week: bool,
+    weeks_before: WeeksBefore,
+    exceptions: Exceptions,
+    /// Whether the owner said "not today".
+    skips: ByDay<bool>,
     last_tiny: Option<LastTiny>,
     later: Option<Later>,
-    /// What a slot that the owner moved today left behind.
-    set_aside: SetAside,
-    /// Days that say nothing about how the owner does: a Lapse doesn't count them, and the Target
-    /// Review leaves out their weeks. An action that is gone stored them, so there are no new ones.
-    passed_over: BTreeSet<Date>,
     vacations: Vacations,
     morning_push: MorningPush,
     meals: Meals,
@@ -303,9 +291,6 @@ pub struct State {
     water_nudges: WaterNudges,
     wordings: Wordings,
     proposed: Option<Proposed>,
-    absences: Absences,
-    /// On how many days Mavie proposed to move on two days a week.
-    days_proposing_two: u8,
     plan_proposal: PlanProposal,
     /// That of the newest check-in, also if it was undone since.
     last_celebration: Option<Celebration>,
@@ -361,7 +346,6 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
     welcome::arrive_anew(state);
     state.remembers_since.get_or_insert(day_of(now));
     state.last_used.get_or_insert(day_of(now));
-    state.absences.remember_from(day_of(now));
     let is_use = event.is_use();
     if is_use {
         absence::note_use(state, now);
@@ -391,12 +375,9 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
         Event::Owner(Action::DiscardWorkout { id, last_change }) => {
             workout::discard(state, id, last_change, now);
         }
-        Event::Owner(Action::SetDay { day, kind }) => {
-            days::set(state, day, kind, now);
-        }
-        Event::Owner(Action::Answer(answer)) => {
-            question::answer(state, answer, now);
-        }
+        Event::Owner(Action::SetDay { day, to }) => days::set(state, day, to, now),
+        Event::Owner(Action::ConfirmWeek) => days::learn_week(state, now),
+        Event::Owner(Action::Skip) => skip::skip(state, now),
         Event::Owner(Action::Later) => later::start(state, now),
         Event::Owner(Action::TakeBackSkip) => skip::take_back(state, now),
         Event::Owner(Action::AnswerMeals { day, answer }) => state.meals.set(day, answer, now),
@@ -414,7 +395,7 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
         Event::Owner(Action::CreateExercise(name)) => state.own_exercises.create(&name),
         Event::Owner(Action::AnswerPlanProposal) => state.plan_proposal = PlanProposal::Over,
         Event::Owner(Action::Welcome(step)) => state.welcome.go_to(step),
-        Event::Owner(Action::EndWelcome) => state.welcome.end(now),
+        Event::Owner(Action::EndWelcome) => welcome::end(state, now),
         Event::Owner(Action::EndTour) => state.tour.end(now),
         // Counted above, or only in `usage.rs`.
         Event::AppOpened | Event::PushTaken | Event::AccountDeleted => {}
@@ -492,32 +473,14 @@ fn has_moved(state: &State, day: Date) -> bool {
     !counted::on(state, day).is_empty()
 }
 
-/// Whether the app still asks for Movement on that day: it is a Home Day on which the owner
+/// Whether the app still asks for Movement on that day: it is a Movement Day on which the owner
 /// neither moved nor skipped, and neither in a Vacation nor in an Absence.
 fn wants_movement(state: &State, day: Date) -> bool {
-    days::kind(state, day) == DayKind::Home
+    days::time_on(state, day).is_some()
         && !has_moved(state, day)
-        && state.answers.on(day) != Some(Answer::Skip)
+        && state.skips.on(day) != Some(true)
         && !vacation::is_on_vacation(state, day)
         && !absence::is_absent(state, day)
-}
-
-/// The slot that `today` goes by without an answer.
-fn unanswered_slot(state: &State, today: Date) -> Option<MovementSlot> {
-    let reasons = [
-        state.home_since,
-        state.skip_taken_back,
-        vacation::ended_at(state),
-        state.welcome.ended_at(),
-    ];
-    let of_today = reasons
-        .into_iter()
-        .flatten()
-        .filter(|at| day_at(*at) == today);
-    let slot_times = &state.settings.slot_times;
-    state
-        .answers
-        .unanswered_slot(today, of_today.max(), slot_times)
 }
 
 /// In the week of `day`, from Monday to Sunday, by the days the check-ins count for.

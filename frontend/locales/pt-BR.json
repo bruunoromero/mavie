@@ -654,44 +654,22 @@
     "turn_on_again": "Ligar de novo"
   },
   "push": {
-    "question": {
-      "wording_1": {
-        "title": "Quando a gente se mexe hoje?",
-        "body": "Escolhe um horário e eu te chamo."
-      },
-      "wording_2": {
-        "title": "Que horas fica bom hoje?",
-        "body": "Um toque e eu cuido de lembrar."
-      },
-      "wording_3": {
-        "title": "Qual é a nossa hora hoje?",
-        "body": "Você escolhe, eu te chamo."
-      },
-      "wording_4": {
-        "title": "Bora combinar o dia?",
-        "body": "Só falta escolher o horário."
-      },
-      "wording_5": {
-        "title": "Hoje tem a gente!",
-        "body": "Qual horário combina com o seu dia?"
-      }
-    },
     "nudge_first": {
       "wording_1": {
         "title": "Daqui a pouco, a gente vai.",
-        "body": "Vai salvando o que está fazendo."
+        "body": "Vai se preparando, sem pressa."
       },
       "wording_2": {
         "title": "Já, já é a nossa vez.",
-        "body": "Termina essa parte com calma."
+        "body": "Termina o que está fazendo com calma."
       },
       "wording_3": {
-        "title": "Vai fechando as abas?",
+        "title": "Vai pegando a garrafa?",
         "body": "Daqui a pouco, a gente se mexe."
       },
       "wording_4": {
         "title": "Nosso horário está chegando.",
-        "body": "Deixa um bilhetinho de onde você parou."
+        "body": "Qual vai ser a música de hoje?"
       },
       "wording_5": {
         "title": "Pausa à vista!",
@@ -739,11 +717,11 @@
       },
       "wording_4": {
         "title": "Vem comigo?",
-        "body": "A academia é logo ali."
+        "body": "É só um pé depois do outro."
       },
       "wording_5": {
         "title": "Só o primeiro passo.",
-        "body": "Levantar da cadeira já é começar."
+        "body": "Ficar de pé já é começar."
       },
       "wording_6": {
         "title": "Eu já estou de tênis!",

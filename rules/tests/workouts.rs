@@ -3,31 +3,28 @@
 use crate::common;
 
 use common::{
-    Mavie, SAO_PAULO, TOKYO, answer, day, discard, finish, go_until, is_about_another_habit, pick,
-    routine, set_day, start, start_with, write,
+    Mavie, SAO_PAULO, TOKYO, clock, day, discard, finish, free, go_until, is_about_another_habit,
+    move_to, routine, start, start_with, write,
 };
 use mavie_rules::{
-    Action::{self, CheckIn, Later, UndoWorkout},
-    Answer::Skip,
-    DayKind::Office,
+    Action::{self, CheckIn, Later, Skip, UndoWorkout},
     Event::AlarmFired,
     Exercise,
     Habit::Movement,
     Message::{self, NudgeAfter, NudgeLast},
     Mood,
     MovementPlace::{self, Gym, Home, Outside},
-    MovementSlot::{AfterWork, Lunch},
-    Outcome, Routine, RoutineChange, Screen,
-    Situation::{self, GetUp, Moved, Night, OfficeDay, Question, Skipped, Vacation, Workout},
+    Routine, RoutineChange, Screen,
+    Situation::{self, FreeDay, GetUp, Moved, Night, Planned, Skipped, Vacation, Workout},
     WayToMeals, WorkoutId,
 };
 
-// The 25th is a Friday, a Home Day.
+// The 25th is a Friday, a Movement Day.
 
-/// Mavie at lunch on that day, with a Workout that began at 12:50, before the slot.
+/// Mavie at lunch on that day, with a Workout that began at 12:50, before its time.
 fn at_lunch() -> Mavie {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     mavie.owner("2026-12-25 12:50", start(1));
     mavie
 }
@@ -43,7 +40,7 @@ fn starting_counts_for_nothing_and_finishing_is_the_check_in() {
     assert_eq!(mavie.situation("2026-12-25 13:30"), Moved);
     let screen = mavie.screen("2026-12-25 13:30");
     assert!(screen.checked_in);
-    assert_eq!(screen.flowers(), [true, false, false]);
+    assert_eq!(screen.flowers(), [true, false, false, false]);
     assert!(screen.todays_celebration().is_some());
 }
 
@@ -61,20 +58,20 @@ fn moving_without_the_app_counts_at_once() {
 #[test]
 fn a_running_one_comes_before_every_other_situation_and_ends_none() {
     let before: [(&str, Vec<Action>, &str, Situation); 6] = [
-        ("a question", vec![], "11:00", Question),
-        (
-            "an Office Day",
-            vec![set_day("2026-12-25", Office)],
-            "11:00",
-            OfficeDay,
-        ),
+        ("its time", vec![], "11:00", Planned(clock("19:00"))),
+        ("a free day", vec![free("2026-12-25")], "11:00", FreeDay),
         (
             "a Vacation",
             vec![go_until("2026-12-28")],
             "11:00",
             Vacation(day("2026-12-28")),
         ),
-        ("the time to move", vec![pick(Lunch)], "13:00", GetUp(Lunch)),
+        (
+            "the time to move",
+            vec![move_to("2026-12-25", "13:00")],
+            "13:00",
+            GetUp,
+        ),
         ("the night", vec![], "22:30", Night),
         ("a check-in", vec![CheckIn(Movement)], "11:00", Moved),
     ];
@@ -123,18 +120,18 @@ fn water_and_meals_stay_in_reach() {
 #[test]
 fn starting_takes_back_a_skip_and_ends_a_later() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 11:00", answer(Skip));
+    mavie.owner("2026-12-25 11:00", Skip);
     assert_eq!(mavie.situation("2026-12-25 11:00"), Skipped);
     mavie.owner("2026-12-25 11:01", start(1));
     mavie.owner("2026-12-25 11:02", discard(1));
-    assert_eq!(mavie.situation("2026-12-25 11:02"), Question);
+    assert_eq!(mavie.situation("2026-12-25 11:02"), Planned(clock("19:00")));
 
-    mavie.owner("2026-12-25 11:03", pick(Lunch));
+    mavie.owner("2026-12-25 11:03", move_to("2026-12-25", "13:00"));
     mavie.owner("2026-12-25 12:50", Later);
     assert_eq!(mavie.situation("2026-12-25 12:51"), Situation::Later);
     mavie.owner("2026-12-25 12:52", start(2));
     mavie.owner("2026-12-25 12:53", discard(2));
-    assert_eq!(mavie.situation("2026-12-25 12:53"), GetUp(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 12:53"), GetUp);
 }
 
 #[test]
@@ -156,7 +153,7 @@ fn it_can_start_where_none_runs_also_on_a_day_that_counts() {
 #[test]
 fn no_nudge_for_movement_comes_while_one_runs() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     let started = mavie.owner("2026-12-25 12:50", start(1));
 
     assert_eq!(mavie.nudges_of("2026-12-25", started), []);
@@ -165,7 +162,7 @@ fn no_nudge_for_movement_comes_while_one_runs() {
 #[test]
 fn after_discarding_only_the_nudges_still_to_come_do() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     mavie.owner("2026-12-25 12:40", start(1));
     let discarded = mavie.owner("2026-12-25 13:00", discard(1));
 
@@ -178,7 +175,7 @@ fn after_discarding_only_the_nudges_still_to_come_do() {
 #[test]
 fn a_forgotten_one_leaves_the_nudges_after_its_end() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(AfterWork));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "19:00"));
     // Until 18:56, one minute after the second.
     let started = mavie.owner("2026-12-25 15:56", start(1));
 
@@ -191,7 +188,7 @@ fn a_forgotten_one_leaves_the_nudges_after_its_end() {
 #[test]
 fn an_alarm_that_comes_late_brings_no_nudge_into_one() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     // The first nudge has its time at 12:45.
     mavie.owner("2026-12-25 12:46", start(1));
 
@@ -209,26 +206,9 @@ fn finishing_ends_the_nudges_of_its_day() {
 }
 
 #[test]
-fn mavie_does_not_ask_when_the_owner_moves_while_they_do() {
-    let mut mavie = Mavie::new();
-    let started = mavie.owner("2026-12-25 09:30", start(1));
-    let sent = |mut mavie: Mavie, after: Outcome| {
-        let sent = mavie.alarms_until("2026-12-25 11:59", after.next_wake);
-        sent.into_iter()
-            .map(|(_, push)| push.message)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(sent(mavie.clone(), started), []);
-
-    // The question comes at 10:30.
-    let discarded = mavie.owner("2026-12-25 10:00", discard(1));
-    assert_eq!(sent(mavie, discarded), [Message::Question]);
-}
-
-#[test]
 fn a_nudge_for_water_keeps_its_distance_only_from_nudges() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     let started = mavie.owner("2026-12-25 12:30", start(1));
 
     let sent = mavie.alarms_until("2026-12-25 13:59", started.next_wake);
@@ -254,7 +234,7 @@ fn runs(mavie: &Mavie, at: &str, kept: &Screen) -> bool {
 #[test]
 fn a_forgotten_one_disappears_after_three_hours_without_a_word() {
     let mut mavie = Mavie::new();
-    mavie.owner("2026-12-25 09:00", answer(Skip));
+    mavie.owner("2026-12-25 09:00", Skip);
     mavie.owner("2026-12-25 19:10", start(1));
     let kept = mavie.screen("2026-12-25 19:10");
     let looks_again = |at: &str| kept.next_moment(&mavie.now(at));
@@ -268,7 +248,7 @@ fn a_forgotten_one_disappears_after_three_hours_without_a_word() {
     assert!(at_its_end.pushes.iter().all(is_about_another_habit));
     let screen = mavie.screen("2026-12-25 22:11");
     assert!(!screen.checked_in);
-    assert_eq!(screen.flowers(), [false, false, false]);
+    assert_eq!(screen.flowers(), [false; 4]);
 }
 
 #[test]
@@ -393,7 +373,7 @@ fn undoing_leads_back_to_where_the_day_was() {
     mavie.owner("2026-12-25 12:59", UndoWorkout(WorkoutId(1)));
 
     assert!(!mavie.screen("2026-12-25 12:59").checked_in);
-    assert_eq!(mavie.situation("2026-12-25 12:59"), GetUp(Lunch));
+    assert_eq!(mavie.situation("2026-12-25 12:59"), GetUp);
 }
 
 #[test]

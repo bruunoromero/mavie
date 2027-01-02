@@ -2,13 +2,12 @@
 
 use crate::common;
 
-use common::{Mavie, pick, with_notes, write_fuel};
+use common::{Mavie, move_to, with_notes, write_fuel};
 use mavie_rules::{
     Action::{self, DeleteFuel, RestoreFuel, Set},
     Event::AlarmFired,
     FuelId,
     Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast},
-    MovementSlot::{AfterWork, Lunch},
     Setting,
 };
 
@@ -16,7 +15,7 @@ use mavie_rules::{
 /// first note has the id 1.
 fn lunch_with_notes(texts: &[&str]) -> Mavie {
     let mut mavie = with_notes(texts);
-    mavie.owner("2026-12-25 09:00", pick(Lunch));
+    mavie.owner("2026-12-25 09:00", move_to("2026-12-25", "13:00"));
     mavie
 }
 
@@ -29,7 +28,7 @@ fn nudge(mavie: &mut Mavie, local_time: &str) -> (Message, Option<String>) {
 }
 
 #[test]
-fn the_one_just_before_the_slot_and_the_last_carry_a_note() {
+fn the_one_just_before_the_time_and_the_last_carry_a_note() {
     let mut mavie = lunch_with_notes(&["Subir a serra"]);
     let note = || Some("Subir a serra".to_owned());
     for (at, expected) in [
@@ -51,7 +50,7 @@ fn every_one_that_can_carries_a_note_if_the_owner_wants_that() {
             &format!("{day} 09:00"),
             Set(Setting::NoteInEveryNudge(in_every)),
         );
-        mavie.owner(&format!("{day} 09:00"), pick(Lunch));
+        mavie.owner(&format!("{day} 09:00"), move_to(day, "13:00"));
         let times = ["12:45", "12:55", "13:05", "13:15"];
         let sent = times.map(|at| nudge(&mut mavie, &format!("{day} {at}")));
         assert_eq!(sent.clone().map(|(message, _)| message), messages);
@@ -63,14 +62,14 @@ fn every_one_that_can_carries_a_note_if_the_owner_wants_that() {
 
 #[test]
 fn those_with_something_else_to_say_carry_none() {
-    // The first of the day comes only 5 minutes before the slot.
+    // The first of the day comes only 5 minutes before the time.
     let mut mavie = lunch_with_notes(&["Subir a serra"]);
-    mavie.owner("2026-12-26 12:50", pick(Lunch));
+    mavie.owner("2026-12-26 12:50", move_to("2026-12-26", "13:00"));
     assert_eq!(nudge(&mut mavie, "2026-12-26 12:55"), (NudgeFirst, None));
 
-    // One for another slot comes a quarter of an hour before it.
-    mavie.owner("2026-12-26 12:56", pick(AfterWork));
-    assert_eq!(nudge(&mut mavie, "2026-12-26 18:45"), (NudgeBefore, None));
+    // It begins anew with another time.
+    mavie.owner("2026-12-26 12:56", move_to("2026-12-26", "19:00"));
+    assert_eq!(nudge(&mut mavie, "2026-12-26 18:45"), (NudgeFirst, None));
 }
 
 #[test]
@@ -86,11 +85,11 @@ fn without_notes_they_say_what_they_always_say() {
     }
 }
 
-/// The notes in the nudges of this many Home Days from the 25th on, by their ids.
+/// The notes in the nudges of this many Movement Days from the 25th on, by their ids.
 fn carried(mavie: &mut Mavie, texts: &[&str], days: &[&str]) -> Vec<usize> {
     let mut carried = Vec::new();
     for day in days {
-        mavie.owner(&format!("{day} 09:00"), pick(Lunch));
+        mavie.owner(&format!("{day} 09:00"), move_to(day, "13:00"));
         for at in ["12:45", "12:55", "13:05", "13:15"] {
             let (_, note) = nudge(mavie, &format!("{day} {at}"));
             let place = |note: String| texts.iter().position(|text| *text == note).unwrap();
@@ -101,7 +100,7 @@ fn carried(mavie: &mut Mavie, texts: &[&str], days: &[&str]) -> Vec<usize> {
 }
 
 const FOUR: [&str; 4] = ["Subir a serra", "Brincar no chão", "Dormir bem", "Rir alto"];
-/// Home Days.
+/// Movement Days.
 const DAYS: [&str; 6] = [
     "2026-12-25",
     "2026-12-26",

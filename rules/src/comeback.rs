@@ -1,8 +1,7 @@
-//! The Comeback: what stands in place of the question on a Home Day in a Lapse, and the note that
-//! it leads with.
+//! The Comeback: what Mavie does on a Movement Day in a Lapse, and the note that it leads with.
 
 use crate::{
-    DayKind, State, absence, day_of, days,
+    State, absence, day_of, days,
     fuel::{FuelId, Notes},
     has_moved,
     nudge_notes::shorten,
@@ -13,7 +12,7 @@ use crate::{
 use jiff::{ToSpan, Zoned, civil::Date};
 use serde::{Deserialize, Serialize};
 
-/// How many Home Days in a row without a check-in make a Lapse.
+/// How many Movement Days in a row without a check-in make a Lapse.
 const LAPSE: usize = 3;
 
 /// The notes that Comebacks led with.
@@ -63,15 +62,14 @@ pub(crate) fn take_note(state: &mut State, today: Date) {
     }
 }
 
-/// Whether `day` is a Home Day in a Lapse.
+/// Whether `day` is a Movement Day in a Lapse.
 pub(crate) fn is_due(state: &State, day: Date) -> bool {
-    days::kind(state, day) == DayKind::Home && is_in_lapse(state, day)
+    days::time_on(state, day).is_some() && is_in_lapse(state, day)
 }
 
-/// Goes by the days before `today` only, so nothing the owner does today changes it. Neither
-/// Office Days nor those to pass over tell anything, and neither do those before Mavie could
-/// remember all of that. A Vacation is a clean start, so none before its day back counts. There is
-/// no Lapse during one either.
+/// Goes by the days before `today` only, so nothing the owner does today changes it. Free
+/// days tell nothing, and neither do those before Mavie could remember all of that. A Vacation is a
+/// clean start, so none before its day back counts. There is no Lapse during one either.
 fn is_in_lapse(state: &State, today: Date) -> bool {
     let Some(first) = state.remembers_since else {
         return false;
@@ -81,7 +79,7 @@ fn is_in_lapse(state: &State, today: Date) -> bool {
         .series(-1.day())
         .skip(1)
         .take_while(|day| *day >= first && !has_moved(state, *day))
-        .filter(|day| days::kind(state, *day) == DayKind::Home && !state.passed_over.contains(day))
+        .filter(|day| days::time_on(state, *day).is_some())
         .nth(LAPSE - 1)
         .is_some()
 }

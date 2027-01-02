@@ -1,8 +1,8 @@
 //! What a new owner goes through before anything else: what Mavie keeps about them, a few
 //! questions about the settings, and pushes. Until it is over, nothing is sent, and no day counts.
 
-use crate::{Screen, Settings, State, Tour, absence::Absences};
-use jiff::{Zoned, civil::DateTime};
+use crate::{Screen, Settings, State, Tour, days};
+use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
 /// Its screens, in order.
@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 pub enum WelcomeStep {
     /// What is stored, and who can reach it.
     About,
-    HomeDays,
-    Slots,
-    /// After the slots, because longer ones may only fit once those are later.
+    /// On which weekdays the owner moves, and when.
+    MovementDays,
+    /// After the times, because longer ones may only fit once those are later.
     SilentHours,
     /// The bottle, and how many a day.
     Bottle,
@@ -21,10 +21,9 @@ pub enum WelcomeStep {
 }
 
 impl WelcomeStep {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 5] = [
         Self::About,
-        Self::HomeDays,
-        Self::Slots,
+        Self::MovementDays,
         Self::SilentHours,
         Self::Bottle,
         Self::Pushes,
@@ -44,44 +43,25 @@ impl WelcomeStep {
 
 /// Whoever has a state from before there was one is through it, which is why that is the default.
 /// A new owner starts with [`State::of_new_owner`].
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Welcome {
     At(WelcomeStep),
-    /// By the phone's clock, if it is known.
-    Over(Option<DateTime>),
-}
-
-impl Default for Welcome {
-    fn default() -> Self {
-        Self::Over(None)
-    }
+    #[default]
+    Over,
 }
 
 impl Welcome {
     pub(crate) fn step(self) -> Option<WelcomeStep> {
         match self {
             Self::At(step) => Some(step),
-            Self::Over(_) => None,
-        }
-    }
-
-    pub(crate) fn ended_at(self) -> Option<DateTime> {
-        match self {
-            Self::At(_) => None,
-            Self::Over(at) => at,
+            Self::Over => None,
         }
     }
 
     pub(crate) fn go_to(&mut self, step: WelcomeStep) {
         if let Self::At(at) = self {
             *at = step;
-        }
-    }
-
-    pub(crate) fn end(&mut self, now: &Zoned) {
-        if let Self::At(_) = self {
-            *self = Self::Over(Some(now.datetime()));
         }
     }
 }
@@ -99,11 +79,18 @@ impl State {
 }
 
 /// Until it is over, each event finds an owner who just arrived, and so does the one that ends it.
-/// So neither a Lapse nor an Absence, nor the Target Review, ever counts a day before that.
+/// So no Lapse ever counts a day before that.
 pub(crate) fn arrive_anew(state: &mut State) {
     if state.welcome.step().is_some() {
         state.remembers_since = None;
-        state.absences = Absences::default();
+    }
+}
+
+/// What the settings say about the week is the owner's from then on.
+pub(crate) fn end(state: &mut State, now: &Zoned) {
+    if state.welcome.step().is_some() {
+        state.welcome = Welcome::Over;
+        days::learn_week(state, now);
     }
 }
 
