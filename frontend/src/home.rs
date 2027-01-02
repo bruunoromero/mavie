@@ -75,8 +75,7 @@ enum Topic {
     ChangeToday(Situation),
     /// From a free day.
     PickTime,
-    /// From this situation.
-    CannotNow(Situation),
+    CannotNow,
 }
 
 /// What ends a [`Detour`] once it is another.
@@ -288,9 +287,7 @@ pub fn Home(
                         Topic::ChangeToday(situation)
                     }
                     Some(Detour::PickTime) if can_pick_time => Topic::PickTime,
-                    Some(Detour::CannotNow) if situation.has_ways_out() => {
-                        Topic::CannotNow(situation)
-                    }
+                    Some(Detour::CannotNow) if situation.has_ways_out() => Topic::CannotNow,
                     _ => Topic::Now(situation),
                 };
                 let today = Today {
@@ -357,7 +354,7 @@ pub fn Home(
             Subject::Today(today) => match today.topic {
                 Topic::Now(Situation::Workout) => Place::to_move(today.workout_place),
                 Topic::Now(Situation::Vacation(_)) => Place::Beach,
-                Topic::Now(_) | Topic::ChangeToday(_) | Topic::PickTime | Topic::CannotNow(_) => {
+                Topic::Now(_) | Topic::ChangeToday(_) | Topic::PickTime | Topic::CannotNow => {
                     Place::Hill
                 }
             },
@@ -372,7 +369,7 @@ pub fn Home(
     let note = Memo::new(move |_| {
         time.track();
         // Then they decide what to do instead.
-        if matches!(topic.get(), Some(Topic::CannotNow(_))) {
+        if matches!(topic.get(), Some(Topic::CannotNow)) {
             return None;
         }
         screen.with(|screen| Some(screen.as_ref()?.note_of_day(&now())?.to_owned()))
@@ -393,7 +390,7 @@ pub fn Home(
             Subject::Today(today) => match today.topic {
                 Topic::Now(situation) | Topic::ChangeToday(situation) => situation,
                 Topic::PickTime => Situation::FreeDay,
-                Topic::CannotNow(_) => return Pose::Sitting,
+                Topic::CannotNow => return Pose::Sitting,
             },
         };
         match situation {
@@ -658,7 +655,7 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
             let lead = t_string!(i18n, today.picking_lead);
             return says(t_string!(i18n, today.picking), lead);
         }
-        Topic::CannotNow(_) => {
+        Topic::CannotNow => {
             let lead = t_string!(i18n, time_to_move.what_instead);
             return says(t_string!(i18n, time_to_move.no_problem), lead);
         }
@@ -775,7 +772,7 @@ fn header_action(
             }
             .into_any(),
         ),
-        Topic::CannotNow(_) => Some(
+        Topic::CannotNow => Some(
             view! {
                 <HeaderDismiss
                     label=t_string!(i18n, time_to_move.back)
@@ -904,7 +901,7 @@ fn actions(
         Topic::Now(situation) => situation,
         Topic::ChangeToday(_) => return change_today().into_any(),
         Topic::PickTime => return time().into_any(),
-        Topic::CannotNow(_) => return ways_out().into_any(),
+        Topic::CannotNow => return ways_out().into_any(),
     };
     match situation {
         Situation::Welcome(step) => view! { <WelcomeActions step backend changes /> }.into_any(),

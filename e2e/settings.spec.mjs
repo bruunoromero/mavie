@@ -148,6 +148,58 @@ test("changes made faster than they are saved all get there", async ({ mavie }) 
     .toEqual(["14:00:00", "22:30:00", 10]);
 });
 
+test("what is typed for a weekday counts, whatever is still being saved", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  await mavie.open();
+  await mavie.openTimes();
+  let saved = 0;
+  mavie.page.on("requestfinished", (it) => (saved += it.url().endsWith("/api/actions")));
+  const hasSaved = async (count, week) => {
+    await expect.poll(() => saved).toBe(count);
+    expect(await weekOf(mavie)).toBe(week);
+  };
+  await mavie.savesSlowly();
+  const time = card(mavie).locator("input");
+  const click = (button) => button.evaluate((it) => it.click());
+
+  // Off and on again before the time is saved.
+  await mavie.tap("Sexta, 19:00");
+  await time.fill("17:30");
+  const friday = card(mavie).getByRole("switch", { name: "Sexta" });
+  await click(friday);
+  await click(friday);
+  await hasSaved(3, "- 19:00 - - 17:30 19:00 19:00");
+
+  // Back to the saved time while another one is being saved.
+  await expect(friday).toBeEnabled();
+  await time.fill("18:00");
+  await time.blur();
+  await time.fill("17:30");
+  await time.blur();
+  await hasSaved(5, "- 19:00 - - 17:30 19:00 19:00");
+
+  // Back to it after one that can't be.
+  await time.fill("03:00");
+  await time.blur();
+  await expect(mavie.objection).toBeVisible();
+  await time.fill("17:30");
+  await time.blur();
+  await expect(mavie.objection).toHaveCount(0);
+  await hasSaved(6, "- 19:00 - - 17:30 19:00 19:00");
+
+  // One that can't be is said while the next day is typed already, and neither gets lost.
+  await mavie.tap("Terça, 19:00");
+  await time.fill("18:00");
+  await click(mavie.button("Sexta, 17:30"));
+  await time.fill("03:00");
+  await click(mavie.button("Sábado, 19:00"));
+  await time.fill("16:00");
+  await expect(mavie.objection).toContainText("Às 03:00");
+  await expect(mavie.button("Sexta, 17:30")).toHaveAttribute("aria-pressed", "true");
+  await hasSaved(8, "- 18:00 - - 17:30 16:00 19:00");
+  await expect(mavie.objection).toContainText("Às 03:00");
+});
+
 test("a setting that isn't saved is not shown as one", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();

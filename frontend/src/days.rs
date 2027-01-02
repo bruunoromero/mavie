@@ -20,9 +20,18 @@ use mavie_rules::{Action, DayChange, Setting, Weekday};
 pub fn WeekCard(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
     let selected = RwSignal::new(Weekday::ALL[0]);
+    let row_of_day = NodeRef::<html::Div>::new();
     // What can't be is said in the row of its day, and nobody could go on without an answer.
     Effect::new(move |_| {
         if let Some(Wish::Set(Setting::Weekday { weekday, .. })) = changes.in_conflict() {
+            // What is typed for a day that goes counts too. Any other field stays open.
+            let of_day = row_of_day.get_untracked();
+            let focused = document().active_element();
+            if selected.get_untracked() != weekday
+                && of_day.is_some_and(|it| it.contains(focused.as_deref()))
+            {
+                leave_field();
+            }
             selected.set(weekday);
         }
     });
@@ -78,6 +87,12 @@ pub fn WeekCard(backend: Backend, changes: Changes) -> impl IntoView {
         let wish = move |at: Option<Time>| Wish::Set(Setting::Weekday { weekday, at });
         let on_switch = move || {
             let is_on = wanted[weekday as usize].get_untracked().is_none();
+            // The screen doesn't know that one yet.
+            let unsaved = untrack(|| changes.unsaved_time(weekday));
+            if let Some(at) = unsaved.filter(|_| is_on) {
+                changes.want(wish(Some(at)));
+                return;
+            }
             let screen = backend.screen;
             let settings = screen.with_untracked(|it| Some(it.as_ref()?.settings.clone()));
             if let Some(settings) = settings {
@@ -102,7 +117,7 @@ pub fn WeekCard(backend: Backend, changes: Changes) -> impl IntoView {
         <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-3 pt-2 pb-1">
             {circles.collect_view()}
         </div>
-        <div>{row}</div>
+        <div node_ref=row_of_day>{row}</div>
     }
 }
 
@@ -248,7 +263,7 @@ pub fn TodaysTime(
     /// What is in the field, if the owner changed it. It outlives this, which is built anew when a
     /// request fails.
     picked: RwSignal<Option<Time>>,
-    /// Picking the time that it has already only leads back.
+    /// Picking the time that it has already leads back, as no new situation would.
     back: Callback<()>,
 ) -> impl IntoView {
     let i18n = use_i18n();
@@ -260,11 +275,16 @@ pub fn TodaysTime(
     let place = NodeRef::<html::Div>::new();
     let refused = RwSignal::new(None);
     let reset = move || {
-        if let Some(field) = field.get_untracked() {
+        // Chromium tells a field that has the focus also once the rest is gone.
+        if let Some(field) = field.try_get_untracked().flatten() {
             field.set_value(&shown());
         }
     };
     let take = move |wish: Wish| {
+        // A tap would be dropped, and what Mavie says must not look answered then.
+        if backend.busy.get_untracked() {
+            return;
+        }
         let (conflict, current) = screen
             .with_untracked(|screen| {
                 let conflict = wish.conflict(screen.as_ref()?);
@@ -277,10 +297,10 @@ pub fn TodaysTime(
         if conflict.is_some() {
             return;
         }
+        // Also the time that it has already: another device may have skipped today.
+        backend.act(wish.action());
         if current == wish.time() {
             back.run(());
-        } else {
-            backend.act(wish.action());
         }
     };
     let leave = move || {

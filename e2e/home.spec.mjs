@@ -1,5 +1,5 @@
 // What the home says and offers in each situation, from what is stored to the screen.
-import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, movesAt, test } from "./mavie.mjs";
+import { FRIDAY, LATER, TEXT_SIZES, THURSDAY, expect, movesAt, show, test } from "./mavie.mjs";
 import { readFileSync } from "node:fs";
 
 const running = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T16:00:00Z", day_ends: "2026-12-26T07:00:00Z" }] };
@@ -71,15 +71,20 @@ test("changing today sends nothing by itself, and leads back or to an answer", a
     await mavie.useSmallestPhone(size);
     await mavie.fits();
   }
-  // What was typed and not used is gone, and the time it has already only leads back.
+  // What was typed and not used is gone.
   await mavie.time.fill("18:00");
   await mavie.tap("Voltar");
   await mavie.says(planned);
   await mavie.tap("Mudar hoje");
   await expect(mavie.time).toHaveValue("19:00");
-  await mavie.tap("Usar assim");
-  await mavie.says(planned);
   expect(sent).toBe(0);
+  // The time it has already leads back, also with the field still open, and takes back a skip from
+  // another device.
+  await mavie.act("skip");
+  await mavie.time.focus();
+  await mavie.button("Usar assim").evaluate((it) => it.click());
+  await mavie.says(planned);
+  await expect.poll(async () => (await mavie.screen()).skipped).toBe(false);
 
   // A tapped push leads to the day itself.
   await mavie.tap("Mudar hoje");
@@ -158,6 +163,26 @@ test("a day gets another time, is skipped and taken back", async ({ mavie }) => 
   await mavie.tap("Desfazer");
   await mavie.says("Tudo bem, hoje não.");
   await mavie.tap("Mudei de ideia");
+  await mavie.says("Combinado: às 10:30");
+});
+
+test("an answer about today's time waits for a screen that is still loading", async ({ mavie }) => {
+  await mavie.setUp(`${FRIDAY} 09:00`);
+  const page = await mavie.open();
+  await mavie.tap("Mudar hoje");
+  await mavie.time.fill("10:00");
+  await mavie.tap("Usar assim");
+  await expect(mavie.objection).toBeVisible();
+  let load;
+  await mavie.context.route("**/api/screen", (route) => (load = route), { times: 1 });
+  await show(page, false);
+  await show(page, true);
+  await expect.poll(() => load).toBeTruthy();
+  await mavie.tap("Pode ser");
+  await expect(mavie.objection).toBeVisible();
+  await load.continue();
+  await expect(mavie.button("Usar assim")).toBeEnabled();
+  await mavie.tap("Pode ser");
   await mavie.says("Combinado: às 10:30");
 });
 

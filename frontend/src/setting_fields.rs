@@ -14,7 +14,7 @@ use leptos::{ev::KeyboardEvent, html, prelude::*};
 use leptos_i18n::I18nContext;
 use mavie_rules::{
     Action, Clash, Conflict, DayChange, PlannedDay, Routine, RoutineChange, RoutineId, Screen,
-    Setting, Settings,
+    Setting, Settings, Weekday,
 };
 
 /// What can conflict with the rest, and then gets an answer below its field.
@@ -135,7 +135,13 @@ impl Changes {
     pub fn want(self, wish: impl Into<Wish>) {
         let wish = wish.into();
         self.latest.set_value(Some(wish));
-        self.conflict.set(None);
+        // What Mavie says about one weekday stays while the field of another is left for it.
+        let is_of_week = |it: Wish| matches!(it, Wish::Set(Setting::Weekday { .. }));
+        self.conflict.update(|conflict| {
+            *conflict = conflict.take().filter(|(other, _)| {
+                is_of_week(wish) && is_of_week(*other) && !wish.is_about_same(*other)
+            });
+        });
         self.want_action(wish.action());
     }
 
@@ -210,6 +216,23 @@ impl Changes {
             .screen
             .with(|screen| screen.as_ref()?.routine(id).cloned());
         wanted.unwrap_or(saved)
+    }
+
+    /// The newest time that the owner gave a weekday, if it isn't saved yet.
+    pub fn unsaved_time(self, weekday: Weekday) -> Option<Time> {
+        self.unsaved(|action| match action {
+            Action::Set(Setting::Weekday { weekday: of, at }) if *of == weekday => *at,
+            _ => None,
+        })
+    }
+
+    /// Whether something about the same as `wish` isn't saved yet, or couldn't be.
+    fn is_open(self, wish: Wish) -> bool {
+        let is_about_same = |it: &Wish| it.is_about_same(wish);
+        self.in_conflict().as_ref().is_some_and(is_about_same)
+            || self
+                .unsaved(|action| Wish::of(action).filter(is_about_same))
+                .is_some()
     }
 
     /// The newest of what waits or was sent that `of` finds something in.
@@ -552,12 +575,17 @@ fn TypedInput<T: PartialEq + Copy + Send + Sync + 'static>(
         // Pages leave their field before they go (`leave_field`). Should one ever not, Chromium
         // still tells the field, but only once the rest is gone.
         _ = is_editing.try_set(false);
-        _ = is_typed.try_set_value(false);
+        let was_typed = is_typed.try_update_value(std::mem::take) == Some(true);
         changes.is_typed.set(false);
         let before = saved.try_get_untracked().flatten();
         match parse(&event_target_value(&event)) {
             Some(value) if Some(value) != before => changes.want(wish(value)),
-            Some(_) => {}
+            // Going back to what is saved counts too.
+            Some(value) => {
+                if was_typed && untrack(|| changes.is_open(wish(value))) {
+                    changes.want(wish(value));
+                }
+            }
             None => show_saved(field, saved, show),
         }
     };
