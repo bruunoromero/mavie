@@ -198,7 +198,7 @@ test("an owner from before is asked for their days once, and keeps everything el
   // A change alone answers nothing.
   await mavie.tap("Sexta, 18:00");
   await mavie.main.locator("input[type=time]").fill("17:00");
-  await mavie.tap("Sábado, livre");
+  await mavie.tap("Sábado, Livre");
   await mavie.button("Sexta, 17:00").waitFor();
   await page.reload();
   await mavie.says("Em que dias a gente se mexe?");

@@ -63,7 +63,7 @@ pub fn WelcomeActions(step: WelcomeStep, backend: Backend, changes: Changes) -> 
     let label = match step {
         WelcomeStep::About => t_string!(i18n, welcome.begin),
         WelcomeStep::Pushes => t_string!(i18n, welcome.end),
-        _ => t_string!(i18n, welcome.use_this),
+        _ => t_string!(i18n, use_this),
     };
     let on = step.next().map_or(Action::EndWelcome, Action::Welcome);
     // It waits for what the tap itself saves, so a request that runs must not disable it.
@@ -111,7 +111,7 @@ pub fn AskWeekActions(
         <SettingsGroup>
             <WeekCard backend changes />
         </SettingsGroup>
-        <MainAction label=t_string!(i18n, welcome.use_this) disabled=has_conflict on_tap />
+        <MainAction label=t_string!(i18n, use_this) disabled=has_conflict on_tap />
         {start_early}
     }
 }

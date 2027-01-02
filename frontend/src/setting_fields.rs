@@ -167,13 +167,10 @@ impl Changes {
                 Action::Set(setting) => of(*setting),
                 _ => None,
             };
-            let waiting = self
-                .waiting
-                .with(|waiting| waiting.iter().rev().find_map(of));
-            let sent = self.sent.with(|sent| of(sent.as_ref()?));
+            let wanted = self.unsaved(of);
             let screen = self.backend.screen;
             let saved = screen.with(|screen| Some(saved(&screen.as_ref()?.settings)));
-            waiting.or(sent).or(saved)
+            wanted.or(saved)
         })
     }
 
@@ -184,18 +181,9 @@ impl Changes {
                 Action::SetDay { day: of, to } if *of == day => Some(*to),
                 _ => None,
             };
-            let waiting = self
-                .waiting
-                .with(|waiting| waiting.iter().rev().find_map(of));
-            let sent = self.sent.with(|sent| of(sent.as_ref()?));
-            let mut planned = self.saved_day(day)?;
-            match waiting.or(sent) {
-                Some(DayChange::At(at)) => planned.time = Some(at),
-                Some(DayChange::Free) => planned.time = None,
-                Some(DayChange::Normal) => planned.time = planned.usual,
-                None => {}
-            }
-            Some(planned)
+            let wanted = self.unsaved(of);
+            let saved = self.saved_day(day)?;
+            Some(wanted.map_or(saved, |to| saved.with(to)))
         })
     }
 
@@ -216,15 +204,19 @@ impl Changes {
             Action::DeleteRoutine(routine) if routine.id == id => Some(None),
             _ => None,
         };
-        let waiting = self
-            .waiting
-            .with(|waiting| waiting.iter().rev().find_map(wanted));
-        let sent = self.sent.with(|sent| wanted(sent.as_ref()?));
+        let wanted = self.unsaved(wanted);
         let saved = self
             .backend
             .screen
             .with(|screen| screen.as_ref()?.routine(id).cloned());
-        waiting.or(sent).unwrap_or(saved)
+        wanted.unwrap_or(saved)
+    }
+
+    /// The newest of what waits or was sent that `of` finds something in.
+    fn unsaved<T>(self, of: impl Fn(&Action) -> Option<T>) -> Option<T> {
+        let waiting = self.waiting.with(|it| it.iter().rev().find_map(&of));
+        let sent = self.sent.with(|sent| of(sent.as_ref()?));
+        waiting.or(sent)
     }
 
     /// Whether a field holds something that isn't left yet.
@@ -638,8 +630,7 @@ pub fn DayField(
     saved: Memo<Option<Time>>,
     wish: impl Fn(Time) -> Wish + Copy + Send + Sync + 'static,
     changes: Changes,
-    /// Gets whether it is to be on.
-    on_switch: impl Fn(bool) + Copy + Send + 'static,
+    on_switch: impl Fn() + Copy + Send + 'static,
     /// Below the name.
     #[prop(default = None)]
     note: Option<AnyView>,
@@ -659,7 +650,7 @@ pub fn DayField(
     let on_toggle = move |_| {
         // What was typed there comes first.
         leave_field();
-        on_switch(wanted.get_untracked().is_none());
+        on_switch();
     };
     view! {
         <div
@@ -673,7 +664,9 @@ pub fn DayField(
                 // The time stands below the name once the text is large, and then the switch too.
                 <div class="flex min-w-0 grow basis-28 flex-wrap items-center justify-between gap-x-3 gap-y-1 *:last:ml-auto">
                     <div class="min-w-0">
-                        <span class="font-medium wrap-anywhere">{name.clone()}</span>
+                        <span class="font-medium wrap-anywhere" aria-hidden="true">
+                            {name.clone()}
+                        </span>
                         {note}
                     </div>
                     <Show
@@ -712,7 +705,7 @@ pub fn day_with_time(
 ) -> impl Fn() -> String + Clone + Send + Sync + 'static {
     move || match time.get() {
         Some(at) => format!("{name}, {}", clock_time(at)),
-        None => format!("{name}, {}", t_string!(i18n, days.free_aloud)),
+        None => format!("{name}, {}", t_string!(i18n, days.free)),
     }
 }
 

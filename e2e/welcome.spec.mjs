@@ -55,7 +55,7 @@ test("each question is accepted with one tap, and a change on the way is saved f
     }, taps);
   await toggle("Sexta", 2);
   await expect(mavie.button("Sexta, 18:00")).toHaveAttribute("aria-pressed", "true");
-  await mavie.tap("Sábado, livre");
+  await mavie.tap("Sábado, Livre");
   await toggle("Sábado", 1);
   await expect(mavie.button("Sábado, 18:00")).toBeVisible();
   await mavie.main.locator("input[type=time]").fill("10:00");
@@ -75,7 +75,7 @@ test("each question is accepted with one tap, and a change on the way is saved f
   // One that can't be holds the welcome up, and its day is shown, also if another was tapped.
   await mavie.tap("Sábado, 10:00");
   await mavie.main.locator("input[type=time]").fill("06:00");
-  await mavie.tap("Domingo, livre");
+  await mavie.tap("Domingo, Livre");
   await expect(mavie.button("Sábado, 10:00")).toHaveAttribute("aria-pressed", "true");
   await expect(mavie.objection).toContainText("Às 06:00 eu ainda estou em silêncio.");
   await expect(mavie.button(USE)).toBeDisabled();

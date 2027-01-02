@@ -114,8 +114,8 @@ struct Today {
     time_came: bool,
     /// Whether Mavie offers to call again after "later".
     can_call_later: bool,
-    /// Whether any time is left to pick today.
-    has_time_left: bool,
+    /// Whether the owner can pick a time for today.
+    can_pick_time: bool,
     /// Another time for today, where nothing else names it.
     new_time: Option<Time>,
     /// The note that a Comeback leads with.
@@ -141,7 +141,7 @@ impl Today {
     fn without_times(self) -> Self {
         Self {
             can_call_later: false,
-            has_time_left: false,
+            can_pick_time: false,
             ..self
         }
     }
@@ -282,14 +282,12 @@ pub fn Home(
         screen.with(|screen| match screen.as_ref().zip(situation) {
             Some((screen, situation)) => {
                 let now = now();
-                let has_time_left = screen.suggested_time(screen.day, &now).is_some();
+                let can_pick_time = screen.can_pick_time(&now);
                 let topic = match detour.get() {
                     Some(Detour::ChangeToday) if screen.can_change_today(&now) => {
                         Topic::ChangeToday(situation)
                     }
-                    Some(Detour::PickTime) if situation == Situation::FreeDay && has_time_left => {
-                        Topic::PickTime
-                    }
+                    Some(Detour::PickTime) if can_pick_time => Topic::PickTime,
                     Some(Detour::CannotNow) if situation.has_ways_out() => {
                         Topic::CannotNow(situation)
                     }
@@ -304,7 +302,7 @@ pub fn Home(
                     greets_back: screen.greets_back(&now),
                     time_came: screen.time_came(&now),
                     can_call_later: screen.can_call_later(push_trouble.get(), &now),
-                    has_time_left,
+                    can_pick_time,
                     new_time: screen.new_time(&now),
                     comeback_note: screen.comeback_note(&now).map(str::to_owned),
                     suggestion: screen.suggestion(),
@@ -685,8 +683,8 @@ fn words_of_topic(i18n: I18nContext<Locale>, today: &Today) -> (String, Option<S
                 lead = format!("{} {lead}", t_string!(i18n, comeback.written));
             }
             if let Some(at) = today.new_time {
-                let planned = t_string!(i18n, today.planned, time = clock_time(at));
-                lead = format!("{lead} {planned}.");
+                let planned = t_string!(i18n, comeback.planned, time = clock_time(at));
+                lead = format!("{lead} {planned}");
             }
             return says(t_string!(i18n, comeback.title), lead);
         }
@@ -841,7 +839,7 @@ fn actions(
         day,
         topic,
         can_call_later,
-        has_time_left,
+        can_pick_time,
         undo,
         ..
     } = today;
@@ -875,7 +873,7 @@ fn actions(
     };
     let change_today = move || {
         view! {
-            {has_time_left.then(time)}
+            {can_pick_time.then(time)}
             <ShortChoices>
                 {short(t_string!(i18n, today.not_today), None, Action::Skip)}
                 {short(t_string!(i18n, check_in.moved_already), None, Action::CheckIn(habit))}
@@ -936,7 +934,7 @@ fn actions(
             let end = quiet(t_string!(i18n, vacation.end), Action::EndVacation);
             view! { <ActionPair>{end} {start_early()}</ActionPair> }.into_any()
         }
-        Situation::FreeDay if has_time_left => {
+        Situation::FreeDay if can_pick_time => {
             let pick = lead_to(t_string!(i18n, today.pick), Detour::PickTime);
             view! { <ActionPair>{pick} {start_early()}</ActionPair> }.into_any()
         }

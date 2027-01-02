@@ -21,17 +21,17 @@ test("the week is changed on its card, and the home and the settings follow", as
   await mavie.openTimes();
   await expect(mavie.main.getByText("4 dias por semana.")).toBeVisible();
   // The selected day and a Movement Day are two things, and VoiceOver hears both.
-  await expect(mavie.button("Segunda, livre")).toHaveAttribute("aria-pressed", "true");
+  await expect(mavie.button("Segunda, Livre")).toHaveAttribute("aria-pressed", "true");
   await mavie.tap("Sexta, 19:00");
   await expect(mavie.button("Sexta, 19:00")).toHaveAttribute("aria-pressed", "true");
-  await expect(mavie.button("Segunda, livre")).toHaveAttribute("aria-pressed", "false");
+  await expect(mavie.button("Segunda, Livre")).toHaveAttribute("aria-pressed", "false");
   await card(mavie).locator("input").fill("17:30");
   // Another day is tapped with the field still open.
   await mavie.button("Domingo, 19:00").evaluate((it) => it.click());
   await expect(mavie.button("Sexta, 17:30")).toBeVisible();
   const sunday = card(mavie).getByRole("switch", { name: "Domingo" });
   await sunday.tap();
-  await expect(mavie.button("Domingo, livre")).toBeVisible();
+  await expect(mavie.button("Domingo, Livre")).toBeVisible();
   await expect(sunday).toBeFocused();
   await expect.poll(() => weekOf(mavie)).toBe("- 19:00 - - 17:30 19:00 -");
   await expect(mavie.main.getByText("3 dias por semana.")).toBeVisible();
@@ -57,13 +57,13 @@ test("the coming days change one by one, faster than they are saved, and back to
   await mavie.pageRests();
   const coming = async () => (await mavie.screen()).days.slice(1).map(({ time }) => time?.slice(0, 5) ?? "-").join(" ");
   expect(await coming()).toBe("19:00 19:00 - 19:00 - - 19:00");
-  const undo = (day) => mavie.button(`${day}: voltar ao normal`);
+  const undo = (day) => mavie.button(`${day}: Voltar ao normal`);
   await mavie.savesSlowly();
   await enter(mavie, "Sábado, 26/12", "11:00");
   await mavie.switch("Domingo, 27/12").tap();
   await mavie.switch("Segunda, 28/12").tap();
   await expect.poll(coming).toBe("11:00 - 19:00 19:00 - - 19:00");
-  await expect(mavie.main.getByRole("group", { name: "Domingo, 27/12, livre", exact: true })).toBeVisible();
+  await expect(mavie.main.getByRole("group", { name: "Domingo, 27/12, Livre", exact: true })).toBeVisible();
   for (const day of ["Sábado, 26/12", "Domingo, 27/12", "Segunda, 28/12"]) await expect(undo(day)).toBeVisible();
   await expect(undo("Terça, 29/12")).toHaveCount(0);
 
@@ -264,7 +264,7 @@ test("the settings fit the smallest iPhone with normal and large text", async ({
   await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
   await mavie.pageRests();
   await mavie.switch("Sábado, 26/12").tap();
-  await expect(mavie.button("Sábado, 26/12: voltar ao normal")).toBeVisible();
+  await expect(mavie.button("Sábado, 26/12: Voltar ao normal")).toBeVisible();
   await mavie.tap("Sexta, 19:00");
   await enter(mavie, "Sexta", "10:50");
   await expect(mavie.button("Pode ser")).toBeVisible();

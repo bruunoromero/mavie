@@ -159,8 +159,6 @@ test("a Later moves the nudges, and it is still time for whoever taps a late one
   await openSubscribed(mavie, pushService);
   await mavie.setUp(`${FRIDAY} 19:05`);
   await mavie.passUntil(`${FRIDAY} 19:14`);
-  // The screen from before the phone was saved offers no call yet.
-  await mavie.page.reload();
   await mavie.tap("Não dá agora");
   await mavie.tap(LATER_CALLED);
   await mavie.says("Combinado!");
@@ -189,16 +187,13 @@ test("a Later moves the nudges, and it is still time for whoever taps a late one
 test("Mavie promises to call only while pushes arrive", async ({ mavie, pushService }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   await openSubscribed(mavie, pushService);
-  await mavie.tap("Mudar hoje");
-  await mavie.time.fill("18:00");
-  await mavie.tap("Usar assim");
   await expect(mavie.main.getByText("Eu te chamo. Até lá, o dia é seu.", { exact: true })).toBeVisible();
   pushService.drop();
   // The push about water can't be sent.
   await mavie.passUntil(`${FRIDAY} 13:00`);
   await show(mavie.page, true);
   await expect(mavie.button("Consertar")).toBeVisible();
-  await mavie.says("Combinado: às 18:00");
+  await mavie.says("Combinado: às 19:00");
   await expect(mavie.main.getByText("Até lá, o dia é seu.", { exact: true })).toBeVisible();
 });
 

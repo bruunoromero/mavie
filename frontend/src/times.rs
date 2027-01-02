@@ -76,7 +76,7 @@ pub fn Times(backend: Backend, changes: Changes) -> impl IntoView {
                 <SettingsSection title=t_string!(i18n, times.meals)>
                     <SettingsGroup>
                         <TimeField
-                            label=t_string!(i18n, times.meals_at)
+                            label=t_string!(i18n, times.at)
                             changes
                             saved=changes.saved(|settings| settings.meals_at)
                             setting=Setting::MealsAt

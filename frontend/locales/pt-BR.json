@@ -16,6 +16,7 @@
   "retry": "Tentar de novo",
   "close": "Fechar",
   "back": "Voltar",
+  "use_this": "Usar assim",
   "login": {
     "title": "Oi, eu sou Mavie!",
     "lead": "Este app é particular. Para continuar, é só entrar com a sua conta.",
@@ -61,7 +62,6 @@
     "silence": "Quando eu fico em silêncio?",
     "bottle": "E a sua garrafa de água?",
     "bottle_lead": "Me conta o tamanho dela e quantas são por dia.",
-    "use_this": "Usar assim",
     "agreed": "Tudo combinado!",
     "agreed_lead": "Para mudar alguma coisa depois, é só ir nos ajustes.",
     "end": "Bora!"
@@ -224,7 +224,8 @@
   },
   "comeback": {
     "title": "Que bom te ver!",
-    "written": "Foi você quem escreveu isso."
+    "written": "Foi você quem escreveu isso.",
+    "planned": "Combinado: às {{ time }}."
   },
   "water": {
     "count_of": "{{ bottles }} de {{ target }}",
@@ -265,15 +266,13 @@
   "days": {
     "to_choose": "Me conta quais são os seus dias",
     "ask_lead": "Agora cada dia tem o seu horário. Toca em um para mudar.",
-    "confirm_intro": "Está bom assim? Quando você confirmar, eu começo a te chamar.",
+    "confirm_intro": "Está bom assim? Só vale depois que você confirmar.",
     "one_a_week": "1 dia por semana.",
     "a_week": "{{ days }} dias por semana.",
     "coming": "Próximos 7 dias",
     "coming_intro": "O que muda aqui vale só para aquele dia.",
     "free": "Livre",
-    "free_aloud": "livre",
     "to_normal": "Voltar ao normal",
-    "to_normal_aloud": "voltar ao normal",
     "date": "{{ name }}, {{ day }}/{{ month }}",
     "monday": "Segunda",
     "tuesday": "Terça",
@@ -529,7 +528,7 @@
     "second": "Segundo",
     "third": "Terceiro",
     "meals": "Pergunta da comida",
-    "meals_at": "Horário"
+    "at": "Horário"
   },
   "targets": {
     "water": "Água",
@@ -644,7 +643,7 @@
       },
       "wording_4": {
         "title": "Nosso horário está chegando.",
-        "body": "Qual vai ser a música de hoje?"
+        "body": "Já estou me alongando aqui."
       },
       "wording_5": {
         "title": "Pausa à vista!",

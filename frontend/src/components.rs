@@ -268,14 +268,14 @@ pub fn Choices(children: Children) -> impl IntoView {
     view! { <div class="flex flex-wrap gap-2.5">{children()}</div> }
 }
 
-/// Two or three short [`Choice`]s, each as wide as the others. Once one is too long for that, they
-/// wrap. A row of them takes as much room as a [`MainAction`], so that what is below stays in
+/// Two short [`Choice`]s, each as wide as the other. Once one is too long for that, they wrap. A
+/// row of them takes as much room as a [`MainAction`], so that what is below stays in
 /// place.
 #[component]
 pub fn ShortChoices(children: Children) -> impl IntoView {
     view! {
-        // A hair less than a third each, so that rounding never parts them.
-        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(33%_-_--spacing(1.75))]">
+        // A hair less than half each, so that rounding never parts them.
+        <div class="flex flex-wrap gap-2.5 *:min-w-max *:basis-[calc(50%_-_--spacing(1.5))]">
             {children()}
         </div>
     }
@@ -284,7 +284,7 @@ pub fn ShortChoices(children: Children) -> impl IntoView {
 /// One of the answers. None of them is the loud one.
 #[component]
 pub fn Choice(
-    /// Of a word or two, in smaller letters, so that three fit side by side.
+    /// Of a word or two, in smaller letters, so that two fit side by side.
     #[prop(optional)]
     is_short: bool,
     #[prop(into)] label: String,
@@ -343,7 +343,7 @@ pub fn QuietAction(
 pub fn ActionPair(children: Children) -> impl IntoView {
     view! {
         // A hair less than half each, so that rounding never parts them.
-        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:rounded-half *:min-w-max *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
+        <div class="flex flex-wrap gap-2.5 *:min-h-12.5 *:rounded-half *:min-w-fit *:grow *:basis-[calc(50%_-_--spacing(1.5))] *:border-2 *:border-line *:px-1">
             {children()}
         </div>
     }

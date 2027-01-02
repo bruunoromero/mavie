@@ -50,7 +50,7 @@ pub fn WeekCard(backend: Backend, changes: Changes) -> impl IntoView {
                 if time.get().is_some() {
                     "border-ink bg-ink text-sheet"
                 } else {
-                    "border-line"
+                    "border-switch-off"
                 },
                 if is_selected() {
                     "ring-2 ring-ink ring-offset-2 ring-offset-card"
@@ -76,7 +76,8 @@ pub fn WeekCard(backend: Backend, changes: Changes) -> impl IntoView {
     let row = move || {
         let weekday = selected.get();
         let wish = move |at: Option<Time>| Wish::Set(Setting::Weekday { weekday, at });
-        let on_switch = move |is_on| {
+        let on_switch = move || {
+            let is_on = wanted[weekday as usize].get_untracked().is_none();
             let screen = backend.screen;
             let settings = screen.with_untracked(|it| Some(it.as_ref()?.settings.clone()));
             if let Some(settings) = settings {
@@ -136,7 +137,7 @@ fn ComingDay(day: Date, backend: Backend, changes: Changes) -> impl IntoView {
     );
     let planned = changes.wanted_day(day);
     let change = move |to| changes.want(Wish::Day(day, to));
-    let on_switch = move |_| {
+    let on_switch = move || {
         let screen = backend.screen;
         let to = planned.get_untracked().and_then(|planned| {
             screen.with_untracked(|it| Some(it.as_ref()?.switch_day(&planned, &now())))
@@ -155,7 +156,7 @@ fn ComingDay(day: Date, backend: Backend, changes: Changes) -> impl IntoView {
         }
         change(DayChange::Normal);
     };
-    let label = StoredValue::new(format!("{name}: {}", t_string!(i18n, days.to_normal_aloud)));
+    let label = StoredValue::new(format!("{name}: {}", t_string!(i18n, days.to_normal)));
     let note = view! {
         <Show when=move || is_different.get()>
             <button
@@ -189,6 +190,9 @@ pub fn MovementDays(backend: Backend, changes: Changes, children: Children) -> i
     let screen = backend.screen;
     let is_asked =
         Memo::new(move |_| screen.with(|it| it.as_ref().is_some_and(|it| it.asks_for_week)));
+    let has_coming = Memo::new(move |_| {
+        screen.with(|it| it.as_ref().is_some_and(|it| !it.coming_days().is_empty()))
+    });
     let target = changes.saved(move |settings| days_a_week(i18n, settings.movement_target()));
     let intro = move || {
         let intro = if is_asked.get() {
@@ -214,7 +218,7 @@ pub fn MovementDays(backend: Backend, changes: Changes, children: Children) -> i
                 {children()}
                 <Show when=move || is_asked.get()>
                     <SettingsAction
-                        label=t_string!(i18n, welcome.use_this)
+                        label=t_string!(i18n, use_this)
                         is_tinted=true
                         disabled=Signal::derive(move || changes.has_conflict())
                         on_tap=confirm
@@ -223,7 +227,7 @@ pub fn MovementDays(backend: Backend, changes: Changes, children: Children) -> i
             </SettingsGroup>
             <SettingsFooter text=intro />
         </SettingsSection>
-        <Show when=move || !is_asked.get()>
+        <Show when=move || has_coming.get()>
             <SettingsSection title=t_string!(i18n, days.coming)>
                 <SettingsGroup>
                     <ComingDays backend changes />
@@ -300,19 +304,19 @@ pub fn TodaysTime(
     };
     view! {
         <SettingsGroup>
-            <FieldRow label=t_string!(i18n, times.meals_at) place explanation>
+            <FieldRow label=t_string!(i18n, times.at) place explanation>
                 <input
                     node_ref=field
                     class=COMPACT_FIELD
                     type="time"
-                    aria-label=t_string!(i18n, times.meals_at)
+                    aria-label=t_string!(i18n, times.at)
                     prop:value=shown()
                     on:input=on_input
                     on:blur=move |_| reset()
                 />
             </FieldRow>
         </SettingsGroup>
-        <MainAction label=t_string!(i18n, welcome.use_this) disabled=backend.busy on_tap />
+        <MainAction label=t_string!(i18n, use_this) disabled=backend.busy on_tap />
     }
 }
 
