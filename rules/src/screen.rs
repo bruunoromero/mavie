@@ -69,7 +69,7 @@ pub struct Screen {
     /// [`Screen::greets_back`].
     pub(crate) is_greeting_due: bool,
     /// Whether there is a phone that gets pushes, as far as the backend knows.
-    pub(crate) gets_pushes: bool,
+    pub gets_pushes: bool,
     /// When the last of today's Nudges goes out that were still to come, if there is a phone
     /// that gets it.
     pub(crate) last_nudge: Option<Timestamp>,
@@ -124,9 +124,21 @@ impl Screen {
         let places = if self.is_on_vacation() {
             self.days_moved
         } else {
-            usize::from(self.settings.movement_target()).max(self.days_moved + today)
+            usize::from(self.flowers_wanted()).max(self.days_moved + today)
         };
         (0..places).map(|place| place < self.days_moved).collect()
+    }
+
+    /// For how many the hill has room: the target, once the owner said when they move. What they
+    /// try out before must not move the hill.
+    pub(crate) fn flowers_wanted(&self) -> u8 {
+        let is_suggested = self.asks_for_week || self.welcome.is_some();
+        let suggested = || Settings::default().movement_target();
+        if is_suggested {
+            suggested()
+        } else {
+            self.settings.movement_target()
+        }
     }
 
     /// How to celebrate `action`, taken at `at`, now that this newer screen shows that it was

@@ -3,7 +3,7 @@
 use crate::{
     PlannedDay, Screen, State, WaterTime, Week, Weekday,
     clock::{MINUTES_OF_DAY, Silence, minutes_into_day},
-    day_of, days, giving_way, later, meal_push, nudges, on_day, water_nudges,
+    day_of, days, giving_way, later, meal_push, nudges, water_nudges,
 };
 use jiff::{
     SignedDuration, Zoned,
@@ -227,11 +227,11 @@ pub(crate) struct Said {
 }
 
 impl Said {
-    fn of(days: &[PlannedDay], now: &Zoned) -> Self {
+    fn of(all: &[PlannedDay], now: &Zoned) -> Self {
         let today = day_of(now);
-        let said = days.iter().filter(|it| it.is_different());
+        let said = all.iter().filter(|it| it.is_different());
         let times = said.filter_map(|it| Some((it.day, it.time?)));
-        let is_ahead = |(day, at): &(Date, Time)| on_day(*day, *at) > now.datetime();
+        let is_ahead = |(day, at): &(Date, Time)| days::is_ahead(*day, *at, now);
         let (todays, coming): (Vec<_>, Vec<_>) =
             times.filter(is_ahead).partition(|(day, _)| *day == today);
         Self {

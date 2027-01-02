@@ -19,7 +19,7 @@ fn only_a_movement_day_asks_for_movement() {
 }
 
 #[test]
-fn flipping_today_changes_what_matters_at_once() {
+fn changing_today_changes_what_matters_at_once() {
     let mut mavie = Mavie::new();
     let day = "2026-12-24";
 

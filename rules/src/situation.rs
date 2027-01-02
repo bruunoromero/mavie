@@ -1,8 +1,8 @@
 //! The one thing that matters now, which is what the home shows.
 
 use crate::{
-    FuelId, Mood, PushTrouble, RunningWorkout, Screen, WelcomeStep, later, later::LaterShown, mood,
-    next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
+    FuelId, Mood, PushTrouble, RunningWorkout, Screen, WelcomeStep, days, later, later::LaterShown,
+    mood, next_moment, next_of, on_day, sky, sky::NIGHT_FROM, timestamp,
 };
 use jiff::{
     Timestamp, ToSpan, Zoned,
@@ -89,10 +89,11 @@ impl Screen {
             .flat_map(|at| [self.settings.nudged_from(at), at])
             .filter_map(|at| timestamp(self.day, at, now));
         let situation = self.situation(now);
-        let picks_time = situation == Situation::FreeDay || self.can_change_today(now);
         // From the last minute before silence on, no time is left to pick.
         let last_pick = self.settings.silence.begins(self.day, now);
-        let last_pick = last_pick.filter(|_| picks_time).map(|it| it - 1.minute());
+        let last_pick = last_pick
+            .filter(|_| self.can_pick_time(now))
+            .map(|it| it - 1.minute());
         let of_offer = situation.has_ways_out().then(|| {
             // What `can_call_later` goes by.
             next_of(now, later::silence_begins_and_ends(&self.settings))
@@ -194,6 +195,12 @@ impl Screen {
         )
     }
 
+    /// Whether the owner can pick a time for today there, and one is left.
+    pub fn can_pick_time(&self, now: &Zoned) -> bool {
+        let is_offered = self.situation(now) == Situation::FreeDay || self.can_change_today(now);
+        is_offered && self.suggested_time(self.day, now).is_some()
+    }
+
     /// Whether the time has come, now that Mavie calls. Until then it is almost time. If a Later
     /// ended before that, the owner wants to go long before it.
     pub fn time_came(&self, now: &Zoned) -> bool {
@@ -221,6 +228,6 @@ impl Screen {
     }
 
     fn has_come(&self, at: Time, now: &Zoned) -> bool {
-        on_day(self.day, at) <= now.datetime()
+        !days::is_ahead(self.day, at, now)
     }
 }

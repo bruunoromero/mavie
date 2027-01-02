@@ -1,9 +1,9 @@
 //! Reads what was stored before the owner said on which weekdays they move, and at what time. What
 //! they had said about days and times until then is left out, and Mavie asks them once.
 //!
-//! `docs/stored.md` says when it can go. With it go `remote` at [`State`], `Settings::fit_week`,
-//! `serde_json` among the dependencies of this crate, and `rules/tests/stored_before.rs` with its
-//! JSON.
+//! `docs/stored.md` says when it can go. With it go `remote` at [`State`], `Settings::fit_week` and
+//! `rules/tests/stored_before.rs` with its JSON. `serde_json` goes back to the dev-dependencies of
+//! this crate.
 
 use crate::State;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};

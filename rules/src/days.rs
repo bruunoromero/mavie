@@ -127,6 +127,16 @@ impl PlannedDay {
     pub fn is_different(&self) -> bool {
         self.time != self.usual
     }
+
+    /// What the owner makes of it.
+    pub fn with(self, to: DayChange) -> Self {
+        let time = match to {
+            DayChange::At(at) => Some(settings::whole_minute(at)),
+            DayChange::Free => None,
+            DayChange::Normal => self.usual,
+        };
+        Self { time, ..self }
+    }
 }
 
 /// What the owner can make of one date.
@@ -140,7 +150,8 @@ pub enum DayChange {
     Normal,
 }
 
-/// What the owner said about single dates, where that isn't what the weekday is anyway.
+/// What the owner said about single dates, where that wasn't what the weekday is anyway. It stays
+/// when the week changes, also if the weekday becomes the same.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub(crate) struct Exceptions(BTreeMap<Date, Option<Time>>);
@@ -150,6 +161,14 @@ pub(crate) struct Exceptions(BTreeMap<Date, Option<Time>>);
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub(crate) struct WeeksBefore(BTreeMap<Date, Week>);
+
+/// The time that a day had when its weekday was switched off on that day. It gets that back with
+/// its weekday, also if it is over by then.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct SwitchedOff {
+    day: Date,
+    had: Time,
+}
 
 /// When the owner moves on `day`, or `None` if it is no Movement Day. Nothing else may say so.
 pub(crate) fn time_on(state: &State, day: Date) -> Option<Time> {
@@ -172,12 +191,15 @@ fn usual(state: &State, day: Date) -> Option<Time> {
 /// The days that the owner can change, in order: today and the next seven.
 pub(crate) fn changeable(state: &State, today: Date) -> Vec<PlannedDay> {
     let days = today.series(1.day()).take(DAYS_AHEAD as usize + 1);
-    let planned = days.map(|day| PlannedDay {
+    days.map(|day| planned(state, day)).collect()
+}
+
+fn planned(state: &State, day: Date) -> PlannedDay {
+    PlannedDay {
         day,
         time: time_on(state, day),
         usual: usual(state, day),
-    });
-    planned.collect()
+    }
 }
 
 /// Changes nothing for a day that the owner can't change today, or with a time that can't be. One
@@ -188,20 +210,16 @@ pub(crate) fn set(state: &mut State, day: Date, to: DayChange, now: &Zoned) {
     if !state.knows_week || !is_changeable {
         return;
     }
-    let usual = usual(state, day);
-    let time = match to {
-        DayChange::At(at) => Some(settings::whole_minute(at)),
-        DayChange::Free => None,
-        DayChange::Normal => usual,
-    };
+    let wanted = planned(state, day).with(to);
+    let time = wanted.time;
     if time.is_some_and(|at| state.settings.clash_on(at, day == today).is_some()) {
         return;
     }
     changing_today(state, now, |state| {
-        if time == usual {
-            state.exceptions.0.remove(&day);
-        } else {
+        if wanted.is_different() {
             state.exceptions.0.insert(day, time);
+        } else {
+            state.exceptions.0.remove(&day);
         }
     });
     if day == today && time.is_some() {
@@ -211,16 +229,19 @@ pub(crate) fn set(state: &mut State, day: Date, to: DayChange, now: &Zoned) {
 
 /// Changes what the weekdays are from now on.
 pub(crate) fn change_week(state: &mut State, new: Week, now: &Zoned) {
+    let today = day_of(now);
+    let switched_off = state.switched_off.filter(|it| it.day == today);
+    let had = usual(state, today).or(switched_off.map(|it| it.had));
     changing_today(state, now, |state| {
         let was = std::mem::replace(&mut state.settings.week, new);
         if state.knows_week {
-            keep_before(state, was, now);
-            let (today, all) = (day_of(now), state.exceptions.0.clone());
-            let said = all.into_iter();
-            let said = said.filter(|(day, time)| *day < today || *time != usual(state, *day));
-            state.exceptions.0 = said.collect();
+            keep_before(state, was, had, now);
         }
     });
+    let is_off = usual(state, today).is_none();
+    state.switched_off = had
+        .filter(|_| is_off)
+        .map(|had| SwitchedOff { day: today, had });
 }
 
 /// The owner said that the week is as in the settings. No day before that was a Movement Day, so
@@ -229,14 +250,14 @@ pub(crate) fn learn_week(state: &mut State, now: &Zoned) {
     if !state.knows_week {
         changing_today(state, now, |state| {
             state.knows_week = true;
-            keep_before(state, Week::FREE, now);
+            keep_before(state, Week::FREE, None, now);
         });
     }
 }
 
-/// Keeps what the week `was` until now. Today also keeps it if its new time is over already:
-/// nobody could go by that any more.
-fn keep_before(state: &mut State, was: Week, now: &Zoned) {
+/// Keeps what the week `was` until now. Today also keeps the time it `had` if its new one is over
+/// already: nobody could go by that any more.
+fn keep_before(state: &mut State, was: Week, had: Option<Time>, now: &Zoned) {
     let today = day_of(now);
     let new = state.settings.week.time(Weekday::of(today));
     let before = &mut state.weeks_before.0;
@@ -244,7 +265,8 @@ fn keep_before(state: &mut State, was: Week, now: &Zoned) {
     let mut since = before.split_off(&today);
     if new.is_some_and(|at| !is_ahead(today, at, now)) {
         let tomorrow = today.saturating_add(1.day());
-        let of_today = since.remove(&tomorrow).unwrap_or(was);
+        let mut of_today = since.remove(&tomorrow).unwrap_or(was);
+        of_today.set(Weekday::of(today), had);
         before.extend(since.remove(&today).map(|it| (today, it)));
         before.insert(tomorrow, of_today);
     } else {
@@ -273,7 +295,7 @@ fn changing_today(state: &mut State, now: &Zoned, change: impl FnOnce(&mut State
     }
 }
 
-fn is_ahead(day: Date, at: Time, now: &Zoned) -> bool {
+pub(crate) fn is_ahead(day: Date, at: Time, now: &Zoned) -> bool {
     on_day(day, at) > now.datetime()
 }
 
@@ -288,9 +310,10 @@ impl Screen {
         self.today()?.time
     }
 
-    /// The next seven days, from tomorrow on.
+    /// The next seven days, from tomorrow on. None as long as the owner has to say when they move.
     pub fn coming_days(&self) -> &[PlannedDay] {
-        self.days.get(1..).unwrap_or_default()
+        let coming = self.days.get(1..).filter(|_| !self.asks_for_week);
+        coming.unwrap_or_default()
     }
 
     /// Why `day`, which is today or one of [`Screen::coming_days`], can't have that time, if it
@@ -336,13 +359,7 @@ impl Screen {
         let Some(planned) = self.days.iter().find(|it| it.day == day) else {
             return false;
         };
-        match to {
-            DayChange::At(at) => {
-                let is_skipped = self.skipped && day == self.day;
-                planned.time != Some(settings::whole_minute(at)) || is_skipped
-            }
-            DayChange::Free => planned.time.is_some(),
-            DayChange::Normal => planned.is_different(),
-        }
+        let is_skipped = self.skipped && day == self.day;
+        planned.with(to) != *planned || (is_skipped && matches!(to, DayChange::At(_)))
     }
 }

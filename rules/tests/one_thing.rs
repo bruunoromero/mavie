@@ -175,11 +175,10 @@ fn undoing_a_start_finds_what_the_time_made_of_the_plan() {
 #[test]
 fn a_kept_screen_keeps_up_with_the_day_at_the_moments_the_app_looks_again() {
     let shown = |screen: &Screen, now: &jiff::Zoned| {
-        let picks = screen.situation(now) == FreeDay || screen.can_change_today(now);
         (
             screen.situation(now),
             screen.can_change_today(now),
-            picks && screen.suggested_time(screen.day, now).is_some(),
+            screen.can_pick_time(now),
             screen.time_came(now),
         )
     };

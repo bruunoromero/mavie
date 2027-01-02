@@ -56,6 +56,12 @@ impl Message {
         }
     }
 
+    /// Whether that wording speaks of moving, which Mavie keeps to themselves until the owner said
+    /// when they move.
+    fn speaks_of_moving(self, wording: u8) -> bool {
+        matches!((self, wording), (Self::Weekly, 1 | 4))
+    }
+
     /// Whether it has titles of its own above a note. The others share theirs.
     fn has_own_with_note(self) -> bool {
         matches!(self, Self::Comeback | Self::Weekly | Self::NudgeComeback)
@@ -86,7 +92,7 @@ impl Wordings {
     /// Gives a push that goes out now the wording whose turn it is. They come in order, without
     /// those that don't fit the Routine it is `about`, so none comes again before all
     /// others that fit did.
-    pub(crate) fn take_next(&mut self, push: &mut Push, about: Option<&Routine>) {
+    pub(crate) fn take_next(&mut self, push: &mut Push, about: Option<&Routine>, knows_week: bool) {
         let message = push.message;
         let with_note = push.note.is_some();
         let count = message.wordings(with_note);
@@ -99,7 +105,8 @@ impl Wordings {
         // There can have been more of them when that was stored.
         let after_last = (*last).min(count) + 1..=count;
         let mut in_turn = after_last.chain(FIRST..=count);
-        let next = in_turn.find(|wording| is_shared || message.fits(*wording, about));
+        let fits = |it| message.fits(it, about) && (knows_week || !message.speaks_of_moving(it));
+        let next = in_turn.find(|wording| is_shared || fits(*wording));
         *last = next.unwrap_or(FIRST);
         push.wording = *last;
     }

@@ -793,6 +793,7 @@ impl Wordings {
         wording: u64,
         has_note: bool,
         about: Option<&Value>,
+        asks_for_week: bool,
     ) -> Option<&'static str> {
         let all = &*PUSH_WORDS;
         let (name, entry) = if has_note && all[message].shares_with_note {
@@ -805,14 +806,16 @@ impl Wordings {
         turns.count += 1;
         let now = turns.count;
         for (number, needed) in &entry.wordings {
-            if needed.iter().all(|fits| about.is_some_and(fits)) {
+            // Until the owner said when they move, no push speaks of it.
+            let is_too_early = asks_for_week && message == "weekly" && [1, 4].contains(number);
+            if !is_too_early && needed.iter().all(|fits| about.is_some_and(fits)) {
                 turns.fits_since.entry(*number).or_insert(now);
             } else {
                 turns.fits_since.remove(number);
             }
         }
         if !turns.fits_since.contains_key(&wording) {
-            return Some("words about a place that the Routine isn't for, or no words at all");
+            return Some("words that don't fit the Routine or the owner, or no words at all");
         }
         let last = turns.last.insert(wording, now)?;
         let is_left_out = |(it, since): (&u64, &usize)| {
@@ -1236,8 +1239,8 @@ impl<'a> Life<'a> {
     /// What no setting may do.
     fn check_setting(&mut self, opened: &Outcome, after: &Value) {
         let before = &screen_json(&opened.state, &self.now);
-        let was_flipped = before["days"][0] != after["days"][0];
-        if before["comeback"] != after["comeback"] && !was_flipped {
+        let was_changed = before["days"][0] != after["days"][0];
+        if before["comeback"] != after["comeback"] && !was_changed {
             self.problem("a setting that brings or ends a Comeback");
         }
         let untouched = [
@@ -1351,7 +1354,9 @@ impl<'a> Life<'a> {
             let screen = screen_json(&self.state, &self.now);
             let about = about(&kind, &screen);
             let has_note = push.note.is_some();
-            if let Some(problem) = self.wordings.take(&kind, wording, has_note, about) {
+            let asks_for_week = screen["asks_for_week"] == true;
+            let wordings = &mut self.wordings;
+            if let Some(problem) = wordings.take(&kind, wording, has_note, about, asks_for_week) {
                 self.problem(problem);
             }
             // Another wording is a difference of its own, so that one doesn't hide the other.

@@ -107,7 +107,7 @@ fn taking_that_back_in_time_brings_it_back() {
 }
 
 #[test]
-fn flipping_a_day_changes_what_will_be_sent() {
+fn changing_a_day_changes_what_will_be_sent() {
     let mut mavie = in_lapse();
     mavie.owner("2026-12-24 20:00", free("2026-12-25"));
     assert_eq!(planned(&mut mavie, "2026-12-24 20:01"), "2026-12-26 10:30");
@@ -124,9 +124,9 @@ fn after_half_past_ten_nothing_is_sent_at_once() {
     // A free day becomes a Movement Day.
     let mut mavie = in_lapse();
     planned(&mut mavie, "2026-12-27 20:00");
-    let flipped = mavie.owner("2026-12-28 15:00", move_to("2026-12-28", "19:00"));
-    assert!(flipped.pushes.is_empty());
-    assert_eq!(next_comeback(&mavie, flipped.next_wake), "2026-12-29 10:30");
+    let changed = mavie.owner("2026-12-28 15:00", move_to("2026-12-28", "19:00"));
+    assert!(changed.pushes.is_empty());
+    assert_eq!(next_comeback(&mavie, changed.next_wake), "2026-12-29 10:30");
 
     // A skip is taken back.
     let mut mavie = in_lapse();

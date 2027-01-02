@@ -13,6 +13,7 @@ use mavie_rules::{
     DayChange::{self, At, Free, Normal},
     Event::{AlarmFired, AppOpened},
     Habit::Movement,
+    InBloom,
     Message::{self, NudgeAfter, NudgeBefore, NudgeFirst, NudgeLast},
     Setting::{self, FirstNudge, MealsAt, SilentFrom, SilentUntil},
     Situation::{AskWeek, Comeback, FreeDay, GetUp, Night, Planned, Skipped},
@@ -103,7 +104,7 @@ fn one_date_differs_and_the_week_after_is_normal_again() {
 }
 
 #[test]
-fn a_date_stays_as_said_when_the_week_changes_until_it_is_the_same() {
+fn a_date_stays_as_said_when_the_week_changes_also_through_the_same() {
     let mut mavie = Mavie::new();
     let at = "2026-12-24 09:00";
     mavie.owner(at, move_to("2026-12-25", "12:00"));
@@ -116,10 +117,20 @@ fn a_date_stays_as_said_when_the_week_changes_until_it_is_the_same() {
     mavie.owner(at, Set(weekday(Friday, Some("12:00"))));
     mavie.owner(at, Set(weekday(Saturday, None)));
     assert_eq!(coming(&mavie, at), "12:00 - 19:00 - 19:00 - -");
-    // So it follows the week again.
     mavie.owner(at, Set(weekday(Friday, Some("13:00"))));
     mavie.owner(at, Set(weekday(Saturday, Some("13:00"))));
-    assert_eq!(coming(&mavie, at), "13:00 13:00 19:00 - 19:00 - -");
+    assert_eq!(coming(&mavie, at), "12:00* -* 19:00 - 19:00 - -");
+    // Only what the owner says about the date itself lets it follow the week again.
+    mavie.owner(at, set_day("2026-12-25", Normal));
+    mavie.owner(at, move_to("2026-12-26", "13:00"));
+    mavie.owner(at, Set(weekday(Friday, Some("14:00"))));
+    mavie.owner(at, Set(weekday(Saturday, Some("14:00"))));
+    assert_eq!(coming(&mavie, at), "14:00 14:00 19:00 - 19:00 - -");
+
+    mavie.owner(at, free("2026-12-29"));
+    mavie.owner(at, Set(weekday(Tuesday, None)));
+    mavie.owner(at, Set(weekday(Tuesday, Some("19:00"))));
+    assert_eq!(coming(&mavie, at), "14:00 14:00 19:00 - -* - -");
 }
 
 #[test]
@@ -631,6 +642,36 @@ fn a_weekday_whose_new_time_is_over_begins_next_week() {
 }
 
 #[test]
+fn a_weekday_switched_off_and_on_again_after_its_time_gives_today_back() {
+    let on = |mavie: &Mavie, at: &str| Set(mavie.screen(at).settings.switch_weekday(Friday, true));
+    let mut mavie = Mavie::new();
+    mavie.event("2026-12-25 09:00", AppOpened);
+    assert_eq!(after(&mut mavie, "19:02", Set(weekday(Friday, None))), []);
+    let again = on(&mavie, "2026-12-25 19:03");
+    let nudges = after(&mut mavie, "19:03", again);
+    assert_eq!(times(nudges), ["19:05", "19:15"]);
+    // It counts for a Lapse, with Saturday and Sunday.
+    assert_eq!(mavie.situation("2026-12-29 09:00"), Comeback);
+
+    // What it gets back is the time that it had, and not one that was over from the start.
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-25 20:02", Set(weekday(Friday, Some("12:00"))));
+    mavie.owner("2026-12-25 20:03", Set(weekday(Friday, None)));
+    let again = on(&mavie, "2026-12-25 20:04");
+    mavie.owner("2026-12-25 20:04", again);
+    let at = "2026-12-25 20:05";
+    assert_eq!(mavie.screen(at).time(), Some(clock("19:00")));
+    assert!(coming(&mavie, at).ends_with(" 12:00"));
+
+    // One that was off when today began has nothing to give back.
+    let mut mavie = Mavie::new();
+    mavie.owner("2026-12-25 19:02", Set(weekday(Friday, None)));
+    let again = on(&mavie, "2027-01-01 19:03");
+    mavie.owner("2027-01-01 19:03", again);
+    assert_eq!(mavie.screen("2027-01-01 19:04").time(), None);
+}
+
+#[test]
 fn a_new_owner_who_ends_the_welcome_late_has_a_free_day() {
     // A Friday, for which Mavie suggests 18:00.
     let ended = |at: &str| {
@@ -658,7 +699,13 @@ fn an_owner_from_before_is_asked_once_and_hears_nothing_about_moving_until_then(
     // Something else matters more.
     assert_eq!(mavie.situation("2026-12-14 22:00"), Night);
     // What they change on the way isn't the answer yet.
-    let set = mavie.owner("2026-12-14 08:00", Set(weekday(Monday, Some("20:00"))));
+    mavie.owner("2026-12-14 08:00", Set(weekday(Sunday, Some("20:00"))));
+    let screen = mavie.screen("2026-12-14 08:00");
+    assert_eq!(screen.settings.movement_target(), 4);
+    assert_eq!(screen.flowers(), [false; 3]);
+    assert_eq!(screen.in_bloom(), Some(InBloom::Room(3)));
+    assert_eq!(screen.coming_days(), []);
+    let set = mavie.owner("2026-12-14 08:00", Set(weekday(Sunday, None)));
     sent.extend(mavie.alarms_until("2026-12-21 08:00", set.next_wake));
     assert!(sent.iter().all(|(_, push)| is_about_another_habit(push)));
     assert_eq!(mavie.situation("2026-12-21 08:00"), AskWeek);
@@ -683,4 +730,8 @@ fn an_owner_from_before_who_stays_away_still_gets_the_weekly_message() {
     let weekly = sent.iter().filter(|(_, it)| it.message == Message::Weekly);
     let weekly: Vec<_> = weekly.map(|(at, _)| at.as_str()).collect();
     assert_eq!(weekly, ["2027-01-07 10:30", "2027-01-14 10:30"]);
+    // Two of its wordings speak of moving, which waits for the answer.
+    let wordings = sent.iter().filter(|(_, it)| it.message == Message::Weekly);
+    let wordings: Vec<_> = wordings.map(|(_, it)| it.wording).collect();
+    assert_eq!(wordings, [2, 3]);
 }

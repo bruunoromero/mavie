@@ -58,7 +58,7 @@ use clock::{next_of, on_day, timestamp};
 use comeback::ComebackNotes;
 pub use counted::Undo;
 pub use days::{DayChange, PlannedDay, Week, Weekday};
-use days::{Exceptions, WeeksBefore};
+use days::{Exceptions, SwitchedOff, WeeksBefore};
 pub use exercise::{Amount, AmountPart, Exercise, ExerciseGroup, Step};
 use fuel::Notes;
 pub use fuel::{Fuel, FuelDraft, FuelId, FuelRefusal};
@@ -160,8 +160,8 @@ pub enum Action {
     Skip,
     /// Takes that back.
     TakeBackSkip,
-    /// Says that now isn't the moment. It isn't a skip: the nudges that are still to come
-    /// wait for half an hour, and then it is time.
+    /// Says that now isn't the moment. It isn't a skip: the nudges for Movement that are still
+    /// to come wait for half an hour, and then it is time. One for Water in that time is left out.
     Later,
     /// Says how the owner ate today. It does nothing if `day` is over, and it is no check-in for
     /// Movement.
@@ -272,6 +272,7 @@ pub struct State {
     knows_week: bool,
     weeks_before: WeeksBefore,
     exceptions: Exceptions,
+    switched_off: Option<SwitchedOff>,
     /// Whether the owner said "not today".
     skips: ByDay<bool>,
     last_tiny: Option<LastTiny>,
@@ -407,7 +408,8 @@ fn apply(state: &mut State, now: &Zoned, event: Event) -> (Vec<Push>, Option<Tim
             pushes.extend(meal_push::take_due(state, now));
             for push in &mut pushes {
                 let about = wordings::about(state, push.message, day_of(now));
-                state.wordings.take_next(push, about.as_ref());
+                let about = about.as_ref();
+                state.wordings.take_next(push, about, state.knows_week);
             }
         }
         Event::PhoneSaved(subscription) => {
