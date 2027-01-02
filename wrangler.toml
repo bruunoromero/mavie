@@ -30,6 +30,7 @@ watch_dir = [
   "frontend/index.html",
   "frontend/style",
   "frontend/icons",
+  "frontend/public",
   "frontend/manifest.webmanifest",
   "frontend/service-worker.js",
   "scripts/build.sh",

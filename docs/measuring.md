@@ -10,7 +10,7 @@ An event is its name, the time that Cloudflare adds, and the owner's random ID. 
 - No address, name or ID of a Google account, no name of a Durable Object, no phone, time zone or place.
 - So `UsageEvent` (`rules/src/usage.rs`) is an enum without any payload, and must stay one.
 
-A new event must fit what the first screen of the Welcome and the settings say about it (both show `settings.usage_intro`). If it doesn't, change those words in the same change. Owners who are through the Welcome never see them again there, so ask the Host first.
+A new event must fit what the first screen of the Welcome and the settings say about it (both show `settings.usage_intro`). If it doesn't, change those words, and those of `frontend/public/privacidade.html`, in the same change. Owners who are through the Welcome never see them again there, so ask the Host first.
 
 ## The random ID
 

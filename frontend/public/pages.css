@@ -1,0 +1,64 @@
+/* The pages that anyone can read without signing in. Their colours are those of day and night in
+   style/theme.css, which only the app has. */
+@font-face {
+  font-family: "Fredoka";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --sheet: light-dark(#fffaf0, #0e262d);
+  --ink: light-dark(#17453b, #e9f3e6);
+}
+
+body {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+  background: var(--sheet);
+  color: var(--ink);
+  font:
+    400 1.0625rem/1.5 "Fredoka",
+    system-ui,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+img {
+  border-radius: 1.25rem;
+}
+
+h1 {
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+h2 {
+  margin-top: 2rem;
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+li {
+  margin-block: 0.5rem;
+}
+
+a {
+  color: inherit;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 2.5rem;
+}
+
+nav a {
+  padding-block: 0.625rem;
+}

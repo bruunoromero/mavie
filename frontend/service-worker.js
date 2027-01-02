@@ -6,7 +6,8 @@
 // takes over, and pages only ever get files from that one set, so the page and
 // its WebAssembly always belong to the same build.
 //
-// It also puts `MESSAGES` there: the first wording of each push, from the locale file.
+// It also puts `MESSAGES` there: the first wording of each push, from the locale file. And
+// `PUBLIC_PAGES`: what anyone can read without the app, which would otherwise open in its place.
 
 const PAGE = "/";
 // What the address of a declarative push ends with: `FROM_PUSH` in the rules.
@@ -56,7 +57,8 @@ addEventListener("fetch", (event) => {
   if (
     request.method !== "GET" ||
     url.origin !== location.origin ||
-    url.pathname.startsWith("/api/")
+    url.pathname.startsWith("/api/") ||
+    PUBLIC_PAGES.includes(url.pathname)
   ) {
     return;
   }
