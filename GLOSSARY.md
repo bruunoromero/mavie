@@ -133,7 +133,7 @@ Something small that Mavie suggests by themselves on a calm home. There is one: 
 _Avoid_: Suggestion (which leads a **Workout**), tip, offer (as its name)
 
 **Comeback**:
-What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**, which then comes before the next **Routine**. It takes the place of the question on each **Home Day** until a **Check-in**.
+What Mavie does about a **Lapse**: a **Fuel** note, including an honest reminder of why this matters, followed by the offer of a **Tiny Version**, which then comes before the next **Routine**. It comes on each **Movement Day** until a **Check-in**, with a push in the morning, the only one for **Movement** that doesn't wait for the **Movement Time**.
 _Avoid_: Restart, reset, penalty
 
 **Absence**:
