@@ -1,5 +1,6 @@
 use jiff::{
     Timestamp, Zoned,
+    civil::Time,
     tz::{Offset, TimeZone},
 };
 use leptos::{ev, prelude::*};
@@ -15,6 +16,11 @@ pub fn now() -> Zoned {
     Timestamp::from_millisecond(now.get_time() as i64)
         .unwrap_or_default()
         .to_zoned(TimeZone::fixed(offset))
+}
+
+/// A time as the owner reads it.
+pub fn clock_time(time: Time) -> String {
+    time.strftime("%H:%M").to_string()
 }
 
 /// The time, which changes only when what the app shows may have to change with it. That also

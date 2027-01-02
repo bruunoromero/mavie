@@ -8,7 +8,7 @@ use crate::{
     pages::Pages,
 };
 use leptos::prelude::*;
-use mavie_rules::{Action, Page, Proposal, Setting};
+use mavie_rules::{Action, Page, Proposal};
 
 /// There is at most one. Once it has an answer, its room stays for as long as the home says the
 /// same as before, or everything above it would move under the finger.
@@ -52,22 +52,6 @@ where
     move || {
         shown.get().map(|proposal| {
             let (title, about, accept, decline) = match proposal {
-                Proposal::TwoDays => (
-                    t_string!(i18n, two_days.title),
-                    t_string!(i18n, two_days.about),
-                    answer(
-                        t_string!(i18n, two_days.accept),
-                        Action::Set(Setting::TWO_DAYS),
-                        t_string!(i18n, two_days.accepted),
-                        None,
-                    ),
-                    answer(
-                        t_string!(i18n, two_days.decline),
-                        Action::Set(Setting::THREE_DAYS),
-                        t_string!(i18n, two_days.declined),
-                        None,
-                    ),
-                ),
                 Proposal::WorkoutPlan => (
                     t_string!(i18n, make_plan.title),
                     t_string!(i18n, make_plan.about),

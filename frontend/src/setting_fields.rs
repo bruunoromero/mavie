@@ -4,15 +4,80 @@
 
 use crate::{
     app::Backend,
-    clock::now,
+    clock::{clock_time, now},
     components::{ActionPair, QuietAction},
     i18n::*,
-    slots::clock_time,
+    pages::leave_field,
 };
-use jiff::civil::Time;
+use jiff::civil::{Date, Time};
 use leptos::{ev::KeyboardEvent, html, prelude::*};
 use leptos_i18n::I18nContext;
-use mavie_rules::{Action, Clash, Conflict, Routine, RoutineChange, RoutineId, Setting, Settings};
+use mavie_rules::{
+    Action, Clash, Conflict, DayChange, PlannedDay, Routine, RoutineChange, RoutineId, Screen,
+    Setting, Settings,
+};
+
+/// What can conflict with the rest, and then gets an answer below its field.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Wish {
+    Set(Setting),
+    Day(Date, DayChange),
+}
+
+impl From<Setting> for Wish {
+    fn from(setting: Setting) -> Self {
+        Self::Set(setting)
+    }
+}
+
+impl Wish {
+    fn of(action: &Action) -> Option<Self> {
+        match action {
+            Action::Set(setting) => Some(Self::Set(*setting)),
+            Action::SetDay { day, to } => Some(Self::Day(*day, *to)),
+            _ => None,
+        }
+    }
+
+    pub fn action(self) -> Action {
+        match self {
+            Self::Set(setting) => Action::Set(setting),
+            Self::Day(day, to) => Action::SetDay { day, to },
+        }
+    }
+
+    pub fn time(self) -> Option<Time> {
+        match self {
+            Self::Set(setting) => setting.time(),
+            Self::Day(_, DayChange::At(at)) => Some(at),
+            Self::Day(..) => None,
+        }
+    }
+
+    pub fn conflict(self, screen: &Screen) -> Option<Conflict<Self>> {
+        match self {
+            Self::Set(setting) => {
+                let Conflict { clash, instead } = screen.conflict(setting, &now())?;
+                let instead = instead.map(Self::Set);
+                Some(Conflict { clash, instead })
+            }
+            Self::Day(day, _) => {
+                let Conflict { clash, instead } = screen.day_conflict(day, self.time()?, &now())?;
+                let instead = instead.map(|at| Self::Day(day, DayChange::At(at)));
+                Some(Conflict { clash, instead })
+            }
+        }
+    }
+
+    /// Whether both change the same thing, whatever to.
+    fn is_about_same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Set(it), Self::Set(other)) => it.is_about_same(other),
+            (Self::Day(day, _), Self::Day(other, _)) => day == other,
+            _ => false,
+        }
+    }
+}
 
 /// What the owner wants to change. It outlives the page, whose last field is left as it closes.
 #[derive(Clone, Copy)]
@@ -23,9 +88,9 @@ pub struct Changes {
     /// The one that runs, until its answer is in.
     sent: RwSignal<Option<Action>>,
     /// The last one that couldn't be, as long as it stands.
-    conflict: RwSignal<Option<(Setting, Conflict)>>,
+    conflict: RwSignal<Option<(Wish, Conflict<Wish>)>>,
     /// What the owner wanted last, unless they left it.
-    latest: StoredValue<Option<Setting>>,
+    latest: StoredValue<Option<Wish>>,
     /// Whether a field holds something that they typed and didn't leave yet.
     is_typed: RwSignal<bool>,
     /// Whether the field for the day back from a Vacation holds an uncommitted or invalid date.
@@ -67,13 +132,14 @@ impl Changes {
         changes
     }
 
-    pub fn want(self, setting: Setting) {
-        self.latest.set_value(Some(setting));
+    pub fn want(self, wish: impl Into<Wish>) {
+        let wish = wish.into();
+        self.latest.set_value(Some(wish));
         self.conflict.set(None);
-        self.want_action(Action::Set(setting));
+        self.want_action(wish.action());
     }
 
-    /// Something else than a setting, which may follow one right away.
+    /// Something that can't conflict, which may follow one right away.
     pub fn want_action(self, action: Action) {
         self.waiting.update(|waiting| waiting.push(action));
     }
@@ -108,6 +174,36 @@ impl Changes {
             let screen = self.backend.screen;
             let saved = screen.with(|screen| Some(saved(&screen.as_ref()?.settings)));
             waiting.or(sent).or(saved)
+        })
+    }
+
+    /// One of the days that the owner can change, as they want it.
+    pub fn wanted_day(self, day: Date) -> Memo<Option<PlannedDay>> {
+        Memo::new(move |_| {
+            let of = |action: &Action| match action {
+                Action::SetDay { day: of, to } if *of == day => Some(*to),
+                _ => None,
+            };
+            let waiting = self
+                .waiting
+                .with(|waiting| waiting.iter().rev().find_map(of));
+            let sent = self.sent.with(|sent| of(sent.as_ref()?));
+            let mut planned = self.saved_day(day)?;
+            match waiting.or(sent) {
+                Some(DayChange::At(at)) => planned.time = Some(at),
+                Some(DayChange::Free) => planned.time = None,
+                Some(DayChange::Normal) => planned.time = planned.usual,
+                None => {}
+            }
+            Some(planned)
+        })
+    }
+
+    /// The same as it is saved.
+    pub fn saved_day(self, day: Date) -> Option<PlannedDay> {
+        self.backend.screen.with(|screen| {
+            let days = screen.as_ref()?.coming_days();
+            days.iter().find(|it| it.day == day).copied()
         })
     }
 
@@ -148,32 +244,44 @@ impl Changes {
 
     fn save_next(self) {
         // Without a screen something went wrong, and says so. The owner sees what is saved.
-        let Some(settings) = self.settings_now() else {
+        if self.backend.screen.with_untracked(Option::is_none) {
             self.waiting.set(Vec::new());
             return;
-        };
+        }
         let take_next =
             |waiting: &mut Vec<Action>| (!waiting.is_empty()).then(|| waiting.remove(0));
         let Some(next) = self.waiting.try_update(take_next).flatten() else {
             return;
         };
-        match next {
-            Action::Set(setting) if let Some(conflict) = settings.conflict(setting) => {
-                self.conflict.set(Some((setting, conflict)));
-                self.stay();
-            }
-            next => {
-                self.sent.set(Some(next.clone()));
-                self.backend.act(next);
-            }
+        let screen = self.backend.screen;
+        let conflict = Wish::of(&next).and_then(|wish| {
+            let conflict = screen.with_untracked(|it| wish.conflict(it.as_ref()?))?;
+            Some((wish, conflict))
+        });
+        if conflict.is_some() {
+            self.conflict.set(conflict);
+            self.stay();
+        } else {
+            self.sent.set(Some(next.clone()));
+            self.backend.act(next);
         }
     }
 
-    /// The welcome doesn't go on after an answer that couldn't be, or wasn't saved.
+    /// Nothing that accepts all of them goes on after an answer that couldn't be, or wasn't saved.
     fn stay(self) {
-        let is_step = |it: &Action| matches!(it, Action::Welcome(_) | Action::EndWelcome);
+        let is_step = |it: &Action| {
+            matches!(
+                it,
+                Action::Welcome(_) | Action::EndWelcome | Action::ConfirmWeek
+            )
+        };
         self.waiting
             .update(|waiting| waiting.retain(|it| !is_step(it)));
+    }
+
+    /// Whether a request runs. A tap meanwhile isn't lost.
+    pub fn is_busy(self) -> Signal<bool> {
+        self.backend.busy.into()
     }
 
     /// Whether Mavie waits for an answer about something that can't be.
@@ -181,9 +289,9 @@ impl Changes {
         self.conflict.with(Option::is_some)
     }
 
-    fn settings_now(self) -> Option<Settings> {
-        let screen = self.backend.screen;
-        screen.with_untracked(|screen| Some(screen.as_ref()?.settings.clone()))
+    /// What that is about.
+    pub fn in_conflict(self) -> Option<Wish> {
+        self.conflict.with(|it| Some(it.as_ref()?.0))
     }
 
     /// Forgets what couldn't be. Call it when the page opens or closes.
@@ -202,7 +310,7 @@ impl Changes {
     }
 
     /// What couldn't be, if it is about the same as `about`, whose value doesn't matter.
-    fn conflict_about(self, about: Setting) -> Memo<Option<(Setting, Conflict)>> {
+    fn conflict_about(self, about: Wish) -> Memo<Option<(Wish, Conflict<Wish>)>> {
         Memo::new(move |_| {
             let conflict = self.conflict.get();
             conflict.filter(|(wanted, _)| wanted.is_about_same(about))
@@ -248,21 +356,17 @@ pub fn PopUpChevron() -> impl IntoView {
     }
 }
 
-/// A name and its field, which carries that name too: a `select` would add all its choices to it.
-/// Below them is what Mavie says if it can't be. `reset` puts back what is saved.
-#[component]
-fn Field(
-    label: &'static str,
-    /// Tells which conflicts are about this field. Its value doesn't matter.
-    about: Setting,
+/// What Mavie says below a field if it can't be what the owner wants. `reset` puts back what is
+/// saved, and `place` takes the focus.
+fn objection_to(
+    i18n: I18nContext<Locale>,
+    // Tells which conflicts are about this field. Its value doesn't matter.
+    about: Wish,
     changes: Changes,
+    place: NodeRef<html::Div>,
     reset: impl Fn() + Copy + Send + 'static,
-    #[prop(default = None)] trailing: Option<AnyView>,
-    children: Children,
-) -> impl IntoView {
-    let i18n = use_i18n();
+) -> impl Fn() -> Option<AnyView> + Copy + Send + 'static {
     let conflict = changes.conflict_about(about);
-    let place = NodeRef::<html::Div>::new();
     // What couldn't be must not stay in the field as if it were saved, also when the owner simply
     // goes on with another one.
     Effect::new(move |had_conflict| {
@@ -274,46 +378,76 @@ fn Field(
         }
         has_conflict
     });
-    // The buttons go away under the finger, and the focus with them.
+    move || {
+        let (wanted, conflict) = conflict.get()?;
+        let leave = move || changes.leave();
+        let take = move |instead| changes.want(instead);
+        Some(objection(i18n, wanted, conflict, place, leave, take))
+    }
+}
+
+/// Why it can't be, with one tap to take what works and one to leave it.
+pub fn objection(
+    i18n: I18nContext<Locale>,
+    wanted: Wish,
+    conflict: Conflict<Wish>,
+    // The buttons go away under the finger, and the focus with them, which goes here.
+    place: NodeRef<html::Div>,
+    leave: impl Fn() + Send + 'static,
+    take: impl Fn(Wish) + Send + 'static,
+) -> AnyView {
+    let Conflict { clash, instead } = conflict;
     let answered = move || {
         if let Some(place) = place.get_untracked() {
             _ = place.focus();
         }
     };
-    let explanation = move || {
-        let (wanted, Conflict { clash, instead }) = conflict.get()?;
-        let instead_of_it = match instead {
-            Some(instead) => how_about(i18n, instead),
-            None => t_string!(i18n, conflict.fine_as_it_is).to_owned(),
-        };
-        let leave = move |_| {
-            answered();
-            changes.leave();
-        };
-        let leave = view! { <QuietAction label=t_string!(i18n, conflict.leave) on_tap=leave /> };
-        let answers = match instead {
-            Some(instead) => {
-                let take = move |_| {
-                    answered();
-                    changes.want(instead);
-                };
-                view! {
-                    <ActionPair>
-                        {leave} <QuietAction label=t_string!(i18n, conflict.take) on_tap=take />
-                    </ActionPair>
-                }
-                .into_any()
-            }
-            None => leave.into_any(),
-        };
-        Some(
-            view! {
-                <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {instead_of_it}</p>
-                <div class="mt-2 grid pb-1.5">{answers}</div>
-            }
-            .into_any(),
-        )
+    let instead_of_it = match instead {
+        Some(instead) => how_about(i18n, instead),
+        None => t_string!(i18n, conflict.fine_as_it_is).to_owned(),
     };
+    let on_leave = move |_| {
+        answered();
+        leave();
+    };
+    let leave = view! { <QuietAction label=t_string!(i18n, conflict.leave) on_tap=on_leave /> };
+    let answers = match instead {
+        Some(instead) => {
+            let on_take = move |_| {
+                answered();
+                take(instead);
+            };
+            view! {
+                <ActionPair>
+                    {leave} <QuietAction label=t_string!(i18n, conflict.take) on_tap=on_take />
+                </ActionPair>
+            }
+            .into_any()
+        }
+        None => leave.into_any(),
+    };
+    view! {
+        <p class="pt-1 text-pretty">{reason(i18n, wanted, clash)} " " {instead_of_it}</p>
+        <div class="mt-2 grid pb-1.5">{answers}</div>
+    }
+    .into_any()
+}
+
+/// A name and its field, which carries that name too: a `select` would add all its choices to it.
+/// Below them is what Mavie says if it can't be. `reset` puts back what is saved.
+#[component]
+fn Field(
+    label: &'static str,
+    /// Tells which conflicts are about this field. Its value doesn't matter.
+    #[prop(into)]
+    about: Wish,
+    changes: Changes,
+    reset: impl Fn() + Copy + Send + 'static,
+    #[prop(default = None)] trailing: Option<AnyView>,
+    children: Children,
+) -> impl IntoView {
+    let place = NodeRef::<html::Div>::new();
+    let explanation = objection_to(use_i18n(), about, changes, place, reset);
     view! {
         <FieldRow label place explanation trailing>
             {children()}
@@ -346,7 +480,7 @@ pub fn FieldRow(
     }
 }
 
-fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
+fn reason(i18n: I18nContext<Locale>, wanted: Wish, clash: Clash) -> String {
     let time = wanted.time().map(clock_time).unwrap_or_default();
     let words = match clash {
         Clash::OutOfRange => {
@@ -355,13 +489,14 @@ fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
         }
         Clash::StillSilent => return t_string!(i18n, conflict.still_silent, time),
         Clash::SilentAgain => return t_string!(i18n, conflict.silent_again, time),
-        Clash::CallsTooEarly if matches!(wanted, Setting::FirstNudge(_)) => {
+        Clash::CallsTooEarly if matches!(wanted, Wish::Set(Setting::FirstNudge(_))) => {
             t_string!(i18n, conflict.first_nudge)
         }
         Clash::CallsTooEarly => t_string!(i18n, conflict.calls_too_early),
-        Clash::AsksFirst => t_string!(i18n, conflict.asks_first),
+        Clash::CallsTooSoon => t_string!(i18n, conflict.calls_too_soon),
         Clash::CallsTooLate => t_string!(i18n, conflict.calls_too_late),
-        Clash::SlotsTooClose => t_string!(i18n, conflict.slots_too_close),
+        Clash::LastDay => t_string!(i18n, conflict.last_day),
+        Clash::Past => t_string!(i18n, conflict.past),
         Clash::WaterOutOfOrder => t_string!(i18n, conflict.water_out_of_order),
         Clash::MealsTooSoon => t_string!(i18n, conflict.meals_too_soon),
         Clash::HoldsUpMeals => t_string!(i18n, conflict.holds_up_meals),
@@ -371,62 +506,67 @@ fn reason(i18n: I18nContext<Locale>, wanted: Setting, clash: Clash) -> String {
     words.to_owned()
 }
 
-fn how_about(i18n: I18nContext<Locale>, instead: Setting) -> String {
+fn how_about(i18n: I18nContext<Locale>, instead: Wish) -> String {
     if let Some(time) = instead.time() {
         return t_string!(i18n, conflict.how_about_time, time = clock_time(time));
     }
     match instead {
-        Setting::FirstNudge(minutes) => t_string!(i18n, conflict.how_about_minutes, minutes),
-        Setting::BottleMl(ml) => t_string!(i18n, conflict.how_about_ml, ml),
+        Wish::Set(Setting::FirstNudge(minutes)) => {
+            t_string!(i18n, conflict.how_about_minutes, minutes)
+        }
+        Wish::Set(Setting::BottleMl(ml)) => t_string!(i18n, conflict.how_about_ml, ml),
         // The others offer only what works.
         _ => String::new(),
     }
 }
 
-/// A line that is saved once the owner leaves it: an iPhone's own wheel for a time tells each step
-/// on the way as a change. `parse` gives `None` for what makes no sense, and then the saved value
-/// comes back.
+/// Puts back what is saved.
+fn show_saved<T: Copy + Send + Sync + 'static>(
+    field: NodeRef<html::Input>,
+    saved: Memo<Option<T>>,
+    show: fn(T) -> String,
+) {
+    if let Some(field) = field.get_untracked() {
+        field.set_value(&saved.get_untracked().map(show).unwrap_or_default());
+    }
+}
+
+/// What is typed into, saved once the owner leaves it: an iPhone's own wheel for a time tells each
+/// step on the way as a change. `parse` gives `None` for what makes no sense, and then the saved
+/// value comes back.
 #[component]
-fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
-    label: &'static str,
+fn TypedInput<T: PartialEq + Copy + Send + Sync + 'static>(
+    field: NodeRef<html::Input>,
+    #[prop(into)] label: String,
     kind: &'static str,
-    #[prop(optional)] unit: Option<&'static str>,
+    #[prop(optional)] is_numeric: bool,
+    /// Whether the owner is at it.
+    is_editing: RwSignal<bool>,
     changes: Changes,
     saved: Memo<Option<T>>,
     show: fn(T) -> String,
     parse: fn(&str) -> Option<T>,
-    setting: impl Fn(T) -> Setting + Copy + Send + 'static,
-    /// Any value.
-    example: T,
+    wish: impl Fn(T) -> Wish + Copy + Send + 'static,
 ) -> impl IntoView {
-    let i18n = use_i18n();
-    let field = NodeRef::<html::Input>::new();
-    let is_editing = RwSignal::new(false);
     // It isn't left yet, so what another device saves meanwhile must not take its place.
     let is_typed = StoredValue::new(false);
-    let shown = move || saved.get().map(show).unwrap_or_default();
-    let reset = move || {
-        if let Some(field) = field.get_untracked() {
-            field.set_value(&untrack(shown));
-        }
-    };
     Effect::new(move |_| {
         saved.track();
         if !is_typed.get_value() {
-            reset();
+            show_saved(field, saved, show);
         }
     });
     let save = move |event| {
-        is_editing.set(false);
-        is_typed.set_value(false);
-        changes.is_typed.set(false);
         // Pages leave their field before they go (`leave_field`). Should one ever not, Chromium
         // still tells the field, but only once the rest is gone.
+        _ = is_editing.try_set(false);
+        _ = is_typed.try_set_value(false);
+        changes.is_typed.set(false);
         let before = saved.try_get_untracked().flatten();
         match parse(&event_target_value(&event)) {
-            Some(value) if Some(value) != before => changes.want(setting(value)),
+            Some(value) if Some(value) != before => changes.want(wish(value)),
             Some(_) => {}
-            None => reset(),
+            None => show_saved(field, saved, show),
         }
     };
     let on_key = move |event: KeyboardEvent| {
@@ -436,52 +576,29 @@ fn Typed<T: PartialEq + Copy + Send + Sync + 'static>(
             _ = field.blur();
         }
     };
-    let confirm = move |_| {
-        if let Some(field) = field.get_untracked() {
-            _ = field.blur();
-        }
-    };
-    let is_numeric = unit.is_some();
-    // Placed outside `<label>` so the label stays tied only to `<input>` and tapping OK blurs it.
-    let trailing = is_numeric.then(|| {
-        view! {
-            <Show when=move || is_editing.get()>
-                <button
-                    type="button"
-                    class="pressable min-h-11 min-w-11 rounded-full bg-sheet px-2.5 text-small font-semibold text-tint"
-                    on:mousedown=move |event| event.prevent_default()
-                    on:click=confirm
-                >
-                    {t_string!(i18n, targets.confirm)}
-                </button>
-            </Show>
-        }
-        .into_any()
-    });
     view! {
-        <Field label about=setting(example) changes reset trailing>
-            <span class="flex items-center gap-2">
-                <input
-                    node_ref=field
-                    class=if is_numeric { NUMBER_FIELD } else { COMPACT_FIELD }
-                    type=kind
-                    aria-label=label
-                    inputmode=unit.map(|_| "numeric")
-                    autocomplete="off"
-                    prop:value=untrack(shown)
-                    on:focus=move |_| is_editing.set(true)
-                    on:input=move |_| {
-                        is_editing.set(true);
-                        is_typed.set_value(true);
-                        changes.is_typed.set(true);
-                    }
-                    on:blur=save
-                    on:keydown=on_key
-                />
-                {unit}
-            </span>
-        </Field>
+        <input
+            node_ref=field
+            class=if is_numeric { NUMBER_FIELD } else { COMPACT_FIELD }
+            type=kind
+            aria-label=label
+            inputmode=is_numeric.then_some("numeric")
+            autocomplete="off"
+            prop:value=saved.get_untracked().map(show).unwrap_or_default()
+            on:focus=move |_| is_editing.set(true)
+            on:input=move |_| {
+                is_editing.set(true);
+                is_typed.set_value(true);
+                changes.is_typed.set(true);
+            }
+            on:blur=save
+            on:keydown=on_key
+        />
     }
+}
+
+fn parse_time(text: &str) -> Option<Time> {
+    text.parse().ok()
 }
 
 #[component]
@@ -491,11 +608,115 @@ pub fn TimeField(
     saved: Memo<Option<Time>>,
     setting: impl Fn(Time) -> Setting + Copy + Send + 'static,
 ) -> impl IntoView {
-    let example = Time::midnight();
-    let parse = |text: &str| text.parse().ok();
-    view! { <Typed label kind="time" changes saved show=clock_time parse setting example /> }
+    let field = NodeRef::new();
+    let is_editing = RwSignal::new(false);
+    let wish = move |at| Wish::Set(setting(at));
+    let reset = move || show_saved(field, saved, clock_time);
+    view! {
+        <Field label about=wish(Time::midnight()) changes reset>
+            <TypedInput
+                field
+                label
+                kind="time"
+                is_editing
+                changes
+                saved
+                show=clock_time
+                parse=parse_time
+                wish
+            />
+        </Field>
+    }
 }
 
+/// A day with its time and the switch that it depends on, or that it is free.
+#[component]
+pub fn DayField(
+    name: String,
+    /// As the owner wants it, which may not be saved yet.
+    wanted: Memo<Option<Time>>,
+    saved: Memo<Option<Time>>,
+    wish: impl Fn(Time) -> Wish + Copy + Send + Sync + 'static,
+    changes: Changes,
+    /// Gets whether it is to be on.
+    on_switch: impl Fn(bool) + Copy + Send + 'static,
+    /// Below the name.
+    #[prop(default = None)]
+    note: Option<AnyView>,
+    /// Where the focus goes when something goes away under the finger.
+    place: NodeRef<html::Div>,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let field = NodeRef::new();
+    let is_editing = RwSignal::new(false);
+    // Switched on again, it has its time at once.
+    let shown = Memo::new(move |_| saved.get().or(wanted.get()));
+    let is_on = Memo::new(move |_| wanted.get().is_some());
+    let reset = move || show_saved(field, shown, clock_time);
+    let explanation = objection_to(i18n, wish(Time::midnight()), changes, place, reset);
+    let in_words = day_with_time(i18n, name.clone(), wanted);
+    let label = StoredValue::new(name.clone());
+    let on_toggle = move |_| {
+        // What was typed there comes first.
+        leave_field();
+        on_switch(wanted.get_untracked().is_none());
+    };
+    view! {
+        <div
+            node_ref=place
+            tabindex="-1"
+            role="group"
+            aria-label=in_words
+            class="list-row outline-none"
+        >
+            <div class="flex min-h-11 flex-wrap items-center gap-x-3">
+                // The time stands below the name once the text is large, and then the switch too.
+                <div class="flex min-w-0 grow basis-28 flex-wrap items-center justify-between gap-x-3 gap-y-1 *:last:ml-auto">
+                    <div class="min-w-0">
+                        <span class="font-medium wrap-anywhere">{name.clone()}</span>
+                        {note}
+                    </div>
+                    <Show
+                        when=move || is_on.get()
+                        fallback=move || {
+                            view! { <span class="opacity-80">{t_string!(i18n, days.free)}</span> }
+                        }
+                    >
+                        <TypedInput
+                            field
+                            label=label.get_value()
+                            kind="time"
+                            is_editing
+                            changes
+                            saved=shown
+                            show=clock_time
+                            parse=parse_time
+                            wish
+                        />
+                    </Show>
+                </div>
+                <div class="ml-auto">
+                    <Switch label=name is_on disabled=changes.is_busy() on_toggle />
+                </div>
+            </div>
+            <div role="alert">{explanation}</div>
+        </div>
+    }
+}
+
+/// Such as "Segunda, 18:00", for VoiceOver.
+pub fn day_with_time(
+    i18n: I18nContext<Locale>,
+    name: String,
+    time: Memo<Option<Time>>,
+) -> impl Fn() -> String + Clone + Send + Sync + 'static {
+    move || match time.get() {
+        Some(at) => format!("{name}, {}", clock_time(at)),
+        None => format!("{name}, {}", t_string!(i18n, days.free_aloud)),
+    }
+}
+
+/// With an "OK", because the phone's keyboard for numbers has no key to leave it.
 #[component]
 pub fn NumberField(
     label: &'static str,
@@ -504,9 +725,51 @@ pub fn NumberField(
     saved: Memo<Option<u16>>,
     setting: impl Fn(u16) -> Setting + Copy + Send + 'static,
 ) -> impl IntoView {
+    let i18n = use_i18n();
+    let field = NodeRef::<html::Input>::new();
+    let is_editing = RwSignal::new(false);
     let show = |number: u16| number.to_string();
     let parse = |text: &str| text.trim().parse().ok();
-    view! { <Typed label kind="text" unit changes saved show parse setting example=0 /> }
+    let wish = move |number| Wish::Set(setting(number));
+    let reset = move || show_saved(field, saved, show);
+    let confirm = move |_| {
+        if let Some(field) = field.get_untracked() {
+            _ = field.blur();
+        }
+    };
+    // Placed outside `<label>` so the label stays tied only to `<input>` and tapping OK blurs it.
+    let trailing = view! {
+        <Show when=move || is_editing.get()>
+            <button
+                type="button"
+                class="pressable min-h-11 min-w-11 rounded-full bg-sheet px-2.5 text-small font-semibold text-tint"
+                on:mousedown=move |event| event.prevent_default()
+                on:click=confirm
+            >
+                {t_string!(i18n, targets.confirm)}
+            </button>
+        </Show>
+    };
+    let trailing = Some(trailing.into_any());
+    view! {
+        <Field label about=wish(0) changes reset trailing>
+            <span class="flex items-center gap-2">
+                <TypedInput
+                    field
+                    label
+                    kind="text"
+                    is_numeric=true
+                    is_editing
+                    changes
+                    saved
+                    show
+                    parse
+                    wish
+                />
+                {unit}
+            </span>
+        </Field>
+    }
 }
 
 /// One of a few values, each with its words, styled as an iOS pop-up button.
@@ -564,10 +827,26 @@ pub fn PickField<T: PartialEq + Copy + Send + Sync + 'static>(
     }
 }
 
-/// A settings row with a native-proportioned iOS switch control. Only the switch itself toggles.
+/// A settings row with a switch. Only the switch itself toggles.
 #[component]
 pub fn SwitchRow(
     label: &'static str,
+    #[prop(into)] is_on: Signal<bool>,
+    #[prop(into)] disabled: Signal<bool>,
+    on_toggle: impl FnMut(leptos::ev::MouseEvent) + 'static,
+) -> impl IntoView {
+    view! {
+        <div class="list-row flex items-center justify-between gap-x-3">
+            <span class="font-medium wrap-anywhere" aria-hidden="true">{label}</span>
+            <Switch label is_on disabled on_toggle />
+        </div>
+    }
+}
+
+/// A native-proportioned iOS switch control.
+#[component]
+fn Switch(
+    #[prop(into)] label: String,
     #[prop(into)] is_on: Signal<bool>,
     #[prop(into)] disabled: Signal<bool>,
     on_toggle: impl FnMut(leptos::ev::MouseEvent) + 'static,
@@ -587,20 +866,17 @@ pub fn SwitchRow(
         }
     };
     view! {
-        <div class="list-row flex items-center justify-between gap-x-3">
-            <span class="font-medium wrap-anywhere" aria-hidden="true">{label}</span>
-            <button
-                class="pressable grid min-h-11 min-w-16 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
-                role="switch"
-                aria-label=label
-                aria-checked=move || is_on.get().to_string()
-                aria-disabled=move || disabled.get().to_string()
-                on:click=on_toggle
-            >
-                <span class=track>
-                    <span class=thumb />
-                </span>
-            </button>
-        </div>
+        <button
+            class="pressable grid min-h-11 min-w-16 shrink-0 place-items-center rounded-full aria-disabled:opacity-60 aria-disabled:delay-300"
+            role="switch"
+            aria-label=label
+            aria-checked=move || is_on.get().to_string()
+            aria-disabled=move || disabled.get().to_string()
+            on:click=on_toggle
+        >
+            <span class=track>
+                <span class=thumb />
+            </span>
+        </button>
     }
 }

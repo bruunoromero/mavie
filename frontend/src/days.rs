@@ -1,165 +1,337 @@
-//! The coming days in the settings, each of them a Home Day or an Office Day.
+//! When the owner moves: the card of the week, the list of the coming days, and the field for today
+//! on the home.
 
 use crate::{
     app::Backend,
-    components::{SettingsFooter, SettingsGroup, SettingsSection},
+    clock::{clock_time, now},
+    components::{MainAction, SettingsAction, SettingsFooter, SettingsGroup, SettingsSection},
     i18n::*,
-    setting_fields::{Changes, POPUP_SELECT, PopUpChevron},
+    pages::leave_field,
+    setting_fields::{COMPACT_FIELD, Changes, DayField, FieldRow, Wish, day_with_time, objection},
 };
-use jiff::civil::Date;
-use leptos::prelude::*;
+use jiff::civil::{Date, Time};
+use leptos::{html, prelude::*};
 use leptos_i18n::I18nContext;
-use mavie_rules::{Action, DayKind, PlannedDay, Setting, Weekday};
+use mavie_rules::{Action, DayChange, Setting, Weekday};
 
-/// Lets the owner change whether each coming day is a Home Day or an Office Day.
+/// The week, for inside a [`SettingsGroup`]: a circle for each weekday, and below them a row for
+/// the one that is selected.
 #[component]
-pub fn Days(backend: Backend, changes: Changes) -> impl IntoView {
+pub fn WeekCard(backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
-    let days = Memo::new(move |_| {
-        backend.screen.with(|screen| {
-            screen
-                .as_ref()
-                .map(|screen| screen.days.clone())
-                .unwrap_or_default()
-        })
+    let selected = RwSignal::new(Weekday::ALL[0]);
+    // What can't be is said in the row of its day, and nobody could go on without an answer.
+    Effect::new(move |_| {
+        if let Some(Wish::Set(Setting::Weekday { weekday, .. })) = changes.in_conflict() {
+            selected.set(weekday);
+        }
     });
-    let dates = move || {
-        let dates = days.with(|days| days.iter().map(|it| it.day).collect::<Vec<_>>());
-        dates.into_iter().enumerate()
+    let wanted = Weekday::ALL.map(|weekday| {
+        let wanted = changes.wanted(
+            move |setting| match setting {
+                Setting::Weekday { weekday: of, at } if of == weekday => Some(at),
+                _ => None,
+            },
+            move |settings| settings.week.time(weekday),
+        );
+        Memo::new(move |_| wanted.get().flatten())
+    });
+    let circle = move |(weekday, time): (Weekday, Memo<Option<Time>>)| {
+        let is_selected = move || selected.get() == weekday;
+        let select = move |_| {
+            // An iPhone leaves no field for a button, and this one goes.
+            leave_field();
+            changes.leave();
+            selected.set(weekday);
+        };
+        let look = move || {
+            format!(
+                "grid min-h-9 min-w-9 place-items-center rounded-full border-2 px-0.5 font-medium {} {}",
+                if time.get().is_some() {
+                    "border-ink bg-ink text-sheet"
+                } else {
+                    "border-line"
+                },
+                if is_selected() {
+                    "ring-2 ring-ink ring-offset-2 ring-offset-card"
+                } else {
+                    ""
+                },
+            )
+        };
+        view! {
+            <button
+                class="pressable grid min-h-11 min-w-11 content-start justify-items-center gap-1 rounded-choice pt-1 text-small"
+                aria-label=day_with_time(i18n, name_of(i18n, weekday).to_owned(), time)
+                aria-pressed=move || is_selected().to_string()
+                on:click=select
+            >
+                <span class=look>{short_of(i18n, weekday)}</span>
+                // Its room stays without a time.
+                <span class="min-h-lh tabular-nums">{move || time.get().map(clock_time)}</span>
+            </button>
+        }
     };
-
+    let circles = Weekday::ALL.into_iter().zip(wanted).map(circle);
+    let row = move || {
+        let weekday = selected.get();
+        let wish = move |at: Option<Time>| Wish::Set(Setting::Weekday { weekday, at });
+        let on_switch = move |is_on| {
+            let screen = backend.screen;
+            let settings = screen.with_untracked(|it| Some(it.as_ref()?.settings.clone()));
+            if let Some(settings) = settings {
+                changes.want(settings.switch_weekday(weekday, is_on));
+            }
+        };
+        let saved = changes.saved(move |settings| settings.week.time(weekday));
+        view! {
+            <DayField
+                name=name_of(i18n, weekday).to_owned()
+                wanted=wanted[weekday as usize]
+                saved=Memo::new(move |_| saved.get().flatten())
+                wish=move |at| wish(Some(at))
+                changes
+                on_switch
+                place=NodeRef::new()
+            />
+        }
+    };
     view! {
-        <Show when=move || days.with(|days| !days.is_empty())>
-            <SettingsSection title=t_string!(i18n, days.title)>
-                <SettingsGroup>
-                    <For each=dates key=|it| *it let((place, day))>
-                        <Day day is_today=place == 0 days changes />
-                    </For>
-                </SettingsGroup>
-                <SettingsFooter text=t_string!(i18n, days.intro) />
-            </SettingsSection>
-        </Show>
+        // As many in a row as are large enough for a finger, whatever the text size.
+        <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-3 pt-2 pb-1">
+            {circles.collect_view()}
+        </div>
+        <div>{row}</div>
+    }
+}
+
+/// The next seven days, each with what it will be. What the owner changes holds for that date only.
+#[component]
+pub fn ComingDays(backend: Backend, changes: Changes) -> impl IntoView {
+    let dates = move || {
+        backend.screen.with(|screen| {
+            let days = screen.as_ref().map(|it| it.coming_days());
+            let days = days.unwrap_or_default().iter();
+            days.map(|it| it.day).collect::<Vec<_>>()
+        })
+    };
+    view! {
+        <For each=dates key=|day| *day let(day)>
+            <ComingDay day backend changes />
+        </For>
     }
 }
 
 /// Stays in place when changed, so that it keeps the focus.
 #[component]
-fn Day(day: Date, is_today: bool, days: Memo<Vec<PlannedDay>>, changes: Changes) -> impl IntoView {
+fn ComingDay(day: Date, backend: Backend, changes: Changes) -> impl IntoView {
     let i18n = use_i18n();
-    let name = if is_today {
-        t_string!(i18n, days.today)
-    } else {
-        name_of(i18n, Weekday::of(day))
+    let weekday = name_of(i18n, Weekday::of(day));
+    let name = t_string!(
+        i18n,
+        days.date,
+        name = weekday,
+        day = day.day(),
+        month = day.month()
+    );
+    let planned = changes.wanted_day(day);
+    let change = move |to| changes.want(Wish::Day(day, to));
+    let on_switch = move |_| {
+        let screen = backend.screen;
+        let to = planned.get_untracked().and_then(|planned| {
+            screen.with_untracked(|it| Some(it.as_ref()?.switch_day(&planned, &now())))
+        });
+        if let Some(to) = to {
+            change(to);
+        }
     };
-    let date = t_string!(i18n, days.date, name, day = day.day(), month = day.month());
-    let kind = Memo::new(move |_| {
-        days.with(|days| days.iter().find(|it| it.day == day).map(|it| it.kind))
-    });
-    let pick = move |event| {
-        let chosen = match event_target_value(&event).as_str() {
-            "home" => DayKind::Home,
-            "office" => DayKind::Office,
-            _ => return,
-        };
-        changes.want_action(Action::SetDay { day, kind: chosen });
+    let is_different = Memo::new(move |_| planned.get().is_some_and(|it| it.is_different()));
+    let place = NodeRef::<html::Div>::new();
+    let undo = move |_| {
+        leave_field();
+        // The button goes away under the finger, and the focus with it.
+        if let Some(place) = place.get_untracked() {
+            _ = place.focus();
+        }
+        change(DayChange::Normal);
     };
-
-    view! {
-        <div class="list-row">
-            <label class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span class="font-medium wrap-anywhere">{date.clone()}</span>
-                <span class="relative ml-auto inline-flex min-w-0 max-w-full items-center">
-                    <select class=POPUP_SELECT aria-label=date on:change=pick>
-                        <option
-                            value="home"
-                            prop:selected=move || kind.get() == Some(DayKind::Home)
-                        >
-                            {t_string!(i18n, days.at_home)}
-                        </option>
-                        <option
-                            value="office"
-                            prop:selected=move || kind.get() == Some(DayKind::Office)
-                        >
-                            {t_string!(i18n, days.at_office)}
-                        </option>
-                    </select>
-                    <PopUpChevron />
-                </span>
-            </label>
-        </div>
-    }
-}
-
-/// Which weekdays are Home Days, unless the owner changes one of the days below.
-#[component]
-pub fn HomeWeekdaysSetting(backend: Backend, changes: Changes) -> impl IntoView {
-    let i18n = use_i18n();
-    view! {
-        <SettingsSection title=t_string!(i18n, weekdays.title)>
-            <SettingsGroup>
-                <HomeWeekdays backend changes />
-            </SettingsGroup>
-            <SettingsFooter text=t_string!(i18n, weekdays.intro) />
-        </SettingsSection>
-    }
-}
-
-/// The weekdays, for inside a [`SettingsGroup`]. One tap changes one.
-#[component]
-pub fn HomeWeekdays(backend: Backend, changes: Changes) -> impl IntoView {
-    let i18n = use_i18n();
-    let day = move |weekday: Weekday| {
-        let wanted = changes.wanted(
-            move |setting| match setting {
-                Setting::Weekday { weekday: of, kind } if of == weekday => Some(kind),
-                _ => None,
-            },
-            move |settings| settings.home_weekdays.kind(weekday),
-        );
-        let is_home = move || wanted.get() == Some(DayKind::Home);
-        let change = move |_| {
-            if let Some(kind) = wanted.get_untracked().map(DayKind::other) {
-                changes.want(Setting::Weekday { weekday, kind });
-            }
-        };
-        let look = move || {
-            if is_home() {
-                "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-ink bg-ink px-1 text-small text-sheet"
-            } else {
-                "grid min-h-10 min-w-10 place-items-center rounded-full border-2 border-line px-1 text-small"
-            }
-        };
-        // Each tap would take the focus from a button that is really disabled.
-        let is_waiting = move || backend.busy.get().to_string();
-        view! {
+    let label = StoredValue::new(format!("{name}: {}", t_string!(i18n, days.to_normal_aloud)));
+    let note = view! {
+        <Show when=move || is_different.get()>
             <button
-                class="pressable grid min-h-11 min-w-11 place-items-center font-medium"
-                aria-label=name_of(i18n, weekday)
-                aria-pressed=move || is_home().to_string()
-                aria-disabled=is_waiting
-                on:click=change
+                class="pressable -mb-2 flex min-h-11 items-center text-left text-small font-medium text-tint"
+                aria-label=label.get_value()
+                on:click=undo
             >
-                <span class=look>{short_of(i18n, weekday)}</span>
+                {t_string!(i18n, days.to_normal)}
             </button>
+        </Show>
+    };
+    view! {
+        <DayField
+            name
+            wanted=Memo::new(move |_| planned.get()?.time)
+            saved=Memo::new(move |_| changes.saved_day(day)?.time)
+            wish=move |at| Wish::Day(day, DayChange::At(at))
+            changes
+            on_switch
+            note=Some(note.into_any())
+            place
+        />
+    }
+}
+
+/// When the owner moves, on the page with the times: the week, `children` below it, and the coming
+/// days. Who never said so is asked there too.
+#[component]
+pub fn MovementDays(backend: Backend, changes: Changes, children: Children) -> impl IntoView {
+    let i18n = use_i18n();
+    let screen = backend.screen;
+    let is_asked =
+        Memo::new(move |_| screen.with(|it| it.as_ref().is_some_and(|it| it.asks_for_week)));
+    let target = changes.saved(move |settings| days_a_week(i18n, settings.movement_target()));
+    let intro = move || {
+        let intro = if is_asked.get() {
+            t_string!(i18n, days.confirm_intro)
+        } else {
+            t_string!(i18n, times.movement_intro)
+        };
+        format!("{} {intro}", target.get().unwrap_or_default())
+    };
+    let heading = NodeRef::<html::H2>::new();
+    let confirm = move |_| {
+        leave_field();
+        // The button goes away under the finger, and the focus with it.
+        if let Some(heading) = heading.get_untracked() {
+            _ = heading.focus();
+        }
+        changes.want_action(Action::ConfirmWeek);
+    };
+    view! {
+        <SettingsSection title=t_string!(i18n, times.movement) heading>
+            <SettingsGroup>
+                <WeekCard backend changes />
+                {children()}
+                <Show when=move || is_asked.get()>
+                    <SettingsAction
+                        label=t_string!(i18n, welcome.use_this)
+                        is_tinted=true
+                        disabled=Signal::derive(move || changes.has_conflict())
+                        on_tap=confirm
+                    />
+                </Show>
+            </SettingsGroup>
+            <SettingsFooter text=intro />
+        </SettingsSection>
+        <Show when=move || !is_asked.get()>
+            <SettingsSection title=t_string!(i18n, days.coming)>
+                <SettingsGroup>
+                    <ComingDays backend changes />
+                </SettingsGroup>
+                <SettingsFooter text=t_string!(i18n, days.coming_intro) />
+            </SettingsSection>
+        </Show>
+    }
+}
+
+/// Where the owner picks a time for today, on the home. It is saved by its button and not when the
+/// field is left, because what Mavie suggests may be right already.
+#[component]
+pub fn TodaysTime(
+    day: Date,
+    backend: Backend,
+    changes: Changes,
+    /// What is in the field, if the owner changed it. It outlives this, which is built anew when a
+    /// request fails.
+    picked: RwSignal<Option<Time>>,
+    /// Picking the time that it has already only leads back.
+    back: Callback<()>,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let screen = backend.screen;
+    let suggested = screen.with_untracked(|screen| screen.as_ref()?.suggested_time(day, &now()));
+    let wanted = move || picked.get_untracked().or(suggested);
+    let shown = move || wanted().map(clock_time).unwrap_or_default();
+    let field = NodeRef::<html::Input>::new();
+    let place = NodeRef::<html::Div>::new();
+    let refused = RwSignal::new(None);
+    let reset = move || {
+        if let Some(field) = field.get_untracked() {
+            field.set_value(&shown());
+        }
+    };
+    let take = move |wish: Wish| {
+        let (conflict, current) = screen
+            .with_untracked(|screen| {
+                let conflict = wish.conflict(screen.as_ref()?);
+                Some((conflict, screen.as_ref()?.time()))
+            })
+            .unwrap_or_default();
+        picked.set(wish.time());
+        reset();
+        refused.set(conflict.map(|conflict| (wish, conflict)));
+        if conflict.is_some() {
+            return;
+        }
+        if current == wish.time() {
+            back.run(());
+        } else {
+            backend.act(wish.action());
+        }
+    };
+    let leave = move || {
+        picked.set(None);
+        refused.set(None);
+        reset();
+    };
+    let explanation = move || {
+        let (wish, conflict) = refused.get()?;
+        Some(objection(i18n, wish, conflict, place, leave, take))
+    };
+    let on_input = move |event| {
+        changes.set_typed(true);
+        refused.set(None);
+        picked.set(event_target_value(&event).parse().ok());
+    };
+    let on_tap = move |_| {
+        if let Some(at) = wanted() {
+            take(Wish::Day(day, DayChange::At(at)));
         }
     };
     view! {
-        // As many in a row as are large enough for a finger, whatever the text size.
-        <div class="grid grid-cols-[repeat(auto-fit,--spacing(11))] justify-between gap-y-1 px-3 py-2">
-            {Weekday::ALL.map(day).collect_view()}
-        </div>
+        <SettingsGroup>
+            <FieldRow label=t_string!(i18n, times.meals_at) place explanation>
+                <input
+                    node_ref=field
+                    class=COMPACT_FIELD
+                    type="time"
+                    aria-label=t_string!(i18n, times.meals_at)
+                    prop:value=shown()
+                    on:input=on_input
+                    on:blur=move |_| reset()
+                />
+            </FieldRow>
+        </SettingsGroup>
+        <MainAction label=t_string!(i18n, welcome.use_this) disabled=backend.busy on_tap />
     }
 }
 
-fn short_of(i18n: I18nContext<Locale>, day: Weekday) -> &'static str {
+fn days_a_week(i18n: I18nContext<Locale>, days: u8) -> String {
+    match days {
+        1 => t_string!(i18n, days.one_a_week).to_owned(),
+        _ => t_string!(i18n, days.a_week, days),
+    }
+}
+
+pub fn short_of(i18n: I18nContext<Locale>, day: Weekday) -> &'static str {
     match day {
-        Weekday::Monday => t_string!(i18n, weekdays.short.monday),
-        Weekday::Tuesday => t_string!(i18n, weekdays.short.tuesday),
-        Weekday::Wednesday => t_string!(i18n, weekdays.short.wednesday),
-        Weekday::Thursday => t_string!(i18n, weekdays.short.thursday),
-        Weekday::Friday => t_string!(i18n, weekdays.short.friday),
-        Weekday::Saturday => t_string!(i18n, weekdays.short.saturday),
-        Weekday::Sunday => t_string!(i18n, weekdays.short.sunday),
+        Weekday::Monday => t_string!(i18n, days.short.monday),
+        Weekday::Tuesday => t_string!(i18n, days.short.tuesday),
+        Weekday::Wednesday => t_string!(i18n, days.short.wednesday),
+        Weekday::Thursday => t_string!(i18n, days.short.thursday),
+        Weekday::Friday => t_string!(i18n, days.short.friday),
+        Weekday::Saturday => t_string!(i18n, days.short.saturday),
+        Weekday::Sunday => t_string!(i18n, days.short.sunday),
     }
 }
 

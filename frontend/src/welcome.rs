@@ -5,13 +5,13 @@
 use crate::{
     app::Backend,
     components::{MainAction, QuietAction, SettingsGroup},
-    days::HomeWeekdays,
+    days::WeekCard,
     i18n::*,
     input::is_same_tap,
     pages::leave_field,
     setting_fields::Changes,
     settings::UsageSwitch,
-    times::{SilenceFields, SlotFields, WaterTargetFields},
+    times::{SilenceFields, WaterTargetFields},
 };
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
@@ -24,17 +24,13 @@ pub fn words(i18n: I18nContext<Locale>, step: WelcomeStep) -> (&'static str, &'s
             t_string!(i18n, welcome.about),
             t_string!(i18n, welcome.about_lead),
         ),
-        WelcomeStep::HomeDays => (
-            t_string!(i18n, welcome.home_days),
-            t_string!(i18n, welcome.home_days_lead),
+        WelcomeStep::MovementDays => (
+            t_string!(i18n, welcome.movement_days),
+            t_string!(i18n, welcome.movement_days_lead),
         ),
         WelcomeStep::SilentHours => (
             t_string!(i18n, welcome.silence),
             t_string!(i18n, times.silence_intro),
-        ),
-        WelcomeStep::Slots => (
-            t_string!(i18n, welcome.slots),
-            t_string!(i18n, welcome.slots_lead),
         ),
         WelcomeStep::Bottle => (
             t_string!(i18n, welcome.bottle),
@@ -60,9 +56,8 @@ pub fn WelcomeActions(step: WelcomeStep, backend: Backend, changes: Changes) -> 
     });
     let fields = match step {
         WelcomeStep::About | WelcomeStep::Pushes => None,
-        WelcomeStep::HomeDays => Some(view! { <HomeWeekdays backend changes /> }.into_any()),
+        WelcomeStep::MovementDays => Some(view! { <WeekCard backend changes /> }.into_any()),
         WelcomeStep::SilentHours => Some(view! { <SilenceFields changes /> }.into_any()),
-        WelcomeStep::Slots => Some(view! { <SlotFields changes /> }.into_any()),
         WelcomeStep::Bottle => Some(view! { <WaterTargetFields changes /> }.into_any()),
     };
     let label = match step {
@@ -94,5 +89,29 @@ pub fn WelcomeActions(step: WelcomeStep, backend: Backend, changes: Changes) -> 
         {fields.map(|fields| view! { <SettingsGroup>{fields}</SettingsGroup> })}
         <MainAction label disabled=has_conflict on_tap=go_on />
         {back}
+    }
+}
+
+/// The same question for an owner who has a Mavie from before they could say on which days they
+/// move. It comes once, and `start_early` is for whoever moves first.
+#[component]
+pub fn AskWeekActions(
+    backend: Backend,
+    changes: Changes,
+    #[prop(into)] start_early: AnyView,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let on_tap = move |_| {
+        leave_field();
+        changes.want_action(Action::ConfirmWeek);
+    };
+    let has_conflict = Memo::new(move |_| changes.has_conflict());
+    on_cleanup(move || changes.leave());
+    view! {
+        <SettingsGroup>
+            <WeekCard backend changes />
+        </SettingsGroup>
+        <MainAction label=t_string!(i18n, welcome.use_this) disabled=has_conflict on_tap />
+        {start_early}
     }
 }

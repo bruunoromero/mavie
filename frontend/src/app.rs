@@ -318,7 +318,7 @@ fn Root() -> impl IntoView {
         .into_any(),
         Page::Invitations => view! { <InvitationsPage invitations /> }.into_any(),
         Page::DeleteAccount => view! { <DeleteAccount backend invitations /> }.into_any(),
-        Page::Times => view! { <Times changes /> }.into_any(),
+        Page::Times => view! { <Times backend changes /> }.into_any(),
         Page::WorkoutPlan => view! { <WorkoutPlan backend picking open_routine /> }.into_any(),
         Page::Routine => view! { <RoutinePage open_routine picking /> }.into_any(),
         Page::RoutineExercise => view! { <RoutineExercisePage open_routine /> }.into_any(),

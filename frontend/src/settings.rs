@@ -4,7 +4,6 @@ use crate::{
     account::AccountNav,
     app::Backend,
     components::{SettingsFooter, SettingsGroup, SettingsSection},
-    days::{Days, HomeWeekdaysSetting},
     fuel_list::NotesInNudgesSetting,
     i18n::*,
     invitations::{Invitations, InvitationsNav},
@@ -30,10 +29,8 @@ pub fn Settings(
     view! {
         <div class="grid shrink-0 grid-cols-1 gap-3">
             <NotificationsView notifications push_trouble />
-            <HomeWeekdaysSetting backend changes />
-            <Days backend changes />
             <Vacation backend changes />
-            <TimesAndTargets changes pages />
+            <TimesAndTargets backend changes pages />
             <NotesInNudgesSetting changes />
             <UsageSetting backend changes />
             <InvitationsNav invitations />
