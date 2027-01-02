@@ -6,7 +6,7 @@ Before you change something, read what covers it. Each says what the code can't 
 
 - What the owner sees or reads: `DESIGN.md`
 - Adding or changing a component, or building a screen from them: its row in `docs/patterns.md`
-- What the home shows, days, the question, when it is time, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals, Vacations: `docs/home.md`
+- What the home shows, days, when it is time, check-ins, celebrations, flowers, the note of the day, what the owner can set, Proposals, Vacations: `docs/home.md`
 - Pushes, notifications, alarms, the phone's subscription: `docs/pushes.md`
 - Fingers, focus, the keyboard, selecting, or going back on an iPhone: `docs/iphone.md`
 - What the Host learns about how Mavie is used, or anything else that is sent for them: `docs/measuring.md`
