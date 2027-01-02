@@ -244,3 +244,20 @@ fn whoever_responds_gets_no_more_and_the_next_day_after_a_check_in_is_like_any()
         ]
     );
 }
+
+#[test]
+fn it_says_another_time_for_today_until_that_comes() {
+    let mut mavie = new();
+    let told = |mavie: &Mavie, at| mavie.screen(at).new_time(&mavie.now(at));
+    assert_eq!(told(&mavie, "2026-12-29 09:00"), None);
+
+    mavie.owner("2026-12-29 09:00", move_to("2026-12-29", "17:30"));
+
+    assert_eq!(mavie.situation("2026-12-29 09:00"), Comeback);
+    assert_eq!(told(&mavie, "2026-12-29 09:00"), Some(clock("17:30")));
+    assert_eq!(told(&mavie, "2026-12-29 17:30"), None);
+    // On any other day the home names the time anyway.
+    mavie.owner("2026-12-29 18:00", CheckIn(Movement));
+    mavie.owner("2026-12-30 09:00", move_to("2026-12-30", "17:30"));
+    assert_eq!(told(&mavie, "2026-12-30 09:00"), None);
+}

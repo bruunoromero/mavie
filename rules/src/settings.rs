@@ -267,13 +267,9 @@ impl Settings {
         at.wrapping_sub(before)
     }
 
-    /// What the switch of a weekday does. On again, it has the time that it had, or that of the
-    /// others.
-    pub fn switch_weekday(&self, weekday: Weekday) -> Setting {
-        let at = match self.week.time(weekday) {
-            Some(_) => None,
-            None => Some(self.week.time_if_on(weekday)),
-        };
+    /// Switches a weekday on or off. On again, it has the time that it had, or that of the others.
+    pub fn switch_weekday(&self, weekday: Weekday, is_on: bool) -> Setting {
+        let at = is_on.then(|| self.week.time_if_on(weekday));
         Setting::Weekday { weekday, at }
     }
 

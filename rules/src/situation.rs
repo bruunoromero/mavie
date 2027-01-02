@@ -210,6 +210,16 @@ impl Screen {
         goes_early || self.has_come(at, now)
     }
 
+    /// Another time that the owner picked for today, until it comes, where what matters more than
+    /// it hides it: that of a Comeback.
+    pub fn new_time(&self, now: &Zoned) -> Option<Time> {
+        let today = self.today().filter(|it| it.is_different())?;
+        let is_hidden = self.situation(now) == Situation::Comeback;
+        today
+            .time
+            .filter(|at| is_hidden && !self.has_come(*at, now))
+    }
+
     fn has_come(&self, at: Time, now: &Zoned) -> bool {
         on_day(self.day, at) <= now.datetime()
     }

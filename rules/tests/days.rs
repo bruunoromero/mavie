@@ -387,7 +387,8 @@ fn a_weekday_switched_on_again_has_its_time_back() {
     let mut mavie = Mavie::new();
     let at = "2026-12-24 09:00";
     let switch = |mavie: &mut Mavie, which| {
-        let setting = mavie.screen(at).settings.switch_weekday(which);
+        let settings = mavie.screen(at).settings;
+        let setting = settings.switch_weekday(which, settings.week.time(which).is_none());
         mavie.owner(at, Set(setting));
         setting
     };
@@ -399,6 +400,12 @@ fn a_weekday_switched_on_again_has_its_time_back() {
     );
     // One that never had any begins with that of most others.
     assert_eq!(switch(&mut mavie, Monday), weekday(Monday, Some("19:00")));
+    // Also by a second tap before the first is saved.
+    let settings = mavie.screen(at).settings;
+    assert_eq!(
+        settings.switch_weekday(Saturday, true),
+        weekday(Saturday, Some("11:30"))
+    );
 }
 
 #[test]
