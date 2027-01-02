@@ -104,10 +104,6 @@ _Avoid_: Home day, office day, gym day, workday, rest day
 The time at which the owner wants to move on a **Movement Day**. Each weekday they chose has one, and the owner can give a single date another.
 _Avoid_: Slot, schedule, appointment, workout time
 
-**Different Day**:
-What the owner can say in place of picking a **Movement Slot**: that they won't move today, that it is an **Office Day**, or that they have already moved. That is rare, so it stands one tap behind the times, or behind the offer of a **Comeback**, under "Hoje é diferente".
-_Avoid_: Exception, special day, more options
-
 **Movement Place**:
 Where a **Routine** is done: at the gym, at home or outside. Each has exactly one, the gym until the owner chooses another. It says which exercises they are offered for it, and what the picture and the pushes about it show and name. The treadmill is an exercise and not a place. Where Mavie stands while no **Workout** runs is something else.
 _Avoid_: Place (alone), location, venue
