@@ -100,6 +100,10 @@ _Avoid_: Broken streak, failure
 A day on which Mavie calls the owner for **Movement**: one of the weekdays that the owner chose, unless they said otherwise about that date. How many weekdays they chose is the target for a week, whatever they say about single dates. On any other day Mavie doesn't ask why it is free, and a **Check-in** counts all the same.
 _Avoid_: Home day, office day, gym day, workday, rest day
 
+**Free Day**:
+Any day that is no **Movement Day**: its weekday wasn't chosen, or the owner freed that date beforehand. Mavie asks nothing of the owner on it, so it doesn't count toward a **Lapse**. A **Conscious Skip** is something else: the day stays a **Movement Day** and counts. The owner can still move, or pick a time and so make it a **Movement Day**.
+_Avoid_: Rest day, day off, skipped day
+
 **Movement Time**:
 The time at which the owner wants to move on a **Movement Day**. Each weekday they chose has one, and the owner can give a single date another.
 _Avoid_: Slot, schedule, appointment, workout time
@@ -109,7 +113,7 @@ Where a **Routine** is done: at the gym, at home or outside. Each has exactly on
 _Avoid_: Place (alone), location, venue
 
 **Later**:
-The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** still to come wait until then. Mavie never asks why, and it is not a **Conscious Skip**.
+The owner's one tap that now isn't the moment. Mavie calls again half an hour after it, and the **Nudges** for **Movement** still to come wait until then. One for Water that falls into that time is left out. Mavie never asks why, and it is not a **Conscious Skip**.
 _Avoid_: Meeting, snooze, delay, postponement
 
 **Meal Question**:

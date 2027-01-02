@@ -289,7 +289,7 @@ There is nothing to tap for this. Mavie is ready to send you pushes when **Ajust
 | An invitation to drink water | Around 13:00, 17:00 and 20:00, unless you had enough bottles by then or a call to move is close |
 | The question about how you ate | Every day around 21:00, unless you already answered |
 
-These are the times that Mavie comes with. If you changed them in **Ajustes**, yours count. After **Mais tarde**, everything waits for half an hour. On a day that you called off, or after two weeks without opening Mavie, fewer pushes come. During a vacation that you turned on under **Férias** in **Ajustes**, none come at all until the day you are back.
+These are the times that Mavie comes with. If you changed them in **Ajustes**, yours count. After **Mais tarde**, the calls to move wait for half an hour, and an invitation to drink water that falls into that time is left out. On a day that you called off, or after two weeks without opening Mavie, fewer pushes come. During a vacation that you turned on under **Férias** in **Ajustes**, none come at all until the day you are back.
 
 1. Close Mavie and lock the iPhone.
 2. When the time comes, a notification should show by itself.
