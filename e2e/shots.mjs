@@ -1,6 +1,6 @@
 // Pictures to look at, not checks: `npm run shots`. Each screen becomes one sheet in `target/shots/`
 // with a column for each sky, at 375 px with text at 150% above and at 440 px below.
-import { FRIDAY, expect, notes, runningSince, test } from "./mavie.mjs";
+import { FRIDAY, THURSDAY, expect, notes, runningSince, test } from "./mavie.mjs";
 
 const SKIES = ["08:00", "14:00", "18:30", "22:00"];
 const PHONES = [
@@ -32,10 +32,13 @@ const SCREENS = {
   "only on iphone": { signedOutOn: ANDROID },
   "sign in": { signedOutOn: "Macintosh" },
   ...Object.fromEntries(
-    ["about", "home_days", "silent_hours", "slots", "bottle", "pushes"].map((at) => [`welcome ${at}`, { state: { welcome: { at } } }]),
+    ["about", "movement_days", "silent_hours", "bottle", "pushes"].map((at) => [`welcome ${at}`, { state: { welcome: { at } } }]),
   ),
   tour: { state: { tour: "to_come" } },
   home: { state: { fuel } },
+  "changing today": { state: { remembers_since: FRIDAY }, tap: [/^Mudar hoje|^Não dá agora|^Começar/] },
+  "free day": { day: THURSDAY },
+  "asked for the days": { state: { knows_week: false } },
   "home after moving": { state: { fuel, check_ins: [{ habit: "movement", day: FRIDAY }] } },
   proposal: { state: { plan_proposal: "to_come" } },
   meals: { path: "/meals" },
@@ -49,16 +52,16 @@ const SCREENS = {
   "exercise list": { state: { workout_plan }, path: "/workout_plan", tap: "Nova ficha" },
   "workout without a routine": { state: (time) => runningSince(time), path: "/workout" },
   "workout start": {
-    state: { workout_plan, answers: { [FRIDAY]: { slot: "after_work" } } },
+    state: { workout_plan },
     tap: /^Começar/,
   },
   "workout with a routine": {
-    state: { workout_plan, answers: { [FRIDAY]: { slot: "after_work" } } },
+    state: { workout_plan },
     tap: [/^Começar/, "Começar Pernas e glúteos"],
   },
 };
 
-for (const [name, { state = {}, path = "/", tap = [], signedOutOn, invited = [] }] of Object.entries(SCREENS))
+for (const [name, { state = {}, day = FRIDAY, path = "/", tap = [], signedOutOn, invited = [] }] of Object.entries(SCREENS))
   test(name, async ({ mavie }) => {
     test.setTimeout(90_000);
     const pictures = [];
@@ -70,7 +73,7 @@ for (const [name, { state = {}, path = "/", tap = [], signedOutOn, invited = [] 
     // The first has joined.
     if (invited.length) await mavie.login(`as=${invited[0]}`);
     for (const time of SKIES) {
-      await mavie.setUp(`${FRIDAY} ${time}`, typeof state === "function" ? state(time) : state);
+      await mavie.setUp(`${day} ${time}`, typeof state === "function" ? state(time) : state);
       const page = await mavie.open(path);
       await expect(mavie.main.or(page.getByRole("dialog")).filter({ hasNotText: "Só um instante…" }).first()).toBeVisible();
       await page.emulateMedia({ reducedMotion: "reduce" });

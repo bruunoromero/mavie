@@ -1,5 +1,5 @@
 // A Workout, from "Começar" to "Terminar". The rules for when one ends are tested in rules/.
-import { AFTER_WORK, FRIDAY, TEXT_SIZES, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
+import { FRIDAY, TEXT_SIZES, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const RUNNING = { workouts: [{ id: 1, day: FRIDAY, started: "2026-12-25T17:00:00Z", day_ends: "2026-12-26T07:00:00Z", finished: null }] };
 
@@ -19,7 +19,7 @@ const PLAN = [
 ];
 
 test("one goes from the home to its celebration, also over a reload", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+  await mavie.setUp(`${FRIDAY} 18:50`);
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.says("Treino de hoje");
@@ -55,12 +55,10 @@ test("one goes from the home to its celebration, also over a reload", async ({ m
 test("closing the sheet starts nothing, and moving without the app counts at once", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 09:00`);
   const page = await mavie.open();
-  await mavie.tap("Hoje é diferente");
-  await mavie.offers(["Hoje não", "Escritório", "Já me mexi", "Começar agora"]);
   await mavie.tap("Começar agora");
   await mavie.says("Treino de hoje");
   await mavie.tap("Fechar");
-  await mavie.says("Como é hoje?");
+  await mavie.says("Combinado: às 19:00");
   expect((await mavie.state()).workouts).toEqual([]);
 
   await mavie.checkIn("Começar agora");
@@ -70,7 +68,7 @@ test("closing the sheet starts nothing, and moving without the app counts at onc
 });
 
 test("discarding asks first, and leads back to where the day was", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+  await mavie.setUp(`${FRIDAY} 18:50`);
   const page = await mavie.open();
   await mavie.startWorkout();
   const confirmation = page.getByRole("dialog");
@@ -88,7 +86,7 @@ test("discarding asks first, and leads back to where the day was", async ({ mavi
 });
 
 test("nothing is shown as started, finished or discarded if it isn't saved", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+  await mavie.setUp(`${FRIDAY} 18:50`);
   const page = await mavie.open();
   const lose = () => page.route("**/api/actions", (route) => route.abort());
   const find = () => page.unroute("**/api/actions");
@@ -114,7 +112,7 @@ test("nothing is shown as started, finished or discarded if it isn't saved", asy
 });
 
 test("one that was saved while its answer got lost is found and celebrated", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+  await mavie.setUp(`${FRIDAY} 18:50`);
   const page = await mavie.open();
   const loseAnswer = () =>
     page.route("**/api/actions", async (route) => {
@@ -216,12 +214,12 @@ test("a second one is welcome without a celebration, and undoing takes back one 
   await page.unroute(lose);
   await mavie.tap("Desfazer");
   await question.getByRole("button", { name: "Desfazer treino" }).tap();
-  await mavie.says("Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   expect((await mavie.state()).workouts).toEqual([]);
 });
 
 test("the sheet and the page fit the smallest iPhone with normal and large text", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, AFTER_WORK);
+  await mavie.setUp(`${FRIDAY} 18:50`);
   await mavie.open();
   await mavie.tap("Começar");
   for (const textSize of TEXT_SIZES) {
@@ -239,7 +237,7 @@ test("the sheet and the page fit the smallest iPhone with normal and large text"
 });
 
 test("a whole one goes by its Ficha, set by set, also over the home and a reload", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.says("Treino de hoje");
@@ -284,7 +282,7 @@ test("a whole one goes by its Ficha, set by set, also over the home and a reload
 });
 
 test("a typed weight is what counts, holds for the sets that follow and is there next time", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -324,7 +322,7 @@ test("a typed weight is what counts, holds for the sets that follow and is there
     { count: 10, weight: 14500 },
   ]);
 
-  await mavie.setUp(`${FRIDAY} 18:55`, { ...AFTER_WORK, workout_plan: PLAN, workouts });
+  await mavie.setUp(`${FRIDAY} 18:55`, { workout_plan: PLAN, workouts });
   await page.goto(mavie.url);
   await mavie.tap("Começar agora");
   await mavie.tap("Ficha A");
@@ -333,7 +331,7 @@ test("a typed weight is what counts, holds for the sets that follow and is there
 });
 
 test("with body weight, one can be added", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Ficha B");
@@ -359,7 +357,7 @@ test("with body weight, one can be added", async ({ mavie }) => {
 
 test("the button for a set stays above the keyboard, and the weight in sight", async ({ mavie }) => {
   await mavie.fakeKeyboard();
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -402,7 +400,7 @@ const NO_SIGNAL = "Sem sinal por aqui. Seu treino segue aberto e está tudo guar
 const tracked = (state) => state.workouts[0].exercises[0].sets;
 
 test("without a signal it goes on, and is finished once there is one", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -454,7 +452,7 @@ test("without a signal it goes on, and is finished once there is one", async ({ 
 });
 
 test("a set is kept when its save fails, and goes along with the end", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -484,7 +482,7 @@ test("a set is kept when its save fails, and goes along with the end", async ({ 
 });
 
 test("nothing done while a set is being saved is lost, neither before nor after the answer", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: THREE });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: THREE });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -552,7 +550,7 @@ test("nothing done while a set is being saved is lost, neither before nor after 
 });
 
 test("a new build waits until every set is saved", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const update = await openBeforeUpdate(mavie);
   const { page } = mavie;
   await mavie.tap("Começar");
@@ -575,7 +573,7 @@ test.describe("closed without a signal", () => {
   test.use({ serviceWorkers: "allow" });
 
   test("it opens again as it was, and is saved once there is a signal", async ({ mavie }) => {
-    await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+    await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
     await mavie.open();
     await mavie.page.evaluate(() => navigator.serviceWorker.ready);
     // Through the service worker, as from the Home Screen.
@@ -610,7 +608,7 @@ test.describe("closed without a signal", () => {
 });
 
 test("one that ended before there was a signal counts for its day when the app opens", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -645,7 +643,7 @@ test("one that ended before there was a signal counts for its day when the app o
 });
 
 test("two devices with sets of their own make one Workout with all of them", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -682,7 +680,7 @@ const THREE = [
 ];
 
 test("any exercise is in reach, and the Workout goes on from there, also over a reload", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: THREE });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: THREE });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -738,7 +736,7 @@ test("any exercise is in reach, and the Workout goes on from there, also over a 
 });
 
 test("a set that is done can be corrected and taken back", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: THREE });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: THREE });
   const page = await mavie.open();
   await mavie.tap("Começar");
   await mavie.tap("Começar Ficha A");
@@ -793,7 +791,7 @@ test("a set that is done can be corrected and taken back", async ({ mavie }) => 
 });
 
 test("a Ficha fits the smallest iPhone with normal and large text", async ({ mavie }) => {
-  await mavie.setUp(`${FRIDAY} 18:50`, { ...AFTER_WORK, workout_plan: PLAN });
+  await mavie.setUp(`${FRIDAY} 18:50`, { workout_plan: PLAN });
   await mavie.open();
   await mavie.tap("Começar");
   for (const textSize of TEXT_SIZES) {

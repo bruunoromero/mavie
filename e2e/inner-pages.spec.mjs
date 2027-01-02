@@ -308,7 +308,7 @@ test("nothing hides below a page's bar, which takes the title over once that has
   await mavie.main.getByRole("button", { name: /^Silêncio/ }).tap();
   await mavie.says("Horários");
   await mavie.pageRests();
-  await expect.poll(() => scrollTop(mavie)).toBeGreaterThan(0);
+  await expect.poll(() => mavie.frame.locator("main").last().locator("> div").last().evaluate((it) => it.scrollTop)).toBeGreaterThan(0);
   expect(await top(mavie.main.getByRole("heading", { name: "Silêncio" }))).toBeGreaterThanOrEqual(await barEnds());
 });
 
@@ -412,7 +412,7 @@ test("a day that turns under the finger takes neither the swipe nor the pull alo
   let finger = await putFinger(mavie.page, 25, 300);
   await finger.move(150, 0, 300);
   await mavie.passUntil("2026-12-26 04:00:10");
-  await expect(mavie.main.getByLabel("Almoço")).toBeVisible();
+  await expect(mavie.main.getByLabel("Primeiro aviso")).toBeVisible();
   await finger.move(100, 0, 300);
   expect((await offsets(mavie))[1]).toBeGreaterThan(0.5);
   await finger.rest(200);

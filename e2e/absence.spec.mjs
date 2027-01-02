@@ -26,7 +26,7 @@ test("opening the app counts as using it, but not what an open one loads by itse
   // The next day, nobody has touched it.
   await mavie.passUntil(`${SATURDAY} 09:00`);
   await expect.poll(() => got.GET).toBeGreaterThan(0);
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   expect(await lastUsed(mavie)).toBe(FRIDAY);
 
   await show(page, false);
@@ -52,7 +52,7 @@ test("opening it without a connection counts once there is one", async ({ mavie 
   await mavie.says("Você está sem internet.");
   await mavie.context.unroute("**/api/screen");
   await page.clock.fastForward(5_100);
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   expect(await lastUsed(mavie)).toBe(FRIDAY);
 });
 
@@ -74,7 +74,7 @@ test("coming back while the app still loads counts right away", async ({ mavie }
   await expect.poll(() => isAsked).toBe(true);
   await show(page, true);
   arrive();
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   await expect.poll(() => lastUsed(mavie)).toBe(FRIDAY);
 });
 
@@ -86,7 +86,7 @@ test("an opening that the backend couldn't take is told again with the next load
   );
   const page = await mavie.open();
   // The owner has their home all the same.
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   expect(await lastUsed(mavie)).toBe("2026-12-20");
 
   await mavie.context.unroute("**/api/screen");

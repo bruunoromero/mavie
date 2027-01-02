@@ -214,7 +214,7 @@ test("a field that drifts under the finger is left to the browser's tap, and can
   await mavie.open();
   await mavie.openTimes();
   await mavie.pageRests();
-  const place = await middleOf(mavie.main.getByText("Antes do trabalho"));
+  const place = await middleOf(mavie.main.getByText("Primeiro aviso", { exact: true }));
   const finger = await makeUpTouch(mavie.page, ...place);
   expect(await finger.moveTo(0, 5)).toBe(false);
   expect(await finger.moveTo(0, 7)).toBe(true);
@@ -275,11 +275,11 @@ test("a value still in its field is saved when the X or the arrow closes the pag
   await mavie.open();
   await mavie.tap("Ajustes");
   await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
-  await mavie.main.getByLabel("Almoço").fill("14:30");
+  await mavie.main.getByLabel("Terceiro").fill("20:30");
   const close = (label) => mavie.button(label).evaluate((it) => it.click());
   await close("Voltar");
   await mavie.says("Ajustes");
-  await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:30:00");
+  await expect.poll(async () => (await mavie.settings()).water_times.evening).toBe("20:30:00");
   await mavie.main.getByLabel("Tamanho da garrafa").fill("750");
   await close("Fechar");
   await expect.poll(() => bottleMl(mavie)).toBe(750);
@@ -321,7 +321,7 @@ test("a value still in its field is saved whatever takes the page away", async (
   // In an inner page, for one that isn't below it.
   await mavie.main.getByRole("button", { name: /^Para se mexer/ }).tap();
   await mavie.says("Horários");
-  await mavie.main.getByLabel("Almoço").fill("14:30");
+  await mavie.main.getByLabel("Terceiro").fill("20:30");
   // Safari cuts off what is asked while it loads the address of a push.
   let isCutOff = false;
   await mavie.page.route("**/api/actions", (route) => {
@@ -330,7 +330,7 @@ test("a value still in its field is saved whatever takes the page away", async (
     return route.abort();
   });
   await mavie.tapPush("fuel");
-  await expect.poll(async () => (await mavie.settings()).slot_times.lunch).toBe("14:30:00");
+  await expect.poll(async () => (await mavie.settings()).water_times.evening).toBe("20:30:00");
 });
 
 test("the X slides the page away, and nothing can be tapped twice", async ({ mavie }) => {

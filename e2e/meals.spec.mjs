@@ -50,10 +50,10 @@ test("it is offered from 20:00 until the day ends, also in an app that stays ope
 
   // The next day has nothing to ask yet, whatever the address says.
   await mavie.passUntil("2026-12-26 09:00");
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   await expect(page).toHaveURL(`${mavie.url}/`);
   await page.goto(mavie.url + "/meals");
-  await mavie.says("Bom dia! Quando a gente se mexe hoje?");
+  await mavie.says("Combinado: às 19:00");
   await expect(page).toHaveURL(`${mavie.url}/`);
 });
 

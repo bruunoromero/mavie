@@ -2,7 +2,7 @@
 import { FRIDAY, expect, isUpdated, openBeforeUpdate, show, test } from "./mavie.mjs";
 
 const TITLE = "Boas férias!";
-const QUESTION = "Quando a gente se mexe hoje?";
+const PLANNED = "Combinado: às 19:00";
 const GREETING = "Que bom que você voltou!";
 const AWAY = { vacations: [{ from: FRIDAY, back: "2026-12-29" }] };
 const CANNOT_BE = "Esse dia não dá. Pode ser de amanhã até daqui a um ano.";
@@ -15,7 +15,7 @@ const meetsAgain = (mavie, day) =>
 test("it is turned on in the settings and ended on the home", async ({ mavie }) => {
   await mavie.setUp(`${FRIDAY} 14:00`);
   await mavie.open();
-  await mavie.says(QUESTION);
+  await mavie.says(PLANNED);
   await mavie.tap("Ajustes");
   await expect(mavie.switch("Em férias")).toHaveAttribute("aria-checked", "false");
   await expect(field(mavie)).toHaveCount(0);
@@ -31,7 +31,7 @@ test("it is turned on in the settings and ended on the home", async ({ mavie }) 
   await expect(mavie.bottle("0 hoje")).toBeVisible();
 
   await mavie.tap("Já voltei");
-  await mavie.says(QUESTION);
+  await mavie.says(PLANNED);
   await expect(mavie.bottle("0 de 2")).toBeVisible();
   expect(await backOn(mavie)).toBeNull();
 });
@@ -147,29 +147,22 @@ test("it ends by itself, also in an open app", async ({ mavie }) => {
   await expect(mavie.button("Já voltei")).toHaveCount(0);
   await mavie.passUntil("2026-12-29 09:00");
   await mavie.says(GREETING);
-  await expect(mavie.main.getByText(`${QUESTION} Sem resposta, fica às 19:00.`, { exact: true })).toBeVisible();
+  await expect(mavie.main.getByText(PLANNED, { exact: true })).toBeVisible();
 
-  // Once there was an answer, the question is the usual one again.
-  await mavie.tap("19:00 Depois");
-  await mavie.says("Combinado: às 19:00");
+  // Another time is another situation, and there is no second greeting.
+  await mavie.tap("Mudar hoje");
+  await mavie.time.fill("18:00");
+  await mavie.tap("Usar assim");
+  await mavie.says("Combinado: às 18:00");
   await mavie.passUntil("2026-12-30 09:00");
-  await mavie.says("Hoje é dia de escritório.");
+  await mavie.says("Hoje não tem nada marcado.");
 });
 
-test("an Office Day and one without a slot left greet the owner too", async ({ mavie }) => {
+test("a free day greets the owner too", async ({ mavie }) => {
   await mavie.setUp("2026-12-28 12:00", AWAY);
-  const page = await mavie.open();
+  await mavie.open();
   await mavie.tap("Já voltei");
   await mavie.says(GREETING);
-  await expect(mavie.main.getByText("Hoje a gente só cuida da água e da comida.", { exact: true })).toBeVisible();
-  // Another answer is another situation, and there is no second greeting.
-  await mavie.tap("Hoje estou em casa");
-  await mavie.says(QUESTION);
-
-  await mavie.setUp("2026-12-26 19:30", AWAY);
-  await page.clock.setSystemTime(mavie.now);
-  await page.reload();
-  await mavie.tap("Já voltei");
-  await mavie.says(GREETING);
-  await expect(mavie.main.getByText("Do jeito que der. Pouquinho já vale.", { exact: true })).toBeVisible();
+  await expect(mavie.main.getByText("Se der vontade, pouquinho já vale.", { exact: true })).toBeVisible();
+  await mavie.offers(["Quero me mexer hoje", "Começar agora"]);
 });
